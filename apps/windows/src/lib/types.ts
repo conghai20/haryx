@@ -93,6 +93,8 @@ export interface Prefs {
   claudeFolder: string | null;
   haryxPath: string | null;
   autoSwitchOnLaunch: boolean;
+  /** The app turned live usage on once (it is on by default); a later "off" stays off. */
+  liveUsageDefaulted?: boolean;
   autoSwitchDryRun: boolean;
   notifySwitched: boolean;
   notifyUsage: boolean;

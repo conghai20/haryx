@@ -55,6 +55,9 @@ pub fn run() {
             updater::start_loop(&handle);
             weekly::start_loop(&handle);
             sync::start_loop(&handle);
+            if !prefs.live_usage_defaulted {
+                default_live_usage(Arc::clone(&state));
+            }
             if prefs.auto_switch_on_launch {
                 let _ = commands::auto_start(handle.clone(), handle.state());
             }
@@ -109,4 +112,24 @@ pub fn run() {
                 api.prevent_exit();
             }
         });
+}
+
+/// Live usage is on by default: turn Claude Code's statusline bridge on once, in the background,
+/// and remember that it was done (a later "off" in AI settings then stays off). A failure (no
+/// haryx yet, an unreadable settings.json) is tried again on the next launch.
+fn default_live_usage(state: Arc<AppState>) {
+    std::thread::spawn(move || {
+        let Ok(cli) = state.cli() else { return };
+        if cli
+            .json(&["ai", "statusline", "install", "--json"])
+            .is_err()
+        {
+            return;
+        }
+        let mut prefs = state.prefs();
+        prefs.live_usage_defaulted = true;
+        if settings::save(&state.config_dir, &prefs).is_ok() {
+            *state.prefs.lock().unwrap_or_else(|e| e.into_inner()) = prefs;
+        }
+    });
 }

@@ -362,3 +362,15 @@ extension AppStore {
         return panel.runModal() == .OK ? panel.url?.path : nil
     }
 }
+
+extension AppStore {
+    /// Live usage is on by default: turn Claude Code's statusline bridge on once and remember it, so
+    /// a later "off" in AI Settings stays off. A failure (no haryx yet, an unreadable settings.json)
+    /// is tried again on the next launch.
+    func defaultLiveUsage() async {
+        guard !Prefs.d.bool(forKey: Prefs.liveUsageDefaulted),
+              CSwapCLI.selectedFlavor == .haryx, let cli else { return }
+        guard (try? await cli.json(StatuslineStatus.self, ["ai", "statusline", "install", "--json"])) != nil else { return }
+        Prefs.d.set(true, forKey: Prefs.liveUsageDefaulted)
+    }
+}

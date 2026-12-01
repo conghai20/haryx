@@ -13,8 +13,9 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
-- Live usage from Claude Code (`haryx ai statusline install`, or AI settings › Live usage in both
-  apps). Claude Code reads usage from every reply and hands it to its statusline; HaryX's statusline
+- Live usage from Claude Code, on by default in both apps (each turns it on once at launch;
+  AI settings › Live usage turns it off, and off stays off). From the CLI alone:
+  `haryx ai statusline install`. Claude Code reads usage from every reply and hands it to its statusline; HaryX's statusline
   stores it for the account the session runs on (the login of the session's config home), so that
   account is current within a reply instead of 3–5 minutes behind, and the usage endpoint is not
   polled for it while readings keep arriving. Your own statusline keeps showing (HaryX runs it with

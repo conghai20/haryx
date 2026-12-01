@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-02
+
 ### Added
 
 - Live usage from Claude Code, on by default in both apps (each turns it on once at launch;
@@ -665,7 +667,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/conghai20/haryx/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/conghai20/haryx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/conghai20/haryx/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/conghai20/haryx/compare/v0.3.1...v0.3.2

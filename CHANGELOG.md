@@ -24,6 +24,8 @@ cannot be released without one. Sections, in this order, only when they have ent
   the same input) and comes back on `haryx ai statusline uninstall`. A reading is stored only when
   it moves usage forward, so an idle session's older figure never overwrites a newer one.
   Not yet checked against Claude Code on Windows, where it runs the command through Git Bash.
+- The live-usage statusline names the session's account, its alias or else its email, before its
+  use: `work · 5h 98% · 7d 79%`. A statusline of your own is shown as it is.
 
 - Keyboard shortcuts in both apps' dashboards: ⌘1–⌘9 (Ctrl+1–9 on Windows) open the sidebar's
   first nine sections, Accounts to Backup; ⌘] (Ctrl+]) switches to the next account and ⇧⌘]

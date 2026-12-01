@@ -76,11 +76,14 @@ fn feed(debug: bool) {
     let _ = std::io::stdin().read_to_string(&mut text);
     let input: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
     let switcher = Switcher::from_process(debug).ok();
-    if let Some(switcher) = &switcher
-        && let Err(e) = statusline::feed(switcher, &input)
-    {
-        log::debug!("statusline: usage not stored: {e}");
-    }
+    let fed = switcher
+        .as_ref()
+        .map(|s| statusline::feed(s, &input))
+        .and_then(|r| {
+            r.map_err(|e| log::debug!("statusline: usage not stored: {e}"))
+                .ok()
+        });
+    let account = fed.and_then(|f| f.account);
     let previous = switcher.as_ref().and_then(statusline::previous_command);
     let cwd = input
         .get("workspace")
@@ -90,6 +93,6 @@ fn feed(debug: bool) {
         .map(std::path::PathBuf::from);
     let line = previous
         .and_then(|cmd| statusline::run_previous(&cmd, &text, cwd.as_deref()))
-        .unwrap_or_else(|| statusline::default_line(&input));
+        .unwrap_or_else(|| statusline::default_line(&input, account.as_deref()));
     print!("{line}");
 }

@@ -4,7 +4,7 @@
 //! statusline command on stdin (`rate_limits.five_hour` / `seven_day`: `used_percentage` 0-100,
 //! `resets_at` epoch seconds). With `haryx ai statusline install`, that command is
 //! `haryx ai statusline run`: it stores the reading for the session's account, then prints the
-//! statusline the user had before (run with the same input), or a short usage line.
+//! statusline the user had before (run with the same input), or that account and its use.
 //!
 //! The account is the login of the session's config home (`CLAUDE_CONFIG_DIR`, else `~/.claude`),
 //! read from its `.claude.json`, so a `haryx ai run` profile session counts for its own account.
@@ -30,6 +30,7 @@ use crate::error::Result;
 use crate::oauth::{build_usage_result, iso_utc, parse_iso_epoch, py_num};
 use crate::paths;
 use crate::switcher::Switcher;
+use crate::usage_store::Identity;
 
 /// `lastGood["source"]` of a reading taken from Claude Code's statusline input.
 pub const SOURCE: &str = "statusline";
@@ -172,49 +173,72 @@ fn session_identity(switcher: &Switcher) -> Option<(String, String)> {
 pub struct Fed {
     /// The session's account slot, when it has one.
     pub slot: Option<String>,
+    /// The session's account as the statusline names it: its alias, else its email.
+    pub account: Option<String>,
     /// Whether the reading moved the stored one forward.
     pub stored: bool,
 }
 
-/// Store the usage in one statusline input for the session's account. Never fails the caller's
-/// statusline: an unknown login, a missing roster or a busy store just stores nothing.
-pub fn feed(switcher: &Switcher, input: &Value) -> Result<Fed> {
-    let none = Fed {
-        slot: None,
-        stored: false,
-    };
-    let Some(fresh) = reading(input) else {
-        return Ok(none);
-    };
+/// The session's account: `(slot, identity, name)`, the name being its alias, else its email.
+type SessionAccount = (String, Identity, String);
+
+fn session_account(switcher: &Switcher) -> Result<Option<SessionAccount>> {
     let Some(identity) = session_identity(switcher) else {
-        return Ok(none);
+        return Ok(None);
     };
     let Some(roster) = switcher.get_sequence_data()? else {
-        return Ok(none);
+        return Ok(None);
     };
     let Some(slot) = Switcher::find_account_slot(&roster, &identity.0, &identity.1) else {
-        return Ok(none);
+        return Ok(None);
     };
-    let stored = switcher
-        .usage_store
-        .advance_live(&slot, &identity, HOLD_S, |old| advance(old, &fresh))?;
+    let name = roster
+        .get("accounts")
+        .and_then(|a| a.get(&slot))
+        .and_then(|r| r.get("alias"))
+        .and_then(Value::as_str)
+        .filter(|a| !a.is_empty())
+        .map_or_else(|| identity.0.clone(), str::to_owned);
+    Ok(Some((slot, identity, name)))
+}
+
+/// Store the usage in one statusline input for the session's account, and name that account.
+/// Never fails the caller's statusline: an unknown login or a missing roster just stores nothing.
+pub fn feed(switcher: &Switcher, input: &Value) -> Result<Fed> {
+    let Some((slot, identity, name)) = session_account(switcher)? else {
+        return Ok(Fed {
+            slot: None,
+            account: None,
+            stored: false,
+        });
+    };
+    let stored = match reading(input) {
+        Some(fresh) => switcher
+            .usage_store
+            .advance_live(&slot, &identity, HOLD_S, |old| advance(old, &fresh))?,
+        None => false,
+    };
     Ok(Fed {
         slot: Some(slot),
+        account: Some(name),
         stored,
     })
 }
 
-/// The line printed when there is no previous statusline: `5h 98% · 7d 79%`.
-pub fn default_line(input: &Value) -> String {
-    let Some(usage) = reading(input) else {
-        return String::new();
-    };
-    let usage = Value::Object(usage);
-    [("5h", "five_hour"), ("7d", "seven_day")]
+/// The line printed when there is no previous statusline: the session's account, then its use,
+/// `work · 5h 98% · 7d 79%`. Either part is left out when unknown.
+pub fn default_line(input: &Value, account: Option<&str>) -> String {
+    let usage = reading(input).map(Value::Object);
+    let windows = [("5h", "five_hour"), ("7d", "seven_day")]
         .iter()
         .filter_map(|(label, key)| {
-            window(Some(&usage), key).map(|(p, _)| format!("{label} {p:.0}%"))
-        })
+            window(usage.as_ref(), key).map(|(p, _)| format!("{label} {p:.0}%"))
+        });
+    account
+        .filter(|a| !a.is_empty())
+        .map(str::to_owned)
+        .into_iter()
+        .chain(windows)
         .collect::<Vec<_>>()
         .join(" · ")
 }

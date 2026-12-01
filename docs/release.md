@@ -10,7 +10,7 @@ One tag builds every artifact; publishing the resulting draft release pushes to 
 | Homebrew | `haryx.rb` formula installing the release tarballs | `release.yml` → `release` | `scripts/release/formula.sh` |
 | crates.io | `haryx-core`, then `haryx` (`cargo install --locked haryx`) | `publish.yml` → `crates` | `cli/` |
 | PyPI | binary-only wheels per platform (`pipx`/`uv tool install haryx`) | `release.yml` → `wheels`, `publish.yml` → `pypi` | `packaging/pypi` (maturin) |
-| npm | `haryx`: a shim that downloads the release binary for the platform and verifies its SHA-256 | `publish.yml` → `npm` | `packaging/npm` |
+| npm | `@conghai20/haryx` (npm refuses `haryx` as too close to `vary`): a shim that downloads the release binary for the platform and verifies its SHA-256 | `publish.yml` → `npm` | `packaging/npm` |
 | DMG | `HaryX-<app ver>.dmg`: the menu bar app with `haryx` bundled in `Contents/Resources/bin`; the app offers to link it onto the PATH | `release.yml` → `dmg` | `apps/macos/scripts/package-dmg.sh` |
 | Homebrew cask (planned) | the DMG's app; `binary "#{appdir}/HaryX.app/Contents/Resources/bin/haryx"` links the CLI | — | tap repo `Casks/haryx.rb` |
 
@@ -44,7 +44,7 @@ replaces a `haryx` installed another way. A future cask's `binary` stanza links 
   publisher of project `haryx` on pypi.org. No token is stored.
 - **npm:** trusted publishing — no token is stored. npm only lets an existing package trust a
   workflow, so publish the first version by hand (`cd packaging/npm && npm login && npm publish
-  --access public`), then `npm trust github haryx --file publish.yml --repo conghai20/haryx --allow-publish`
+  --access public`), then `npm trust github @conghai20/haryx --file publish.yml --repo conghai20/haryx --allow-publish`
   (or the package's Settings → Trusted Publisher on npmjs.com).
 - **Apple signing (optional):** `MACOS_CERT_P12` (base64 Developer ID Application `.p12`),
   `MACOS_CERT_PASSWORD`, `MACOS_SIGN_IDENTITY` (`Developer ID Application: Name (TEAMID)`); for

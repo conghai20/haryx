@@ -54,7 +54,7 @@ impl InstallMethod {
             InstallMethod::Cargo => &["cargo", "install", "--locked", "haryx"],
             InstallMethod::Pipx => &["pipx", "upgrade", "haryx"],
             InstallMethod::Uv => &["uv", "tool", "upgrade", "haryx"],
-            InstallMethod::Npm => &["npm", "install", "--global", "haryx@latest"],
+            InstallMethod::Npm => &["npm", "install", "--global", "@conghai20/haryx@latest"],
             InstallMethod::Pip
             | InstallMethod::App
             | InstallMethod::System
@@ -255,7 +255,7 @@ fn manual_routes(exe: &Path) -> String {
     format!(
         "This {PROG} looks like a build from source ({}).\nUse `git pull` and rebuild, or install \
          a release with one of:\n  brew upgrade {PROG}\n  cargo install --locked {PROG}\n  pipx \
-         upgrade {PROG}\n  uv tool upgrade {PROG}\n  npm install --global {PROG}@latest",
+         upgrade {PROG}\n  uv tool upgrade {PROG}\n  npm install --global @conghai20/haryx@latest",
         exe.display()
     )
 }
@@ -490,7 +490,7 @@ mod tests {
                 Some(InstallMethod::Uv),
             ),
             (
-                "/usr/local/lib/node_modules/haryx/bin/haryx",
+                "/usr/local/lib/node_modules/@conghai20/haryx/bin/haryx",
                 Some(InstallMethod::Npm),
             ),
             (

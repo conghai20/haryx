@@ -62,7 +62,7 @@ impl std::fmt::Display for CliError {
         match self {
             CliError::NotFound => write!(
                 f,
-                "haryx not found. Install it with `winget install HaryX.haryx`, `npm i -g haryx` or \
+                "haryx not found. Install it with `winget install HaryX.haryx`, `npm i -g @conghai20/haryx` or \
                  `cargo install haryx`, or set its path in Settings."
             ),
             CliError::Spawn(e) => write!(f, "could not start haryx: {e}"),

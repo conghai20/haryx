@@ -11,6 +11,12 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- `haryx` is on npm as `@conghai20/haryx` (`npm i -g @conghai20/haryx`; the command is still
+  `haryx`). npm refuses the plain name `haryx` as too close to `vary`. `haryx upgrade` and the
+  Windows app's "haryx not found" hint use the scoped name.
+
 ## [0.3.2] - 2026-12-01
 
 ### Changed

@@ -97,7 +97,7 @@ package manager, or for a release tarball by downloading and checking the new on
 cargo install --locked --git https://github.com/conghai20/haryx haryx
 ```
 
-Homebrew (formula and cask), crates.io, PyPI (`pipx install haryx`) and npm (`npm i -g haryx`) are
+Homebrew (formula and cask), crates.io, PyPI (`pipx install haryx`) and npm (`npm i -g @conghai20/haryx`) are
 coming; see [docs/release.md](docs/release.md).
 
 > **Run one account switcher only.** Claude's refresh tokens rotate: if cswap and haryx (or two

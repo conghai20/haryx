@@ -139,6 +139,27 @@ fn within_poll_plan_past_stale_ok_is_trusted() {
     assert!(f.entry("1").decision_value().is_none());
 }
 
+/// A setup-token probe refused at an exhausted window parks the row in `backoffUntil` until the
+/// reset; the frozen reading must stay decision-grade for that whole wait, not age into
+/// "unavailable" after `STALE_OK_S`.
+#[test]
+fn rejected_probe_reading_trusted_through_backoff_until_window_reset() {
+    let f = fixture();
+    let reset_in = TRUST_MAX_AGE_S + 400.0;
+    let mut u = usage_resetting(f.clock.now(), Some(reset_in), Some(86_400.0));
+    u["rejected"] =
+        json!({"retry_after_s": reset_in, "resets_at": iso_at(f.clock.now() + reset_in)});
+    u["source"] = json!(USAGE_SOURCE_HEADERS);
+    f.record("1", ok(u.clone()));
+    f.clock.advance(STALE_OK_S + 600.0);
+    assert_eq!(decision_usage(&f.entry("1")), Some(u.clone()));
+    f.clock.advance(TRUST_MAX_AGE_S - STALE_OK_S - 500.0);
+    assert!(f.entry("1").age_s.unwrap() > TRUST_MAX_AGE_S);
+    assert_eq!(decision_usage(&f.entry("1")), Some(u));
+    f.clock.advance(400.0);
+    assert!(f.entry("1").decision_value().is_none());
+}
+
 #[test]
 fn trust_ceiling_wins_over_non_429_failure_state() {
     let f = fixture();

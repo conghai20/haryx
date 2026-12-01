@@ -44,7 +44,7 @@ use crate::locking::{DEFAULT_LOCK_TIMEOUT, FileLock};
 use crate::settings::atomic_write_json;
 use policy::{
     earliest_reset, failure_backoff_s, int_or_zero, live_claim, num, rate_limited_trust_ok,
-    rejection_backoff_until, rejection_deadline, row_eligible,
+    rejected_of, rejection_backoff_until, rejection_deadline, row_eligible,
 };
 
 /// Version stamped in `usage.json`; anything else reads as empty.
@@ -629,21 +629,25 @@ fn entry_of(row: &Row, now: f64, models: &[String]) -> UsageEntry {
     let claim_until = num(row.get("claimUntil"));
     let held_until = num(row.get("heldUntil"));
     let last_error = str_field(row, "lastError");
-    // A usage-endpoint 429 throttles polling without moving the account's windows: trust up to the
-    // earliest future reset (bounded). A non-429 failure is no evidence last_good still holds, so
-    // it always uses the general ceiling.
-    let within_ceiling = if last_error.as_deref() == Some("http-429") {
+    // A usage-endpoint 429, or a setup-token probe the server refused, freezes polling without
+    // moving the account's windows: trust up to the earliest future reset (bounded). A non-429
+    // failure is no evidence last_good still holds, so it always uses the general ceiling.
+    let rate_limited =
+        last_error.as_deref() == Some("http-429") || rejected_of(last_good.as_ref()).is_some();
+    let backoff_until = num(row.get("backoffUntil"));
+    let within_ceiling = if rate_limited {
         rate_limited_trust_ok(last_good.as_ref(), age_s, now, models)
     } else {
         age_s.is_some_and(|age| age <= TRUST_MAX_AGE_S)
     };
     // Strict < mirrors due_candidate. A live claim keeps the trust bridge up while another
-    // collector's result is in flight; a live hold is deliberate staleness as well.
+    // collector's result is in flight; a live hold or backoff is deliberate staleness as well.
     let trust_extended = within_ceiling
         && (consecutive_failures > 0
             || next_poll_at.is_some_and(|at| now < at)
             || live_claim(claim_until, last_attempt_at, now)
-            || held_until.is_some_and(|until| now < until));
+            || held_until.is_some_and(|until| now < until)
+            || backoff_until.is_some_and(|until| now < until));
     UsageEntry {
         sentinel: None,
         last_good,
@@ -652,7 +656,7 @@ fn entry_of(row: &Row, now: f64, models: &[String]) -> UsageEntry {
         last_attempt_at,
         consecutive_failures,
         last_error,
-        backoff_until: num(row.get("backoffUntil")),
+        backoff_until,
         next_poll_at,
         poll_interval_s: num(row.get("pollIntervalS")),
         last_429_at: num(row.get("last429At")),

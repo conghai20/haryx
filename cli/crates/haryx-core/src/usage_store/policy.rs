@@ -100,7 +100,7 @@ pub(crate) fn rate_limited_trust_ok(
     now < bound
 }
 
-fn rejected_of(usage: Option<&Value>) -> Option<&Map<String, Value>> {
+pub(crate) fn rejected_of(usage: Option<&Value>) -> Option<&Map<String, Value>> {
     usage?.get("rejected")?.as_object()
 }
 

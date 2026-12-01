@@ -42,7 +42,10 @@ replaces a `haryx` installed another way. A future cask's `binary` stanza links 
 - **crates.io:** `CARGO_REGISTRY_TOKEN` secret (a token scoped to publish `haryx`, `haryx-core`).
 - **PyPI:** trusted publishing — add this repo, workflow `publish.yml`, environment `pypi` as a
   publisher of project `haryx` on pypi.org. No token is stored.
-- **npm:** `NPM_TOKEN` secret (automation token).
+- **npm:** trusted publishing — no token is stored. npm only lets an existing package trust a
+  workflow, so publish the first version by hand (`cd packaging/npm && npm login && npm publish
+  --access public`), then `npm trust github haryx --file publish.yml --repo conghai20/haryx --allow-publish`
+  (or the package's Settings → Trusted Publisher on npmjs.com).
 - **Apple signing (optional):** `MACOS_CERT_P12` (base64 Developer ID Application `.p12`),
   `MACOS_CERT_PASSWORD`, `MACOS_SIGN_IDENTITY` (`Developer ID Application: Name (TEAMID)`); for
   notarization also `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` (app-specific password).

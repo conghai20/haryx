@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      id-token: write   # npm provenance
+      id-token: write   # npm trusted publishing (OIDC); no token stored
     steps:
       - uses: actions/checkout@v5
         with:
@@ -67,7 +67,7 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      # Trusted publishing needs a newer npm than the one Node 22 bundles.
+      - run: npm install -g npm@12
       - working-directory: packaging/npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --provenance --access public
+        run: npm publish --access public

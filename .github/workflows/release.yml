@@ -63,8 +63,20 @@ jobs:
         with:
           working-directory: packaging/pypi
           target: ${{ matrix.target }}
-          manylinux: ${{ contains(matrix.target, 'linux') && 'musllinux_1_2' || 'off' }}
-          args: --release --locked --out dist ${{ matrix.features && format('--features {0}', matrix.features) || '' }}
+          # The Linux binary is static musl, so it runs on glibc systems too: tag its wheel for both,
+          # or pip on Ubuntu/Debian/Fedora finds no wheel. `auto` picks the same musl cross image
+          # without adding a --manylinux flag of its own.
+          manylinux: ${{ contains(matrix.target, 'linux') && 'auto' || 'off' }}
+          args: >-
+            --release --locked --out dist
+            ${{ contains(matrix.target, 'linux') && '--compatibility manylinux2014 musllinux_1_2' || '' }}
+            ${{ matrix.features && format('--features {0}', matrix.features) || '' }}
+      - name: pip installs the wheel on glibc Linux
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --no-index packaging/pypi/dist/*.whl
+          /tmp/venv/bin/haryx --version
       - uses: actions/upload-artifact@v7
         with:
           name: wheel-${{ matrix.target }}

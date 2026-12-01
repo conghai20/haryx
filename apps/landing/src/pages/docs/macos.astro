@@ -1,0 +1,63 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Cmd from "../../components/Cmd.astro";
+import { MAC_INSTALL } from "../../lib/install";
+import { RELEASES_URL } from "../../lib/release";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<DocsLayout
+  title="macOS"
+  description="Install the HaryX menu bar app on macOS, with the haryx command, from Terminal or the DMG."
+>
+  <p class="lead">
+    The menu bar app, with the <code>haryx</code> command inside it. Needs a Mac with Apple silicon and macOS 26 or
+    later. On an Intel Mac or an older macOS, install the <a href={`${base}docs/cli/`}>command line only</a>.
+  </p>
+
+  <h2 id="terminal">Install from Terminal</h2>
+  <Cmd code={MAC_INSTALL} />
+  <p>
+    It downloads the latest <code>HaryX-&lt;version&gt;.dmg</code>, checks its SHA-256, installs
+    <code>HaryX.app</code> in <code>/Applications</code> (replacing an older copy) and opens it. A download through
+    <code>curl</code> is not marked as coming from the internet, so macOS opens the app without asking for approval.
+  </p>
+  <h3>Options</h3>
+  <ul>
+    <li><code>HARYX_VERSION=0.3.2</code> installs that version instead of the latest.</li>
+    <li><code>HARYX_INSTALL_DIR=~/Applications</code> puts the app in another folder.</li>
+    <li><code>HARYX_NO_OPEN=1</code> installs without opening the app.</li>
+  </ul>
+  <Cmd code={`curl -fsSL https://raw.githubusercontent.com/conghai20/haryx/main/scripts/install.sh | HARYX_INSTALL_DIR=~/Applications sh`} />
+
+  <h2 id="dmg">Install from the DMG</h2>
+  <ol>
+    <li>Download <code>HaryX-&lt;version&gt;.dmg</code> from <a href={RELEASES_URL}>GitHub Releases</a>.</li>
+    <li>Open it and drag HaryX to Applications.</li>
+    <li>
+      The app is not notarized yet, so macOS blocks the first open. Open <strong>System Settings › Privacy &amp;
+      Security</strong> and click <strong>Open Anyway</strong>.
+    </li>
+  </ol>
+
+  <h2 id="command">The haryx command</h2>
+  <p>
+    On first launch the app offers to put <code>haryx</code> in <code>/usr/local/bin</code> (asks for your password)
+    or <code>~/.local/bin</code>. <strong>Preferences › Terminal command</strong> does the same later. The command is a
+    link into the app, so updating the app updates the command, and it never replaces a <code>haryx</code> you
+    installed another way.
+  </p>
+
+  <h2 id="updates">Updates</h2>
+  <p>
+    HaryX checks for a new release once a day and shows it in the menu bar panel. <strong>About &amp; Updates</strong>
+    sets how much it does on its own: install automatically, notify (the default), or only when you check. Every
+    download is checked against its SHA-256 before it replaces anything.
+  </p>
+
+  <h2 id="data">Where HaryX keeps its data</h2>
+  <p>
+    <code>~/Library/Application Support/HaryX</code>, or the folder in <code>HARYX_HOME</code>.
+  </p>
+</DocsLayout>

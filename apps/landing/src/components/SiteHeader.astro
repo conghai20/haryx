@@ -1,0 +1,63 @@
+---
+import Wordmark from "./Wordmark.astro";
+import { REPO_URL, RELEASES_URL } from "../lib/release";
+
+// Section links point at the home page so they work from the docs too.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+// HaryX web lives on the same origin, behind the same proxy (deploy/nginx: /platform/ goes to its container).
+const WEB_URL = new URL("platform/", Astro.site).href;
+const isDocs = Astro.url.pathname.startsWith(`${base}docs`);
+---
+
+<header class="frame top">
+  <a href={base} class="brand" aria-label="HaryX home"><Wordmark /></a>
+  <nav aria-label="Main">
+    <a href={`${base}#features`} class="wide">What it does</a>
+    <a href={`${base}#roadmap`} class="wide">Roadmap</a>
+    <a href={`${base}#install`} class="wide">Install</a>
+    <a href={`${base}docs/`} aria-current={isDocs ? "page" : undefined}>Docs</a>
+    <a href={RELEASES_URL} class="wide">Releases</a>
+    <a href={REPO_URL}>GitHub</a>
+    <a href={WEB_URL} class="web-link">Sign in<span aria-hidden="true"> →</span></a>
+  </nav>
+</header>
+
+<style>
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-block: 24px;
+    position: relative;
+    z-index: 2;
+  }
+  .brand {
+    font-size: 18px;
+    color: var(--ink);
+    display: block;
+    padding-block: 6px;
+  }
+  nav {
+    display: flex;
+    gap: clamp(16px, 2.4vw, 32px);
+    font-size: 0.9375rem;
+  }
+  nav a {
+    text-decoration-color: transparent;
+    padding-block: 6px;
+  }
+  nav a:hover,
+  nav a[aria-current="page"] {
+    text-decoration-color: var(--live);
+  }
+  nav .web-link {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  @media (max-width: 560px) {
+    nav .wide {
+      display: none;
+    }
+  }
+</style>

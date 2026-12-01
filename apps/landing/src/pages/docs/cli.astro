@@ -1,0 +1,81 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Cmd from "../../components/Cmd.astro";
+import { RELEASES_URL } from "../../lib/release";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<DocsLayout
+  title="Command line only"
+  description="Install the haryx command on macOS, Linux or Windows with Homebrew, npm, pip, uv, cargo or a release archive."
+>
+  <p class="lead">
+    The <code>haryx</code> command on its own, for macOS, Linux and Windows. It is the same program both apps run, and
+    bare <code>haryx</code> in a terminal opens the interactive dashboard.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Method</th><th>macOS</th><th>Linux</th><th>Windows</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><a href="#homebrew">Homebrew</a></td><td>Yes</td><td>Yes</td><td>—</td></tr>
+        <tr><td><a href="#npm">npm</a></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td><a href="#pip">pipx, uv, pip</a></td><td>Yes</td><td>musl only (Alpine)</td><td>Yes</td></tr>
+        <tr><td><a href="#cargo">cargo</a></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td><a href="#archive">Release archive</a></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="homebrew">Homebrew</h2>
+  <Cmd code="brew install conghai20/tap/haryx" />
+  <p>Apple silicon and Intel Macs, and Linux. Update with <code>brew upgrade haryx</code>.</p>
+
+  <h2 id="npm">npm</h2>
+  <Cmd code="npm install --global @conghai20/haryx" />
+  <p>
+    Needs Node.js 18 or later. The package is <code>@conghai20/haryx</code>; the command is <code>haryx</code>. It
+    downloads the native binary for your machine from the release and checks its SHA-256, on install or, when npm
+    skips install scripts, on the first run.
+  </p>
+
+  <h2 id="pip">pipx, uv or pip</h2>
+  <Cmd code={`pipx install haryx
+# or
+uv tool install haryx`} />
+  <p>
+    The wheels carry the native binary, with no Python code. They cover macOS (Apple silicon and Intel), Windows (x64
+    and ARM64) and musl-based Linux such as Alpine. On other Linux distributions, use another method.
+  </p>
+
+  <h2 id="cargo">cargo</h2>
+  <Cmd code="cargo install --locked haryx" />
+  <p>Builds from source on crates.io. Needs Rust 1.88 or later.</p>
+
+  <h2 id="archive">Release archive</h2>
+  <p>
+    Every release on <a href={RELEASES_URL}>GitHub Releases</a> has
+    <code>haryx-v&lt;version&gt;-&lt;target&gt;.tar.gz</code> with a <code>.sha256</code> beside it:
+  </p>
+  <ul>
+    <li>macOS: <code>aarch64-apple-darwin</code>, <code>x86_64-apple-darwin</code></li>
+    <li>Linux (static): <code>x86_64-unknown-linux-musl</code>, <code>aarch64-unknown-linux-musl</code></li>
+    <li>Windows: <code>x86_64-pc-windows-msvc</code>, <code>aarch64-pc-windows-msvc</code></li>
+  </ul>
+  <p>
+    Unpack it and put <code>haryx</code> (<code>haryx.exe</code> on Windows) on your <code>PATH</code>. The
+    <a href={`${base}docs/linux/#archive`}>Linux guide</a> has the commands, with the checksum check.
+  </p>
+
+  <h2 id="updates">Updates</h2>
+  <Cmd code={`haryx upgrade --check    # is there a newer release?
+haryx upgrade            # update`} />
+  <p>
+    <code>haryx upgrade</code> updates the way you installed: through Homebrew, npm, pipx, uv or cargo, or for a
+    release archive by downloading and checking the next one. A <code>haryx</code> that came with the macOS app updates
+    with the app.
+  </p>
+</DocsLayout>

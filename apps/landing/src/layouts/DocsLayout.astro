@@ -1,0 +1,223 @@
+---
+import "@fontsource-variable/space-grotesk";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "../styles/global.css";
+
+import SiteHead from "../components/SiteHead.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+
+const NAV = [
+  {
+    group: "Install",
+    pages: [
+      ["", "Choose a platform"],
+      ["macos/", "macOS"],
+      ["windows/", "Windows"],
+      ["linux/", "Linux"],
+      ["cli/", "Command line only"],
+    ],
+  },
+  { group: "Reference", pages: [["reference/", "CLI reference"]] },
+] as const;
+const here = Astro.url.pathname.replace(/\/?$/, "/");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <SiteHead title={`${title} · HaryX docs`} description={description} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <SiteHeader />
+
+    <div class="frame docs">
+      <nav class="side" aria-label="Docs">
+        {
+          NAV.map(({ group, pages }) => (
+            <div class="side-group">
+              <p class="side-title">{group}</p>
+              <ul>
+                {pages.map(([path, name]) => {
+                  const href = `${base}docs/${path}`;
+                  return (
+                    <li>
+                      <a href={href} aria-current={here === href ? "page" : undefined}>
+                        {name}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))
+        }
+      </nav>
+
+      <main id="main" class="prose">
+        <h1>{title}</h1>
+        <slot />
+      </main>
+    </div>
+
+    <SiteFooter />
+  </body>
+</html>
+
+<style>
+  .docs {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    column-gap: clamp(32px, 5vw, 96px);
+    padding-block: clamp(32px, 5vw, 64px) var(--space-section);
+    border-top: 1px solid var(--rule);
+  }
+
+  .side {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    display: grid;
+    gap: 28px;
+    font-size: 0.9375rem;
+  }
+  .side-title {
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+    margin-bottom: 8px;
+  }
+  .side ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+  }
+  .side a {
+    display: block;
+    padding: 5px 0 5px 12px;
+    border-left: 2px solid var(--rule);
+    text-decoration: none;
+    color: var(--ink-2);
+  }
+  .side a:hover {
+    color: var(--ink);
+  }
+  .side a[aria-current="page"] {
+    color: var(--ink);
+    border-left-color: var(--live);
+    font-weight: 500;
+  }
+
+  .prose {
+    max-width: 46rem;
+    display: grid;
+    /* minmax(0, …): a long command scrolls inside its block instead of widening the page. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-content: start;
+  }
+  .prose :global(h1) {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(2.25rem, 5vw, 3.5rem);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+  }
+  .prose :global(h2) {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.625rem;
+    letter-spacing: -0.015em;
+    margin-top: 28px;
+    padding-top: 28px;
+    border-top: 1px solid var(--rule);
+    scroll-margin-top: 24px;
+  }
+  .prose :global(h3) {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    margin-top: 8px;
+    scroll-margin-top: 24px;
+  }
+  .prose :global(p),
+  .prose :global(li) {
+    color: var(--ink-2);
+    max-width: 68ch;
+  }
+  .prose :global(strong) {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .prose :global(ul),
+  .prose :global(ol) {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 6px;
+  }
+  .prose :global(:not(pre) > code) {
+    font-size: 0.875em;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .prose :global(.lead) {
+    font-size: 1.1875rem;
+    color: var(--ink-2);
+  }
+  .prose :global(table) {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.9375rem;
+  }
+  .prose :global(th),
+  .prose :global(td) {
+    text-align: left;
+    vertical-align: top;
+    padding: 10px 16px 10px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .prose :global(th) {
+    font-weight: 500;
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+  }
+  .prose :global(.table-wrap) {
+    overflow-x: auto;
+  }
+
+  @media (max-width: 860px) {
+    .docs {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 32px;
+    }
+    .side {
+      position: static;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 32px;
+    }
+    .side ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+    }
+    .side a {
+      border-left: 0;
+      padding: 4px 0;
+      border-bottom: 2px solid transparent;
+    }
+    .side a[aria-current="page"] {
+      border-bottom-color: var(--live);
+    }
+  }
+</style>

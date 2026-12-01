@@ -1,0 +1,63 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Cmd from "../../components/Cmd.astro";
+import { WIN_INSTALL } from "../../lib/install";
+import { RELEASES_URL } from "../../lib/release";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<DocsLayout
+  title="Windows"
+  description="Install the HaryX tray app on Windows 10 or 11, x64 or ARM64, from PowerShell or the installer."
+>
+  <p class="lead">
+    The tray app, with a flyout and a dashboard. Needs Windows 10 22H2 or Windows 11, on x64 or ARM64. It installs for
+    your user, with no admin rights.
+  </p>
+
+  <h2 id="powershell">Install from PowerShell</h2>
+  <Cmd code={WIN_INSTALL} shell="powershell" />
+  <p>
+    It downloads the latest <code>HaryX-&lt;version&gt;-&lt;x64|arm64&gt;-setup.exe</code> for your machine, checks
+    its SHA-256, installs HaryX and starts it in the tray.
+  </p>
+  <h3>Options</h3>
+  <p>Set these in the same PowerShell window first:</p>
+  <ul>
+    <li><code>$env:HARYX_VERSION = "0.3.2"</code> installs that version instead of the latest.</li>
+    <li><code>$env:HARYX_NO_OPEN = "1"</code> installs without starting HaryX.</li>
+  </ul>
+
+  <h2 id="installer">Install from the installer</h2>
+  <ol>
+    <li>
+      Download <code>HaryX-&lt;version&gt;-x64-setup.exe</code> (or <code>-arm64-setup.exe</code> on an ARM PC) from
+      <a href={RELEASES_URL}>GitHub Releases</a>.
+    </li>
+    <li>
+      The installer is not code-signed yet, so SmartScreen warns about it. Click <strong>More info</strong>, then
+      <strong>Run anyway</strong>. The PowerShell install above avoids the warning.
+    </li>
+  </ol>
+
+  <h2 id="command">The haryx command</h2>
+  <p>
+    The app runs its own copy of <code>haryx</code> and does not add it to your <code>PATH</code>. To use
+    <code>haryx</code> in a terminal too, install it with npm, pip or cargo, or from the release archive:
+    <a href={`${base}docs/cli/`}>Command line only</a>.
+  </p>
+
+  <h2 id="updates">Updates</h2>
+  <p>
+    HaryX checks for a new release once a day and shows it in the tray flyout. <strong>About &amp; Updates</strong>
+    sets how much it does on its own: install automatically, notify (the default), or only when you check. Every
+    download is checked against its SHA-256 before it replaces anything.
+  </p>
+
+  <h2 id="data">Where HaryX keeps its data</h2>
+  <p>
+    <code>%LOCALAPPDATA%\haryx</code>, or the folder in <code>HARYX_HOME</code>. Claude Code's own folder stays
+    <code>%USERPROFILE%\.claude</code>.
+  </p>
+</DocsLayout>

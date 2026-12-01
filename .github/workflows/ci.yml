@@ -28,6 +28,15 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - name: Docs CLI reference matches the CLI's help
+        if: matrix.os == 'macos-26'
+        run: |
+          cargo build -p haryx
+          node ../apps/landing/scripts/cli-reference.mjs target/debug/haryx
+          git diff --exit-code ../apps/landing/src/data/cli-reference.json || {
+            echo "::error::The CLI's help changed. Run: node apps/landing/scripts/cli-reference.mjs cli/target/debug/haryx, and commit the result."
+            exit 1
+          }
 
   cli-windows:
     # Separate from the `cli` matrix: it also builds the Windows-only haryxw (windowless feature).

@@ -1,0 +1,97 @@
+---
+// A command block with Copy. `code` is copied exactly as shown; lines starting with "#" are comments.
+interface Props {
+  code: string;
+  shell?: "sh" | "powershell";
+  label?: string;
+}
+const { code, shell = "sh", label } = Astro.props;
+const lines = code.trim().split("\n");
+---
+
+<figure class="cmd" data-cmd>
+  {label && <figcaption class="cmd-label">{label}</figcaption>}
+  <pre class="cmd-pre"><code>{
+    lines.map((line) =>
+      line.startsWith("#") ? (
+        <span class="cmd-comment">{line}{"\n"}</span>
+      ) : (
+        <span class="cmd-line" data-prompt={shell === "powershell" ? ">" : "$"}>{line}{"\n"}</span>
+      ),
+    )
+  }</code></pre>
+  <button type="button" class="cmd-copy" data-copy={code.trim()}>Copy</button>
+</figure>
+
+<style>
+  .cmd {
+    margin: 0;
+    position: relative;
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+  }
+  .cmd-label {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+  .cmd-pre {
+    margin: 0;
+    padding: 14px 84px 14px 16px;
+    overflow-x: auto;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  .cmd-line::before {
+    content: attr(data-prompt) " ";
+    color: var(--live);
+    user-select: none;
+  }
+  .cmd-comment {
+    color: var(--ink-3);
+  }
+  .cmd-copy {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    appearance: none;
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+    background: var(--ground);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    padding: 6px 12px;
+    min-height: 32px;
+    cursor: pointer;
+    transition: border-color 0.2s var(--ease-out), color 0.2s var(--ease-out);
+  }
+  .cmd-copy:hover,
+  .cmd-copy[data-state="done"] {
+    border-color: var(--live);
+    color: var(--live);
+  }
+</style>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-cmd] [data-copy]")) {
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy ?? "");
+        button.textContent = "Copied";
+      } catch {
+        // Clipboard blocked: select the command so Command-C / Ctrl-C copies it.
+        const code = button.parentElement?.querySelector("code");
+        if (code) window.getSelection()?.selectAllChildren(code);
+        button.textContent = "Selected";
+      }
+      button.dataset.state = "done";
+      window.setTimeout(() => {
+        delete button.dataset.state;
+        button.textContent = "Copy";
+      }, 1800);
+    });
+  }
+</script>

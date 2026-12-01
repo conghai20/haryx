@@ -11,6 +11,12 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Docs on the website, `https://haryx.wecoap.com/docs/`: install guides for macOS, Windows, Linux and
+  the command line alone (Homebrew, npm, pip, uv, cargo, release archives), and a CLI reference
+  generated from `haryx`'s own help. CI fails when the reference no longer matches the CLI.
+
 ## [0.3.3] - 2026-12-01
 
 ### Added

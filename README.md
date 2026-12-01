@@ -97,8 +97,8 @@ package manager, or for a release tarball by downloading and checking the new on
 cargo install --locked --git https://github.com/conghai20/haryx haryx
 ```
 
-Homebrew (formula and cask), crates.io, PyPI (`pipx install haryx`) and npm (`npm i -g @conghai20/haryx`) are
-coming; see [docs/release.md](docs/release.md).
+Every way to install, per platform: [haryx.wecoap.com/docs](https://haryx.wecoap.com/docs/), with the
+[CLI reference](https://haryx.wecoap.com/docs/reference/).
 
 > **Run one account switcher only.** Claude's refresh tokens rotate: if cswap and haryx (or two
 > machines) both hold the same login, one renewal signs the other out ("re-login needed"). Move your

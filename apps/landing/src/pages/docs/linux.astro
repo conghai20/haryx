@@ -1,0 +1,48 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Cmd from "../../components/Cmd.astro";
+import { latestRelease, RELEASES_URL } from "../../lib/release";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const version = (await latestRelease())?.version ?? "<version>";
+---
+
+<DocsLayout
+  title="Linux"
+  description="Install the haryx command on Linux, x86_64 or ARM64, with Homebrew, npm, cargo or the static release archive."
+>
+  <p class="lead">
+    On Linux HaryX is the <code>haryx</code> command, with an interactive dashboard (<code>haryx ai tui</code>). There
+    is no desktop app. The binaries are static, so they run on any distribution, x86_64 or ARM64.
+  </p>
+
+  <h2 id="archive">Install from the release archive</h2>
+  <p>No package manager needed. This downloads {version === "<version>" ? "a release" : `HaryX ${version}`}, checks it, and puts <code>haryx</code> in <code>~/.local/bin</code>:</p>
+  <Cmd
+    code={`VERSION=${version}
+FILE=haryx-v$VERSION-$(uname -m)-unknown-linux-musl.tar.gz
+curl -fsSLO https://github.com/conghai20/haryx/releases/download/v$VERSION/$FILE
+curl -fsSLO https://github.com/conghai20/haryx/releases/download/v$VERSION/$FILE.sha256
+sha256sum -c $FILE.sha256
+tar -xzf $FILE haryx && install -Dm755 haryx ~/.local/bin/haryx`}
+  />
+  <p>
+    Make sure <code>~/.local/bin</code> is on your <code>PATH</code>. Later, <code>haryx upgrade</code> downloads and
+    checks the next release the same way. Every archive is listed on <a href={RELEASES_URL}>GitHub Releases</a>.
+  </p>
+
+  <h2 id="package-managers">With a package manager</h2>
+  <Cmd label="Homebrew" code="brew install conghai20/tap/haryx" />
+  <Cmd label="npm (Node.js 18 or later)" code="npm install --global @conghai20/haryx" />
+  <Cmd label="cargo (Rust 1.88 or later)" code="cargo install --locked haryx" />
+  <p>
+    pip, pipx and uv install <code>haryx</code> on musl-based distributions such as Alpine only, for now. More in
+    <a href={`${base}docs/cli/`}>Command line only</a>.
+  </p>
+
+  <h2 id="data">Where haryx keeps its data</h2>
+  <p>
+    <code>$XDG_DATA_HOME/haryx</code> (usually <code>~/.local/share/haryx</code>), or the folder in
+    <code>HARYX_HOME</code>.
+  </p>
+</DocsLayout>

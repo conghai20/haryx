@@ -4,22 +4,21 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
 
-import Wordmark from "../components/Wordmark.astro";
+import SiteHead from "../components/SiteHead.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import Mark from "../components/Mark.astro";
-import WecoapMark from "../components/WecoapMark.astro";
 import Hero from "../components/Hero.astro";
 import TideDemo from "../components/TideDemo.astro";
 import Features from "../components/Features.astro";
 import Sections from "../components/Sections.astro";
 import Roadmap from "../components/Roadmap.astro";
 import Install from "../components/Install.astro";
-import { latestRelease, REPO_URL, RELEASES_URL } from "../lib/release";
+import { latestRelease } from "../lib/release";
 
-const COMPANY_URL = "https://www.wecoap.com/";
 // HaryX web lives on the same origin, behind the same proxy (deploy/nginx: /platform/ goes to its container).
 const WEB_URL = new URL("platform/", Astro.site).href;
 const release = await latestRelease();
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const title = "HaryX — a control center for your AI coding accounts";
 const description =
   "See every Claude account's 5-hour and weekly usage, choose which one Claude Code runs as, and switch before one runs dry. macOS, Windows, a CLI and the web. Free and open source.";
@@ -65,26 +64,7 @@ const TERMS = [
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-    <link rel="canonical" href={new URL(base, Astro.site)} />
-    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
-    <link rel="icon" href={`${base}favicon.ico`} sizes="any" />
-    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
-    <meta name="theme-color" content="#F1F5F9" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#101827" media="(prefers-color-scheme: dark)" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content={new URL(base, Astro.site)} />
-    <script is:inline define:vars={{ origin: Astro.site?.origin }}>
-      // The raw GitHub Pages address can't load the root-based assets; send visitors to the proxied one.
-      if (origin && location.hostname.endsWith(".github.io")) {
-        location.replace(origin + location.pathname.replace(/^\/haryx/, "") + location.search + location.hash);
-      }
-    </script>
+    <SiteHead title={title} description={description} />
     <script is:inline>
       // ?still renders the settled end state of every entrance (review captures, print).
       document.documentElement.classList.add("js");
@@ -95,24 +75,12 @@ const TERMS = [
       }, 2500);
       const q = new URLSearchParams(location.search);
       if (q.has("still")) document.documentElement.dataset.still = "";
-      const t = q.get("theme");
-      if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
     </script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
 
-    <header class="frame top">
-      <a href={base} class="brand" aria-label="HaryX home"><Wordmark /></a>
-      <nav aria-label="Main">
-        <a href="#features">What it does</a>
-        <a href="#roadmap">Roadmap</a>
-        <a href="#install">Install</a>
-        <a href={RELEASES_URL}>Releases</a>
-        <a href={REPO_URL}>GitHub</a>
-        <a href={WEB_URL} class="web-link">Sign in<span aria-hidden="true"> →</span></a>
-      </nav>
-    </header>
+    <SiteHeader />
 
     <main id="main">
       <Hero release={release} />
@@ -196,20 +164,7 @@ const TERMS = [
       </section>
     </main>
 
-    <footer class="frame foot">
-      <Wordmark class="foot-mark" />
-      <nav aria-label="Project">
-        <a href={REPO_URL}>Source</a>
-        <a href={RELEASES_URL}>Releases</a>
-        <a href={WEB_URL}>HaryX web</a>
-        <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>Changelog</a>
-        <a href={`${REPO_URL}/blob/main/LICENSE`}>MIT License</a>
-      </nav>
-      <p class="fine">
-        <span class="maker">Made by <a href={COMPANY_URL} class="maker-link"><WecoapMark />WeCoAp</a> · © 2026.</span>
-        Claude is a trademark of Anthropic. HaryX is not affiliated with Anthropic.
-      </p>
-    </footer>
+    <SiteFooter />
     <script>
       import "../scripts/motion";
     </script>
@@ -217,41 +172,6 @@ const TERMS = [
 </html>
 
 <style>
-  .top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    padding-block: 24px;
-    position: relative;
-    z-index: 2;
-  }
-  .brand {
-    font-size: 18px;
-    color: var(--ink);
-    display: block;
-    padding-block: 6px;
-  }
-  .top nav,
-  .foot nav {
-    display: flex;
-    gap: clamp(16px, 2.4vw, 32px);
-    font-size: 0.9375rem;
-  }
-  .top nav a,
-  .foot nav a {
-    text-decoration-color: transparent;
-    padding-block: 6px;
-  }
-  .top nav a:hover,
-  .foot nav a:hover {
-    text-decoration-color: var(--live);
-  }
-  .top nav .web-link {
-    font-weight: 600;
-    color: var(--ink);
-  }
-
   .tide-section {
     padding-top: var(--space-section);
     display: grid;
@@ -381,43 +301,6 @@ const TERMS = [
     font-size: 0.875em;
   }
 
-  .foot {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 20px 40px;
-    padding-block: 40px 56px;
-    border-top: 1px solid var(--rule);
-  }
-  .foot :global(.foot-mark) {
-    font-size: 14px;
-    color: var(--ink-2);
-  }
-  .foot nav {
-    justify-self: end;
-    flex-wrap: wrap;
-  }
-  .foot .maker {
-    margin-right: 0.35em;
-  }
-  .foot .maker-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
-    margin-left: 0.15em;
-    color: var(--ink-2);
-    font-weight: 500;
-    text-decoration-color: transparent;
-  }
-  .foot .maker-link:hover {
-    text-decoration-color: var(--live);
-  }
-  .foot .fine {
-    grid-column: 1 / -1;
-    font-size: 0.8125rem;
-    color: var(--ink-3);
-  }
-
   @media (max-width: 900px) {
     .tide-intro,
     .tide-plate,
@@ -439,23 +322,11 @@ const TERMS = [
   }
 
   @media (max-width: 560px) {
-    .top nav a[href="#features"],
-    .top nav a[href="#roadmap"],
-    .top nav a[href="#install"],
-    .top nav a[href*="releases"] {
-      display: none;
-    }
     .plat {
       grid-template-columns: 1fr;
     }
     .plat-name {
       grid-row: auto;
-    }
-    .foot {
-      grid-template-columns: 1fr;
-    }
-    .foot nav {
-      justify-self: start;
     }
   }
 </style>

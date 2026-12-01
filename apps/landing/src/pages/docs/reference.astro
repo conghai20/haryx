@@ -1,0 +1,93 @@
+---
+// Generated from the CLI's own --help (scripts/cli-reference.mjs); CI fails when it is stale.
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import pages from "../../data/cli-reference.json";
+
+const slug = (command: string) => command.replace(/\s+/g, "-");
+---
+
+<DocsLayout
+  title="CLI reference"
+  description="Every haryx command and option, from the CLI's own help: accounts, switching, sessions, usage, setup profiles, wake and sync."
+>
+  <p class="lead">
+    Every <code>haryx</code> command, from its own <code>--help</code>. The account commands of <code>haryx ai</code>
+    share one page, <a href="#haryx-ai">haryx ai</a>; the others have their own. In a terminal,
+    <code>haryx ai help</code> prints the same list.
+  </p>
+
+  <nav aria-label="Commands" class="ref-index">
+    <ul>
+      {
+        pages.map((p) => (
+          <li>
+            <a href={`#${slug(p.command)}`}>
+              <code>{p.command}</code>
+            </a>
+            <span>{p.about}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+
+  {
+    pages.map((p) => (
+      <section class="ref-page">
+        <h2 id={slug(p.command)}>
+          <code>{p.command}</code>
+        </h2>
+        <pre class="ref-help">{p.help}</pre>
+      </section>
+    ))
+  }
+</DocsLayout>
+
+<style>
+  .ref-index ul {
+    list-style: none;
+    padding: 0;
+    gap: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .ref-index li {
+    display: grid;
+    grid-template-columns: minmax(12rem, 16rem) 1fr;
+    gap: 4px 20px;
+    padding-block: 8px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.9375rem;
+    max-width: none;
+  }
+  .ref-index a {
+    text-decoration: none;
+  }
+  .ref-index a:hover code {
+    color: var(--live);
+  }
+  .ref-index span {
+    color: var(--ink-3);
+  }
+  .ref-page {
+    display: grid;
+    gap: 16px;
+  }
+  .ref-page h2 code {
+    font-size: 0.8em;
+  }
+  .ref-help {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    overflow-x: auto;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+  @media (max-width: 560px) {
+    .ref-index li {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

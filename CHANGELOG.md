@@ -11,6 +11,56 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-01
+
+### Added
+
+- Both apps: the Add Setup Token form runs `claude setup-token` in a terminal inside the form, with
+  its sign-in link (Open in Browser, Copy Link) and a field for the code the browser shows. The
+  token it prints is shown in a box of its own with Copy Token, and replaces whatever is in the
+  Token field. It is read from the run's raw output, so it is caught even when Claude Code clears
+  its screen afterwards. After a code is sent the form says so; a code Claude Code rejects
+  offers Retry, which starts a new sign-in in the same run. The Windows app gains the form itself (an "Add setup token…" button on the Accounts pane);
+  until now only the CLI and the macOS app could add a setup token or API key.
+- Both apps: "Replace with Setup Token…" on an account (its details panel, and the menu bar's account
+  menu on macOS or the right-click menu on Windows) switches that account from its browser login to
+  a `claude setup-token` token in the same slot. `haryx ai add-token --slot N` over the same email
+  now keeps the account's alias, groups, priority, threshold, rotation state and folder mappings
+  instead of starting it afresh, and when it is the account in use, makes the token the live login.
+- A chip on each account card (macOS and Windows) says when the account signs in with a setup token
+  or an API key; browser logins have none. `haryx ai list` shows the same as `· setup token` /
+  `· API key`, and `list --json` gains `credential` (`setup_token` or `api_key`, absent for a browser
+  login).
+- The In use card (macOS and Windows) shows the account's groups as chips, or "Ungrouped", so you
+  can tell which group automatic switching picks from first. Hidden while no account has a group.
+
+### Fixed
+
+- macOS: an account with no usage to show (such as "Usage unavailable") squeezed every name in the
+  menu bar panel's list to one letter. Its reason now sits under its name, with "—" in the usage
+  columns. Windows lists accounts as cards and was not affected.
+- Both apps: a pasted sign-in code was typed into Claude Code but not submitted. Claude Code reads a
+  long burst of input as a paste, and the Return sent with it was taken as part of the paste; the
+  Return now follows the code on its own, a moment later. This affected the sign-in window too.
+- Both apps: Claude Code's output in the sign-in window lost its spaces ("Pastecodehereifprompted")
+  and repeated its spinner line, because its renderer places words and redraws with cursor moves
+  that were dropped. The output is now replayed on a screen, as a terminal shows it.
+- `add-token` stored anything it was given, so the sign-in code from the browser (`code#state`) was
+  added as if it were a setup token and every usage read failed with HTTP 401. It now accepts only
+  `sk-ant-…` tokens and names the browser code when it sees one; both apps show the same error under
+  the Token field as you type.
+- A setup-token account whose usage limit was reached showed "Usage unavailable" until the limit
+  reset. Its last reading said "rejected, retry at the reset", and HaryX waited as told, but stopped
+  trusting that reading after five minutes. The reading now stays in use until the window resets,
+  as it already did when the usage endpoint returned HTTP 429. CLI fix; both apps get it through
+  `haryx ai list`.
+- Sync matches a setup token to an account by email. A setup token carries no organization, so
+  the same account signed in through the browser on another machine (with its organization) was
+  listed under "On your other machines" as if this machine lacked it, and that machine imported
+  the token as a second account beside its login. Now the token is skipped there ("this machine
+  has its own sign-in"), and neither machine lists the account. CLI fix; both apps get it through
+  `haryx sync`.
+
 ## [0.3.0] - 2026-11-28
 
 ### Breaking changes
@@ -522,7 +572,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/conghai20/haryx/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/conghai20/haryx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/conghai20/haryx/compare/v0.1.6...v0.2.0
 [0.1.6]: https://github.com/conghai20/haryx/compare/v0.1.5...v0.1.6

@@ -23,7 +23,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
       <tbody>
         <tr><td><a href="#homebrew">Homebrew</a></td><td>Yes</td><td>Yes</td><td>—</td></tr>
         <tr><td><a href="#npm">npm</a></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-        <tr><td><a href="#pip">pipx, uv, pip</a></td><td>Yes</td><td>musl only (Alpine)</td><td>Yes</td></tr>
+        <tr><td><a href="#pip">pipx, uv, pip</a></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
         <tr><td><a href="#cargo">cargo</a></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
         <tr><td><a href="#archive">Release archive</a></td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
       </tbody>
@@ -48,7 +48,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 uv tool install haryx`} />
   <p>
     The wheels carry the native binary, with no Python code. They cover macOS (Apple silicon and Intel), Windows (x64
-    and ARM64) and musl-based Linux such as Alpine. On other Linux distributions, use another method.
+    and ARM64) and Linux (x86_64 and ARM64, any distribution: the binary is static).
   </p>
 
   <h2 id="cargo">cargo</h2>

@@ -9,7 +9,7 @@ const version = (await latestRelease())?.version ?? "<version>";
 
 <DocsLayout
   title="Linux"
-  description="Install the haryx command on Linux, x86_64 or ARM64, with Homebrew, npm, cargo or the static release archive."
+  description="Install the haryx command on Linux, x86_64 or ARM64, with Homebrew, npm, pip, cargo or the static release archive."
 >
   <p class="lead">
     On Linux HaryX is the <code>haryx</code> command, with an interactive dashboard (<code>haryx ai tui</code>). There
@@ -35,10 +35,10 @@ tar -xzf $FILE haryx && install -Dm755 haryx ~/.local/bin/haryx`}
   <Cmd label="Homebrew" code="brew install conghai20/tap/haryx" />
   <Cmd label="npm (Node.js 18 or later)" code="npm install --global @conghai20/haryx" />
   <Cmd label="cargo (Rust 1.88 or later)" code="cargo install --locked haryx" />
-  <p>
-    pip, pipx and uv install <code>haryx</code> on musl-based distributions such as Alpine only, for now. More in
-    <a href={`${base}docs/cli/`}>Command line only</a>.
-  </p>
+  <Cmd label="pipx or uv" code={`pipx install haryx
+# or
+uv tool install haryx`} />
+  <p>More in <a href={`${base}docs/cli/`}>Command line only</a>.</p>
 
   <h2 id="data">Where haryx keeps its data</h2>
   <p>

@@ -448,9 +448,11 @@ fn pass(
     }
     let (accounts, accounts_at) = sources::read_accounts(ctx.switcher)?;
     let mut local_account_keys = Vec::new();
+    let mut local_emails = Vec::new();
     for account in accounts {
         let row_key = key.row_key(&account.label(KIND_ACCOUNT));
         local_account_keys.push(row_key.clone());
+        local_emails.push(account.email.to_lowercase());
         let item = account_item(ctx, &account, row_key, accounts_at);
         if !sync_item(ctx, key, state, &remote, item, &mut report)? {
             return Ok(None);
@@ -475,6 +477,9 @@ fn pass(
                 alias: text("alias"),
             }
         })
+        // A setup token here has no org, so the same account with its org elsewhere is still
+        // this machine's: matched by email.
+        .filter(|a| !local_emails.contains(&a.email.to_lowercase()))
         .collect();
 
     let (settings, settings_at) = sources::read_settings(ctx.root)?;
@@ -573,10 +578,11 @@ fn credential_items<'f>(
         };
         let email = text("email");
         // The same account signed in here through the browser: its login is worth more than a
-        // token, and importing would replace it.
-        let signed_in_here = accounts.iter().any(|a| {
-            a.email.eq_ignore_ascii_case(&email) && a.organization_uuid == text("organizationUuid")
-        });
+        // token, and importing would replace it or sit beside it. Matched by email alone: a
+        // token carries no org, while the login here has one.
+        let signed_in_here = accounts
+            .iter()
+            .any(|a| a.email.eq_ignore_ascii_case(&email));
         if signed_in_here {
             skipped.push(format!(
                 "{email}: token: this machine has its own sign-in for that account"

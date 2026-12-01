@@ -485,6 +485,59 @@ fn a_synced_token_never_replaces_a_browser_login() {
     );
 }
 
+/// A setup token carries no org, so the same account signed in through the browser elsewhere
+/// (with its org) is matched by email alone: never imported beside that login, never listed as
+/// an account only the other machine has.
+#[test]
+fn a_token_matches_a_browser_login_by_email_whatever_its_org() {
+    let w = World::new();
+    let token_only = json!({
+        "activeAccountNumber": 2, "sequence": [2],
+        "accounts": {"2": {"email": "account2@example.com", "uuid": "uuid-2"}},
+    });
+    let with_org = json!({
+        "activeAccountNumber": 1, "sequence": [1, 2],
+        "accounts": {
+            "1": {"email": "account1@example.com", "uuid": "uuid-1",
+                  "organizationUuid": "org-cube", "organizationName": "Cube"},
+            "2": {"email": "account2@example.com", "uuid": "uuid-2"},
+        },
+    });
+    let (a, b) = (Machine::new(token_only), Machine::new(with_org));
+    a.sw.store_token_account(
+        "sk-ant-oat01-for-account-1",
+        Some("Account1@example.com"),
+        None,
+        true,
+    )
+    .unwrap();
+    w.unlock(&a);
+    w.unlock(&b);
+    w.sync(&a);
+    let report = w.sync(&b);
+    assert!(
+        report.skipped.iter().any(|s| s.contains("own sign-in")),
+        "{report:?}"
+    );
+    let emails = |m: &Machine| -> Vec<String> {
+        let accounts = m.sw.roster()["accounts"].as_object().unwrap().clone();
+        accounts
+            .values()
+            .map(|a| a["email"].as_str().unwrap().to_lowercase())
+            .collect()
+    };
+    assert_eq!(
+        emails(&b)
+            .iter()
+            .filter(|e| *e == "account1@example.com")
+            .count(),
+        1,
+        "no second account1 beside the login"
+    );
+    assert!(report.other_machine_accounts.is_empty(), "{report:?}");
+    assert!(w.sync(&a).other_machine_accounts.is_empty());
+}
+
 #[test]
 fn a_row_that_does_not_open_is_replaced_not_a_lockout() {
     let w = World::new();

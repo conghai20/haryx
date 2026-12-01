@@ -10,7 +10,7 @@ import Testing
         let entries = ["updates.check", "usage.fableProbe", "ui.theme", "history.keepDays", "autoswitch.threshold",
                        "usage.headerProbe", "run.shareHistory", "history.enabled", "ui.orgTag", "beta.flag"].map { entry($0) }
         let groups = ConfigLayout.groups(entries)
-        #expect(groups.map(\.title) == ["Usage & menu bar", "Usage history", "Run", "Command line", "Beta"])
+        #expect(groups.map(\.title) == ["Usage reading", "Usage history", "Run", "Command line", "Beta"])
         #expect(groups[0].entries.map(\.key) == ["usage.headerProbe", "usage.fableProbe"])
         #expect(groups[1].entries.map(\.key) == ["history.enabled", "history.keepDays"])
         #expect(groups[3].entries.map(\.key) == ["ui.orgTag", "ui.theme", "updates.check"])

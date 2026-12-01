@@ -1,33 +1,8 @@
 import HaryXCore
 import SwiftUI
 
-/// The app-side AI settings shown above the CLI's own settings in AI Settings: the usage reading in
-/// the menu bar, where terminals open, Claude Desktop following Use, and which notifications post.
-
-struct UsageDisplaySection: View {
-    @Environment(AppStore.self) private var store
-    /// The CLI's usage.* keys, which read usage and so belong with the app's own usage settings.
-    let readings: [ConfigEntry]
-    @Binding var unsaved: Set<String>
-    @AppStorage(Prefs.refreshSeconds) private var refreshSeconds = 60.0
-    @AppStorage(Prefs.menuBarPercent) private var menuBarPercent = true
-
-    var body: some View {
-        Section("Usage & menu bar") {
-            Picker("Refresh usage every", selection: $refreshSeconds) {
-                Text("30 seconds").tag(30.0)
-                Text("1 minute").tag(60.0)
-                Text("2 minutes").tag(120.0)
-                Text("5 minutes").tag(300.0)
-            }
-            Toggle("Show 5-hour % in the menu bar", isOn: $menuBarPercent)
-            Toggle("Show animated mascot in the menu bar", isOn: Binding(
-                get: { store.menuBarMascot }, set: { store.setMenuBarMascot($0) }))
-                .help("Replaces the HaryX mark with the active account's mascot, which walks while Claude runs. Costs a little CPU while it walks.")
-            ConfigRows(entries: readings, unsaved: $unsaved)
-        }
-    }
-}
+/// The app-side AI settings shown among the CLI's own settings in AI Settings: where terminals open,
+/// Claude Desktop following Use, and which notifications post. The menu bar is in App Preferences.
 
 struct TerminalSettingsSection: View {
     @Environment(AppStore.self) private var store

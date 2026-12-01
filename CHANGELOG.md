@@ -18,6 +18,17 @@ cannot be released without one. Sections, in this order, only when they have ent
   (Ctrl+Shift+]) to the one with the most headroom; ⌘R (Ctrl+R or F5) refreshes. On macOS they sit
   in new Go and Account menus. The CLI has no dashboard, so nothing changes there.
 
+### Changed
+
+- Settings sit by what they belong to, the same in both apps. App preferences holds the app itself:
+  launch at login, theme, the menu bar (tray on Windows: refresh interval, 5-hour %, mascot) and one
+  Command line section with the `haryx` the app runs (version and path, shown once), the terminal
+  command, Upgrade, data folder, log, and the CLI's own look and update settings. AI settings keeps
+  what is about AI accounts (usage reading, notifications, usage history, terminal, run, Claude
+  Desktop); its first section is now "Usage reading". About & updates no longer repeats the CLI.
+  On macOS, ⌘, opens App preferences in the dashboard instead of a second settings window. The CLI's
+  settings keep their keys; only where the apps show them moved.
+
 ### Fixed
 
 - Windows: the sidebar is one keyboard stop, moved through with the arrow keys, Home and End; its

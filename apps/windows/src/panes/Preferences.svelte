@@ -1,9 +1,15 @@
 <script lang="ts">
-  // The app's own preferences: starting with Windows, its look, and which haryx it runs.
-  // Everything about AI accounts is in AI settings.
+  // The app's own preferences, as on macOS: starting with Windows and its look, the tray, and the
+  // haryx command (which one runs, its upgrade, data folder and log, and its own settings). Everything
+  // about AI accounts is in AI settings.
+  import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
+  import { api } from "../lib/api";
+  import { config } from "../lib/config.svelte";
+  import { otherSections } from "../lib/settings";
   import { store } from "../lib/store.svelte";
   import type { Theme } from "../lib/types";
+  import ConfigRow from "../components/ConfigRow.svelte";
 
   const themes: { value: Theme; label: string }[] = [
     { value: "system", label: "System" },
@@ -11,16 +17,43 @@
     { value: "dark", label: "Dark" },
   ];
 
+  /** The refresh choices macOS offers. */
+  const REFRESH_CHOICES = [30, 60, 120, 300];
+
+  let refreshChoices = $derived(
+    store.prefs && !REFRESH_CHOICES.includes(store.prefs.refreshSeconds)
+      ? [...REFRESH_CHOICES, store.prefs.refreshSeconds].sort((a, b) => a - b)
+      : REFRESH_CHOICES,
+  );
+  const refreshLabel = (s: number) => (s < 60 ? `${s} seconds` : s === 60 ? "1 minute" : `${s / 60} minutes`);
+
+  /** haryx's own look and update settings (ui.*, updates.*). */
+  let cliSettings = $derived(otherSections(config.entries ?? []).find((s) => s.section === "commandLine"));
+
   async function chooseHaryx() {
-    const file = await open({ title: "haryx.exe", filters: [{ name: "haryx", extensions: ["exe"] }] });
-    if (typeof file === "string") await store.savePrefs({ haryxPath: file });
+    try {
+      const file = await open({ title: "haryx.exe", filters: [{ name: "haryx", extensions: ["exe"] }] });
+      if (typeof file === "string") await store.savePrefs({ haryxPath: file });
+    } catch (e) {
+      store.fail(e, "Couldn't choose haryx");
+    }
   }
+
+  const upgrade = () => store.run("Upgrading haryx", ["upgrade"]);
+
+  /** The data folder, or haryx.log selected in it, in Explorer. */
+  const reveal = (what: "store" | "log") =>
+    api.reveal(what).catch((e) => store.fail(e, what === "log" ? "Couldn't show the log" : "Couldn't open the data folder"));
+
+  onMount(() => {
+    if (!config.entries) void config.load();
+  });
 </script>
 
 {#if store.prefs}
   {@const prefs = store.prefs}
-  <section>
-    <h2>General</h2>
+  <section aria-labelledby="p-general">
+    <h2 id="p-general">General</h2>
     <label class="check">
       <input type="checkbox" checked={prefs.launchAtLogin} onchange={(e) => store.savePrefs({ launchAtLogin: e.currentTarget.checked })} />
       Start HaryX when you sign in to Windows
@@ -35,15 +68,44 @@
 
   <div class="hairline"></div>
 
-  <section>
-    <h2>Command-line backend</h2>
+  <section aria-labelledby="p-tray">
+    <h2 id="p-tray">Tray</h2>
+    <div class="field">
+      <label for="refresh">Refresh usage every</label>
+      <select
+        id="refresh"
+        value={String(prefs.refreshSeconds)}
+        onchange={(e) => store.savePrefs({ refreshSeconds: Number(e.currentTarget.value) })}
+      >
+        {#each refreshChoices as s (s)}<option value={String(s)}>{refreshLabel(s)}</option>{/each}
+      </select>
+    </div>
+    <label class="check" title="Replaces the HaryX mark with the active account's mascot, which walks while Claude runs.">
+      <input type="checkbox" checked={prefs.trayMascot} onchange={(e) => store.savePrefs({ trayMascot: e.currentTarget.checked })} />
+      Show animated mascot in the tray
+    </label>
+  </section>
+
+  <div class="hairline"></div>
+
+  <section aria-labelledby="p-cli">
+    <h2 id="p-cli">Command line</h2>
     <div class="field">
       <span class="label">haryx</span>
       <span class="truncate value" title={store.cliPath ?? ""}>{store.cliPath ?? "not found"}</span>
       <button onclick={chooseHaryx}>Choose…</button>
       {#if prefs.haryxPath}<button class="plain" onclick={() => store.savePrefs({ haryxPath: null })}>Use PATH</button>{/if}
     </div>
-    {#if store.storeRoot}<p class="caption tertiary">Data folder: {store.storeRoot}</p>{/if}
+    <div class="buttons">
+      <button disabled={!!store.busy || !store.cliPath} onclick={upgrade}>Upgrade haryx</button>
+      <button onclick={() => reveal("store")}>Open data folder</button>
+      <button onclick={() => reveal("log")}>Show log</button>
+    </div>
+    {#if cliSettings}
+      <div class="rules">
+        {#each cliSettings.entries as entry (entry.key)}<ConfigRow {entry} />{/each}
+      </div>
+    {/if}
   </section>
 {/if}
 
@@ -77,7 +139,12 @@
   .value {
     color: var(--label-2);
   }
-  p {
-    margin: 0;
+  .buttons {
+    display: flex;
+    gap: 8px;
+  }
+  .rules {
+    display: flex;
+    flex-direction: column;
   }
 </style>

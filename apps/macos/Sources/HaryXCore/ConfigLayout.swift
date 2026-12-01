@@ -20,7 +20,8 @@ public enum ConfigLayout {
     ]
 
     /// Sections the app places itself, in AI Settings order. Any other CLI group follows them.
-    public static let knownTitles = ["Usage & menu bar", "Usage history", "Run", "Command line"]
+    /// "Command line" (the CLI's own look and updates) shows in App Preferences, not AI Settings.
+    public static let knownTitles = ["Usage reading", "Usage history", "Run", "Command line"]
 
     /// A key whose control is off while the boolean key it names is false.
     static let requires = ["usage.fableProbe": "usage.headerProbe"]
@@ -33,7 +34,7 @@ public enum ConfigLayout {
 
     public static func title(ofGroup group: String) -> String {
         switch group {
-        case "usage": "Usage & menu bar"
+        case "usage": "Usage reading"
         case "history": "Usage history"
         case "run": "Run"
         case "ui", "updates": "Command line"

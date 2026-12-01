@@ -1,8 +1,8 @@
 import HaryXCore
 import SwiftUI
 
-/// HaryX › About & Updates: the app and CLI versions, how updates are installed, and the latest
-/// release's notes.
+/// HaryX › About & Updates: the app version, how updates are installed, and the latest release's
+/// notes. The haryx command (version, path, upgrade, data folder, log) is in App Preferences.
 struct AboutPane: View {
     @Environment(AppStore.self) private var store
 
@@ -25,7 +25,6 @@ struct AboutPane: View {
             }
 
             UpdateSection(updates: updates)
-            CLISection()
 
             if let check = updates.check, let notes = check.notes, !notes.isEmpty {
                 Section {
@@ -41,26 +40,6 @@ struct AboutPane: View {
         .formStyle(.grouped)
         .paneFrame()
         .task { if updates.check == nil { await updates.checkNow(refresh: false) } }
-    }
-}
-
-/// The command-line backend the app drives: which one, where, and its upgrade, data folder and log.
-private struct CLISection: View {
-    @Environment(AppStore.self) private var store
-
-    var body: some View {
-        Section(store.cli?.flavor == .cswap ? "cswap CLI" : "HaryX CLI") {
-            LabeledContent("Version", value: store.version.isEmpty ? "not found" : store.version)
-            LabeledContent("Executable", value: store.cli.map { ($0.executable.path as NSString).abbreviatingWithTildeInPath } ?? "not found")
-            HStack {
-                Button("Upgrade \(store.cli?.flavor.rawValue ?? "haryx")") { Task { await store.upgrade() } }
-                    .disabled(store.cli == nil)
-                Button("Open Data Folder") { NSWorkspace.shared.open(URL(fileURLWithPath: CSwapCLI.backupRoot)) }
-                Button("Show Log") {
-                    NSWorkspace.shared.selectFile(CSwapCLI.backupRoot + "/" + CSwapCLI.selectedFlavor.logFileName, inFileViewerRootedAtPath: "")
-                }
-            }
-        }
     }
 }
 

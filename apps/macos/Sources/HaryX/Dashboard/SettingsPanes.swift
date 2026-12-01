@@ -158,18 +158,17 @@ struct ConfigPane: View {
     @State private var unsaved: Set<String> = []
 
     var body: some View {
-        // Ordered by task: what you watch, what tells you, what runs Claude, then the command line.
-        // The autoswitch.* rules live in Auto-switch only.
+        // Ordered by task: how usage is read, what tells you, what runs Claude. The autoswitch.* rules
+        // live in Auto-switch only; the app itself (menu bar, the haryx command) is in App Preferences.
         let groups = ConfigLayout.groups(store.config)
         let cli = { (title: String) in groups.first { $0.title == title }?.entries ?? [] }
         Form {
-            UsageDisplaySection(readings: cli("Usage & menu bar"), unsaved: $unsaved)
+            ConfigSection(title: "Usage reading", entries: cli("Usage reading"), unsaved: $unsaved)
             NotificationSettingsSection()
             ConfigSection(title: "Usage history", entries: cli("Usage history"), unsaved: $unsaved)
             TerminalSettingsSection()
             ConfigSection(title: "Run", entries: cli("Run"), unsaved: $unsaved)
             DesktopSettingsSection()
-            ConfigSection(title: "Command line", entries: cli("Command line"), unsaved: $unsaved)
             ForEach(groups.filter { !ConfigLayout.knownTitles.contains($0.title) }) { group in
                 ConfigSection(title: group.title, entries: group.entries, unsaved: $unsaved)
             }

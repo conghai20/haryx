@@ -97,9 +97,14 @@ fn nothing_stored_yet_takes_the_reading() {
 }
 
 #[test]
-fn default_line_names_both_windows() {
-    assert_eq!(default_line(&input(98.0, 79.4)), "5h 98% · 7d 79%");
-    assert_eq!(default_line(&json!({})), "");
+fn default_line_names_the_account_and_both_windows() {
+    assert_eq!(
+        default_line(&input(98.0, 79.4), Some("work")),
+        "work · 5h 98% · 7d 79%"
+    );
+    assert_eq!(default_line(&input(98.0, 79.4), None), "5h 98% · 7d 79%");
+    assert_eq!(default_line(&json!({}), Some("work")), "work");
+    assert_eq!(default_line(&json!({}), None), "");
 }
 
 #[test]

@@ -1,0 +1,71 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Cmd from "../../components/Cmd.astro";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const doc = (path: string) => `${base}docs/${path}`;
+---
+
+<DocsLayout
+  title="Install HaryX"
+  description="Install HaryX on macOS, Windows or Linux: the menu bar app, the tray app, or the haryx command through Homebrew, npm, pip or cargo."
+>
+  <p class="lead">
+    HaryX runs on macOS, Windows and Linux. The apps include everything; on Linux, and anywhere you only want the
+    terminal, install the <code>haryx</code> command on its own.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Your machine</th><th>What you get</th><th>Guide</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Mac with Apple silicon, macOS 26 or later</td>
+          <td>The menu bar app, with the <code>haryx</code> command</td>
+          <td><a href={doc("macos/")}>macOS</a></td>
+        </tr>
+        <tr>
+          <td>Windows 10 22H2 or 11, x64 or ARM64</td>
+          <td>The tray app</td>
+          <td><a href={doc("windows/")}>Windows</a></td>
+        </tr>
+        <tr>
+          <td>Linux, x86_64 or ARM64</td>
+          <td>The <code>haryx</code> command (there is no Linux app)</td>
+          <td><a href={doc("linux/")}>Linux</a></td>
+        </tr>
+        <tr>
+          <td>Intel Mac, an older macOS, or terminal only</td>
+          <td>The <code>haryx</code> command</td>
+          <td><a href={doc("cli/")}>Command line only</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="before">Before you start</h2>
+  <p>
+    HaryX manages the logins of <strong>Claude Code</strong>, so Claude Code needs to be installed and signed in.
+    Both apps offer to install it if it is missing. From a terminal, check with:
+  </p>
+  <Cmd code="haryx ai doctor" />
+
+  <h2 id="first-steps">First steps</h2>
+  <p>Store the account Claude Code is signed in to, add the others, then switch between them:</p>
+  <Cmd
+    code={`haryx ai add                  # store the current Claude Code login
+haryx ai login                # sign in another account (browser)
+haryx ai list                 # every account with its 5-hour and weekly usage
+haryx ai switch 2             # make account 2 the Claude Code login
+haryx ai tui                  # interactive dashboard (or bare haryx)`}
+  />
+  <p>Every command is in the <a href={doc("reference/")}>CLI reference</a>.</p>
+
+  <h2 id="cswap">Coming from cswap</h2>
+  <p>
+    <code>haryx ai import --from-cswap</code> copies your accounts and leaves cswap untouched. Then use one switcher only:
+    Claude's refresh tokens rotate, so two tools holding the same login sign each other out.
+  </p>
+</DocsLayout>

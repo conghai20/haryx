@@ -1,0 +1,337 @@
+[
+  {
+    "command": "haryx",
+    "about": "HaryX: a control center for your AI workflow",
+    "help": "Usage: haryx <section> <command> [args] [options]\n\nHaryX: a control center for your AI workflow\n\nSections:\n  haryx ai <command>     AI coding accounts: usage, switching, sign-in, sessions\n                         ('haryx ai help' lists its commands)\n\nCommands:\n  haryx help             show this help\n  haryx login            sign this machine in to your HaryX account\n  haryx logout           sign this machine out of HaryX\n  haryx whoami           show the HaryX account this machine uses\n  haryx sync             sync settings and accounts between your machines\n  haryx account          consents, machines, export and deleting your HaryX account\n  haryx upgrade          self-upgrade to latest\n\nAliases: update=upgrade. Bare 'haryx' in a terminal opens the AI dashboard ('haryx ai tui').\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version"
+  },
+  {
+    "command": "haryx ai",
+    "about": "AI coding accounts (Claude Code): usage, switching, sign-in and sessions",
+    "help": "Usage: haryx ai <command> [args] [options]\n\nAI coding accounts (Claude Code): usage, switching, sign-in and sessions\n\nCommands:\n  haryx ai help                       show this help\n  haryx ai list                       list managed accounts\n  haryx ai status                     show current account\n  haryx ai doctor [--json]            check Claude Code is installed and signed in\n  haryx ai switch                     rotate to the next account\n  haryx ai switch <num|email>         switch to a specific account\n  haryx ai add                        add the current account\n  haryx ai login [num|email]          sign an account in again, or add a new one\n  haryx ai add-token [TOKEN|-]        register a setup-token or API key\n  haryx ai remove <num|email>         remove an account\n  haryx ai disable <num|email>        hold an account out of auto-rotation\n  haryx ai enable <num|email>         return a disabled account to rotation\n  haryx ai threshold <num|email> <pct>  set one account's switch-away point\n  haryx ai threshold <num|email> --unset  clear it (use the global default)\n  haryx ai threshold                  list the global default and overrides\n  haryx ai priority <num|email> <tier>  set priority (higher first; default 0)\n  haryx ai priority                   list account priorities\n  haryx ai group <num|email> <name>   add an account to a group (it can be in several)\n  haryx ai group <num|email> --remove <name>  take it out of that group\n  haryx ai group                      list groups\n  haryx ai run <num|email> [-- ...]   run as an account, this terminal only\n  haryx ai run                        run the current dir's mapped account\n  haryx ai map <num|email> [path]     map a directory to an account\n  haryx ai map                        list directory mappings\n  haryx ai unmap [path]               remove a directory mapping\n  haryx ai alias <num|email> <name>   set a short alias for an account\n  haryx ai alias <num|email> --unset  remove an account's alias\n  haryx ai alias                      list all aliases\n  haryx ai swap <a> <b>               exchange two accounts' slot numbers\n  haryx ai move <a> <slot>            assign an account to a slot (swaps if taken)\n  haryx ai auto                       auto-switch when nearing rate limits\n  haryx ai config [set KEY VALUE]     show or change settings (settings.json)\n  haryx ai unclaimed [--purge ID]     list or drop stashed credential entries\n  haryx ai export <path>              export accounts\n  haryx ai import <path>              import accounts\n  haryx ai import --from-cswap        copy accounts from an existing cswap store\n  haryx ai import-usage <path>        adopt usage another machine read (list --json)\n  haryx ai profile [show|export|import|apply]  move your Claude Code setup between machines\n  haryx ai wake [on|off|status|install]  start the next 5h window right after a reset\n  haryx ai desktop [status|path]      each account's Claude Desktop data folder\n  haryx ai sessions [--json]          running Claude Code sessions and their accounts\n  haryx ai sessions continue <pid>    end a session and resume it on another account\n  haryx ai usage [report|quota|summary]  usage history: tokens and API-price cost\n  haryx ai tui                        interactive dashboard (also: bare haryx)\n  haryx ai watch                      dashboard, opened on the live watch page\n  haryx ai purge                      remove all haryx data\n\nAliases: ls=list  rm=remove\n\nOptions:\n      --debug\n          Enable debug logging\n      --token-status\n          Show source-labelled OAuth token diagnostics (use with 'list')\n      --json\n          Emit machine-readable JSON to stdout (use with 'list', 'status', or 'switch'). See README\n          'JSON output for scripting'\n      --strategy <{best,next-available}>\n          With bare 'switch': pick the target by remaining 5h/7d quota. 'best' jumps to the account\n          with the most headroom; 'next-available' rotates to the next account, skipping any at\n          their limit\n      --model <NAMES>\n          With 'switch --strategy': also count these models' per-model weekly limits when comparing\n          accounts (comma-separated display names, or 'all'). Defaults to the autoswitch.model\n          setting\n      --slot <NUM>\n          Specify slot number when adding account (use with 'add' or 'add-token')\n      --email <EMAIL>\n          Email address for the account. Optional with 'add-token'; defaults to\n          setup-token-{slot}@token.local (or api-key-{slot}@token.local for API keys) since these\n          tokens carry no real email metadata\n      --account <NUM|EMAIL[,...]>\n          Limit export to some accounts, comma-separated, e.g. 1,3 (use with 'export')\n      --alias <NAME>\n          Set a short display alias for the account (use with 'add')\n      --force\n          Overwrite existing accounts during import; with 'switch <num|email>', activate the stored\n          credentials without backing up the current login first\n      --full\n          Include full ~/.claude.json in export (default: oauthAccount only)\n      --hold <SECONDS>\n          With 'import-usage': keep this machine from fetching the imported accounts for this many\n          seconds (0 lifts an earlier hold)\n      --from-cswap\n          With 'import': copy accounts from an existing cswap store instead of an export file\n      --check\n          With 'upgrade': only look up the latest release and report it (no install)\n      --refresh\n          With 'upgrade --check': ask GitHub again instead of using the day-old cached answer\n  -h, --help\n          Print help\n  -V, --version\n          Print version\n\nFlags combine with subcommands:\n  haryx ai switch --strategy best           # pick the account with most quota left\n  haryx ai switch --strategy next-available # rotate, skipping rate-limited accounts\n  haryx ai switch user@example.com\n  haryx ai list --token-status\n  haryx ai list --json\n  haryx ai import-usage usage.json --hold 600  # adopt another machine's list --json\n  haryx ai import --from-cswap               # copy accounts from cswap\n  haryx ai add --slot 3                      # add to a specific slot\n  haryx ai add-token sk-ant-oat01-... --email me@example.com\n  haryx ai run 2 -- --resume                 # forward args after '--' to claude\n  haryx ai auto --once                       # single auto-switch tick (cron-friendly)\n  haryx ai config set autoswitch.threshold 80\n\nThe original spellings keep working: without 'ai' (haryx list, haryx switch 2) and as flags\n(haryx --switch, haryx --list, ...). Only 'login', 'profile', 'wake', 'desktop', 'sessions' and\n'usage' need 'ai': their top-level names are kept for HaryX itself."
+  },
+  {
+    "command": "haryx login",
+    "about": "Sign this machine in to your HaryX account with WeCoAp SSO. Your browser opens the WeCoAp page (GitHub, Google, Apple, or email and password); approve, and it comes back to HaryX.",
+    "help": "Usage: haryx login [OPTIONS]\n\nSign this machine in to your HaryX account with WeCoAp SSO. Your browser opens the WeCoAp page\n(GitHub, Google, Apple, or email and password); approve, and it comes back to HaryX.\n\nOptions:\n      --no-browser  No browser here (over SSH): print a link and a code to approve on any other\n                    device\n      --json        One JSON object per line: browser, then signed_in or error\n      --debug       Enable debug logging\n  -h, --help        Print help\n\nThis is the HaryX account, used to sync between your machines. To sign in a Claude\naccount, use 'haryx ai login'.\n\nExamples:\n  haryx login\n  haryx login --no-browser"
+  },
+  {
+    "command": "haryx logout",
+    "about": "Sign this machine out of your HaryX account. Claude accounts are not touched.",
+    "help": "Usage: haryx logout [OPTIONS]\n\nSign this machine out of your HaryX account. Claude accounts are not touched.\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx whoami",
+    "about": "Show which HaryX account this machine is signed in to, and its consents. Works offline, without the consents.",
+    "help": "Usage: haryx whoami [OPTIONS]\n\nShow which HaryX account this machine is signed in to, and its consents. Works offline, without the\nconsents.\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx sync",
+    "about": "Sync settings, app preferences, account settings, API-key and setup-token accounts, and setup profiles between your machines, end-to-end encrypted with your sync passphrase. Claude browser logins never leave this machine.",
+    "help": "Usage: haryx sync [OPTIONS] [{status,unlock,passphrase,reset,forget,prefs,profile}]\n\nSync settings, app preferences, account settings, API-key and setup-token accounts, and setup\nprofiles between your machines, end-to-end encrypted with your sync passphrase. Claude browser\nlogins never leave this machine.\n\nActions:\n  status      Show whether this machine is unlocked, when it last synced, and what was overwritten\n  unlock      Unlock sync on this machine (the first machine sets the passphrase)\n  passphrase  Change the sync passphrase (on an unlocked machine)\n  reset       Delete everything synced from the server and lock this machine (a forgotten\n              passphrase)\n  forget      Stop offering an account (and its token) to your other machines\n  prefs       The apps' synced preferences (`get` prints them; `set` reads a JSON object on stdin)\n  profile     Setup profiles kept on the server (3 at most)\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nSign in with 'haryx login' first. Each machine unlocks once with the sync passphrase;\nHaryX cannot recover it, but any machine still unlocked can set a new one ('haryx sync passphrase').\n\nExamples:\n  haryx sync unlock\n  haryx sync\n  haryx sync status --json\n  haryx sync profile push work"
+  },
+  {
+    "command": "haryx sync status",
+    "about": "Show whether this machine is unlocked, when it last synced, and what was overwritten",
+    "help": "Show whether this machine is unlocked, when it last synced, and what was overwritten\n\nUsage: haryx sync status [OPTIONS]\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx sync unlock",
+    "about": "Unlock sync on this machine (the first machine sets the passphrase)",
+    "help": "Unlock sync on this machine (the first machine sets the passphrase)\n\nUsage: haryx sync unlock [OPTIONS]\n\nOptions:\n      --json              Print the result as JSON\n      --passphrase-stdin  Read the passphrase from the first line of stdin instead of asking\n      --debug             Enable debug logging\n  -h, --help              Print help"
+  },
+  {
+    "command": "haryx sync passphrase",
+    "about": "Change the sync passphrase (on an unlocked machine)",
+    "help": "Change the sync passphrase (on an unlocked machine)\n\nUsage: haryx sync passphrase [OPTIONS]\n\nOptions:\n      --json              Print the result as JSON\n      --passphrase-stdin  Read the new passphrase from the first line of stdin instead of asking\n      --debug             Enable debug logging\n  -h, --help              Print help"
+  },
+  {
+    "command": "haryx sync reset",
+    "about": "Delete everything synced from the server and lock this machine (a forgotten passphrase)",
+    "help": "Delete everything synced from the server and lock this machine (a forgotten passphrase)\n\nUsage: haryx sync reset [OPTIONS]\n\nOptions:\n      --json   Print the result as JSON\n  -y, --yes    Do not ask for confirmation\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx sync forget",
+    "about": "Stop offering an account (and its token) to your other machines",
+    "help": "Stop offering an account (and its token) to your other machines\n\nUsage: haryx sync forget [OPTIONS] <EMAIL>\n\nArguments:\n  <EMAIL>  \n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx sync prefs",
+    "about": "The apps' synced preferences (`get` prints them; `set` reads a JSON object on stdin)",
+    "help": "The apps' synced preferences (`get` prints them; `set` reads a JSON object on stdin)\n\nUsage: haryx sync prefs [OPTIONS] <COMMAND>\n\nCommands:\n  get  \n  set  \n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx sync profile",
+    "about": "Setup profiles kept on the server (3 at most)",
+    "help": "Setup profiles kept on the server (3 at most)\n\nUsage: haryx sync profile [OPTIONS] <COMMAND>\n\nCommands:\n  list    List the profiles on the server\n  push    Upload a saved profile (secrets redacted, no history, no credentials)\n  pull    Download a profile and import it as a saved profile (it is not applied)\n  remove  Remove a profile from the server\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx account",
+    "about": "Manage the HaryX account itself.",
+    "help": "Usage: haryx account <COMMAND>\n\nManage the HaryX account itself.\n\nCommands:\n  delete    Where to delete your WeCoAp ID, which is your HaryX account. HaryX does not delete it\n  consents  Your HaryX consents: Sync, and showing your machines on HaryX web\n  consent   Grant or withdraw a consent. Withdrawing erases that purpose's data on the server\n  export    Download everything HaryX keeps about you, as one JSON file\n  machines  The machines shown on HaryX web\n  machine   Manage one machine shown on HaryX web\n\nOptions:\n  -h, --help  Print help"
+  },
+  {
+    "command": "haryx account delete",
+    "about": "Where to delete your WeCoAp ID, which is your HaryX account. HaryX does not delete it",
+    "help": "Where to delete your WeCoAp ID, which is your HaryX account. HaryX does not delete it\n\nUsage: haryx account delete [OPTIONS]\n\nOptions:\n  -y, --yes    Do not ask for confirmation\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx account consents",
+    "about": "Your HaryX consents: Sync, and showing your machines on HaryX web",
+    "help": "Your HaryX consents: Sync, and showing your machines on HaryX web\n\nUsage: haryx account consents [OPTIONS]\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx account consent",
+    "about": "Grant or withdraw a consent. Withdrawing erases that purpose's data on the server",
+    "help": "Grant or withdraw a consent. Withdrawing erases that purpose's data on the server\n\nUsage: haryx account consent [OPTIONS] <CHANGE> <PURPOSE>\n\nArguments:\n  <CHANGE>\n          [possible values: grant, withdraw]\n\n  <PURPOSE>\n          Possible values:\n          - sync:     End-to-end encrypted sync between your machines\n          - machines: Showing your machines on HaryX web\n\nOptions:\n  -y, --yes\n          Withdraw without asking for confirmation\n\n      --source <SOURCE>\n          Where the user answered, when an app runs this\n          \n          [default: cli]\n          [possible values: cli, macos, windows]\n\n      --json\n          Print the result as JSON\n\n      --debug\n          Enable debug logging\n\n  -h, --help\n          Print help (see a summary with '-h')"
+  },
+  {
+    "command": "haryx account export",
+    "about": "Download everything HaryX keeps about you, as one JSON file",
+    "help": "Download everything HaryX keeps about you, as one JSON file\n\nUsage: haryx account export [OPTIONS] [PATH]\n\nArguments:\n  [PATH]  Where to write it (default: ./haryx-export-DATE.json)\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx account machines",
+    "about": "The machines shown on HaryX web",
+    "help": "The machines shown on HaryX web\n\nUsage: haryx account machines [OPTIONS]\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx account machine",
+    "about": "Manage one machine shown on HaryX web",
+    "help": "Manage one machine shown on HaryX web\n\nUsage: haryx account machine <COMMAND>\n\nCommands:\n  rename  Rename a machine; its heartbeats never change the name back\n\nOptions:\n  -h, --help  Print help"
+  },
+  {
+    "command": "haryx ai doctor",
+    "about": "Check that Claude Code is installed and signed in, and say how to fix it if not.",
+    "help": "Usage: haryx ai doctor [OPTIONS]\n\nCheck that Claude Code is installed and signed in, and say how to fix it if not.\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai login",
+    "about": "Sign in through Claude Code's own login and store the result. With an account, signs that account in again (the fix for \"re-login needed\"); without one, adds a new account. The active login is only touched when the account given is the active one.",
+    "help": "Usage: haryx ai login [OPTIONS] [NUM|EMAIL|ALIAS]\n\nSign in through Claude Code's own login and store the result. With an account, signs that account in\nagain (the fix for \"re-login needed\"); without one, adds a new account. The active login is only\ntouched when the account given is the active one.\n\nArguments:\n  [NUM|EMAIL|ALIAS]  Account to sign in again (omit to add a new account)\n\nOptions:\n      --slot <NUM>    Slot for a new account (asks before replacing another account)\n      --alias <NAME>  Short display alias for a new account\n      --sso           Sign in with your organization's single sign-on\n      --debug         Enable debug logging\n  -h, --help          Print help\n\nExamples:\n  haryx ai login 3                   fix \"re-login needed\" on account 3\n  haryx ai login                     add a new account (the active login stays)\n  haryx ai login --slot 5 --alias w  add a new account into slot 5 as 'w'\n  haryx ai login 3 --sso             sign in with single sign-on\n\nClaude Code (`claude auth login`) does the sign-in in your browser; haryx only stores the login."
+  },
+  {
+    "command": "haryx ai threshold",
+    "about": "Set, remove, or list a per-account switch-away threshold. The per-account value replaces autoswitch.threshold for that account only, so one shared account can reserve headroom without capping the whole fleet.",
+    "help": "Usage: haryx ai threshold [OPTIONS] [NUM|EMAIL] [PCT]\n\nSet, remove, or list a per-account switch-away threshold. The per-account value replaces\nautoswitch.threshold for that account only, so one shared account can reserve headroom without\ncapping the whole fleet.\n\nArguments:\n  [NUM|EMAIL]  Account to set (number, email, or alias). Omit to list\n  [PCT]        Percent used at which to switch away (50-99.9).\n\nOptions:\n      --unset  Remove the account's override\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai threshold 2 85\n  haryx ai threshold user@example.com 99.9\n  haryx ai threshold 2 --unset           # back to the global default\n  haryx ai threshold                     # list the global default and overrides\n\nValid range: 50-99.9 (percent used)."
+  },
+  {
+    "command": "haryx ai priority",
+    "about": "Set or list account priority tiers for the optional priority-consume-first strategy. Higher numbers are used first; accounts in the same tier are ordered by soonest weekly reset.",
+    "help": "Usage: haryx ai priority [OPTIONS] [NUM|EMAIL|ALIAS] [TIER]\n\nSet or list account priority tiers for the optional priority-consume-first strategy. Higher numbers\nare used first; accounts in the same tier are ordered by soonest weekly reset.\n\nArguments:\n  [NUM|EMAIL|ALIAS]  \n  [TIER]             Integer from 0 to 1000 (default 0)\n\nOptions:\n      --unset  Return to priority 0\n      --debug  \n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai group",
+    "about": "Add an account to a group, take it out of one or all, rename or delete a group, or list groups. An account can be in several groups. Automatic switching (rotation, best, next-available, auto) prefers accounts sharing a group with the active account, and leaves those only when none of them can take over.",
+    "help": "Usage: haryx ai group [OPTIONS] [NUM|EMAIL|ALIAS] [NAME]\n\nAdd an account to a group, take it out of one or all, rename or delete a group, or list groups. An\naccount can be in several groups. Automatic switching (rotation, best, next-available, auto) prefers\naccounts sharing a group with the active account, and leaves those only when none of them can take\nover.\n\nArguments:\n  [NUM|EMAIL|ALIAS]  Account to group (number, email, or alias). Omit to list groups\n  [NAME]             Group to add the account to, keeping its other groups (up to 32 characters;\n                     case-insensitive, so 'work' joins 'Work'; at most 16 groups per account)\n\nOptions:\n      --remove <NAME>       Take the account out of this one group, keeping its others\n      --unset               Take the account out of all its groups\n      --rename <OLD> <NEW>  Rename a group on every account in it (a NEW that names another group\n                            merges the two)\n      --delete <NAME>       Delete a group: every account in it leaves it (the accounts stay)\n      --debug               Enable debug logging\n  -h, --help                Print help\n\nExamples:\n  haryx ai group 2 \"Client A\"         # add Account 2 to 'Client A'\n  haryx ai group 2 Work                # ...and to 'Work': an account can be in several\n  haryx ai group dev work              # 'work' joins an existing 'Work'\n  haryx ai group 2 --remove \"Client A\" # leave one group, keep the others\n  haryx ai group 2 --unset             # leave every group\n  haryx ai group --rename Work Office  # rename a group on every account in it\n  haryx ai group --delete \"Client A\"  # every account leaves it; the accounts stay\n  haryx ai group                       # list groups and their accounts"
+  },
+  {
+    "command": "haryx ai run",
+    "about": "[EXPERIMENTAL] Launch Claude Code as a stored account in this terminal only (the default login and other terminals are unaffected).",
+    "help": "Usage: haryx ai run [OPTIONS] [NUM|EMAIL]\n\n[EXPERIMENTAL] Launch Claude Code as a stored account in this terminal only (the default login and\nother terminals are unaffected).\n\nArguments:\n  [NUM|EMAIL]  Account to run (number or email). Omit to use the current directory's mapping (see\n               `haryx ai map`).\n\nOptions:\n      --no-share          Don't share settings/keybindings/CLAUDE.md/skills/commands/agents/rules\n                          from ~/.claude into the session profile (and remove previously shared\n                          items). Chat history is not affected: see --no-share-history\n      --share-history     Share conversation history (projects/ and history.jsonl) from ~/.claude\n                          into the session profile, so every account sees one unified history. This\n                          is the default; history the profile already accumulated is merged into\n                          ~/.claude first. --no-share-history keeps this account's history separate\n                          for this launch, `haryx ai config set run.shareHistory false` for every\n                          launch.\n      --no-share-history  Keep this account's chat history separate for this launch\n      --require-session   Refuse to launch when the account is already the active default login,\n                          instead of running plain claude on that login (which a later switch could\n                          pull out from under the session)\n      --debug             Enable debug logging\n  -h, --help              Print help\n\nExamples:\n  haryx ai run 2\n  haryx ai run user@example.com\n  haryx ai run 2 --no-share\n  haryx ai run 2 --no-share-history\n  haryx ai run 2 --require-session\n  haryx ai run 2 -- --resume"
+  },
+  {
+    "command": "haryx ai map",
+    "about": "Map a stored account to a directory so `haryx ai run` (with no account) auto-launches it there. With no arguments, lists all mappings.",
+    "help": "Usage: haryx ai map [OPTIONS] [NUM|EMAIL] [PATH]\n\nMap a stored account to a directory so `haryx ai run` (with no account) auto-launches it there. With\nno arguments, lists all mappings.\n\nArguments:\n  [NUM|EMAIL]  Account to map (number or email). Omit to list mappings\n  [PATH]       Directory to map (default: current directory)\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai map 2 ~/work/client-app\n  haryx ai map user@example.com          # map the current directory\n  haryx ai map                           # list all mappings"
+  },
+  {
+    "command": "haryx ai unmap",
+    "about": "Remove a directory → account mapping (default: current directory).",
+    "help": "Usage: haryx ai unmap [OPTIONS] [PATH]\n\nRemove a directory → account mapping (default: current directory).\n\nArguments:\n  [PATH]  Directory to unmap (default: current directory)\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai alias",
+    "about": "Set, remove, or list a short display alias for an account. Once set, the alias can be used anywhere an account number or email is accepted (switch, remove, run, map).",
+    "help": "Usage: haryx ai alias [OPTIONS] [NUM|EMAIL] [NAME]\n\nSet, remove, or list a short display alias for an account. Once set, the alias can be used anywhere\nan account number or email is accepted (switch, remove, run, map).\n\nArguments:\n  [NUM|EMAIL]  Account to alias (number or email). Omit to list aliases\n  [NAME]       Alias to set (letters, digits, ., -, _; not purely numeric)\n\nOptions:\n      --unset  Remove the account's alias\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai alias 2 dev\n  haryx ai alias user@example.com dev\n  haryx ai alias 2 --unset\n  haryx ai alias                         # list all aliases"
+  },
+  {
+    "command": "haryx ai swap",
+    "about": "Exchange two accounts' slot numbers, so they trade places in `haryx ai list` and as numeric targets. Aliases, backups, and session history move with their account.",
+    "help": "Usage: haryx ai swap [OPTIONS] <NUM|EMAIL|ALIAS> <NUM|EMAIL|ALIAS>\n\nExchange two accounts' slot numbers, so they trade places in `haryx ai list` and as numeric targets.\nAliases, backups, and session history move with their account.\n\nArguments:\n  <NUM|EMAIL|ALIAS>  One account\n  <NUM|EMAIL|ALIAS>  The other account\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai swap 1 2\n  haryx ai swap dev user@example.com"
+  },
+  {
+    "command": "haryx ai move",
+    "about": "Assign an account to a slot number. An empty slot relocates the account there and frees its old slot; an occupied slot swaps the two. Aliases, backups, and session history move with the account.",
+    "help": "Usage: haryx ai move [OPTIONS] <NUM|EMAIL|ALIAS> <SLOT>\n\nAssign an account to a slot number. An empty slot relocates the account there and frees its old\nslot; an occupied slot swaps the two. Aliases, backups, and session history move with the account.\n\nArguments:\n  <NUM|EMAIL|ALIAS>  Account to move\n  <SLOT>             Destination slot number\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai move user@example.com 1   move an account onto shortcut 1\n  haryx ai move dev 1                by alias\n  haryx ai move 2 1                  by number (swaps if slot 1 is taken)"
+  },
+  {
+    "command": "haryx ai auto",
+    "about": "Move to another of your own accounts when the active one reaches your switch threshold (5h/7d usage). Runs a foreground polling loop; use --once for a single tick (cron-friendly). Plan limits are Anthropic's: use only your own accounts.",
+    "help": "Usage: haryx ai auto [OPTIONS]\n\nMove to another of your own accounts when the active one reaches your switch threshold (5h/7d\nusage). Runs a foreground polling loop; use --once for a single tick (cron-friendly). Plan limits\nare Anthropic's: use only your own accounts.\n\nOptions:\n      --once                         Evaluate once, maybe switch, and exit (exit code = outcome)\n      --json                         Emit one machine-readable JSON event per line on stdout\n      --interval <SECONDS>           Poll interval in loop mode (min 15; default 60)\n      --threshold <PCT>              Switch when the active account's 5h window (or any window,\n                                     without a weekly line) reaches this utilization (50-99.9;\n                                     default 90)\n      --weekly-threshold <PCT>       Separate switch line for the 7-day and per-model weekly windows\n                                     (50-99.9; default: the threshold). A flag cannot unset a\n                                     configured value; use 'haryx ai config unset'\n      --cooldown <SECONDS>           Minimum time between proactive switches (default 300)\n      --model <NAMES>                Also switch when a per-model weekly limit is hit, not just the\n                                     account-wide 5h/7d windows. One name or a comma-separated list\n                                     (e.g. Fable, Opus, Sonnet, Haiku, or 'Fable,Opus'), or 'all'\n                                     for every per-model window an account reports\n      --include-api-key-accounts     Allow switching onto managed API-key accounts as a last resort\n                                     (they bill per token; default: excluded)\n      --no-include-api-key-accounts  Keep managed API-key accounts out of auto-switch targets\n      --strategy <STRATEGY>          Target selection: 'best' (most quota left, and among accounts\n                                     within the hysteresis of that, the one whose weekly window\n                                     resets soonest; default), 'weekly-first' (switch at the\n                                     threshold like best, onto the account whose weekly window\n                                     resets soonest), 'consume-first' (proactively use the account\n                                     whose weekly window resets soonest), or\n                                     'priority-consume-first' (highest account priority, then\n                                     soonest weekly reset; only targets below all switch lines)\n                                     [possible values: best, weekly-first, consume-first,\n                                     priority-consume-first]\n      --dry-run                      Evaluate and report, but never switch or write state\n      --debug                        Enable debug logging\n  -h, --help                         Print help\n\nExit codes with --once:\n  0  switched to another account\n  1  error (network trouble, lock contention, ...)\n  2  no action needed\n  3  blocked: wanted to switch but no viable target / all exhausted\n\nExamples:\n  haryx ai auto                       # foreground loop, switch at 90% used\n  haryx ai auto --threshold 80        # switch earlier\n  haryx ai auto --weekly-threshold 97 # let the weekly window run higher before switching\n  haryx ai auto --model Fable         # also switch when the Fable weekly limit is hit\n  haryx ai auto --json                # one JSON event per line (for scripts)\n  haryx ai auto --once; echo $?       # single tick, outcome in exit code\n  haryx ai auto --dry-run             # log decisions, never actually switch\n\nDefaults live in settings.json in the backup root; flags override them."
+  },
+  {
+    "command": "haryx ai config",
+    "about": "Read and edit haryx settings (settings.json in the backup root).",
+    "help": "Usage: haryx ai config [OPTIONS] [{list,get,set,unset,path}]\n\nRead and edit haryx settings (settings.json in the backup root).\n\nActions:\n  list   Show all effective settings (the default)\n  get    Print one setting's effective value\n  set    Validate and persist one setting\n  unset  Remove one setting (revert to the default)\n  path   Print the settings.json location\n\nOptions:\n      --json   Emit machine-readable JSON to stdout (with list or get)\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nKeys:\n  autoswitch.threshold              Switch when the 5h window (or any window, if\n                                    no weekly line) reaches this pct (default\n                                    90)\n  autoswitch.weeklyThreshold        Switch line for the 7d and per-model windows\n                                    (unset: threshold) (default (none))\n  autoswitch.intervalSeconds        Poll interval for the haryx auto loop, in\n                                    seconds (default 60)\n  autoswitch.cooldownSeconds        Minimum seconds between proactive switches\n                                    (default 300)\n  autoswitch.hysteresisPct          A target must beat the active account by\n                                    this many pct of headroom (default 10)\n  autoswitch.strategy               How auto-switch picks the target account\n                                    (default best)\n  autoswitch.includeApiKeyAccounts  Allow rotating onto managed API-key accounts\n                                    (bill per token) (default false)\n  autoswitch.unhealthyTicks         Consecutive failed polls before an account\n                                    is unhealthy (default 3)\n  autoswitch.model                  Also switch on these models' weekly limits\n                                    (e.g. Fable, Fable,Opus, or all) (default\n                                    (none))\n  ui.theme                          Color theme; auto follows the terminal\n                                    background (default auto)\n  ui.orgTag                         Show the [org] tag beside accounts; auto\n                                    only where accounts share an email (default\n                                    auto)\n  run.shareHistory                  haryx run shares one chat history across\n                                    accounts (default true)\n  updates.check                     Check for a newer release once a day and\n                                    print a hint when one exists (default true)\n  usage.headerProbe                 Read setup-token usage from a 1-token Haiku\n                                    request's rate-limit headers (opt-in: uses\n                                    quota) (default false)\n  usage.fableProbe                  With usage.headerProbe, also read Fable's\n                                    weekly limit from a 1-token Fable request\n                                    (opt-in: uses Fable quota) (default false)\n  usage.shareBetweenMachines        Share usage readings with your other\n                                    machines through HaryX sync, so they spend\n                                    one usage budget per account (default true)\n  history.enabled                   Keep a local usage history from Claude\n                                    Code's transcripts (haryx ai usage) (default\n                                    true)\n  history.import                    Past transcripts on the first index: all,\n                                    none (from now on), or ask (default ask)\n  history.keepDays                  Days of usage history to keep (0 keeps\n                                    everything) (default 90)\n\nExamples:\n  haryx ai config                              # list effective settings\n  haryx ai config get autoswitch.threshold\n  haryx ai config set autoswitch.threshold 80\n  haryx ai config set autoswitch.weeklyThreshold 97  # own line for the 7d/per-model windows\n  haryx ai config unset autoswitch.threshold   # back to the default\n  haryx ai config path                         # where settings.json lives"
+  },
+  {
+    "command": "haryx ai config list",
+    "about": "Show all effective settings (the default)",
+    "help": "Show all effective settings (the default)\n\nUsage: haryx ai config list [OPTIONS]\n\nOptions:\n      --json  Emit machine-readable JSON to stdout (with list or get)\n  -h, --help  Print help"
+  },
+  {
+    "command": "haryx ai config get",
+    "about": "Print one setting's effective value",
+    "help": "Print one setting's effective value\n\nUsage: haryx ai config get [OPTIONS] <KEY>\n\nArguments:\n  <KEY>  Dotted key, e.g. autoswitch.threshold\n\nOptions:\n      --json  Emit machine-readable JSON to stdout (with list or get)\n  -h, --help  Print help"
+  },
+  {
+    "command": "haryx ai config set",
+    "about": "Validate and persist one setting",
+    "help": "Validate and persist one setting\n\nUsage: haryx ai config set [OPTIONS] <KEY> <VALUE>\n\nArguments:\n  <KEY>    \n  <VALUE>  \n\nOptions:\n      --json  Emit machine-readable JSON to stdout (with list or get)\n  -h, --help  Print help"
+  },
+  {
+    "command": "haryx ai config unset",
+    "about": "Remove one setting (revert to the default)",
+    "help": "Remove one setting (revert to the default)\n\nUsage: haryx ai config unset [OPTIONS] <KEY>\n\nArguments:\n  <KEY>  \n\nOptions:\n      --json  Emit machine-readable JSON to stdout (with list or get)\n  -h, --help  Print help"
+  },
+  {
+    "command": "haryx ai config path",
+    "about": "Print the settings.json location",
+    "help": "Print the settings.json location\n\nUsage: haryx ai config path [OPTIONS]\n\nOptions:\n      --json  Emit machine-readable JSON to stdout (with list or get)\n  -h, --help  Print help"
+  },
+  {
+    "command": "haryx ai unclaimed",
+    "about": "List stashed credential entries, or purge one by id. Purging deletes the bytes — recovery is /login + `haryx ai add`.",
+    "help": "Usage: haryx ai unclaimed [OPTIONS]\n\nList stashed credential entries, or purge one by id. Purging deletes the bytes — recovery is /login\n+ `haryx ai add`.\n\nOptions:\n      --purge <ID>  Delete this entry's bytes and manifest row\n      --debug       Enable debug logging\n  -h, --help        Print help"
+  },
+  {
+    "command": "haryx ai profile",
+    "about": "See, save, export and import your Claude Code setup (skills, hooks, MCP servers, plugins, history, ...) to move it between machines. The profile 'default' is the live ~/.claude.",
+    "help": "Usage: haryx ai profile [OPTIONS] [{list,show,save,export,import,apply,diff,delete,rollback}]\n\nSee, save, export and import your Claude Code setup (skills, hooks, MCP servers, plugins, history,\n...) to move it between machines. The profile 'default' is the live ~/.claude.\n\nActions:\n  list      List saved profiles (the default)\n  show      Show what a profile holds (default: the live ~/.claude)\n  save      Snapshot the live ~/.claude as NAME\n  export    Write a portable .haryx-profile file: export [NAME] FILE\n  import    Store an exported file as NAME\n  apply     Write a saved profile into ~/.claude (merging; backup first)\n  diff      Compare a saved profile with the live ~/.claude or another profile\n  delete    Delete a saved profile\n  rollback  Undo the last apply (or the given backup)\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nCategories: settings, hooks, skills, agents, commands, rules, output-styles, plugins, mcps,\nmemory, other, history (all on by default); credentials, signed, claude-json, cache (opt-in).\n\nExamples:\n  haryx ai profile show                          what ~/.claude holds now\n  haryx ai profile export work.haryx-profile     export the live setup (secrets redacted)\n  haryx ai profile export work.haryx-profile --secrets encrypt --credentials\n  haryx ai profile import work work.haryx-profile --dry-run\n  haryx ai profile import work work.haryx-profile --apply\n  haryx ai profile apply work --prune            make ~/.claude match 'work' (history kept)\n  haryx ai profile rollback                      undo the last apply\n\nSecrets: placeholders ${HARYX_SECRET_NAME} are filled from the profile, then from the environment\nvariable of the same name. HARYX_PROFILE_PASSPHRASE supplies the passphrase without a prompt."
+  },
+  {
+    "command": "haryx ai profile list",
+    "about": "List saved profiles (the default)",
+    "help": "List saved profiles (the default)\n\nUsage: haryx ai profile list [OPTIONS]\n\nOptions:\n      --debug  Enable debug logging\n      --json   \n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai profile show",
+    "about": "Show what a profile holds (default: the live ~/.claude)",
+    "help": "Show what a profile holds (default: the live ~/.claude)\n\nUsage: haryx ai profile show [OPTIONS] [NAME]\n\nArguments:\n  [NAME]  [default: default]\n\nOptions:\n      --debug  Enable debug logging\n      --json   \n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai profile save",
+    "about": "Snapshot the live ~/.claude as NAME",
+    "help": "Snapshot the live ~/.claude as NAME\n\nUsage: haryx ai profile save [OPTIONS] <NAME>\n\nArguments:\n  <NAME>  \n\nOptions:\n      --debug               Enable debug logging\n      --only <CATS>         Only these categories (comma list)\n      --exclude <CATS>      Leave these categories out (comma list)\n      --no-history          Leave history out (conversations, prompt history, checkpoints, todos,\n                            plans)\n      --credentials         Include the accounts of the haryx store (needs --secrets encrypt to\n                            export)\n      --signed              Include Anthropic-managed signed files (policy-limits, remote-settings)\n      --claude-json         Include the whole ~/.claude.json, not only its MCP servers\n      --cache               Include caches (cache/, paste-cache/, statsig/)\n      --include-dir <PATH>  Also carry this folder (repeatable)\n      --plugins <PLUGINS>   Keep plugin files (bundle) or only references (ref) [default: ref]\n                            [possible values: ref, bundle]\n      --force               Replace an existing profile of that name\n  -h, --help                Print help"
+  },
+  {
+    "command": "haryx ai profile export",
+    "about": "Write a portable .haryx-profile file: export [NAME] FILE",
+    "help": "Write a portable .haryx-profile file: export [NAME] FILE\n\nUsage: haryx ai profile export [OPTIONS] <[NAME] FILE>...\n\nArguments:\n  <[NAME] FILE>...  \n\nOptions:\n      --debug               Enable debug logging\n      --only <CATS>         Only these categories (comma list)\n      --exclude <CATS>      Leave these categories out (comma list)\n      --no-history          Leave history out (conversations, prompt history, checkpoints, todos,\n                            plans)\n      --credentials         Include the accounts of the haryx store (needs --secrets encrypt to\n                            export)\n      --signed              Include Anthropic-managed signed files (policy-limits, remote-settings)\n      --claude-json         Include the whole ~/.claude.json, not only its MCP servers\n      --cache               Include caches (cache/, paste-cache/, statsig/)\n      --include-dir <PATH>  Also carry this folder (repeatable)\n      --secrets <SECRETS>   Drop secret values (redact) or encrypt them with a passphrase (encrypt)\n                            [default: redact] [possible values: redact, encrypt]\n      --plugins <PLUGINS>   Plugin references (ref) or plugin files too (bundle) [default: ref]\n                            [possible values: ref, bundle]\n  -h, --help                Print help"
+  },
+  {
+    "command": "haryx ai profile import",
+    "about": "Store an exported file as NAME",
+    "help": "Store an exported file as NAME\n\nUsage: haryx ai profile import [OPTIONS] <NAME> <FILE>\n\nArguments:\n  <NAME>  \n  <FILE>  \n\nOptions:\n      --debug    Enable debug logging\n      --dry-run  Show what applying it would change; store nothing\n      --apply    Apply it right after storing\n      --force    Replace an existing profile of that name\n  -y, --yes      With --apply: do not ask for confirmation\n      --prune    With --apply or --dry-run: also remove local items the profile does not have\n  -h, --help     Print help"
+  },
+  {
+    "command": "haryx ai profile apply",
+    "about": "Write a saved profile into ~/.claude (merging; backup first)",
+    "help": "Write a saved profile into ~/.claude (merging; backup first)\n\nUsage: haryx ai profile apply [OPTIONS] <NAME>\n\nArguments:\n  <NAME>  \n\nOptions:\n      --debug           Enable debug logging\n      --dry-run         Show the plan only\n  -y, --yes             Do not ask for confirmation\n      --prune           Also remove local items the profile does not have (never history)\n      --only <CATS>     Only these categories (comma list)\n      --exclude <CATS>  Leave these categories out (comma list)\n      --no-history      Leave history out (conversations, prompt history, checkpoints, todos, plans)\n      --json            With --dry-run: print the plan as JSON\n  -h, --help            Print help"
+  },
+  {
+    "command": "haryx ai profile diff",
+    "about": "Compare a saved profile with the live ~/.claude or another profile",
+    "help": "Compare a saved profile with the live ~/.claude or another profile\n\nUsage: haryx ai profile diff [OPTIONS] <NAME> [OTHER]\n\nArguments:\n  <NAME>   \n  [OTHER]  [default: default]\n\nOptions:\n      --debug  Enable debug logging\n      --json   \n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai profile delete",
+    "about": "Delete a saved profile",
+    "help": "Delete a saved profile\n\nUsage: haryx ai profile delete [OPTIONS] <NAME>\n\nArguments:\n  <NAME>  \n\nOptions:\n      --debug  Enable debug logging\n  -y, --yes    \n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai profile rollback",
+    "about": "Undo the last apply (or the given backup)",
+    "help": "Undo the last apply (or the given backup)\n\nUsage: haryx ai profile rollback [OPTIONS] [BACKUP]\n\nArguments:\n  [BACKUP]  \n\nOptions:\n      --debug  Enable debug logging\n      --list   List the backups instead\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai wake",
+    "about": "Start the next 5-hour window right after the last one resets, with one 1-output-token request, for the accounts you opt in.",
+    "help": "Usage: haryx ai wake [OPTIONS] [{status,on,off,config,run,install,uninstall}]\n\nStart the next 5-hour window right after the last one resets, with one 1-output-token request, for\nthe accounts you opt in.\n\nActions:\n  status     Show each account's wake state (the default)\n  on         Opt accounts in: NUM|EMAIL|ALIAS..., or 'all'\n  off        Opt accounts out: NUM|EMAIL|ALIAS..., or 'all'\n  config     Show or change quiet hours and the weekly cap\n  run        Check the opted-in accounts and wake the due ones\n  install    Install the background agent that checks every minute (macOS)\n  uninstall  Remove the background agent\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nA wake is skipped when the window already started, inside quiet hours, at or above the weekly\ncap, or when the login needs signing in again. Checks with nothing due read local files only.\n\nExamples:\n  haryx ai wake on 1 work          opt accounts 1 and 'work' in\n  haryx ai wake on all             opt in every account that exists now\n  haryx ai wake config --quiet 01:00-06:00 --weekly-cap 85\n  haryx ai wake install            check every minute in the background\n  haryx ai wake run --once --dry-run\n  haryx ai wake status --json"
+  },
+  {
+    "command": "haryx ai wake status",
+    "about": "Show each account's wake state (the default)",
+    "help": "Show each account's wake state (the default)\n\nUsage: haryx ai wake status [OPTIONS]\n\nOptions:\n      --debug  Enable debug logging\n      --json   \n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai wake on",
+    "about": "Opt accounts in: NUM|EMAIL|ALIAS..., or 'all'",
+    "help": "Opt accounts in: NUM|EMAIL|ALIAS..., or 'all'\n\nUsage: haryx ai wake on [OPTIONS] <ACCOUNT>...\n\nArguments:\n  <ACCOUNT>...  \n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai wake off",
+    "about": "Opt accounts out: NUM|EMAIL|ALIAS..., or 'all'",
+    "help": "Opt accounts out: NUM|EMAIL|ALIAS..., or 'all'\n\nUsage: haryx ai wake off [OPTIONS] <ACCOUNT>...\n\nArguments:\n  <ACCOUNT>...  \n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai wake config",
+    "about": "Show or change quiet hours and the weekly cap",
+    "help": "Show or change quiet hours and the weekly cap\n\nUsage: haryx ai wake config [OPTIONS]\n\nOptions:\n      --debug                Enable debug logging\n      --quiet <HH:MM-HH:MM>  Never wake inside this local range, e.g. 01:00-06:00\n      --no-quiet             Remove the quiet hours\n      --weekly-cap <PCT>     Skip a wake when 7-day usage is at or above this percent (default 90)\n      --json                 \n  -h, --help                 Print help"
+  },
+  {
+    "command": "haryx ai wake run",
+    "about": "Check the opted-in accounts and wake the due ones",
+    "help": "Check the opted-in accounts and wake the due ones\n\nUsage: haryx ai wake run [OPTIONS]\n\nOptions:\n      --debug    Enable debug logging\n      --once     One check, then exit (what the agent runs)\n      --dry-run  Decide and print, send nothing\n      --json     \n  -h, --help     Print help"
+  },
+  {
+    "command": "haryx ai wake install",
+    "about": "Install the background agent that checks every minute (macOS)",
+    "help": "Install the background agent that checks every minute (macOS)\n\nUsage: haryx ai wake install [OPTIONS]\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai wake uninstall",
+    "about": "Remove the background agent",
+    "help": "Remove the background agent\n\nUsage: haryx ai wake uninstall [OPTIONS]\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai desktop",
+    "about": "Show each account's Claude Desktop data folder: whether it exists and which account it is signed into. The macOS app opens Claude Desktop on these folders.",
+    "help": "Usage: haryx ai desktop [OPTIONS] [{status,path}]\n\nShow each account's Claude Desktop data folder: whether it exists and which account it is signed\ninto. The macOS app opens Claude Desktop on these folders.\n\nActions:\n  status  Show each account's folder and sign-in (the default)\n  path    Print the folder Claude Desktop should open with for one account\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nFolders are never created, moved, copied or deleted by this command.\n\nExamples:\n  haryx ai desktop status --json\n  haryx ai desktop path work"
+  },
+  {
+    "command": "haryx ai desktop status",
+    "about": "Show each account's folder and sign-in (the default)",
+    "help": "Show each account's folder and sign-in (the default)\n\nUsage: haryx ai desktop status [OPTIONS]\n\nOptions:\n      --debug  Enable debug logging\n      --json   \n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai desktop path",
+    "about": "Print the folder Claude Desktop should open with for one account",
+    "help": "Print the folder Claude Desktop should open with for one account\n\nUsage: haryx ai desktop path [OPTIONS] <NUM|EMAIL|ALIAS>\n\nArguments:\n  <NUM|EMAIL|ALIAS>  \n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai sessions",
+    "about": "List the Claude Code sessions running on this machine and the account each runs as. Read from Claude Code's own session records, so it works on every OS.",
+    "help": "Usage: haryx ai sessions [OPTIONS] [COMMAND]\n\nList the Claude Code sessions running on this machine and the account each runs as. Read from Claude\nCode's own session records, so it works on every OS.\n\nCommands:\n  continue  End a running session and continue the same conversation on another account, in this\n            terminal and the session's folder\n  help      Print this message or the help of the given subcommand(s)\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai sessions\n  haryx ai sessions --json\n  haryx ai sessions continue 4242 --to best"
+  },
+  {
+    "command": "haryx ai sessions continue",
+    "about": "End a running session and continue the same conversation on another account, in this terminal and the session's folder",
+    "help": "End a running session and continue the same conversation on another account, in this terminal and\nthe session's folder\n\nUsage: haryx ai sessions continue [OPTIONS] <SESSION>\n\nArguments:\n  <SESSION>  The session's pid, id, or a unique id prefix (8+ characters)\n\nOptions:\n      --to <NUM|EMAIL|best>  The account to continue on: a number, an email, or 'best' (the most\n                             headroom) [default: best]\n      --json                 Print JSON\n      --no-launch            Prepare (end the old session, make the conversation reachable) and\n                             print the command instead of running it\n      --debug                Enable debug logging\n  -h, --help                 Print help"
+  },
+  {
+    "command": "haryx ai usage",
+    "about": "Usage history: tokens and what they would cost at API prices, by account, project, session, model or day, from Claude Code's own transcripts. Kept on this machine.",
+    "help": "Usage: haryx ai usage [OPTIONS] [COMMAND]\n\nUsage history: tokens and what they would cost at API prices, by account, project, session, model or\nday, from Claude Code's own transcripts. Kept on this machine.\n\nCommands:\n  index    Read new transcript lines into the history\n  report   Tokens and cost grouped by account, project, session, model or day\n  quota    The 5-hour and weekly readings over time\n  summary  This week by account: tokens, cost, times it ran out, its biggest project\n  help     Print this message or the help of the given subcommand(s)\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai usage\n  haryx ai usage report --since 30d --by project\n  haryx ai usage quota --account 2 --json\n  haryx ai usage summary\n  haryx ai usage index --import all"
+  },
+  {
+    "command": "haryx ai usage index",
+    "about": "Read new transcript lines into the history",
+    "help": "Read new transcript lines into the history\n\nUsage: haryx ai usage index [OPTIONS]\n\nOptions:\n      --rebuild          Forget what was read and read every transcript again\n      --import <IMPORT>  Answer the first-run question: read past transcripts (all) or start now\n                         (none) [possible values: all, none]\n      --json             Print JSON\n      --debug            Enable debug logging\n  -h, --help             Print help"
+  },
+  {
+    "command": "haryx ai usage report",
+    "about": "Tokens and cost grouped by account, project, session, model or day",
+    "help": "Tokens and cost grouped by account, project, session, model or day\n\nUsage: haryx ai usage report [OPTIONS]\n\nOptions:\n      --since <SINCE>      How far back: 24h, 7d, 30d, all, or a date (YYYY-MM-DD) [default: 7d]\n      --by <BY>            Group by [default: account] [possible values: account, project, session,\n                           model, day]\n      --account <ACCOUNT>  Only this account (a number)\n      --project <PROJECT>  Only folders under this path\n      --json               Print JSON\n      --debug              Enable debug logging\n  -h, --help               Print help"
+  },
+  {
+    "command": "haryx ai usage quota",
+    "about": "The 5-hour and weekly readings over time",
+    "help": "The 5-hour and weekly readings over time\n\nUsage: haryx ai usage quota [OPTIONS]\n\nOptions:\n      --since <SINCE>      [default: 7d]\n      --account <ACCOUNT>  \n      --json               Print JSON\n      --debug              Enable debug logging\n  -h, --help               Print help"
+  },
+  {
+    "command": "haryx ai usage summary",
+    "about": "This week by account: tokens, cost, times it ran out, its biggest project",
+    "help": "This week by account: tokens, cost, times it ran out, its biggest project\n\nUsage: haryx ai usage summary [OPTIONS]\n\nOptions:\n      --since <SINCE>  [default: 7d]\n      --json           Print JSON\n      --debug          Enable debug logging\n  -h, --help           Print help"
+  }
+]

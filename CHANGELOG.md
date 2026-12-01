@@ -11,8 +11,19 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-01
+
+### Added
+
+- Docs on the website, `https://haryx.wecoap.com/docs/`: install guides for macOS, Windows, Linux and
+  the command line alone (Homebrew, npm, pip, uv, cargo, release archives), and a CLI reference
+  generated from `haryx`'s own help. CI fails when the reference no longer matches the CLI.
+
 ### Fixed
 
+- `pip install haryx` (and `pipx`, `uv tool install`) works on glibc Linux such as Ubuntu, Debian and
+  Fedora. The Linux wheels were tagged `musllinux` only, so pip there found no wheel; the binary is
+  static, and its wheel now carries the `manylinux2014` tag too.
 - One email, one slot: `add-token --email X` (no `--slot`) for an email that is already a
   browser login replaces that login in its slot, keeping its alias, groups, priority, threshold,
   rotation state and folder mappings, instead of adding a second slot. The reverse holds too:
@@ -604,7 +615,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/conghai20/haryx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/conghai20/haryx/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/conghai20/haryx/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/conghai20/haryx/compare/v0.3.0...v0.3.1

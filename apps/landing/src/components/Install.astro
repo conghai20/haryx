@@ -3,24 +3,26 @@
 // the page stay in sync; the default follows the visitor's OS.
 import type { Release } from "../lib/release";
 import { RELEASES_URL } from "../lib/release";
+import { MAC_INSTALL, WIN_INSTALL } from "../lib/install";
 
 interface Props {
   release: Release | null;
   size?: "hero" | "close";
 }
 const { release, size = "hero" } = Astro.props;
+const docs = `${import.meta.env.BASE_URL.replace(/\/?$/, "/")}docs/`;
 
 const TARGETS = [
   {
     id: "mac",
     label: "macOS",
-    command: "curl -fsSL https://raw.githubusercontent.com/conghai20/haryx/main/scripts/install.sh | sh",
+    command: MAC_INSTALL,
     note: "Terminal. macOS 26 or later. Installs HaryX.app with the haryx command. Needs Claude Code; HaryX offers to install it.",
   },
   {
     id: "win",
     label: "Windows",
-    command: "irm https://raw.githubusercontent.com/conghai20/haryx/main/scripts/install.ps1 | iex",
+    command: WIN_INSTALL,
     note: "PowerShell. Windows 10 22H2 or 11, x64 or ARM64. No admin rights. Needs Claude Code; HaryX offers to install it.",
   },
 ] as const;
@@ -56,7 +58,8 @@ const TARGETS = [
 
   <p class="alt">
     Or download {release ? <a href={release.url}>HaryX {release.version}</a> : "the latest build"} from{" "}
-    <a href={RELEASES_URL}>GitHub Releases</a>.
+    <a href={RELEASES_URL}>GitHub Releases</a>. Linux, Intel Macs and package managers (Homebrew, npm, pip,
+    cargo): <a href={docs}>install docs</a>.
   </p>
   <p class="visually-hidden" aria-live="polite" data-status></p>
 </div>

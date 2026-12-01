@@ -1,0 +1,82 @@
+---
+import Wordmark from "./Wordmark.astro";
+import WecoapMark from "./WecoapMark.astro";
+import { REPO_URL, RELEASES_URL } from "../lib/release";
+
+const COMPANY_URL = "https://www.wecoap.com/";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const WEB_URL = new URL("platform/", Astro.site).href;
+---
+
+<footer class="frame foot">
+  <Wordmark class="foot-mark" />
+  <nav aria-label="Project">
+    <a href={`${base}docs/`}>Docs</a>
+    <a href={REPO_URL}>Source</a>
+    <a href={RELEASES_URL}>Releases</a>
+    <a href={WEB_URL}>HaryX web</a>
+    <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>Changelog</a>
+    <a href={`${REPO_URL}/blob/main/LICENSE`}>MIT License</a>
+  </nav>
+  <p class="fine">
+    <span class="maker">Made by <a href={COMPANY_URL} class="maker-link"><WecoapMark />WeCoAp</a> · © 2026.</span>
+    Claude is a trademark of Anthropic. HaryX is not affiliated with Anthropic.
+  </p>
+</footer>
+
+<style>
+  .foot {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 20px 40px;
+    padding-block: 40px 56px;
+    border-top: 1px solid var(--rule);
+  }
+  .foot :global(.foot-mark) {
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  nav {
+    justify-self: end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(16px, 2.4vw, 32px);
+    font-size: 0.9375rem;
+  }
+  nav a {
+    text-decoration-color: transparent;
+    padding-block: 6px;
+  }
+  nav a:hover {
+    text-decoration-color: var(--live);
+  }
+  .maker {
+    margin-right: 0.35em;
+  }
+  .maker-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    margin-left: 0.15em;
+    color: var(--ink-2);
+    font-weight: 500;
+    text-decoration-color: transparent;
+  }
+  .maker-link:hover {
+    text-decoration-color: var(--live);
+  }
+  .fine {
+    grid-column: 1 / -1;
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+  @media (max-width: 560px) {
+    .foot {
+      grid-template-columns: 1fr;
+    }
+    nav {
+      justify-self: start;
+    }
+  }
+</style>

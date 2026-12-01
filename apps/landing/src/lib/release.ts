@@ -22,7 +22,15 @@ function isRelease(value: unknown): value is { tag_name: string; html_url: strin
   return typeof r.tag_name === "string" && typeof r.html_url === "string" && typeof r.published_at === "string";
 }
 
-export async function latestRelease(): Promise<Release | null> {
+// Every page of the build asks once; the answer is shared so the build makes a single request.
+let cached: Promise<Release | null> | undefined;
+
+export function latestRelease(): Promise<Release | null> {
+  cached ??= fetchLatestRelease();
+  return cached;
+}
+
+async function fetchLatestRelease(): Promise<Release | null> {
   try {
     const res = await fetch(`${API_URL}/releases/latest`, {
       headers: { Accept: "application/json" },

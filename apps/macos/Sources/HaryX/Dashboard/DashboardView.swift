@@ -384,9 +384,11 @@ struct AccountsPane: View {
                         Button(mode.title) { Task { await store.switchNext(mode) } }
                     }
                 } label: { Label("Switch", systemImage: "arrow.left.arrow.right") }
+                    .help("Switch to another account (⌘] next, ⇧⌘] most headroom)")
                 Button { Task { await store.refresh(); await store.loadExtras() } } label: {
                     Label("Refresh", systemImage: "arrow.clockwise").spinning(store.isRefreshing)
                 }
+                .help("Refresh (⌘R)")
                 .disabled(store.isRefreshing)
             }
         }

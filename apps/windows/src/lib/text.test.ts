@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hookSummary, middleTruncate, relativeTime, tildePath, wakeResultText } from "./text";
+import { hookSummary, liveUsageCaption, middleTruncate, relativeTime, tildePath, wakeResultText } from "./text";
 
 describe("text", () => {
   it("shows the home folder as ~", () => {
@@ -21,8 +21,8 @@ describe("text", () => {
     expect(relativeTime(now + 3 * 86_400_000, now)).toBe("in 3 days");
   });
 
-  it("names wake results; disabled means the account is off", () => {
-    expect(wakeResultText("skip:disabled")).toBe("Skipped: account is off");
+  it("names wake results; disabled means the account is out of rotation", () => {
+    expect(wakeResultText("skip:disabled")).toBe("Skipped: out of rotation");
     expect(wakeResultText("skip:weekly-cap")).toBe("Skipped: weekly cap");
     expect(wakeResultText("failed:http-429")).toBe("Failed: http 429");
     expect(wakeResultText("not-due")).toBe("Not due");
@@ -40,5 +40,15 @@ describe("text", () => {
     const cmd =
       "'/Users/hai/.caveman/bin/caveman-proxy' native-hook claude --adapter '/Users/hai/.nvm/lib/node_modules/cli/dist/native-hook-fast.js' --node '/Users/hai/.nvm/bin/node'";
     expect(hookSummary(cmd)).toBe("caveman-proxy native-hook claude");
+  });
+});
+
+describe("liveUsageCaption", () => {
+  it("says what the statusline shows", () => {
+    expect(liveUsageCaption(null)).toBe("Checking…");
+    expect(liveUsageCaption({ installed: true, command: "x", previous: "line.sh" })).toBe("Your statusline still shows: line.sh");
+    expect(liveUsageCaption({ installed: true, command: "x", previous: null })).toBe("The statusline shows 5-hour and weekly use.");
+    expect(liveUsageCaption({ installed: false, command: "mine", previous: null })).toBe("Keeps your statusline (mine) showing.");
+    expect(liveUsageCaption({ installed: false, command: null, previous: null })).toBe("Adds a statusline with 5-hour and weekly use.");
   });
 });

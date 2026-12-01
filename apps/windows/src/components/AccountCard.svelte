@@ -81,7 +81,7 @@
       {/if}
       {#if live}
         <div class="actions">
-          {#if needsRelogin(a)}<button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign In Again</button>{/if}
+          {#if needsRelogin(a)}<button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>{/if}
           <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
         </div>
       {/if}
@@ -116,9 +116,9 @@
   {#if !live}
     <div class="actions">
       {#if needsRelogin(a)}
-        <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign In Again</button>
+        <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
       {:else if off}
-        <button class="mini" title="Put this account back in rotation" disabled={!!store.busy} onclick={() => actions.setDisabled(a, false)}>Turn On</button>
+        <button class="mini" title="Put this account back in rotation" disabled={!!store.busy} onclick={() => actions.setDisabled(a, false)}>Turn on</button>
       {:else}
         <button class="mini" disabled={!!store.busy} onclick={() => actions.use(a)}>Switch</button>
       {/if}
@@ -217,7 +217,8 @@
     align-items: center;
     gap: 5px;
     font-weight: 600;
-    color: var(--cyan-text);
+    /* The dot carries the live cyan; the words stay plain so they read at full contrast. */
+    color: var(--label);
   }
   .in-use .dot {
     width: 7px;
@@ -286,8 +287,9 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  /* Dark text on the dark theme's bright amber: white there was about 2:1. */
   .sign-in {
     background: var(--amber);
-    color: white;
+    color: light-dark(white, #1c1c1c);
   }
 </style>

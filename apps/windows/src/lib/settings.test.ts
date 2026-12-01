@@ -31,7 +31,7 @@ describe("settings", () => {
       entry("ui.theme"),
       entry("usage.headerProbe"),
     ]);
-    expect(sections.map((s) => s.title)).toEqual(["Usage & tray", "Usage history", "Command line", "Brand"]);
+    expect(sections.map((s) => s.title)).toEqual(["Usage reading", "Usage history", "Command line", "Brand"]);
     // The switch a setting needs comes before it, whatever the key order.
     expect(sections[0]?.entries.map((e) => e.key)).toEqual(["usage.headerProbe", "usage.fableProbe"]);
     expect(sections[2]?.entries.map((e) => e.key)).toEqual(["ui.theme", "updates.check"]);

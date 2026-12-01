@@ -12,6 +12,7 @@ mod privacy;
 mod profile;
 mod profile_view;
 mod sessions;
+mod statusline;
 mod sync;
 mod upgrade;
 mod usage;
@@ -91,6 +92,7 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         Command::Sync(action) => sync::run(&action, debug),
         Command::Profile(action) => profile::run(&action, debug),
         Command::Wake(action) => wake::run(&action, debug),
+        Command::Statusline(action) => statusline::run(&action, debug),
         Command::Desktop(action) => desktop::run(&action, debug),
         Command::Doctor { json } => doctor::run(json, debug),
         Command::Sessions { json } => sessions::run(json, debug),

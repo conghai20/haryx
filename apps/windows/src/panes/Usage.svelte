@@ -27,8 +27,12 @@
     { id: "30d", label: "30 days" },
     { id: "all", label: "Everything kept" },
   ];
-  const W = 640;
   const H = 160;
+  /** The chart is drawn at its real pixel width, so its labels stay 10px however wide the window is. */
+  const AXIS = 40;
+  const MAX_CHART = 960;
+  let chartBox = $state(680);
+  let W = $derived(Math.max(240, Math.min(chartBox, MAX_CHART) - AXIS));
 
   let range = $state("7d");
   let account = $state<number | null>(null);
@@ -179,11 +183,11 @@
       <div><strong>{shortTokens(byAccount.total.output)}</strong><span class="caption secondary">Output tokens</span></div>
     </div>
 
-    <h2>{showCost ? "API cost per day" : "Tokens per day"}</h2>
+    <h2 bind:clientWidth={chartBox}>{showCost ? "API cost per day" : "Tokens per day"}</h2>
     {#if bars.bars.length === 0}
       <p class="caption secondary">No usage in this range.</p>
     {:else}
-      <svg viewBox="-40 -4 {W + 40} {H + 20}" class="chart" role="img" aria-label="Usage per day by account">
+      <svg width={W + AXIS} height={H + 20} viewBox="-{AXIS} -4 {W + AXIS} {H + 20}" class="chart" role="img" aria-label="Usage per day by account">
         {#each axisTicks(bars.max) as t (t.y)}
           <line x1="0" x2={W} y1={t.y} y2={t.y} class="grid" />
           <text x="-6" y={t.y + 3} class="axis">{t.label}</text>
@@ -330,9 +334,7 @@
     font-size: 20px;
   }
   .chart {
-    width: 100%;
-    max-width: 960px;
-    height: auto;
+    display: block;
   }
   .grid {
     stroke: var(--separator);

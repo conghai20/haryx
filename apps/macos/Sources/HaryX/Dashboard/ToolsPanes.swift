@@ -33,7 +33,7 @@ struct MappingsPane: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Section("Map a folder") {
+            Section {
                 Picker("Account", selection: $newSlot) {
                     Text("Choose…").tag(Int?.none)
                     ForEach(store.accounts) { Text("\($0.number): \($0.displayName)").tag(Int?.some($0.number)) }
@@ -43,6 +43,11 @@ struct MappingsPane: View {
                     Task { await store.map(a, path: dir) }
                 }
                 .disabled(newSlot == nil)
+            } header: { Text("Map a folder") } footer: {
+                Text(newSlot == nil ? "Choose an account first, then the folder that runs Claude as it." : "Then choose the folder; Claude run there uses this account.")
+            }
+            if store.mappings.contains(where: { ($0.path as NSString).abbreviatingWithTildeInPath.hasPrefix("~") }) {
+                Section { } footer: { Text("~ is your home folder.") }
             }
         }
         .formStyle(.grouped)

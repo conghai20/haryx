@@ -11,6 +11,58 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-02
+
+### Added
+
+- Live usage from Claude Code, on by default in both apps (each turns it on once at launch;
+  AI settings › Live usage turns it off, and off stays off). From the CLI alone:
+  `haryx ai statusline install`. Claude Code reads usage from every reply and hands it to its statusline; HaryX's statusline
+  stores it for the account the session runs on (the login of the session's config home), so that
+  account is current within a reply instead of 3–5 minutes behind, and the usage endpoint is not
+  polled for it while readings keep arriving. Your own statusline keeps showing (HaryX runs it with
+  the same input) and comes back on `haryx ai statusline uninstall`. A reading is stored only when
+  it moves usage forward, so an idle session's older figure never overwrites a newer one.
+  Not yet checked against Claude Code on Windows, where it runs the command through Git Bash.
+
+- Keyboard shortcuts in both apps' dashboards: ⌘1–⌘9 (Ctrl+1–9 on Windows) open the sidebar's
+  first nine sections, Accounts to Backup; ⌘] (Ctrl+]) switches to the next account and ⇧⌘]
+  (Ctrl+Shift+]) to the one with the most headroom; ⌘R (Ctrl+R or F5) refreshes. On macOS they sit
+  in new Go and Account menus. The CLI has no dashboard, so nothing changes there.
+
+### Changed
+
+- Settings sit by what they belong to, the same in both apps. App preferences holds the app itself:
+  launch at login, theme, the menu bar (tray on Windows: refresh interval, 5-hour %, mascot) and one
+  Command line section with the `haryx` the app runs (version and path, shown once), the terminal
+  command, Upgrade, data folder, log, and the CLI's own look and update settings. AI settings keeps
+  what is about AI accounts (usage reading, notifications, usage history, terminal, run, Claude
+  Desktop); its first section is now "Usage reading". About & updates no longer repeats the CLI.
+  On macOS, ⌘, opens App preferences in the dashboard instead of a second settings window. The CLI's
+  settings keep their keys; only where the apps show them moved.
+
+- Clearer words in both apps. Wake's background check reads "On, checks every minute" with Turn
+  On/Turn Off (was "Every minute" with Install/Remove) and says it runs while HaryX is closed; a
+  wake skipped for an account held out of rotation says "Skipped: out of rotation" (was "account
+  is off", which read wrong beside a wake toggle that was on); event times are relative with
+  "1 Dec, 14:05" on hover instead of an all-number date. Auto-switch's launch setting says what
+  happens with it off and on. Folder mappings says to choose an account before the folder, and that
+  ~ is the home folder. The CLI prints the wake codes themselves, so it is unchanged.
+
+- Sessions uses the dashboard's full width in both apps: it is a live list, not a form.
+
+### Fixed
+
+- macOS: a session's pid no longer shows a thousands separator ("pid 41,361").
+- Windows: the Usage chart is drawn at its real width, so its labels stay the same size however
+  wide the window is; the page title and banners line up with 720px form panes; Sign in again has
+  readable dark text on the dark theme's amber and uses sentence case, like Turn on; "In use" keeps
+  the cyan for its dot only; the update dot is grey, not warning amber; Sessions has its own icon
+  instead of the terminal one; the flyout's out-of-quota row uses the theme's amber.
+- Windows: the sidebar is one keyboard stop, moved through with the arrow keys, Home and End; its
+  headings are real headings with valid ids, and the HaryX account menu in the sidebar footer opens
+  on its first item and moves with the arrow keys.
+
 ## [0.3.4] - 2026-12-01
 
 ### Added
@@ -615,7 +667,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/conghai20/haryx/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/conghai20/haryx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/conghai20/haryx/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/conghai20/haryx/compare/v0.3.1...v0.3.2

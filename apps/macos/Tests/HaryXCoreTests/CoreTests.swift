@@ -271,7 +271,7 @@ func profileFixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     #expect(WakeStatus.resultText("woke") == "Woke")
     #expect(WakeStatus.resultText("not-due") == "Not due")
     #expect(WakeStatus.resultText("skip:weekly-cap") == "Skipped: weekly cap")
-    #expect(WakeStatus.resultText("skip:disabled") == "Skipped: account is off")
+    #expect(WakeStatus.resultText("skip:disabled") == "Skipped: out of rotation")
     #expect(WakeStatus.resultText("failed:http-401") == "Failed: http 401")
     #expect(WakeStatus.resultText("other") == "other")
 }
@@ -318,4 +318,12 @@ func profileFixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     let list = try decodeFixture()
     #expect(list.accounts.first { $0.number == 3 }?.credentialLabel == "SETUP TOKEN")
     #expect(list.accounts.first { $0.number == 1 }?.credentialLabel == nil)
+}
+
+@Test func decodesStatuslineStatus() throws {
+    let json = Data(#"{"installed": true, "settings": "/Users/a/.claude/settings.json", "command": "/usr/local/bin/haryx ai statusline run", "previous": null}"#.utf8)
+    let s = try CSwapJSON.decoder.decode(StatuslineStatus.self, from: json)
+    #expect(s.installed)
+    #expect(s.previous == nil)
+    #expect(s.command?.hasSuffix("ai statusline run") == true)
 }

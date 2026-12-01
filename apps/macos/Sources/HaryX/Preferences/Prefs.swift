@@ -9,6 +9,9 @@ enum Prefs {
     static let shell = "shell"
     static let claudeFolder = "claudeFolder"
     static let autoOnLaunch = "autoOnLaunch"
+    /// Live usage from Claude Code's statusline is on by default: the app turns it on once and
+    /// records that here, so a user who turns it off keeps it off.
+    static let liveUsageDefaulted = "liveUsageDefaulted"
     static let autoDryRun = "autoDryRun"
     /// Whether the user last left auto-switch on; quitting keeps it, so the next launch resumes.
     static let autoWasOn = "autoWasOn"

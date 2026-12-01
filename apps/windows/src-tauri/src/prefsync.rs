@@ -211,6 +211,7 @@ mod tests {
             "refresh",
             "launchAtLogin",
             "syncEnabled",
+            "liveUsage",
         ] {
             assert!(
                 !text.contains(local),

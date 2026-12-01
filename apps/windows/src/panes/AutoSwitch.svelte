@@ -77,7 +77,13 @@
         />
       </label>
       <label class="line">
-        <span>Start auto-switch when HaryX starts</span>
+        <span class="words">
+          <span>Always start when HaryX starts</span>
+          <span class="caption">
+            Off: auto-switch comes back after a quit only if it was running. On: it starts every time, even if you
+            stopped it.
+          </span>
+        </span>
         <input
           type="checkbox"
           role="switch"
@@ -176,6 +182,11 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .words {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   h2 {
     font-size: 13px;

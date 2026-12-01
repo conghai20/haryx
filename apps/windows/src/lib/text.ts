@@ -41,7 +41,7 @@ export function wakeResultText(code: string | null | undefined): string {
   const i = code.indexOf(":");
   const kind = i === -1 ? code : code.slice(0, i);
   const why = i === -1 ? "" : code.slice(i + 1);
-  const reason = why === "disabled" ? "account is off" : why.replaceAll("-", " ");
+  const reason = why === "disabled" ? "out of rotation" : why.replaceAll("-", " ");
   if (kind === "skip") return `Skipped: ${reason}`;
   if (kind === "failed") return `Failed: ${reason}`;
   return code;

@@ -21,8 +21,8 @@ describe("text", () => {
     expect(relativeTime(now + 3 * 86_400_000, now)).toBe("in 3 days");
   });
 
-  it("names wake results; disabled means the account is off", () => {
-    expect(wakeResultText("skip:disabled")).toBe("Skipped: account is off");
+  it("names wake results; disabled means the account is out of rotation", () => {
+    expect(wakeResultText("skip:disabled")).toBe("Skipped: out of rotation");
     expect(wakeResultText("skip:weekly-cap")).toBe("Skipped: weekly cap");
     expect(wakeResultText("failed:http-429")).toBe("Failed: http 429");
     expect(wakeResultText("not-due")).toBe("Not due");

@@ -29,6 +29,14 @@ cannot be released without one. Sections, in this order, only when they have ent
   On macOS, ⌘, opens App preferences in the dashboard instead of a second settings window. The CLI's
   settings keep their keys; only where the apps show them moved.
 
+- Clearer words in both apps. Wake's background check reads "On, checks every minute" with Turn
+  On/Turn Off (was "Every minute" with Install/Remove) and says it runs while HaryX is closed; a
+  wake skipped for an account held out of rotation says "Skipped: out of rotation" (was "account
+  is off", which read wrong beside a wake toggle that was on); event times are relative with
+  "1 Dec, 14:05" on hover instead of an all-number date. Auto-switch's launch setting says what
+  happens with it off and on. Folder mappings says to choose an account before the folder, and that
+  ~ is the home folder. The CLI prints the wake codes themselves, so it is unchanged.
+
 ### Fixed
 
 - Windows: the sidebar is one keyboard stop, moved through with the arrow keys, Home and End; its

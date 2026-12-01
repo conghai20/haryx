@@ -223,8 +223,10 @@ struct AutoSwitchPane: View {
                     }
                     Toggle("Dry run (log decisions, don't switch)", isOn: $dryRun)
                         .disabled(store.auto.isRunning)
-                    Toggle("Always start when HaryX launches", isOn: $onLaunch)
-                        .help("Auto-switch already comes back on after a quit if you left it on; this also starts it when you had turned it off.")
+                    Toggle(isOn: $onLaunch) {
+                        Text("Always start when HaryX launches")
+                        Text("Off: auto-switch comes back after a quit only if it was running. On: it starts every time, even if you stopped it.")
+                    }
                     Button("Check Once Now") { Task { await store.runAutoOnce() } }
                 } footer: {
                     Text("Runs `haryx auto --json` inside HaryX. When the active account reaches your threshold it moves to another of your own accounts, and every decision appears in the log. Plan limits are set by Anthropic; use only accounts you hold yourself.")

@@ -2,7 +2,7 @@
 
 Status: **shipped** in 0.3.0 (2026-11-28): tasks 1–21 done, merged in PR #4. The API and HaryX web are
 live at `https://haryx.wecoap.com` (`/platform/`); 0.3.2 added `GET /api/v1/releases/latest` to the
-API. Open: Apple sign-in (owner). Prerequisites P1, P3 and P4 are done. Supersedes the backend half of
+API. Apple sign-in is configured (2026-12-02). Prerequisites P1, P3 and P4 are done. Supersedes the backend half of
 `haryx-account-plan.md` (Supabase Auth, PostgREST, Storage, Edge Function). The sync engine,
 encryption and merge rules from that plan stay as built.
 

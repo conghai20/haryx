@@ -11,6 +11,19 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Homebrew cask for the macOS app: `brew install --cask conghai20/tap/haryx` installs HaryX from the
+  DMG and puts its `haryx` on the PATH. Homebrew 7 first needs `brew trust conghai20/tap`. macOS
+  only, because the cask installs the macOS app; Windows has winget (waiting for the signing key).
+
+### Fixed
+
+- Releases update the Homebrew tap themselves (formula and cask), so `brew upgrade haryx` no longer
+  stays a version behind when the manual copy is missed, as it did for 0.3.5.
+- The DMG's `.sha256` names the file without the build folder, so `shasum -c` works after download.
+- Changelog links for versions before 0.3.0, whose tags are gone, are removed.
+
 ## [0.3.5] - 2026-12-02
 
 ### Added
@@ -675,11 +688,4 @@ the HaryX macOS menu bar app.
 [0.3.3]: https://github.com/conghai20/haryx/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/conghai20/haryx/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/conghai20/haryx/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/conghai20/haryx/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/conghai20/haryx/compare/v0.1.6...v0.2.0
-[0.1.6]: https://github.com/conghai20/haryx/compare/v0.1.5...v0.1.6
-[0.1.5]: https://github.com/conghai20/haryx/compare/v0.1.4...v0.1.5
-[0.1.4]: https://github.com/conghai20/haryx/compare/v0.1.2...v0.1.4
-[0.1.2]: https://github.com/conghai20/haryx/compare/v0.1.1...v0.1.2
-[0.1.1]: https://github.com/conghai20/haryx/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/conghai20/haryx/releases/tag/v0.1.0
+[0.3.0]: https://github.com/conghai20/haryx/releases/tag/v0.3.0

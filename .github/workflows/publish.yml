@@ -1,5 +1,6 @@
 # Runs when a release is published (the draft from release.yml). Each registry is opt-in through a
-# repository variable (Settings → Variables): PUBLISH_CRATES, PUBLISH_PYPI, PUBLISH_NPM = "true".
+# repository variable (Settings → Variables): PUBLISH_CRATES, PUBLISH_PYPI, PUBLISH_NPM,
+# PUBLISH_HOMEBREW = "true".
 name: Publish
 
 on:
@@ -71,3 +72,35 @@ jobs:
       - run: npm install -g npm@12
       - working-directory: packaging/npm
         run: npm publish --access public
+
+  homebrew:
+    # Pushes this release's formula and cask to conghai20/homebrew-tap. HOMEBREW_TAP_TOKEN is a
+    # fine-grained token with Contents: read and write on that repository only.
+    if: vars.PUBLISH_HOMEBREW == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download the formula and cask from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ github.event.release.tag_name }}" --repo "$GITHUB_REPOSITORY" \
+            --pattern haryx.rb --pattern haryx-cask.rb --dir brew
+      - uses: actions/checkout@v5
+        with:
+          repository: conghai20/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Commit and push
+        working-directory: tap
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p Formula Casks
+          cp ../brew/haryx.rb Formula/haryx.rb
+          cp ../brew/haryx-cask.rb Casks/haryx.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula Casks
+          git diff --cached --quiet && { echo "tap already at $TAG"; exit 0; }
+          git commit -m "haryx ${TAG#v}"
+          git push

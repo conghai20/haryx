@@ -49,5 +49,6 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun stapler staple "$DMG"
 fi
 
-shasum -a 256 "$DMG" > "$DMG.sha256"
+# Name the file without its folder, so `shasum -c` works wherever the DMG is downloaded.
+(cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")
 echo "Built $DMG"

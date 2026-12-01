@@ -24,7 +24,6 @@ cat <<RUBY
 class Haryx < Formula
   desc "Unified control center for AI coding accounts, usage and sessions"
   homepage "https://github.com/conghai20/haryx"
-  version "$VERSION"
   license "MIT"
 
   on_macos do

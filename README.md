@@ -67,6 +67,14 @@ Or download `HaryX-<version>.dmg` from [GitHub Releases](https://github.com/cong
 and drag HaryX to Applications. The DMG is not notarized yet, so on first open macOS blocks it: open
 System Settings › Privacy & Security and click Open Anyway.
 
+Or with Homebrew (Homebrew 7 asks you to trust the tap first; the app is not notarized yet, so
+allow its first open as above or with `xattr -dr com.apple.quarantine /Applications/HaryX.app`):
+
+```sh
+brew trust conghai20/tap
+brew install --cask conghai20/tap/haryx
+```
+
 On first launch it offers to install the `haryx` command in `/usr/local/bin` (asks for your
 password) or `~/.local/bin`; Preferences › Terminal command does the same later. The command is a
 link into the app, so updating the app updates the command.
@@ -90,7 +98,9 @@ check. Each download is checked against its SHA-256 before it replaces anything,
 `haryx` updates with the app. `haryx upgrade` updates a CLI you installed yourself: through its
 package manager, or for a release tarball by downloading and checking the new one.
 
-**CLI only.** Each release also has `haryx-v<version>-<target>.tar.gz` for macOS, Linux and Windows
+**CLI only.** `brew trust conghai20/tap && brew install conghai20/tap/haryx` (macOS, Linux),
+`npm install --global @conghai20/haryx`, `pipx install haryx` or `cargo install --locked haryx`.
+Each release also has `haryx-v<version>-<target>.tar.gz` for macOS, Linux and Windows
 (Apple silicon, Intel, ARM64, x86_64). Or build it:
 
 ```sh
@@ -169,7 +179,7 @@ confirmation before it is applied. Details: [docs/ai-profile-plan.md](docs/ai-pr
 | [`apps/windows/`](apps/windows) | HaryX Windows tray app (Tauri 2 + Svelte 5) |
 | [`apps/platform/`](apps/platform) | HaryX web at `/platform/` (Svelte 5 + shadcn-svelte), shipped as a Docker image |
 | [`apps/landing/`](apps/landing) | the landing site at [haryx.wecoap.com](https://haryx.wecoap.com) (Astro, GitHub Pages behind the site's proxy); more landing pages will live here |
-| [`packaging/`](packaging), `scripts/release/` | PyPI and npm wrappers, release tarballs, Homebrew formula |
+| [`packaging/`](packaging), `scripts/release/` | PyPI and npm wrappers, release tarballs, Homebrew formula and cask |
 | [`packages/contracts/`](packages/contracts) | JSON contracts shared by the app and the CLI |
 | `assets/brand/`, `scripts/brand/` | logo sources, exports and generators |
 | [`upstream/`](upstream) | local reference copy of claude-swap (MIT) for the Rust port |

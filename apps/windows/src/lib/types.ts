@@ -358,3 +358,14 @@ export interface SyncInfo {
   running: boolean;
   last: SyncResult | null;
 }
+
+/** `haryx ai statusline status|install|uninstall --json` (macOS: `StatuslineStatus`). */
+export interface StatuslineStatus {
+  installed: boolean;
+  /** The Claude Code `settings.json` the statusline lives in. */
+  settings: string;
+  /** The statusline command there now. */
+  command: string | null;
+  /** The user's own statusline, which the bridge still shows. */
+  previous: string | null;
+}

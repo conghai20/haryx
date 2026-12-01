@@ -13,6 +13,15 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- Live usage from Claude Code (`haryx ai statusline install`, or AI settings › Live usage in both
+  apps). Claude Code reads usage from every reply and hands it to its statusline; HaryX's statusline
+  stores it for the account the session runs on (the login of the session's config home), so that
+  account is current within a reply instead of 3–5 minutes behind, and the usage endpoint is not
+  polled for it while readings keep arriving. Your own statusline keeps showing (HaryX runs it with
+  the same input) and comes back on `haryx ai statusline uninstall`. A reading is stored only when
+  it moves usage forward, so an idle session's older figure never overwrites a newer one.
+  Not yet checked against Claude Code on Windows, where it runs the command through Git Bash.
+
 - Keyboard shortcuts in both apps' dashboards: ⌘1–⌘9 (Ctrl+1–9 on Windows) open the sidebar's
   first nine sections, Accounts to Backup; ⌘] (Ctrl+]) switches to the next account and ⇧⌘]
   (Ctrl+Shift+]) to the one with the most headroom; ⌘R (Ctrl+R or F5) refreshes. On macOS they sit

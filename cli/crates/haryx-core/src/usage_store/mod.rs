@@ -449,6 +449,41 @@ impl UsageStore {
         Ok(adopted)
     }
 
+    /// Store a reading Claude Code just measured for slot `num` (the statusline bridge,
+    /// [`crate::statusline`]), when `advance` accepts it against the stored `lastGood`.
+    ///
+    /// `advance` sees the stored reading (identity-checked) and returns the reading to store, or
+    /// `None` to leave the row untouched; the decision is made under the store lock, so two bridges
+    /// racing cannot store a reading older than the other's. An accepted reading counts as measured
+    /// now, is held for `hold_s` (no collector fetches the slot meanwhile; see [`Self::adopt`] for
+    /// the hold's bounds) and is added to the quota history. No request is made, so the request
+    /// ledger is untouched. Returns whether the reading was stored.
+    pub fn advance_live(
+        &self,
+        num: &str,
+        identity: &Identity,
+        hold_s: f64,
+        advance: impl FnOnce(Option<&Value>) -> Option<Value>,
+    ) -> Result<bool> {
+        let now = self.now();
+        let _lock = self.lock()?;
+        let mut rows = self.read_rows();
+        let row = matching_row(&mut rows, num, identity);
+        let Some(usage) = advance(row.get("lastGood")) else {
+            return Ok(false);
+        };
+        row.insert("lastGood".into(), usage);
+        row.insert("fetchedAt".into(), number(now));
+        apply_hold(row, hold_s, now);
+        let sample = Value::Object(row.clone());
+        self.write_rows(rows)?;
+        if let (Ok(n), Some(store_root)) = (num.parse(), self.path.parent().and_then(Path::parent))
+        {
+            crate::usage_history::quota::record(store_root, &[(n, &sample)]);
+        }
+        Ok(true)
+    }
+
     /// Persist the scheduler's per-slot `(nextPollAt, pollIntervalS)`.
     pub fn set_poll_plan(
         &self,

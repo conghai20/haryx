@@ -109,3 +109,50 @@ private struct NotifyToggle: View {
         }
     }
 }
+
+/// Live usage from Claude Code's statusline (`haryx ai statusline`): the account a session runs on
+/// is read from every response Claude Code gets, instead of every few minutes from the usage
+/// endpoint. The user's own statusline keeps showing.
+struct LiveUsageSection: View {
+    @Environment(AppStore.self) private var store
+    @State private var status: StatuslineStatus?
+    @State private var working = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { status?.installed ?? false }, set: { on in Task { await set(on) } })) {
+                Text("Live usage from Claude Code")
+                Text(caption)
+            }
+            .disabled(status == nil || working || store.cli == nil)
+        } header: { Text("Live usage") } footer: {
+            Text("Claude Code reads your usage from every reply it gets. With this on, its statusline hands that to HaryX, so the account a session runs on is current without asking the usage endpoint. Sessions pick it up on their next update.")
+        }
+        .task { await load() }
+    }
+
+    private var caption: String {
+        guard let status else { return "Checking…" }
+        if let previous = status.previous { return "Your statusline still shows: \(previous)" }
+        if status.installed { return "The statusline shows 5-hour and weekly use." }
+        if let command = status.command { return "Keeps your statusline (\(command)) showing." }
+        return "Adds a statusline with 5-hour and weekly use."
+    }
+
+    private func load() async {
+        guard let cli = store.cli, CSwapCLI.selectedFlavor == .haryx else { return }
+        status = try? await cli.json(StatuslineStatus.self, ["ai", "statusline", "status", "--json"])
+    }
+
+    private func set(_ on: Bool) async {
+        guard let cli = store.cli else { return }
+        working = true
+        defer { working = false }
+        do {
+            status = try await cli.json(StatuslineStatus.self, ["ai", "statusline", on ? "install" : "uninstall", "--json"])
+            store.flash(on ? "Live usage on: sessions pick it up on their next update" : "Live usage off")
+        } catch {
+            store.flash("Live usage: \(error.localizedDescription)", error: true)
+        }
+    }
+}

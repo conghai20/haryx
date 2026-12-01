@@ -319,3 +319,11 @@ func profileFixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     #expect(list.accounts.first { $0.number == 3 }?.credentialLabel == "SETUP TOKEN")
     #expect(list.accounts.first { $0.number == 1 }?.credentialLabel == nil)
 }
+
+@Test func decodesStatuslineStatus() throws {
+    let json = Data(#"{"installed": true, "settings": "/Users/a/.claude/settings.json", "command": "/usr/local/bin/haryx ai statusline run", "previous": null}"#.utf8)
+    let s = try CSwapJSON.decoder.decode(StatuslineStatus.self, from: json)
+    #expect(s.installed)
+    #expect(s.previous == nil)
+    #expect(s.command?.hasSuffix("ai statusline run") == true)
+}

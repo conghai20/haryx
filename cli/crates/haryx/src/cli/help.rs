@@ -115,6 +115,7 @@ Commands:
   {ai} import-usage <path>        adopt usage another machine read (list --json)
   {ai} profile [show|export|import|apply]  move your Claude Code setup between machines
   {ai} wake [on|off|status|install]  start the next 5h window right after a reset
+  {ai} statusline [install|uninstall]  live usage from Claude Code's statusline
   {ai} desktop [status|path]      each account's Claude Desktop data folder
   {ai} sessions [--json]          running Claude Code sessions and their accounts
   {ai} sessions continue <pid>    end a session and resume it on another account
@@ -143,7 +144,7 @@ pub fn main_epilog() -> String {
   {ai} config set autoswitch.threshold 80
 
 The original spellings keep working: without 'ai' ({prog} list, {prog} switch 2) and as flags
-({prog} --switch, {prog} --list, ...). Only 'login', 'profile', 'wake', 'desktop', 'sessions' and 'usage' need 'ai': their top-level names are kept for HaryX itself.")
+({prog} --switch, {prog} --list, ...). Only 'login', 'profile', 'wake', 'statusline', 'desktop', 'sessions' and 'usage' need 'ai': their top-level names are kept for HaryX itself.")
 }
 
 pub fn run_epilog() -> String {

@@ -74,3 +74,14 @@ export function hookSummary(command: string, limit = 60): string {
   const name = lastName(tokens[pathIndex]!);
   return args ? `${name} ${args}` : name;
 }
+
+/** The line under the Live usage switch, in the macOS app's words. */
+export function liveUsageCaption(
+  s: { installed: boolean; command: string | null; previous: string | null } | null,
+): string {
+  if (!s) return "Checking…";
+  if (s.previous) return `Your statusline still shows: ${s.previous}`;
+  if (s.installed) return "The statusline shows 5-hour and weekly use.";
+  if (s.command) return `Keeps your statusline (${s.command}) showing.`;
+  return "Adds a statusline with 5-hour and weekly use.";
+}

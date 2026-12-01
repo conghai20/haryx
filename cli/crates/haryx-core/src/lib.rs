@@ -45,6 +45,7 @@ pub mod session_history;
 pub mod session_manager;
 pub mod settings;
 pub mod snapshot;
+pub mod statusline;
 pub mod subscription;
 pub mod switcher;
 pub mod sync;

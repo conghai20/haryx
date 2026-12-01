@@ -11,7 +11,8 @@
   import { openPane } from "../lib/nav";
   import { otherSections, SECTION_ORDER, type SettingSection } from "../lib/settings";
   import { store } from "../lib/store.svelte";
-  import type { Prefs, TerminalId } from "../lib/types";
+  import { liveUsageCaption } from "../lib/text";
+  import type { Prefs, StatuslineStatus, TerminalId } from "../lib/types";
   import ConfigRow from "../components/ConfigRow.svelte";
 
   /** The shells a Windows Terminal tab can run (the Rust side's TAB_SHELLS). */
@@ -50,7 +51,34 @@
     }
   }
 
-  onMount(() => void config.load());
+  /** Live usage from Claude Code's statusline (`haryx ai statusline`). */
+  let live = $state<StatuslineStatus | null>(null);
+  let liveWorking = $state(false);
+
+  async function loadLive() {
+    try {
+      live = await api.json<StatuslineStatus>(["ai", "statusline", "status", "--json"]);
+    } catch {
+      live = null;
+    }
+  }
+
+  async function setLive(on: boolean) {
+    liveWorking = true;
+    try {
+      live = await api.json<StatuslineStatus>(["ai", "statusline", on ? "install" : "uninstall", "--json"]);
+      store.flash(on ? "Live usage on: sessions pick it up on their next update" : "Live usage off");
+    } catch (e) {
+      store.fail(e, "Couldn't change live usage");
+    } finally {
+      liveWorking = false;
+    }
+  }
+
+  onMount(() => {
+    void config.load();
+    void loadLive();
+  });
 </script>
 
 {#snippet cliRows(s: SettingSection | undefined)}
@@ -81,6 +109,29 @@
 
 {#if store.prefs}
   {@const prefs = store.prefs}
+  <section aria-labelledby="s-live">
+    <h2 id="s-live">Live usage</h2>
+    <div class="row">
+      <div class="words">
+        <label for="live-usage">Live usage from Claude Code</label>
+        <span class="caption">{liveUsageCaption(live)}</span>
+      </div>
+      <input
+        id="live-usage"
+        type="checkbox"
+        role="switch"
+        class="switch"
+        checked={live?.installed ?? false}
+        disabled={!live || liveWorking}
+        onchange={(e) => setLive(e.currentTarget.checked)}
+      />
+    </div>
+    <p class="caption">
+      Claude Code reads your usage from every reply it gets. With this on, its statusline hands that to HaryX, so the
+      account a session runs on is current without asking the usage endpoint. Sessions pick it up on their next update.
+    </p>
+  </section>
+
   {@render cliSectionBlock(cliSection("usage"))}
 
   <section aria-labelledby="s-notify">

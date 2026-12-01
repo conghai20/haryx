@@ -163,6 +163,7 @@ struct ConfigPane: View {
         let groups = ConfigLayout.groups(store.config)
         let cli = { (title: String) in groups.first { $0.title == title }?.entries ?? [] }
         Form {
+            LiveUsageSection()
             ConfigSection(title: "Usage reading", entries: cli("Usage reading"), unsaved: $unsaved)
             NotificationSettingsSection()
             ConfigSection(title: "Usage history", entries: cli("Usage history"), unsaved: $unsaved)

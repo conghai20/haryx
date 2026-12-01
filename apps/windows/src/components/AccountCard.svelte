@@ -5,9 +5,10 @@
   // mark before its name, a dimmed mascot and Turn On in place of Switch. Its usage is still tracked,
   // so it keeps the full tide reading; "Off: held out of rotation" takes the note line.
   import { actions } from "../lib/actions";
+  import { accountGroups, groupLabel, groupsInUse } from "../lib/groups";
   import { exhausted } from "../lib/handoff";
   import { store } from "../lib/store.svelte";
-  import { FIVE_HOUR_S, HIGH_PCT, SEVEN_DAY_S, cardWeeklyPace, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
+  import { FIVE_HOUR_S, HIGH_PCT, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
   import type { Account } from "../lib/types";
   import Mascot from "./Mascot.svelte";
   import TideStaff from "./TideStaff.svelte";
@@ -58,11 +59,26 @@
       <span class="caption tertiary truncate">#{a.number} · {a.email}</span>
       <div class="badges">
         {#if a.plan?.label}<span class="badge">{a.plan.label}</span>{/if}
+        {#if credentialLabel(a)}
+          <span
+            class="badge credential"
+            title={a.credential === "setup_token" ? "Signs in with a claude setup-token token, valid for one year" : "Signs in with an API key"}
+            >{credentialLabel(a)}</span
+          >
+        {/if}
         {#if !off && exhausted(a)}<span class="badge">Limit</span>{/if}
         {#if running > 0}
           <span class="caption running"><span class="dot"></span> {running === 1 ? "running" : `${running} running`}</span>
         {/if}
       </div>
+      {#if live && groupsInUse(store.accounts)}
+        <!-- The grid's sections name a card's group, but the In use card sits above them. -->
+        <div class="badges" title="Group: {groupLabel(a)}. Automatic switching picks from this group first" aria-label="Group: {groupLabel(a)}">
+          {#each accountGroups(a).length > 0 ? accountGroups(a) : ["Ungrouped"] as name (name)}
+            <span class="badge group">{name}</span>
+          {/each}
+        </div>
+      {/if}
       {#if live}
         <div class="actions">
           {#if needsRelogin(a)}<button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign In Again</button>{/if}
@@ -208,6 +224,15 @@
     height: 7px;
     border-radius: 50%;
     background: var(--cyan);
+  }
+  /* Tinted like macOS's credential chip, apart from the grey plan badges. */
+  .badge.credential {
+    color: var(--cyan-text);
+    background: color-mix(in srgb, var(--cyan) 18%, transparent);
+  }
+  /* A group keeps the spelling it was given, as macOS's group chip does. */
+  .badge.group {
+    text-transform: none;
   }
   .badges {
     display: flex;

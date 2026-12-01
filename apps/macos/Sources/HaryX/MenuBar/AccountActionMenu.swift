@@ -2,7 +2,7 @@ import AppKit
 import HaryXCore
 
 /// Left-click menu for an account in the menu bar panel: Info, Sign In Again, Set Up Claude Desktop,
-/// Switch, Switch Without Saving Current Login, Groups, Remove.
+/// Switch, Switch Without Saving Current Login, Groups, Replace with Setup Token, Remove.
 /// Built with AppKit so it pops at the cursor without wrapping the row in a SwiftUI `Menu`
 /// (which would swallow clicks on the row's own "Use" button).
 @MainActor
@@ -44,6 +44,11 @@ enum AccountActionMenu {
         menu.addItem(.separator())
         menu.addItem(groupItem(for: account, store: store))
         menu.addItem(.separator())
+        let replaceItem = ActionItem("Replace with Setup Token…", symbol: "key") {
+            DashboardRouter.shared.replaceWithToken(account.number)
+        }
+        replaceItem.isEnabled = store.busy == nil
+        menu.addItem(replaceItem)
         let removeItem = ActionItem("Remove…", symbol: "trash") {
             guard confirmRemove(account) else { return }
             Task { await store.remove(account) }

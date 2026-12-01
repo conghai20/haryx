@@ -31,7 +31,11 @@
     onclose();
   }
 
-  let { account: a, onclose }: { account: Account; onclose: () => void } = $props();
+  let {
+    account: a,
+    onclose,
+    onreplacetoken,
+  }: { account: Account; onclose: () => void; onreplacetoken: (a: Account) => void } = $props();
 
   /** The slot range macOS's Move stepper allows. */
   const SLOT_MIN = 1;
@@ -391,7 +395,11 @@
   </details>
 
   <div class="hairline"></div>
-  <div>
+  <div class="actions">
+    <button
+      title="Use a claude setup-token token for this account instead of its browser login. Its alias, groups, priority and folder mappings are kept."
+      onclick={() => onreplacetoken(a)}>Replace with setup token…</button
+    >
     <button class="danger" onclick={() => actions.remove(a)}>Remove account…</button>
   </div>
 </aside>
@@ -532,6 +540,11 @@
   .row {
     display: flex;
     justify-content: space-between;
+    gap: 8px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
   .session {

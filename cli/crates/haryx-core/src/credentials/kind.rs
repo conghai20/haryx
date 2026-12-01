@@ -41,6 +41,30 @@ pub fn looks_like_api_key(credentials: Option<&str>) -> bool {
     text.starts_with("sk-ant-") && !OAUTH_TOKEN_PREFIXES.iter().any(|p| text.starts_with(p))
 }
 
+/// `credential` in `list --json`: a slot holding a managed API key.
+pub const CREDENTIAL_API_KEY: &str = "api_key";
+/// `credential` in `list --json`: a slot holding a `claude setup-token` token.
+pub const CREDENTIAL_SETUP_TOKEN: &str = "setup_token";
+
+/// What a stored credential is, when it is not a browser login: [`CREDENTIAL_API_KEY`] or
+/// [`CREDENTIAL_SETUP_TOKEN`]. `None` for a browser login (or nothing readable).
+pub fn credential_kind(credentials: &str) -> Option<&'static str> {
+    if looks_like_api_key(Some(credentials)) {
+        return Some(CREDENTIAL_API_KEY);
+    }
+    crate::oauth::is_setup_token(crate::oauth::extract_oauth_data(credentials).as_ref())
+        .then_some(CREDENTIAL_SETUP_TOKEN)
+}
+
+/// How a credential kind reads in the human `list`.
+pub fn credential_label(kind: &str) -> &'static str {
+    if kind == CREDENTIAL_API_KEY {
+        "API key"
+    } else {
+        "setup token"
+    }
+}
+
 /// Parse a JSON credential object, excluding managed API keys.
 fn credential_object(credentials: Option<&str>) -> Option<Map<String, Value>> {
     let text = credentials.filter(|t| !t.is_empty())?;

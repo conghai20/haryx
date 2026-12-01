@@ -14,13 +14,18 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+use crate::screen::clean;
 use crate::state::AppState;
 
 /// Wide enough that the sign-in link is never wrapped across lines.
-const COLUMNS: u16 = 1000;
-const ROWS: u16 = 50;
+pub(crate) const COLUMNS: u16 = 1000;
+pub(crate) const ROWS: u16 = 50;
 /// Time for the last output to drain after the child exits, before judging it.
 const DRAIN: Duration = Duration::from_millis(300);
+/// The pause between a typed line and its Return. Claude Code reads a long burst of input (a
+/// pasted sign-in code is ~90 characters) as a paste, and a Return inside a paste does not
+/// submit; sent on its own after the text, it is a key press and does.
+pub const ENTER_DELAY: Duration = Duration::from_millis(250);
 /// Raw output kept per run. Sign-in prints a few lines; this only bounds a run left spinning.
 const MAX_RAW: usize = 256 * 1024;
 
@@ -57,6 +62,22 @@ impl Transcript {
             .find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\''))
             .unwrap_or(rest.len());
         (end > "https://".len()).then(|| &rest[..end])
+    }
+
+    /// The last setup token `claude setup-token` printed. Read from the raw output: Claude Code may
+    /// clear and repaint its screen after printing it, which leaves it out of the cleaned text.
+    pub fn setup_token(&self) -> Option<String> {
+        // Any setup-token generation (`sk-ant-oat01-…` today): `sk-ant-oat`, two digits, `-`.
+        const PREFIX: &str = "sk-ant-oat";
+        let raw = String::from_utf8_lossy(&self.raw);
+        let start = raw.rfind(PREFIX)?;
+        let token: String = raw[start..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+            .collect();
+        let rest = &token.as_bytes()[PREFIX.len()..];
+        let shaped = rest.len() > 3 && rest[..2].iter().all(u8::is_ascii_digit) && rest[2] == b'-';
+        shaped.then_some(token)
     }
 
     /// Claude Code asks for the code the sign-in page shows when it cannot receive it by itself.
@@ -105,94 +126,6 @@ impl Transcript {
     }
 }
 
-/// Terminal output → plain text: escape sequences dropped (OSC hyperlinks keep their visible text),
-/// CRLF → LF, a bare CR overwrites its line, other control characters dropped.
-///
-/// ConPTY repaints rather than replays, so two of its habits are kept as text: a cursor jump to
-/// another row (`CSI row;col H`) ends the line, and a cursor-forward (`CSI n C`) stands for spaces.
-pub fn clean(raw: &str) -> String {
-    let chars: Vec<char> = raw.chars().collect();
-    let mut out = String::new();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        i += 1;
-        match c {
-            '\u{1b}' => i = skip_escape(&chars, i, &mut out),
-            '\r' => {
-                // A terminal sends "\r\r\n" (output post-processing on "\r\n"): runs of CR are one.
-                while chars.get(i) == Some(&'\r') {
-                    i += 1;
-                }
-                match chars.get(i) {
-                    None => {}
-                    Some('\n') => {
-                        out.push('\n');
-                        i += 1;
-                    }
-                    // A bare CR returns to the line start: what follows overwrites the line.
-                    Some(_) => out.truncate(out.rfind('\n').map_or(0, |n| n + 1)),
-                }
-            }
-            '\n' | '\t' => out.push(c),
-            c if c >= ' ' && c != '\u{7f}' => out.push(c),
-            _ => {}
-        }
-    }
-    out
-}
-
-/// Skip one escape sequence that starts at `chars[i]` (just after ESC): CSI (`ESC [ … final`), OSC
-/// (`ESC ] … BEL|ESC \`), or a two-character escape. Returns the index after it.
-fn skip_escape(chars: &[char], mut i: usize, out: &mut String) -> usize {
-    let Some(&kind) = chars.get(i) else {
-        return i;
-    };
-    i += 1;
-    match kind {
-        '[' => {
-            let start = i;
-            while let Some(&c) = chars.get(i) {
-                i += 1;
-                if ('\u{40}'..='\u{7e}').contains(&c) {
-                    let params: String = chars[start..i - 1].iter().collect();
-                    csi_as_text(c, &params, out);
-                    break;
-                }
-            }
-        }
-        ']' => {
-            while let Some(&c) = chars.get(i) {
-                i += 1;
-                if c == '\u{07}' {
-                    break;
-                }
-                if c == '\u{1b}' {
-                    i += 1;
-                    break;
-                }
-            }
-        }
-        _ => {}
-    }
-    i
-}
-
-/// The few CSI sequences that stand for text when ConPTY writes them.
-fn csi_as_text(final_char: char, params: &str, out: &mut String) {
-    match final_char {
-        'C' => {
-            let n = params
-                .parse::<usize>()
-                .unwrap_or(1)
-                .clamp(1, usize::from(COLUMNS));
-            out.extend(std::iter::repeat_n(' ', n));
-        }
-        'H' | 'f' if !out.is_empty() && !out.ends_with('\n') => out.push('\n'),
-        _ => {}
-    }
-}
-
 // ------------------------------------------------------------------------------------- session
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -226,6 +159,8 @@ pub struct View {
     pub url: Option<String>,
     pub awaiting_code: bool,
     pub awaiting_answer: bool,
+    /// The setup token the run printed (`claude setup-token` runs only).
+    pub token: Option<String>,
 }
 
 impl Session {
@@ -262,10 +197,16 @@ impl Session {
         running
     }
 
-    /// Writable only while running; the line gets the Return a terminal would send.
+    /// Return alone (Claude Code's "Press Enter to retry"), only while running.
+    pub fn enter_key(&self) -> Option<&'static str> {
+        (self.phase == Phase::Running).then_some("\r")
+    }
+
+    /// The text of a typed line, writable only while running. Its Return is sent separately,
+    /// after [`ENTER_DELAY`].
     pub fn input_line(&self, line: &str) -> Option<String> {
         let line = line.trim_matches(['\r', '\n']);
-        (self.phase == Phase::Running && !line.trim().is_empty()).then(|| format!("{line}\r"))
+        (self.phase == Phase::Running && !line.trim().is_empty()).then(|| line.to_string())
     }
 
     pub fn view(&self, id: u64) -> View {
@@ -295,6 +236,7 @@ impl Session {
             url: t.url().map(str::to_string),
             awaiting_code: self.phase == Phase::Running && t.awaiting_code(),
             awaiting_answer: self.phase == Phase::Running && t.awaiting_answer(),
+            token: t.setup_token(),
         }
     }
 }
@@ -308,8 +250,21 @@ pub fn login_args(slot: Option<u32>) -> Vec<String> {
 
 // -------------------------------------------------------------------------------------- runtime
 
+/// What a run is for, which decides where its updates go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// `haryx ai login [slot]`, in a sign-in window of its own.
+    Login,
+    /// `claude setup-token`, shown inside the dashboard's Add Setup Token dialog.
+    SetupToken,
+}
+
+/// The event the dashboard's Add Setup Token dialog listens on.
+const SETUP_TOKEN_EVENT: &str = "setup-token";
+
 /// A live run: its state plus the pty ends. Dropping it closes the terminal.
 struct Run {
+    kind: Kind,
     session: Session,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
@@ -333,17 +288,29 @@ impl Logins {
         self.runs().get(&id).map(|r| r.session.view(id))
     }
 
-    pub fn send(&self, id: u64, line: &str) -> Result<(), String> {
+    /// Type `line` into the run; its Return follows from [`send_line`], after [`ENTER_DELAY`].
+    fn type_text(&self, id: u64, line: &str) -> Result<(), String> {
         let mut runs = self.runs();
         let run = runs.get_mut(&id).ok_or("this sign-in has ended")?;
-        let bytes = run
+        let text = run
             .session
             .input_line(line)
             .ok_or("this sign-in is not waiting for input")?;
         run.writer
-            .write_all(bytes.as_bytes())
+            .write_all(text.as_bytes())
             .and_then(|()| run.writer.flush())
             .map_err(|e| format!("could not send the code: {e}"))
+    }
+
+    /// Press Return in the run.
+    pub fn enter(&self, id: u64) -> Result<(), String> {
+        let mut runs = self.runs();
+        let run = runs.get_mut(&id).ok_or("this run has ended")?;
+        let key = run.session.enter_key().ok_or("this run has ended")?;
+        run.writer
+            .write_all(key.as_bytes())
+            .and_then(|()| run.writer.flush())
+            .map_err(|e| format!("could not press Return: {e}"))
     }
 
     pub fn cancel(&self, id: u64) {
@@ -354,12 +321,34 @@ impl Logins {
         }
     }
 
+    /// Cancel a run and forget it, once nothing shows it any more.
+    pub fn dispose(&self, id: u64) {
+        self.cancel(id);
+        let run = self.runs().remove(&id);
+        std::thread::spawn(move || drop(run)); // closing a pseudoconsole waits for its output
+    }
+
     /// The sign-in link the run printed, if it is one to open.
     pub fn url(&self, id: u64) -> Option<String> {
         let runs = self.runs();
         let url = runs.get(&id)?.session.transcript.url()?;
         url.starts_with("https://").then(|| url.to_string())
     }
+}
+
+/// Type a line (a pasted code, a y/n answer) into the run, then press Return on its own after
+/// [`ENTER_DELAY`], off the caller's thread. A Return that cannot be sent leaves the line typed and
+/// waiting, as a terminal would.
+pub fn send_line(app: &AppHandle, id: u64, line: &str) -> Result<(), String> {
+    app.state::<Logins>().type_text(id, line)?;
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(ENTER_DELAY);
+        if let Err(e) = handle.state::<Logins>().enter(id) {
+            log::warn!("Return after a typed line was not sent: {e}");
+        }
+    });
+    Ok(())
 }
 
 fn window_label(id: u64) -> String {
@@ -373,7 +362,9 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
     let existing = logins
         .runs()
         .iter()
-        .find(|(_, r)| r.session.slot == slot && r.session.phase == Phase::Running)
+        .find(|(_, r)| {
+            r.kind == Kind::Login && r.session.slot == slot && r.session.phase == Phase::Running
+        })
         .map(|(id, _)| *id);
     if let Some(id) = existing {
         if let Some(w) = app.get_webview_window(&window_label(id)) {
@@ -384,6 +375,50 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
     }
 
     let exe = app.state::<Arc<AppState>>().cli()?.exe;
+    let mut command = CommandBuilder::new(&exe);
+    command.args(login_args(slot));
+    let id = spawn(app, command, Kind::Login, title.clone(), slot)?;
+    if let Err(e) = open_window(app, id, &title) {
+        logins.dispose(id);
+        return Err(format!("Could not open the sign-in window: {e}"));
+    }
+    Ok(id)
+}
+
+/// Start `claude setup-token` on a pseudo-terminal for the Add Setup Token dialog, which shows it
+/// and reads the token it prints. Its updates arrive as the `setup-token` event; the dialog
+/// disposes of it when it closes.
+pub fn start_setup_token(app: &AppHandle) -> Result<u64, String> {
+    let argv = setup_token_argv();
+    let mut command = CommandBuilder::new(&argv[0]);
+    command.args(&argv[1..]);
+    spawn(app, command, Kind::SetupToken, "Setup token".into(), None)
+}
+
+/// `claude setup-token`. Through `cmd /c` on Windows, which finds `claude.exe` or npm's
+/// `claude.cmd` on PATH as a typed command would.
+fn setup_token_argv() -> Vec<String> {
+    let claude = ["claude", "setup-token"].map(String::from);
+    if cfg!(windows) {
+        ["cmd.exe", "/c"]
+            .map(String::from)
+            .into_iter()
+            .chain(claude)
+            .collect()
+    } else {
+        claude.to_vec()
+    }
+}
+
+/// Run `command` on a new pseudo-terminal and track it as `kind`.
+fn spawn(
+    app: &AppHandle,
+    mut command: CommandBuilder,
+    kind: Kind,
+    title: String,
+    slot: Option<u32>,
+) -> Result<u64, String> {
+    let logins = app.state::<Logins>();
     let pair = native_pty_system()
         .openpty(PtySize {
             rows: ROWS,
@@ -391,14 +426,16 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
             pixel_width: 0,
             pixel_height: 0,
         })
-        .map_err(|e| format!("Could not open a terminal for the sign-in: {e}"))?;
-    let mut command = CommandBuilder::new(&exe);
-    command.args(login_args(slot));
+        .map_err(|e| format!("Could not open a terminal: {e}"))?;
     command.env("TERM", "xterm-256color");
+    let program = match kind {
+        Kind::Login => "haryx",
+        Kind::SetupToken => "claude setup-token",
+    };
     let mut child = pair
         .slave
         .spawn_command(command)
-        .map_err(|e| format!("Could not start haryx for the sign-in: {e}"))?;
+        .map_err(|e| format!("Could not start {program}: {e}"))?;
     drop(pair.slave); // the child holds its own copy; EOF on the master then means it exited
     let io = pair
         .master
@@ -408,7 +445,7 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
         Ok(io) => io,
         Err(e) => {
             let _ = child.kill();
-            return Err(format!("Could not read the sign-in terminal: {e}"));
+            return Err(format!("Could not read the terminal: {e}"));
         }
     };
 
@@ -420,18 +457,13 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
     logins.runs().insert(
         id,
         Run {
-            session: Session::new(title.clone(), slot),
+            kind,
+            session: Session::new(title, slot),
             writer,
             killer: child.clone_killer(),
             master: Some(pair.master),
         },
     );
-    if let Err(e) = open_window(app, id, &title) {
-        logins.cancel(id);
-        let run = logins.runs().remove(&id);
-        std::thread::spawn(move || drop(run));
-        return Err(format!("Could not open the sign-in window: {e}"));
-    }
 
     let handle = app.clone();
     std::thread::spawn(move || read_output(&handle, id, reader));
@@ -446,6 +478,9 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
         });
         drop(master); // outside the lock: closing a pseudoconsole waits for its output to drain
         emit(&handle, id);
+        if kind == Kind::SetupToken {
+            return; // nothing in the store changed
+        }
         handle.state::<Arc<AppState>>().refresh_soon();
         if success {
             // A new or re-signed account: push its metadata, pull what sync holds for it.
@@ -472,9 +507,14 @@ fn read_output(app: &AppHandle, id: u64, mut reader: Box<dyn Read + Send>) {
 }
 
 fn emit(app: &AppHandle, id: u64) {
-    if let Some(view) = app.state::<Logins>().view(id) {
-        let _ = app.emit_to(window_label(id), "login", view);
-    }
+    let logins = app.state::<Logins>();
+    let Some((kind, view)) = logins.runs().get(&id).map(|r| (r.kind, r.session.view(id))) else {
+        return;
+    };
+    let _ = match kind {
+        Kind::Login => app.emit_to(window_label(id), "login", view),
+        Kind::SetupToken => app.emit(SETUP_TOKEN_EVENT, view),
+    };
 }
 
 fn open_window(app: &AppHandle, id: u64, title: &str) -> tauri::Result<()> {
@@ -493,10 +533,7 @@ fn open_window(app: &AppHandle, id: u64, title: &str) -> tauri::Result<()> {
     window.on_window_event(move |event| {
         // Closing the window abandons a sign-in still waiting.
         if let WindowEvent::Destroyed = event {
-            let logins = handle.state::<Logins>();
-            logins.cancel(id);
-            let run = logins.runs().remove(&id);
-            std::thread::spawn(move || drop(run));
+            handle.state::<Logins>().dispose(id);
         }
     });
     let _ = window.set_focus();
@@ -555,16 +592,6 @@ mod tests {
     }
 
     #[test]
-    fn pty_double_carriage_return_keeps_the_line() {
-        assert_eq!(clean("visit:\r\r\nhttps://x\r\r\n"), "visit:\nhttps://x\n");
-    }
-
-    #[test]
-    fn bare_carriage_return_overwrites_the_line() {
-        assert_eq!(clean("one\nwait 1\rwait 2\r\n"), "one\nwait 2\n");
-    }
-
-    #[test]
     fn reports_haryx_outcome() {
         let ok = transcript(&["Signed in Account 3: a@x.com [Team]\r\n"]);
         assert_eq!(
@@ -600,6 +627,49 @@ mod tests {
                    Opening\u{1b}[1Cbrowser\u{1b}[2;1HPaste code here if prompted >\u{1b}[K";
         assert_eq!(clean(raw), "Opening browser\nPaste code here if prompted >");
         assert!(transcript(&[raw]).awaiting_code());
+    }
+
+    /// `claude setup-token` as it draws on a pseudo-terminal (captured, URL shortened): words placed
+    /// with `CSI n G`, a spinner redrawn one row up, and a full-width input box.
+    const SETUP_TOKEN_OUTPUT: &str = concat!(
+        "\u{1b}[?2026h\u{1b}[2G\u{1b}[1mThis\u{1b}[7Gwill\u{1b}[12Gguide\u{1b}[18Gyou\u{1b}[22m\r\r\n\r\r\n",
+        "\u{1b}[2G\u{1b}[38;2;255;255;255m·\u{1b}[4G\u{1b}[39mOpening\u{1b}[12Gbrowser\r\r\n",
+        "\u{1b}[?2026l\u{1b}[?2026h\r\u{1b}[1C\u{1b}[1A\u{1b}[38;2;255;255;255m✢\u{1b}[39m\r\r\n",
+        "\r\u{1b}[1C\u{1b}[1ABrowser didn't open?\u{1b}[23GUse the URL\r\r\n\r\r\n",
+        "\u{1b}]8;id=1;https://claude.ai/oauth/authorize?x=1\u{07}https://claude.ai/oauth/authorize?x=1\u{1b}]8;;\u{07}\r\r\n\r\r\n",
+        "\u{1b}[2GPaste\u{1b}[8Gcode\u{1b}[13Ghere\u{1b}[18Gif\u{1b}[21Gprompted\r\r\n",
+        "\u{1b}[2G╭──────╮\r\r\n\u{1b}[2G│\u{1b}[1000G│\r\r\n\u{1b}[2G╰──────╯\r\r\n",
+        "\u{1b}[3C\u{1b}[2A\u{1b}[?25h\u{1b}[?2026l",
+    );
+
+    #[test]
+    fn replays_claude_code_cursor_moves_as_spaces_and_lines() {
+        let t = transcript(&[SETUP_TOKEN_OUTPUT]);
+        assert_eq!(
+            t.text(),
+            " This will guide you\n\n Browser didn't open? Use the URL\n\n\
+             https://claude.ai/oauth/authorize?x=1\n\n Paste code here if prompted"
+        );
+        assert_eq!(t.url(), Some("https://claude.ai/oauth/authorize?x=1"));
+        assert!(t.awaiting_code());
+    }
+
+    #[test]
+    fn setup_token_survives_a_screen_clear() {
+        let t = transcript(&[
+            "\u{1b}[2GYour OAuth token:\r\r\n\u{1b}[38;2;1;2;3msk-ant-oat01-Ab_9-xyzAA\u{1b}[39m\r\r\n",
+            "\u{1b}[2J\u{1b}[3J\u{1b}[H",
+        ]);
+        assert!(!t.text().contains("sk-ant-oat01-"));
+        assert_eq!(t.setup_token().as_deref(), Some("sk-ant-oat01-Ab_9-xyzAA"));
+        assert_eq!(transcript(&["sk-ant-oat01-"]).setup_token(), None);
+        assert_eq!(
+            transcript(&["sk-ant-oat02-Next_Gen\r\n"])
+                .setup_token()
+                .as_deref(),
+            Some("sk-ant-oat02-Next_Gen")
+        );
+        assert_eq!(transcript(&["sk-ant-oatXY-abc"]).setup_token(), None);
     }
 
     #[test]
@@ -651,13 +721,15 @@ mod tests {
     #[test]
     fn cancel_wins_over_the_exit_it_causes_and_stops_input() {
         let mut s = Session::new("t".into(), None);
-        assert_eq!(s.input_line("abc#def\n").as_deref(), Some("abc#def\r"));
+        assert_eq!(s.input_line("abc#def\n").as_deref(), Some("abc#def"));
         assert_eq!(s.input_line("  \r\n"), None);
+        assert_eq!(s.enter_key(), Some("\r"));
         assert!(s.cancel());
         assert!(!s.cancel(), "only the first cancel kills");
         s.exited(false);
         assert_eq!(s.view(1).state, "cancelled");
         assert_eq!(s.input_line("abc"), None);
+        assert_eq!(s.enter_key(), None);
     }
 
     #[test]
@@ -667,6 +739,14 @@ mod tests {
             t.append(&[b'x'; 4096]);
         }
         assert!(t.raw.len() <= MAX_RAW);
+    }
+
+    #[test]
+    fn setup_token_runs_claude_through_cmd_on_windows() {
+        let argv = setup_token_argv();
+        let tail = &argv[argv.len() - 2..];
+        assert_eq!(tail, ["claude", "setup-token"]);
+        assert_eq!(argv.len() == 4, cfg!(windows));
     }
 
     #[test]

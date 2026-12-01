@@ -313,3 +313,9 @@ func profileFixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     #expect(list.accounts[0].usageFromOtherMachine == true)
     #expect(list.accounts[1].usageFromOtherMachine == nil)
 }
+
+@Test func credentialChipNamesTokensAndKeys() throws {
+    let list = try decodeFixture()
+    #expect(list.accounts.first { $0.number == 3 }?.credentialLabel == "SETUP TOKEN")
+    #expect(list.accounts.first { $0.number == 1 }?.credentialLabel == nil)
+}

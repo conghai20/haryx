@@ -15,7 +15,15 @@
     y,
     onclose,
     onnewgroup,
-  }: { account: Account; x: number; y: number; onclose: () => void; onnewgroup: (a: Account) => void } = $props();
+    onreplacetoken,
+  }: {
+    account: Account;
+    x: number;
+    y: number;
+    onclose: () => void;
+    onnewgroup: (a: Account) => void;
+    onreplacetoken: (a: Account) => void;
+  } = $props();
 
   /** Keeps the menu inside the window when opened near an edge. */
   const EDGE_PX = 8;
@@ -100,6 +108,9 @@
     {a.disabled ? "Return to rotation" : "Hold out of rotation"}
   </button>
   <button role="menuitem" onclick={() => pick(copyEmail)}>Copy email</button>
+  <button role="menuitem" disabled={!!store.busy} onclick={() => pick(() => onreplacetoken(a))}>
+    Replace with setup token…
+  </button>
 </div>
 
 <style>

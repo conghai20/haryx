@@ -33,6 +33,11 @@ export const api = {
   loginSend: (id: number, line: string) => invoke<void>("login_send", { id, line }),
   loginCancel: (id: number) => invoke<void>("login_cancel", { id }),
   loginOpen: (id: number) => invoke<void>("login_open", { id }),
+  /** `claude setup-token` for the Add Setup Token dialog; its updates arrive as `setup-token`. */
+  setupTokenStart: () => invoke<number>("setup_token_start"),
+  loginDispose: (id: number) => invoke<void>("login_dispose", { id }),
+  /** Return alone, for Claude Code's "Press Enter to retry". */
+  loginEnter: (id: number) => invoke<void>("login_enter", { id }),
   /** HaryX sign-in; its events arrive as `account-login`. */
   accountLoginStart: () => invoke<void>("account_login_start"),
   accountLoginCancel: () => invoke<void>("account_login_cancel"),

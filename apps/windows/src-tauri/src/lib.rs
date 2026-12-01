@@ -12,6 +12,7 @@ mod models;
 mod notify;
 mod prefsync;
 mod rules;
+mod screen;
 mod settings;
 mod state;
 mod sync;
@@ -87,6 +88,9 @@ pub fn run() {
             commands::login_get,
             commands::login_send,
             commands::login_cancel,
+            commands::login_dispose,
+            commands::login_enter,
+            commands::setup_token_start,
             commands::login_open,
             commands::account_login_start,
             commands::account_login_cancel,

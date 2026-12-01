@@ -62,7 +62,12 @@ impl Sandbox {
     }
 
     fn run(&self, argv: &[&str]) -> Run {
-        let output = Command::new(env!("CARGO_BIN_EXE_haryx"))
+        self.run_with_stdin(argv, "")
+    }
+
+    fn run_with_stdin(&self, argv: &[&str], stdin: &str) -> Run {
+        use std::io::Write;
+        let mut child = Command::new(env!("CARGO_BIN_EXE_haryx"))
             .args(argv)
             .current_dir(self.dir.path())
             .env("HOME", self.dir.path())
@@ -72,8 +77,14 @@ impl Sandbox {
             .env("NO_COLOR", "1")
             .env("HARYX_API_BASE", "http://127.0.0.1:9")
             .env_remove("XDG_DATA_HOME")
-            .output()
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
             .unwrap();
+        // A command that never reads stdin may already be gone: a broken pipe is not a failure.
+        let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
+        let output = child.wait_with_output().unwrap();
         Run {
             code: output.status.code().unwrap_or(-1),
             out: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -841,4 +852,66 @@ fn continuing_an_unknown_session_changes_nothing() {
             .contains("no running")
     );
     assert_eq!(s.roster()["activeAccountNumber"], 1, "no switch happened");
+}
+
+#[test]
+fn setup_token_replacing_the_live_browser_login_keeps_its_settings_and_goes_live() {
+    let s = Sandbox::new();
+    std::fs::remove_file(s.store().join("sequence.json")).unwrap();
+    login(&s, "b@example.com", "u-b", "at-b");
+    assert_eq!(s.run(&["add"]).code, 0);
+    // a@ signs in through a Team organization, as a browser login does.
+    login(&s, "a@example.com", "u-a", "at-a");
+    let config = s.dir.path().join(".claude/.claude.json");
+    let mut cfg: Value = serde_json::from_str(&std::fs::read_to_string(&config).unwrap()).unwrap();
+    cfg["oauthAccount"]["organizationUuid"] = json!("org-a");
+    cfg["oauthAccount"]["organizationName"] = json!("Team A");
+    std::fs::write(&config, cfg.to_string()).unwrap();
+    assert_eq!(s.run(&["add"]).code, 0);
+    let project = s.dir.path().join("proj");
+    std::fs::create_dir_all(&project).unwrap();
+    for argv in [
+        &["alias", "2", "work"][..],
+        &["group", "2", "Team"],
+        &["priority", "2", "5"],
+        &["map", "2", project.to_str().unwrap()],
+    ] {
+        let r = s.run(argv);
+        assert_eq!(r.code, 0, "{argv:?}: {}", r.err);
+    }
+    assert_eq!(s.roster()["activeAccountNumber"], 2);
+
+    let token = "sk-ant-oat01-replacement_Token-AA";
+    let replace = s.run_with_stdin(
+        &["add-token", "-", "--slot", "2", "--email", "a@example.com"],
+        &format!("{token}\ny\n"),
+    );
+    assert_eq!(replace.code, 0, "{}{}", replace.out, replace.err);
+    assert!(
+        replace.out.contains("Replaced Account 2: a@example.com"),
+        "{}",
+        replace.out
+    );
+
+    let record = &s.roster()["accounts"]["2"];
+    assert_eq!(record["email"], "a@example.com");
+    assert_eq!(record["organizationUuid"], "");
+    assert_eq!(record["alias"], "work");
+    assert_eq!(record["groups"], json!(["Team"]));
+    assert_eq!(record["priority"], 5);
+    let mappings: Value =
+        serde_json::from_str(&std::fs::read_to_string(s.store().join("mappings.json")).unwrap())
+            .unwrap();
+    let entries: Vec<&Value> = mappings["mappings"].as_object().unwrap().values().collect();
+    assert_eq!(entries.len(), 1, "{mappings}");
+    assert_eq!(entries[0]["email"], "a@example.com");
+    assert_eq!(entries[0]["organizationUuid"], "");
+
+    // The token is the live login now, and a round trip keeps it in its slot.
+    assert_eq!(live_token(&s), token);
+    assert_eq!(s.run(&["switch", "1"]).code, 0);
+    assert_eq!(live_token(&s), "at-b");
+    let back = s.run(&["switch", "2"]);
+    assert_eq!(back.code, 0, "{}", back.err);
+    assert_eq!(live_token(&s), token);
 }

@@ -507,6 +507,7 @@ impl Switcher {
                     policy: Self::policy_from_data(&seq, &n),
                     login_expires_at: login.as_deref(),
                     subscription_plan: plan.as_ref(),
+                    credential: crate::credentials::credential_kind(&info.credentials),
                 })
             })
             .collect();
@@ -602,6 +603,10 @@ impl Switcher {
             }
             if Self::disabled_from_data(&seq, &n) {
                 markers.push_str(&format!(" {}", muted("(disabled)")));
+            }
+            if let Some(kind) = crate::credentials::credential_kind(&info.credentials) {
+                let kind = crate::credentials::credential_label(kind);
+                markers.push_str(&format!(" {} {}", muted("·"), muted(kind)));
             }
             markers.push_str(&plan_marker(plans.get(&n), self.usage_store.now()));
             println!("  {n}: {label}{tag}{markers}");

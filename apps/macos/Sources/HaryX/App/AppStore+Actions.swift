@@ -124,9 +124,9 @@ extension AppStore {
         var args = ["add-token", "-"]
         if let slot { args += ["--slot", String(slot)] }
         if let email, !email.isEmpty { args += ["--email", email] }
-        // Tokens contain no whitespace; stripping it all keeps an inner newline from becoming
-        // the answer to the overwrite prompt.
-        let trimmed = token.filter { !$0.isWhitespace }
+        // Stripping all whitespace keeps an inner newline from becoming the answer to the
+        // overwrite prompt.
+        let trimmed = TokenFormat.cleaned(token)
         // add-token reads the token line first; a following y/n answers any overwrite prompt.
         await perform("Adding token", args, stdin: trimmed + "\n" + (overwrite ? "y\n" : "n\n"), extras: true)
     }

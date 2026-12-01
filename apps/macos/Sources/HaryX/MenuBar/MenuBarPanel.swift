@@ -353,11 +353,25 @@ struct AccountRow: View {
 
     private var usageRow: some View {
         GridRow {
-            identity
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 5)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(NextInLine.space)) } action: { onBand($0) }
-            usageCells
+            VStack(alignment: .leading, spacing: 1) {
+                identity
+                // No usage: the reason sits under the name. Spanning the usage columns instead let
+                // its width set theirs and squeezed every row's name to one letter.
+                if account.usage == nil {
+                    Text(account.isDisabled ? "disabled" : (account.statusNote ?? "—"))
+                        .font(.caption).foregroundStyle(account.needsRelogin ? Brand.warn : .secondary)
+                        .lineLimit(1).truncationMode(.tail)
+                        .padding(.leading, NextInLine.nameOffset)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 5)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(NextInLine.space)) } action: { onBand($0) }
+            pct(account.usage?.fiveHour)
+            pct(account.usage?.sevenDay)
+            Text(resetText)
+                .foregroundStyle(.secondary)
+                .gridColumnAlignment(.trailing)
             trailing
         }
     }
@@ -400,22 +414,6 @@ struct AccountRow: View {
             // Middle-cut: local parts often differ only at the end ("…claude03", "…claude04").
             Text(name).lineLimit(1).truncationMode(.middle)
             if showsPlan, let plan = account.plan?.label { Text(plan).font(.caption2).foregroundStyle(.tertiary) }
-        }
-    }
-
-    /// The 5h, 7d and reset columns, or the account's status across them.
-    @ViewBuilder private var usageCells: some View {
-        if account.usage != nil {
-            pct(account.usage?.fiveHour)
-            pct(account.usage?.sevenDay)
-            Text(resetText)
-                .foregroundStyle(.secondary)
-                .gridColumnAlignment(.trailing)
-        } else {
-            Text(account.isDisabled ? "disabled" : (account.statusNote ?? "—"))
-                .foregroundStyle(account.needsRelogin ? Brand.warn : .secondary)
-                .lineLimit(1)
-                .gridCellColumns(3)
         }
     }
 

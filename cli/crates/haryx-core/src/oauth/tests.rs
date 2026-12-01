@@ -93,6 +93,19 @@ fn setup_token_shape() {
 }
 
 #[test]
+fn credential_kind_names_tokens_and_keys() {
+    use crate::credentials::credential_kind;
+    let token =
+        json!({"claudeAiOauth": {"accessToken": "sk-ant-oat01-x", "scopes": ["user:inference"]}});
+    assert_eq!(credential_kind(&token.to_string()), Some("setup_token"));
+    assert_eq!(credential_kind("sk-ant-api03-key"), Some("api_key"));
+    let login = json!({"claudeAiOauth": {"accessToken": "a", "refreshToken": "r",
+        "scopes": ["user:inference", "user:profile"]}});
+    assert_eq!(credential_kind(&login.to_string()), None);
+    assert_eq!(credential_kind(""), None);
+}
+
+#[test]
 fn login_expiry() {
     let c = json!({"claudeAiOauth": {"refreshTokenExpiresAt": 1_790_766_000_500_i64}}).to_string();
     assert_eq!(

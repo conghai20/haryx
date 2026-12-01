@@ -96,6 +96,10 @@ struct AccountBadges: View {
             // The account in use has its own card, and Off leads the name with a pause mark, so
             // neither needs a badge here.
             if let plan = account.plan?.label { PlanBadge(text: plan.uppercased(), tint: .secondary) }
+            if let kind = account.credentialLabel {
+                PlanBadge(text: kind, tint: Brand.cyan)
+                    .help(account.isAPIKey ? "Signs in with an API key" : "Signs in with a claude setup-token token, valid for one year")
+            }
             if !account.isDisabled, account.isExhausted { PlanBadge(text: "LIMIT", tint: .gray) }
             if let n = store.sessions[account.number]?.count, n > 0 { RunningBadge(count: n) }
         }

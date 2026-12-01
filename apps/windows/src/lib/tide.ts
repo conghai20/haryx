@@ -143,6 +143,12 @@ export function needsRelogin(a: Account): boolean {
   return ["relogin_required", "no_credentials", "foreign_credential"].includes(a.usageStatus);
 }
 
+/** The credential chip: what the slot holds when it is not a browser login. */
+export function credentialLabel(a: Account): string | null {
+  if (a.usageStatus === "api_key" || a.credential === "api_key") return "API key";
+  return a.credential === "setup_token" ? "Setup token" : null;
+}
+
 /** Token and API-key slots (`add-token`) hold no Claude login, so signing in cannot renew them. */
 export function canRelogin(a: Account): boolean {
   return a.usageStatus !== "api_key" && !a.email.endsWith("@token.local");

@@ -32,6 +32,7 @@
   import ClaudeSetupBanner from "../components/ClaudeSetupBanner.svelte";
   import NewGroupDialog from "../components/NewGroupDialog.svelte";
   import RenameGroupDialog from "../components/RenameGroupDialog.svelte";
+  import AddTokenDialog from "../components/AddTokenDialog.svelte";
   import Mascot from "../components/Mascot.svelte";
   import TideStaff from "../components/TideStaff.svelte";
   import Inspector from "./AccountInspector.svelte";
@@ -60,6 +61,10 @@
   let renaming = $state<string | null>(null);
   /** The New Group dialog, with these accounts ticked; null while it is closed. */
   let newGroup = $state<number[] | null>(null);
+  /** The Add Setup Token dialog is open. */
+  let addingToken = $state(false);
+  /** The account the token dialog replaces, keeping its settings; null while it is closed. */
+  let replacing = $state<Account | null>(null);
 
   /** Elements a click may land on without closing the details panel. */
   const KEEPS_SELECTION = ".card, aside, button, select, input, label, a, [role='menu'], dialog";
@@ -221,6 +226,7 @@
         <div class="actions">
           <button class="primary" onclick={() => actions.addCurrent()}>Add current login</button>
           <button onclick={() => actions.signIn(null)}>Sign in an account</button>
+          <button onclick={() => (addingToken = true)}>Add setup token…</button>
         </div>
       </div>
       {/if}
@@ -228,7 +234,7 @@
   </div>
 
   {#if selected}
-    <Inspector account={selected} onclose={() => showDetails(null)} />
+    <Inspector account={selected} onclose={() => showDetails(null)} onreplacetoken={(a) => (replacing = a)} />
   {/if}
 </div>
 
@@ -255,6 +261,7 @@
   <div class="footer">
     <button onclick={() => actions.addCurrent()}>Add current login</button>
     <button onclick={() => actions.signIn(null)}>Sign in another account</button>
+    <button title="Register a setup token or API key" onclick={() => (addingToken = true)}>Add setup token…</button>
     <button title="Make a group and choose its accounts" onclick={() => (newGroup = [])}>New group…</button>
   </div>
 {/if}
@@ -266,11 +273,20 @@
     y={menu.y}
     onclose={() => (menu = null)}
     onnewgroup={(a) => (newGroup = [a.number])}
+    onreplacetoken={(a) => (replacing = a)}
   />
 {/if}
 
 {#if renaming}
   <RenameGroupDialog name={renaming} onclose={() => (renaming = null)} />
+{/if}
+
+{#if addingToken}
+  <AddTokenDialog onclose={() => (addingToken = false)} />
+{/if}
+
+{#if replacing}
+  <AddTokenDialog replacing={replacing} onclose={() => (replacing = null)} />
 {/if}
 
 {#if newGroup}

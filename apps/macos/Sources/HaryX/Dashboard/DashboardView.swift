@@ -166,6 +166,16 @@ final class DashboardRouter {
         DashboardWindow.shared.show()
     }
 
+    /// The account the "Replace with Setup Token" sheet is up for.
+    var replacingWithToken: Int?
+
+    /// Opens the Accounts pane with the token sheet set to replace this account, keeping its settings.
+    func replaceWithToken(_ slot: Int) {
+        select(slot)
+        replacingWithToken = slot
+        DashboardWindow.shared.show()
+    }
+
     /// Opens the dashboard on this account's detail inspector.
     func reveal(_ slot: Int) {
         select(slot)
@@ -381,6 +391,12 @@ struct AccountsPane: View {
             }
         }
         .sheet(item: $addSheet) { AddAccountSheet(mode: $0) }
+        .sheet(isPresented: Binding(get: { router.replacingWithToken != nil },
+                                    set: { if !$0 { router.replacingWithToken = nil } })) {
+            if let slot = router.replacingWithToken, let account = store.account(slot: slot) {
+                AddAccountSheet(mode: .token, replacing: account)
+            }
+        }
         .sheet(isPresented: Binding(get: { router.renamingGroup != nil },
                                     set: { if !$0 { router.renamingGroup = nil } })) {
             if let name = router.renamingGroup { RenameGroupSheet(name: name) }

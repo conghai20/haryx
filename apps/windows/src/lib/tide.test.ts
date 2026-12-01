@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIVE_HOUR_S, SEVEN_DAY_S, canRelogin, middleEllipsis, rotationDetail, rotationHeadline, weekTide, cardWeeklyPace, expectedPct, offersSignIn, ordered, paceLine, plansVary, rowName, runOutLabel, shortName, tier, usageFetchedLabel, weekIsTighter, weeklyPace } from "./tide";
+import { FIVE_HOUR_S, SEVEN_DAY_S, canRelogin, credentialLabel, middleEllipsis, rotationDetail, rotationHeadline, weekTide, cardWeeklyPace, expectedPct, offersSignIn, ordered, paceLine, plansVary, rowName, runOutLabel, shortName, tier, usageFetchedLabel, weekIsTighter, weeklyPace } from "./tide";
 import type { Account, Rotation } from "./types";
 
 const NOW = Date.parse("2026-11-24T12:00:00Z");
@@ -96,6 +96,16 @@ describe("accounts", () => {
     expect(offersSignIn({ ...acct(4, false), loginExpiresAt: inHours(24 * 8) }, NOW)).toBe(false);
     expect(offersSignIn({ ...acct(5, false), loginExpiresAt: "not a date" }, NOW)).toBe(false);
     expect(offersSignIn({ ...acct(6, false), usageStatus: "api_key", loginExpiresAt: inHours(1) }, NOW)).toBe(false);
+  });
+});
+
+describe("credentialLabel", () => {
+  const base = { number: 1, email: "a@x.com", active: false, usageStatus: "ok", usage: null } as Account;
+  it("names setup tokens and API keys, and nothing for a browser login", () => {
+    expect(credentialLabel({ ...base, credential: "setup_token" })).toBe("Setup token");
+    expect(credentialLabel({ ...base, credential: "api_key" })).toBe("API key");
+    expect(credentialLabel({ ...base, usageStatus: "api_key" })).toBe("API key");
+    expect(credentialLabel(base)).toBeNull();
   });
 });
 

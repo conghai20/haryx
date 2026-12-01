@@ -29,6 +29,8 @@ export interface Account {
   threshold?: number | null;
   loginExpiresAt?: string | null;
   plan?: { label?: string | null; expired?: boolean | null } | null;
+  /** `setup_token` or `api_key` when the slot holds one; absent for a browser login. */
+  credential?: "setup_token" | "api_key" | null;
   usageAgeSeconds?: number | null;
   /** The reading was taken by another of your machines (usage share through HaryX sync). */
   usageFromOtherMachine?: boolean | null;
@@ -202,6 +204,8 @@ export interface LoginView {
   url: string | null;
   awaitingCode: boolean;
   awaitingAnswer: boolean;
+  /** The setup token a `claude setup-token` run printed, read from its raw output. */
+  token: string | null;
 }
 
 export interface RunResult {

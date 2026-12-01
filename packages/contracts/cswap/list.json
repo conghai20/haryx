@@ -39,6 +39,7 @@
       "active": true,
       "usageStatus": "ok",
       "alias": "work",
+      "credential": "setup_token",
       "usage": {
         "fiveHour": {
           "pct": 88.0,

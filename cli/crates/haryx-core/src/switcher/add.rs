@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 use super::{JsonObject, Switcher};
 use crate::credentials::looks_like_api_key;
 use crate::error::{Error, Result};
+use crate::mappings::MappingStore;
 use crate::models::{get_timestamp, normalize_alias};
 use crate::oauth::SETUP_TOKEN_SCOPES;
 use crate::printer::{accent, dimmed, muted, warning};
@@ -141,6 +142,26 @@ pub(super) struct Placement {
     pub(super) carried: JsonObject,
 }
 
+/// Why `token` is not a setup-token or API key, or `None` when its shape is right. Both are
+/// `sk-ant-` followed by base64url characters. The macOS and Windows token forms repeat this
+/// rule to show the error as you type; this is the one that decides.
+pub fn token_format_problem(token: &str) -> Option<&'static str> {
+    if token.contains('#') {
+        return Some(
+            "This is the sign-in code from the browser, not the token. Paste it into \
+             `claude setup-token` in your terminal, then add the sk-ant-oat01-… token it prints.",
+        );
+    }
+    let well_formed = token.starts_with("sk-ant-")
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    (!well_formed).then_some(
+        "Not a setup token or API key: expected sk-ant-oat01-… (from `claude setup-token`) or \
+         sk-ant-api03-….",
+    )
+}
+
 /// What [`Switcher::store_token_account`] stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TokenStored {
@@ -152,6 +173,8 @@ pub struct TokenStored {
     pub updated: bool,
     /// `"3 → 5"` when the account moved slot.
     pub moved_from: Option<String>,
+    /// The token replaced the browser login of the same email in its slot, keeping its settings.
+    pub replaced: bool,
 }
 
 impl Switcher {
@@ -462,6 +485,24 @@ impl Switcher {
         let Some(stored) = self.store_token_account(&raw, email, slot, assume_yes)? else {
             return Ok(());
         };
+        if stored.replaced
+            && super::policy::active_number(&self.sequence()?).as_deref()
+                == Some(stored.num.as_str())
+        {
+            // The live login is still the browser login this token replaced: make the token live,
+            // or the next switch would save that login back into the slot.
+            self.perform_switch(&stored.num, false, true, None)?;
+        }
+        if stored.replaced {
+            println!(
+                "{} Account {}: {} {}",
+                accent("Replaced"),
+                stored.num,
+                stored.email,
+                muted(&format!("(now a {}, settings kept)", stored.kind_label))
+            );
+            return Ok(());
+        }
         if stored.updated {
             println!(
                 "{} for Account {} ({} {}).",
@@ -498,6 +539,9 @@ impl Switcher {
         let token = token.trim().to_owned();
         if token.is_empty() {
             return Err(Error::Validation("Token cannot be empty".into()));
+        }
+        if let Some(problem) = token_format_problem(&token) {
+            return Err(Error::Validation(problem.into()));
         }
         let is_api_key = looks_like_api_key(Some(&token));
         if let Some(e) = email.filter(|e| !e.is_empty())
@@ -555,11 +599,13 @@ impl Switcher {
                 kind_label,
                 updated: true,
                 moved_from: None,
+                replaced: false,
             }));
         }
-        let Some(placement) = self.place(slot, &email, "", assume_yes)? else {
+        let Some(mut placement) = self.place(slot, &email, "", assume_yes)? else {
             return Ok(None);
         };
+        let replaced = self.adopt_replaced_login(&mut placement, &email)?;
         self.vacate(&placement)?;
         let num = placement.num.clone();
         self.write_account_credentials(&num, &email, &credentials)?;
@@ -595,7 +641,26 @@ impl Switcher {
             kind_label,
             updated: false,
             moved_from,
+            replaced,
         }))
+    }
+
+    /// A token placed over the browser login of the same email is that account in a new form: it
+    /// keeps the login's settings and folder mappings, which displacing it would otherwise drop.
+    /// Whether this placement is such a replacement.
+    fn adopt_replaced_login(&self, placement: &mut Placement, email: &str) -> Result<bool> {
+        let Some((num, d_email, d_org)) = &placement.displace else {
+            return Ok(false);
+        };
+        if !d_email.eq_ignore_ascii_case(email) {
+            return Ok(false);
+        }
+        let seq = self.sequence()?;
+        placement
+            .carried
+            .extend(Self::carried_settings(account(&seq, num)));
+        MappingStore::new(&self.backup_dir).reassign_account(d_email, d_org, email, "")?;
+        Ok(true)
     }
 
     /// `remove`: forget a slot after confirmation (`assume_yes` skips it).
@@ -706,4 +771,45 @@ enum Choice {
     Unique,
     Pick(String),
     Cancelled,
+}
+
+#[cfg(test)]
+mod token_format_tests {
+    use super::token_format_problem;
+    use crate::switcher::test_support::TestSwitcher;
+
+    #[test]
+    fn accepts_setup_tokens_and_api_keys() {
+        assert_eq!(token_format_problem("sk-ant-oat01-Ab_9-xyzAA"), None);
+        assert_eq!(token_format_problem("sk-ant-api03-Ab_9-xyzAA"), None);
+    }
+
+    #[test]
+    fn names_the_browser_code() {
+        let problem = token_format_problem("T6N70lLeqacj0Xabc#state123").unwrap();
+        assert!(problem.contains("sign-in code"), "{problem}");
+    }
+
+    #[test]
+    fn rejects_other_shapes() {
+        for bad in [
+            "T6N70lLeqacj0X",
+            "sk-ant-oat01-a b",
+            "sk-ant-oat01-é",
+            "oat01-abc",
+        ] {
+            let problem = token_format_problem(bad).unwrap();
+            assert!(problem.starts_with("Not a setup token"), "{bad}: {problem}");
+        }
+    }
+
+    #[test]
+    fn store_refuses_a_malformed_token_and_stores_nothing() {
+        let sw = TestSwitcher::linux();
+        let err = sw
+            .store_token_account("code123#state456", None, None, true)
+            .unwrap_err();
+        assert!(err.to_string().contains("sign-in code"), "{err}");
+        assert!(!sw.sequence_file().exists());
+    }
 }

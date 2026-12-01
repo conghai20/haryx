@@ -407,6 +407,24 @@ pub fn login_start(app: AppHandle, slot: Option<u32>, title: String) -> Result<u
     crate::login::start(&app, slot, title)
 }
 
+/// `claude setup-token` for the Add Setup Token dialog; its updates arrive as `setup-token`.
+#[tauri::command]
+pub fn setup_token_start(app: AppHandle) -> Result<u64, String> {
+    crate::login::start_setup_token(&app)
+}
+
+/// Press Return in a run (Claude Code's "Press Enter to retry").
+#[tauri::command]
+pub fn login_enter(logins: State<'_, Logins>, id: u64) -> Result<(), String> {
+    logins.enter(id)
+}
+
+/// End a run and forget it (the Add Setup Token dialog closed).
+#[tauri::command]
+pub fn login_dispose(logins: State<'_, Logins>, id: u64) {
+    logins.dispose(id);
+}
+
 #[tauri::command]
 pub fn login_get(logins: State<'_, Logins>, id: u64) -> Option<crate::login::View> {
     logins.view(id)
@@ -414,8 +432,8 @@ pub fn login_get(logins: State<'_, Logins>, id: u64) -> Option<crate::login::Vie
 
 /// Type a line (the pasted code, or a y/n answer) into the run, with the Return a terminal sends.
 #[tauri::command]
-pub fn login_send(logins: State<'_, Logins>, id: u64, line: String) -> Result<(), String> {
-    logins.send(id, &line)
+pub fn login_send(app: AppHandle, id: u64, line: String) -> Result<(), String> {
+    crate::login::send_line(&app, id, &line)
 }
 
 #[tauri::command]

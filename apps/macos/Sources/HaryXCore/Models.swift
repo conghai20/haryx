@@ -32,13 +32,20 @@ public struct Account: Decodable, Sendable, Identifiable, Hashable {
     /// The reading was taken by another of your machines (usage share through HaryX sync).
     public let usageFromOtherMachine: Bool?
     public let usageError: String?
+    /// `setup_token` or `api_key` when the slot holds one; absent for a browser login.
+    public let credential: String?
 
     public var id: Int { number }
     /// Stable across slot moves: cswap identifies accounts by (email, org).
     public var identityKey: String { "\(email)|\(organizationUuid ?? "")" }
     public var displayName: String { alias ?? email }
     public var isDisabled: Bool { disabled ?? false }
-    public var isAPIKey: Bool { usageStatus == "api_key" }
+    public var isAPIKey: Bool { usageStatus == "api_key" || credential == "api_key" }
+    /// The credential chip: what the slot holds when it is not a browser login.
+    public var credentialLabel: String? {
+        if isAPIKey { return "API KEY" }
+        return credential == "setup_token" ? "SETUP TOKEN" : nil
+    }
     public var needsRelogin: Bool { ["relogin_required", "no_credentials", "foreign_credential"].contains(usageStatus) }
     /// Token and API-key slots (`add-token`) hold no Claude login, so `login` cannot renew them.
     public var canRelogin: Bool { !isAPIKey && !email.hasSuffix("@token.local") }

@@ -8,6 +8,7 @@ import { store } from "./store.svelte";
 import { isInGroup } from "./groups";
 import { haryxAccount } from "./haryx.svelte";
 import { displayName } from "./tide";
+import { cleanToken } from "./token";
 import type { Account, Job } from "./types";
 
 /** Group changes sync to the other machines at once, not on the 15-minute loop. */
@@ -138,6 +139,17 @@ export const actions = {
   },
 
   addCurrent: () => store.run("Adding the current login", ["add"], { success: "Current Claude Code login added" }),
+
+  /**
+   * A setup token or API key as an account. The token travels on stdin (`add-token -`), never in
+   * argv; the line after it answers the CLI's overwrite prompt when the slot is taken.
+   */
+  addToken: (token: string, slot: number | null, email: string, overwrite: boolean) =>
+    store.run(
+      "Adding token",
+      ["add-token", "-", ...(slot !== null ? ["--slot", String(slot)] : []), ...(email ? ["--email", email] : [])],
+      { stdin: `${cleanToken(token)}\n${overwrite ? "y" : "n"}\n` },
+    ),
 
   terminal: async (job: Job, folder?: string | null) => {
     try {

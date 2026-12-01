@@ -216,6 +216,15 @@ fn row_key_order_matches_the_contract_fixture() {
 }
 
 #[test]
+fn credential_kind_is_named_only_when_it_is_not_a_browser_login() {
+    assert!(row(|_| {}).get("credential").is_none());
+    assert_eq!(
+        row(|r| r.credential = Some("setup_token"))["credential"],
+        "setup_token"
+    );
+}
+
+#[test]
 fn usage_round_trips_what_the_api_measured() {
     let internal = json!({
         "five_hour": {"pct": 12.0, "resets_at": "2099-01-01T05:00:00+00:00"},

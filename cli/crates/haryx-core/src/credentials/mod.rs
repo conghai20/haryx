@@ -46,7 +46,8 @@ pub use claude_keychain::{
     active_store_is_the_default_secure_store, delete_macos_keychain_entry, keychain_service_name,
 };
 pub use kind::{
-    ACCOUNT_CREDENTIAL_KEYS, SHARED_CREDENTIAL_KEYS, approved_form, looks_like_api_key,
+    ACCOUNT_CREDENTIAL_KEYS, CREDENTIAL_API_KEY, CREDENTIAL_SETUP_TOKEN, SHARED_CREDENTIAL_KEYS,
+    approved_form, credential_kind, credential_label, looks_like_api_key,
     merge_shared_credential_fields, shared_credential_fields,
 };
 pub use namespace::{

@@ -435,6 +435,9 @@ pub struct AccountRowInput<'a> {
     pub policy: AccountPolicy,
     pub login_expires_at: Option<&'a str>,
     pub subscription_plan: Option<&'a Value>,
+    /// `setup_token` or `api_key` ([`crate::credentials::credential_kind`]); `None` for a
+    /// browser login, which is every account the key is absent from.
+    pub credential: Option<&'a str>,
 }
 
 /// A full account row for `list --json`. Optional keys are added only when they carry something, so a
@@ -467,6 +470,9 @@ pub fn account_row(input: &AccountRowInput<'_>) -> Value {
     }
     if let Some(expires) = input.login_expires_at.filter(|e| !e.is_empty()) {
         row.insert("loginExpiresAt".into(), expires.into());
+    }
+    if let Some(kind) = input.credential {
+        row.insert("credential".into(), kind.into());
     }
     if let Some(plan) = input.subscription_plan.filter(|p| !p.is_null()) {
         row.insert("plan".into(), subscription_plan_fields(plan));

@@ -32,6 +32,8 @@ struct AccountInspector: View {
             switchingSection
             advancedSection
             Section {
+                Button("Replace with Setup Token…") { DashboardRouter.shared.replaceWithToken(account.number) }
+                    .help("Use a claude setup-token token for this account instead of its browser login. Its alias, groups, priority and folder mappings are kept.")
                 Button("Remove Account…", role: .destructive) { confirmRemove = true }
             }
         }
@@ -421,6 +423,8 @@ struct AddAccountSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let mode: Mode
+    /// The account a token replaces in its own slot, keeping its settings; nil to add a new one.
+    var replacing: Account?
 
     @State private var useSlot = false
     @State private var slot = 1
@@ -434,24 +438,38 @@ struct AddAccountSheet: View {
             Text(title).font(.title3.bold())
             Text(explanation)
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if mode == .token {
+                // Outside the Form: its rows are built lazily, and a row scrolled out of view would
+                // disappear and so cancel the run. The printed token wins over anything typed.
+                GroupBox("Get a token") {
+                    SetupTokenTerminal { printed in token = printed }.padding(4)
+                }
+            }
             Form {
                 if mode == .token {
                     SecureField("Token", text: $token)
-                    TextField("Email label (optional)", text: $email)
+                    if let problem = tokenProblem {
+                        Text(problem)
+                            .font(.callout).foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if replacing == nil { TextField("Email label (optional)", text: $email) }
                 } else {
                     TextField("Alias (optional)", text: $alias)
                 }
-                Toggle("Choose slot", isOn: $useSlot)
-                if useSlot {
-                    Stepper("Slot \(slot)", value: $slot, in: 1...99)
-                    if mode != .login { Toggle("Overwrite if the slot is taken", isOn: $overwrite) }
+                if replacing == nil {
+                    Toggle("Choose slot", isOn: $useSlot)
+                    if useSlot {
+                        Stepper("Slot \(slot)", value: $slot, in: 1...99)
+                        if mode != .login { Toggle("Overwrite if the slot is taken", isOn: $overwrite) }
+                    }
                 }
             }
             .formStyle(.grouped)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
-                Button(mode == .login ? "Sign In" : "Add") {
+                Button(mode == .login ? "Sign In" : replacing == nil ? "Add" : "Replace") {
                     Task {
                         if mode == .login {
                             store.signInNew(slot: useSlot ? slot : nil, alias: alias)
@@ -465,15 +483,25 @@ struct AddAccountSheet: View {
                 }
                 .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(mode == .token && !token.trimmingCharacters(in: .whitespaces).hasPrefix("sk-ant-"))
+                .disabled(mode == .token && (TokenFormat.cleaned(token).isEmpty || tokenProblem != nil))
             }
         }
         .padding(20)
-        .frame(width: 460)
+        .frame(width: mode == .token ? 540 : 460)
+        .onAppear {
+            guard let replacing else { return }
+            email = replacing.email
+            useSlot = true
+            slot = replacing.number
+            overwrite = true
+        }
     }
 
+    private var tokenProblem: String? { mode == .token ? TokenFormat.problem(token) : nil }
+
     private var title: String {
-        switch mode {
+        if let replacing { return "Replace \(replacing.displayName) with a Setup Token" }
+        return switch mode {
         case .login: "Sign In New Account"
         case .current: "Add Current Claude Login"
         case .token: "Add Setup Token or API Key"
@@ -481,13 +509,16 @@ struct AddAccountSheet: View {
     }
 
     private var explanation: String {
-        switch mode {
+        if let replacing {
+            return "Account \(replacing.number) (\(replacing.email)) will use a setup token instead of its browser login. Its alias, groups, priority and folder mappings are kept. `claude setup-token` runs below; sign in there as \(replacing.email)."
+        }
+        return switch mode {
         case .login:
             "Opens Claude Code's sign-in in a terminal and your browser. Sign in with your own account; it is added without changing the account in use. If the slot is taken, the terminal asks before replacing it."
         case .current:
             "Captures the account Claude Code is logged into right now. Log in with `claude` first, and don't /logout the previous account or its token may be revoked. Re-adding an existing account refreshes its credentials."
         case .token:
-            "Registers an `sk-ant-oat01-…` setup token or an `sk-ant-api03-…` API key without a browser login. The token is passed over stdin and never appears in process arguments."
+            "Registers an `sk-ant-oat01-…` setup token or an `sk-ant-api03-…` API key. `claude setup-token` runs below; when it prints the token, the token is filled in. Or paste one you already have. The token is passed over stdin and never appears in process arguments."
         }
     }
 }

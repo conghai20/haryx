@@ -174,6 +174,34 @@ impl MappingStore {
         Ok(removed)
     }
 
+    /// Point every mapping of (email, org_uuid) at (to_email, to_org) instead, keeping its path and
+    /// the rest of its entry; the number moved. An account replaced in place keeps its folders.
+    pub fn reassign_account(
+        &self,
+        email: &str,
+        org_uuid: &str,
+        to_email: &str,
+        to_org: &str,
+    ) -> Result<usize> {
+        let mut mappings = self.load();
+        let mut moved = 0;
+        for entry in mappings.values_mut() {
+            let current = MappingEntry::from_value(entry);
+            if current.email == email
+                && current.organization_uuid == org_uuid
+                && let Some(obj) = entry.as_object_mut()
+            {
+                obj.insert("email".into(), Value::String(to_email.to_owned()));
+                obj.insert("organizationUuid".into(), Value::String(to_org.to_owned()));
+                moved += 1;
+            }
+        }
+        if moved > 0 {
+            self.write(&mappings)?;
+        }
+        Ok(moved)
+    }
+
     /// The (key, entry) of the longest mapped ancestor of `cwd` (or `cwd` itself). All candidates lie on
     /// the single root→cwd chain, so the longest key is the deepest match and nested folders inherit the
     /// closest mapping. Ancestry is by whole path components: `/foo/bar` does not match `/foo/barbaz`.

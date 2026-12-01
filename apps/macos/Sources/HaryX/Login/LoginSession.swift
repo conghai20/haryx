@@ -19,9 +19,13 @@ final class LoginSession: Identifiable {
         var isRunning: Bool { self == .running }
     }
 
-    /// Wide enough that the sign-in link is never wrapped across lines.
-    private static let columns: UInt16 = 1000
-    private static let rows: UInt16 = 50
+    /// The pause between a typed line and its Return. Claude Code reads a long burst of input (a
+    /// pasted sign-in code is ~90 characters) as a paste, and a Return inside a paste does not
+    /// submit; sent on its own after the text, it is a key press and does.
+    static let enterDelay: TimeInterval = 0.25
+
+    private static let columns = UInt16(LoginTranscript.columns)
+    private static let rows = UInt16(LoginTranscript.rows)
 
     let id = UUID()
     let title: String
@@ -72,11 +76,28 @@ final class LoginSession: Identifiable {
         startReading(master)
     }
 
-    /// Type a line into the run (a pasted code, or a y/n answer), as Return would send it.
-    func send(_ line: String) {
-        guard state.isRunning, masterFD >= 0 else { return }
-        let bytes = Array((line.trimmingCharacters(in: .newlines) + "\r").utf8)
-        _ = bytes.withUnsafeBufferPointer { write(masterFD, $0.baseAddress, $0.count) }
+    /// Type a line into the run (a pasted code, a y/n answer, or an empty line for Return alone),
+    /// as Return would send it. False when the run has ended or the write failed.
+    /// The text goes now and its Return after `enterDelay`, as its own key press.
+    @discardableResult
+    func send(_ line: String) -> Bool {
+        guard state.isRunning, masterFD >= 0 else { return false }
+        let text = line.trimmingCharacters(in: .newlines)
+        guard text.isEmpty || writeAll(text) else { return false }
+        if text.isEmpty { return writeAll("\r") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.enterDelay) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.state.isRunning, self.masterFD >= 0 else { return }
+                _ = self.writeAll("\r")
+            }
+        }
+        return true
+    }
+
+    private func writeAll(_ string: String) -> Bool {
+        let bytes = Array(string.utf8)
+        let written = bytes.withUnsafeBufferPointer { write(masterFD, $0.baseAddress, $0.count) }
+        return written == bytes.count
     }
 
     func cancel() {

@@ -36,6 +36,7 @@ struct ActiveAccountCard: View {
                 }
                 CardMeta(account: account)
                 AccountBadges(account: account)
+                GroupChips(account: account)
                 Spacer(minLength: 10)
                 HStack(spacing: 8) {
                     if account.offersSignIn { SignInAgainButton(account: account, prominent: account.needsRelogin) }
@@ -51,6 +52,30 @@ struct ActiveAccountCard: View {
         VStack(alignment: .leading, spacing: 6) {
             CardTide(account: account, figureSize: 44)
             CardNote(account: account)
+        }
+    }
+}
+
+/// The in-use account's groups, or "Ungrouped": the grid's sections say which group a card is in,
+/// but the In use card sits above them. Hidden while no account has a group.
+private struct GroupChips: View {
+    @Environment(AppStore.self) private var store
+    let account: Account
+
+    var body: some View {
+        if AccountGroups.inUse(store.accounts) {
+            HStack(spacing: 4) {
+                ForEach(account.groupNames.isEmpty ? ["Ungrouped"] : account.groupNames, id: \.self) { name in
+                    Label(name, systemImage: "folder")
+                        .font(.caption2.weight(.semibold)).lineLimit(1)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.fill.tertiary, in: Capsule())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .help("Group: \(account.groupLabel). Automatic switching picks from this group first")
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Group: \(account.groupLabel)")
         }
     }
 }

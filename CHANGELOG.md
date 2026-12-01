@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-01
+
 ### Added
 
 - `haryx` is on npm as `@conghai20/haryx` (`npm i -g @conghai20/haryx`; the command is still
@@ -589,7 +591,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/conghai20/haryx/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/conghai20/haryx/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/conghai20/haryx/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/conghai20/haryx/compare/v0.2.0...v0.3.0

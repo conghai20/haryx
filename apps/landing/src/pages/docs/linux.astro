@@ -32,7 +32,8 @@ tar -xzf $FILE haryx && install -Dm755 haryx ~/.local/bin/haryx`}
   </p>
 
   <h2 id="package-managers">With a package manager</h2>
-  <Cmd label="Homebrew" code="brew install conghai20/tap/haryx" />
+  <Cmd label="Homebrew" code={`brew trust conghai20/tap
+brew install conghai20/tap/haryx`} />
   <Cmd label="npm (Node.js 18 or later)" code="npm install --global @conghai20/haryx" />
   <Cmd label="cargo (Rust 1.88 or later)" code="cargo install --locked haryx" />
   <Cmd label="pipx or uv" code={`pipx install haryx

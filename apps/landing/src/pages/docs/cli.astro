@@ -31,8 +31,13 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   </div>
 
   <h2 id="homebrew">Homebrew</h2>
-  <Cmd code="brew install conghai20/tap/haryx" />
-  <p>Apple silicon and Intel Macs, and Linux. Update with <code>brew upgrade haryx</code>.</p>
+  <Cmd code={`brew trust conghai20/tap
+brew install conghai20/tap/haryx`} />
+  <p>
+    Apple silicon and Intel Macs, and Linux. Homebrew 7 loads a tap outside its own only once you trust it, which
+    the first line does. Update with <code>brew upgrade haryx</code>. On a Mac with the HaryX app installed through
+    Homebrew, skip this: the app's cask already puts <code>haryx</code> on your <code>PATH</code>.
+  </p>
 
   <h2 id="npm">npm</h2>
   <Cmd code="npm install --global @conghai20/haryx" />

@@ -1,6 +1,6 @@
 # Tag-driven release: push `v<version>` (matching cli/Cargo.toml) to build every artifact and
-# create a draft GitHub release holding the binaries, wheels, DMG and Homebrew formula. Publishing
-# that draft triggers publish.yml (crates.io, PyPI, npm).
+# create a draft GitHub release holding the binaries, wheels, DMG, Homebrew formula and cask.
+# Publishing that draft triggers publish.yml (crates.io, PyPI, npm, Homebrew tap).
 name: Release
 
 on:
@@ -189,6 +189,8 @@ jobs:
           merge-multiple: true
       - name: Homebrew formula
         run: scripts/release/formula.sh dist > dist/haryx.rb
+      - name: Homebrew cask
+        run: scripts/release/cask.sh dist > dist/haryx-cask.rb
       - name: winget manifests
         run: scripts/release/winget.sh dist dist
       - name: Create release

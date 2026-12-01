@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-01
+
 ### Added
 
 - Docs on the website, `https://haryx.wecoap.com/docs/`: install guides for macOS, Windows, Linux and
@@ -603,7 +605,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/conghai20/haryx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/conghai20/haryx/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/conghai20/haryx/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/conghai20/haryx/compare/v0.3.0...v0.3.1

@@ -11,6 +11,19 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard shortcuts in both apps' dashboards: ⌘1–⌘9 (Ctrl+1–9 on Windows) open the sidebar's
+  first nine sections, Accounts to Backup; ⌘] (Ctrl+]) switches to the next account and ⇧⌘]
+  (Ctrl+Shift+]) to the one with the most headroom; ⌘R (Ctrl+R or F5) refreshes. On macOS they sit
+  in new Go and Account menus. The CLI has no dashboard, so nothing changes there.
+
+### Fixed
+
+- Windows: the sidebar is one keyboard stop, moved through with the arrow keys, Home and End; its
+  headings are real headings with valid ids, and the HaryX account menu in the sidebar footer opens
+  on its first item and moves with the arrow keys.
+
 ## [0.3.4] - 2026-12-01
 
 ### Added

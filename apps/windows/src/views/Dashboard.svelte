@@ -7,6 +7,7 @@
   import { api } from "../lib/api";
   import { actions } from "../lib/actions";
   import { OPEN_PANE_EVENT, REVEAL_ACCOUNT_EVENT, type PaneId } from "../lib/nav";
+  import { dashboardShortcut, rovingTarget, slug } from "../lib/keys";
   import Icon, { type IconName } from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
   import Lockup from "../components/Lockup.svelte";
@@ -49,8 +50,8 @@
     {
       heading: null,
       items: [
-        { label: "Next account", onpick: () => actions.next() },
-        { label: "Most headroom", onpick: () => actions.next("best") },
+        { label: "Next account", detail: "Ctrl+]", onpick: () => actions.next() },
+        { label: "Most headroom", detail: "Ctrl+Shift+]", onpick: () => actions.next("best") },
         { label: "Next available", onpick: () => actions.next("next-available") },
       ],
     },
@@ -61,6 +62,35 @@
       await api.refresh();
     } catch (e) {
       store.fail(e, "Couldn't refresh");
+    }
+  }
+
+  /** The panes the sidebar lists, in order: Ctrl+1..9 opens the first nine (Accounts to Backup). */
+  const listed = panes.filter((p) => p.group !== "");
+
+  let navList = $state<HTMLElement>();
+
+  /** Arrow keys, Home and End move focus through the sidebar; Enter or Space opens the pane. */
+  function onNavKey(e: KeyboardEvent) {
+    const items = navList ? [...navList.querySelectorAll<HTMLButtonElement>("button.item")] : [];
+    const target = rovingTarget(e.key, items.indexOf(document.activeElement as HTMLButtonElement), items.length);
+    if (target === null) return;
+    e.preventDefault();
+    items[target]?.focus();
+  }
+
+  /** The keyboard model shared with macOS: Ctrl+1..9 panes, Ctrl+] / Ctrl+Shift+] switch, Ctrl+R / F5 refresh. */
+  function onWindowKey(e: KeyboardEvent) {
+    const shortcut = dashboardShortcut(e);
+    if (!shortcut) return;
+    e.preventDefault();
+    if (shortcut.kind === "pane") {
+      const pane = listed[shortcut.index];
+      if (pane) selected = pane.id;
+    } else if (shortcut.kind === "switch") {
+      if (!store.busy && store.accounts.length > 1) void actions.next(shortcut.strategy);
+    } else {
+      void refresh();
     }
   }
 
@@ -98,30 +128,43 @@
   });
 </script>
 
+<svelte:window onkeydown={onWindowKey} />
+
 <div class="dashboard">
   <nav aria-label="Sections">
     <div class="brand"><Lockup size={20} /></div>
-    {#each groups as group (group)}
-      <p class="group caption tertiary" id="nav-{group}">{group}</p>
-      {#each panes.filter((p) => p.group === group) as pane (pane.id)}
-        <button
-          class="item"
-          class:selected={pane.id === selected}
-          aria-current={pane.id === selected ? "page" : undefined}
-          onclick={() => (selected = pane.id)}
-        >
-          <span class="icon"><Icon name={pane.icon} /></span>{pane.title}
-          {#if pane.id === "sessions" && store.sessions.sessions.length > 0}
-            <span class="count caption">{store.sessions.sessions.length}</span>
-          {/if}
-          {#if pane.id === "auto" && store.autoRunning}<span class="dot" title="Running" aria-label="Running"></span>{/if}
-          {#if pane.id === "about" && (store.update?.available || store.update?.state.phase === "ready")}
-            <!-- Not cyan: an update is news, not something live. -->
-            <span class="dot notice" title="Update available" aria-label="Update available"></span>
-          {/if}
-        </button>
+    <!-- One focus stop: Tab lands on the open pane, the arrows move between panes. -->
+    <div class="sections" bind:this={navList} role="presentation" onkeydown={onNavKey}>
+      {#each groups as group (group)}
+        <h2 class="group caption tertiary" id="nav-{slug(group)}">{group}</h2>
+        <ul aria-labelledby="nav-{slug(group)}">
+          {#each panes.filter((p) => p.group === group) as pane (pane.id)}
+            {@const n = listed.findIndex((p) => p.id === pane.id) + 1}
+            <li>
+              <button
+                class="item"
+                class:selected={pane.id === selected}
+                tabindex={pane.id === selected ? 0 : -1}
+                aria-current={pane.id === selected ? "page" : undefined}
+                aria-keyshortcuts={n <= 9 ? `Control+${n}` : undefined}
+                title={n <= 9 ? `${pane.title} (Ctrl+${n})` : pane.title}
+                onclick={() => (selected = pane.id)}
+              >
+                <span class="icon"><Icon name={pane.icon} /></span>{pane.title}
+                {#if pane.id === "sessions" && store.sessions.sessions.length > 0}
+                  <span class="count caption">{store.sessions.sessions.length}</span>
+                {/if}
+                {#if pane.id === "auto" && store.autoRunning}<span class="dot" title="Running" aria-label="Running"></span>{/if}
+                {#if pane.id === "about" && (store.update?.available || store.update?.state.phase === "ready")}
+                  <!-- Not cyan: an update is news, not something live. -->
+                  <span class="dot notice" title="Update available" aria-label="Update available"></span>
+                {/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
       {/each}
-    {/each}
+    </div>
     <div class="nav-footer"><AccountFooter onopen={() => (selected = "account")} /></div>
   </nav>
 
@@ -131,10 +174,10 @@
       {#if store.busy}<span class="caption secondary" role="status">{store.busy}…</span>{/if}
       {#if selected === "accounts" && store.accounts.length > 0}
         <div class="tools">
-          <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another account" disabled={!!store.busy}>
+          <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another account (Ctrl+])" disabled={!!store.busy}>
             <Icon name="switch" />Switch
           </MenuButton>
-          <button aria-label="Refresh accounts and usage" title="Refresh" onclick={refresh}><Icon name="refresh" /></button>
+          <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title="Refresh (Ctrl+R)" onclick={refresh}><Icon name="refresh" /></button>
         </div>
       {/if}
     </header>
@@ -186,10 +229,24 @@
   .brand {
     padding: 0 8px 12px;
   }
+  .sections {
+    display: flex;
+    flex-direction: column;
+  }
   .group {
     margin: 12px 8px 4px;
+    font-weight: normal;
+  }
+  .sections ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .item {
+    width: 100%;
     display: flex;
     align-items: center;
     gap: 8px;

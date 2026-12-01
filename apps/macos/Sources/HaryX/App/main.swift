@@ -73,5 +73,6 @@ struct HaryXApp: App {
         Settings {
             PreferencesPane().environment(delegate.store).frame(width: 520, height: 560)
         }
+        .commands { DashboardCommands(store: delegate.store) }
     }
 }

@@ -8,11 +8,14 @@
   import { HARYX_WEB } from "../lib/consent";
   import { haryxAccount as acct } from "../lib/haryx.svelte";
   import { store } from "../lib/store.svelte";
+  import { rovingTarget } from "../lib/keys";
 
   let { onopen }: { onopen: () => void } = $props();
 
   let open = $state(false);
   let root = $state<HTMLElement | null>(null);
+  let trigger = $state<HTMLButtonElement>();
+  let menu = $state<HTMLDivElement>();
   let user = $derived(acct.signedIn ? (acct.whoami?.user ?? null) : null);
   let status = $derived(
     acct.syncing
@@ -32,7 +35,10 @@
       if (open && root && !root.contains(e.target as Node)) open = false;
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") open = false;
+      if (e.key === "Escape" && open) {
+        open = false;
+        trigger?.focus();
+      }
     };
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", escape);
@@ -47,20 +53,35 @@
     action();
   }
 
+  /** Opens the menu with focus on its first item, like the other menus. */
+  function toggle() {
+    open = !open;
+    if (open) queueMicrotask(() => menu?.querySelector<HTMLButtonElement>("button")?.focus());
+  }
+
+  /** Up and Down (wrapping), Home and End move between the menu's items. */
+  function onMenuKey(e: KeyboardEvent) {
+    const items = menu ? [...menu.querySelectorAll<HTMLButtonElement>("button")] : [];
+    const target = rovingTarget(e.key, items.indexOf(document.activeElement as HTMLButtonElement), items.length);
+    if (target === null) return;
+    e.preventDefault();
+    items[target]?.focus();
+  }
+
 </script>
 
 {#if acct.whoami}
   <div class="footer" bind:this={root}>
     {#if user}
       {#if open}
-        <div class="menu" role="menu" aria-label="HaryX account">
+        <div class="menu" role="menu" aria-label="HaryX account" tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
           <p class="menu-head caption tertiary">Signed in with {providerName(user.provider)}</p>
           <button role="menuitem" onclick={() => choose(onopen)}>Account &amp; sync…</button>
           <button role="menuitem" onclick={() => choose(() => void api.openLink(HARYX_WEB).catch((e) => store.flash(String(e), true)))}>Open HaryX on the web</button>
           <button role="menuitem" onclick={() => choose(() => void acct.signOut())}>Sign out</button>
         </div>
       {/if}
-      <button class="who" aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}>
+      <button class="who" bind:this={trigger} aria-haspopup="menu" aria-expanded={open} onclick={toggle}>
         <span class="avatar" aria-hidden="true">{user.email.charAt(0).toUpperCase()}</span>
         <span class="text">
           <span class="truncate">{user.email}</span>
@@ -163,7 +184,8 @@
     text-align: left;
     background: transparent;
   }
-  .menu button:hover:not(:disabled) {
+  .menu button:hover:not(:disabled),
+  .menu button:focus-visible {
     background: var(--fill);
   }
   .menu-head {

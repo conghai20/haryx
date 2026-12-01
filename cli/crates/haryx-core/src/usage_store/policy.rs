@@ -86,6 +86,11 @@ pub(crate) fn earliest_reset(last_good: Option<&Value>, models: &[String]) -> Op
 /// The **earliest** reset, not the latest: once the soonest window rolls over the snapshot is
 /// obsolete. A window without `resets_at` contributes no timestamp, so partial metadata can only
 /// tighten the bound. `models` adds the per-model scoped windows that also gate the account.
+///
+/// Except while a window is exhausted: a full window stays full until its own reset, so the
+/// account stays blocked even after a shorter window rolls over. The bound is then the latest
+/// future reset among the exhausted windows (still under the ceiling). Without this, a refused
+/// probe parked in backoff read as "unavailable" from the 5-hour reset until the backoff ended.
 pub(crate) fn rate_limited_trust_ok(
     last_good: Option<&Value>,
     age_s: Option<f64>,
@@ -96,8 +101,23 @@ pub(crate) fn rate_limited_trust_ok(
         return false;
     };
     let ceiling = now + (RATE_LIMIT_TRUST_MAX_AGE_S - age_s);
-    let bound = earliest_reset(last_good, models).map_or(ceiling, |soonest| soonest.min(ceiling));
+    let reset =
+        exhausted_until(last_good, models, now).or_else(|| earliest_reset(last_good, models));
+    let bound = reset.map_or(ceiling, |at| at.min(ceiling));
     now < bound
+}
+
+/// Percent at which a window counts as exhausted.
+const EXHAUSTED_PCT: f64 = 100.0;
+
+/// Latest future reset among the exhausted relevant windows, or `None` when none is exhausted.
+fn exhausted_until(last_good: Option<&Value>, models: &[String], now: f64) -> Option<f64> {
+    relevant_windows(last_good, models)
+        .iter()
+        .filter(|w| w.pct >= EXHAUSTED_PCT)
+        .filter_map(|w| parse_reset_ts(w.resets_at.as_deref()))
+        .filter(|at| *at > now)
+        .reduce(f64::max)
 }
 
 pub(crate) fn rejected_of(usage: Option<&Value>) -> Option<&Map<String, Value>> {

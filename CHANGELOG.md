@@ -11,6 +11,19 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Fixed
+
+- One email, one slot: `add-token --email X` (no `--slot`) for an email that is already a
+  browser login replaces that login in its slot, keeping its alias, groups, priority, threshold,
+  rotation state and folder mappings, instead of adding a second slot. The reverse holds too:
+  `add` or `ai login` of an email held by a setup token replaces the token in its slot. Emails
+  match in any letter case. An email signed in through several organizations asks for `--slot`.
+  Both apps show the "Replaced the setup token…" line after a sign-in. Slots that are already
+  duplicated stay as they are; remove the one you don't want.
+- An account whose weekly (or other) window is at 100% no longer reads "usage unavailable" when
+  its 5-hour window resets while polling waits out a refusal: a full window keeps the last reading
+  trusted until that window resets (still within the 2-hour ceiling).
+
 ## [0.3.3] - 2026-12-01
 
 ### Added

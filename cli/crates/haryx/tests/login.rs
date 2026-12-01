@@ -261,3 +261,37 @@ fn slot_and_alias_are_refused_with_an_account() {
         text(&out)
     );
 }
+
+#[test]
+fn login_for_a_setup_token_email_replaces_the_token_in_its_slot() {
+    let s = two_accounts();
+    let mut token = s.haryx(
+        &[
+            "add-token",
+            "sk-ant-oat01-token_Only-AA",
+            "--email",
+            "C@example.com",
+        ],
+        &[],
+    );
+    assert!(token.status.success(), "{}", text(&token));
+    token = s.haryx(&["alias", "3", "cee"], &[]);
+    assert!(token.status.success(), "{}", text(&token));
+
+    let out = s.haryx(
+        &["ai", "login"],
+        &[("FAKE_EMAIL", "c@example.com"), ("FAKE_TOKEN", "at-c")],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("Replaced the setup token in Account 3;"),
+        "{}",
+        text(&out)
+    );
+    let roster = s.roster();
+    let accounts = roster["accounts"].as_object().unwrap();
+    assert_eq!(accounts.len(), 3, "{roster}");
+    assert_eq!(roster["accounts"]["3"]["email"], "c@example.com");
+    assert_eq!(roster["accounts"]["3"]["uuid"], "u-at-c");
+    assert_eq!(roster["accounts"]["3"]["alias"], "cee");
+}

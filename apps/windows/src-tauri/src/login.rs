@@ -116,11 +116,13 @@ impl Transcript {
             .to_string()
     }
 
-    /// The line haryx printed on success ("Signed in Account 3: …" / "Added Account 4: …").
+    /// The line haryx printed on success ("Signed in Account 3: …" / "Added Account 4: …" /
+    /// "Replaced the setup token in Account 5; …").
     pub fn success_message(&self) -> Option<&str> {
         self.lines().rev().find(|l| {
             l.starts_with("Signed in")
                 || l.starts_with("Added")
+                || l.starts_with("Replaced")
                 || l.starts_with("Updated credentials")
         })
     }
@@ -597,6 +599,13 @@ mod tests {
         assert_eq!(
             ok.success_message(),
             Some("Signed in Account 3: a@x.com [Team]")
+        );
+        let merged = transcript(&[
+            "Added Account 5: c@x.com [Team]\r\nReplaced the setup token in Account 5; its settings were kept.\r\n",
+        ]);
+        assert_eq!(
+            merged.success_message(),
+            Some("Replaced the setup token in Account 5; its settings were kept.")
         );
         let failed = transcript(&[
             "Paste code here if prompted > \r\nError: You signed in as b@x.com, but Account-3 is a@x.com.\r\n",

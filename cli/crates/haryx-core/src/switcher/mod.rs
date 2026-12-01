@@ -13,6 +13,7 @@ mod grant;
 mod groups;
 mod listing;
 mod login;
+mod merge;
 mod perform;
 mod policy;
 mod purge;

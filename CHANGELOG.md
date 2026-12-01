@@ -37,8 +37,16 @@ cannot be released without one. Sections, in this order, only when they have ent
   happens with it off and on. Folder mappings says to choose an account before the folder, and that
   ~ is the home folder. The CLI prints the wake codes themselves, so it is unchanged.
 
+- Sessions uses the dashboard's full width in both apps: it is a live list, not a form.
+
 ### Fixed
 
+- macOS: a session's pid no longer shows a thousands separator ("pid 41,361").
+- Windows: the Usage chart is drawn at its real width, so its labels stay the same size however
+  wide the window is; the page title and banners line up with 720px form panes; Sign in again has
+  readable dark text on the dark theme's amber and uses sentence case, like Turn on; "In use" keeps
+  the cyan for its dot only; the update dot is grey, not warning amber; Sessions has its own icon
+  instead of the terminal one; the flyout's out-of-quota row uses the theme's amber.
 - Windows: the sidebar is one keyboard stop, moved through with the arrow keys, Home and End; its
   headings are real headings with valid ids, and the HaryX account menu in the sidebar footer opens
   on its first item and moves with the arrow keys.

@@ -18,8 +18,9 @@ struct SessionsPane: View {
         return (assigned + other).sorted { $0.process.startedAt > $1.process.startedAt }
     }
 
+    /// A live list, so it uses the pane's full width like Accounts and Usage, not the centred form column.
     var body: some View {
-        Form {
+        List {
             Section {
                 let rows = rows
                 if rows.isEmpty { Text("No Claude Code sessions running.").foregroundStyle(.secondary) }
@@ -46,8 +47,7 @@ struct SessionsPane: View {
                 if store.accounts.isEmpty { Text("No accounts yet.").foregroundStyle(.secondary) }
             }
         }
-        .formStyle(.grouped)
-        .paneFrame()
+        .listStyle(.inset(alternatesRowBackgrounds: false))
     }
 
     private func row(_ row: Row) -> some View {
@@ -68,7 +68,8 @@ struct SessionsPane: View {
                     .font(.caption.monospaced()).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
                     .help(s.cwd ?? "")
-                Text("pid \(s.pid) · running for \(Text(s.startedAt, style: .relative))")
+                // String(pid): a number in Text gets a thousands separator ("41,361").
+                Text("pid \(String(s.pid)) · running for \(Text(s.startedAt, style: .relative))")
                     .font(.caption).foregroundStyle(.tertiary).monospacedDigit()
             }
             Spacer()

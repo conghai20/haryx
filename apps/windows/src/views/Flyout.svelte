@@ -486,7 +486,7 @@
     color: var(--accent, inherit);
   }
   .stuck-row {
-    color: var(--orange, #c75000);
+    color: var(--amber);
   }
   .event {
     margin: 8px 0 0;

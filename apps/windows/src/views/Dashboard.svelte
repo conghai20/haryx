@@ -32,7 +32,7 @@
   const panes = [
     { id: "accounts", group: "Monitor", title: "Accounts", icon: "accounts", wide: true, component: Accounts },
     { id: "usage", group: "Monitor", title: "Usage", icon: "usage", wide: true, component: Usage },
-    { id: "sessions", group: "Monitor", title: "Sessions", icon: "sessions", wide: false, component: Sessions },
+    { id: "sessions", group: "Monitor", title: "Sessions", icon: "sessions", wide: true, component: Sessions },
     { id: "auto", group: "Automate", title: "Auto-switch", icon: "autoSwitch", wide: true, component: AutoSwitch },
     { id: "wake", group: "Automate", title: "Wake", icon: "wake", wide: false, component: Wake },
     { id: "mappings", group: "Automate", title: "Folder mappings", icon: "mappings", wide: false, component: Mappings },
@@ -156,7 +156,7 @@
                 {/if}
                 {#if pane.id === "auto" && store.autoRunning}<span class="dot" title="Running" aria-label="Running"></span>{/if}
                 {#if pane.id === "about" && (store.update?.available || store.update?.state.phase === "ready")}
-                  <!-- Not cyan: an update is news, not something live. -->
+                  <!-- Neither cyan (live) nor amber (a warning): an update is quiet news. -->
                   <span class="dot notice" title="Update available" aria-label="Update available"></span>
                 {/if}
               </button>
@@ -169,38 +169,41 @@
   </nav>
 
   <main>
-    <header>
-      <h1>{current.title}</h1>
-      {#if store.busy}<span class="caption secondary" role="status">{store.busy}…</span>{/if}
-      {#if selected === "accounts" && store.accounts.length > 0}
-        <div class="tools">
-          <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another account (Ctrl+])" disabled={!!store.busy}>
-            <Icon name="switch" />Switch
-          </MenuButton>
-          <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title="Refresh (Ctrl+R)" onclick={refresh}><Icon name="refresh" /></button>
+    <!-- The title and banners line up with the pane: 720px and centred over a form pane. -->
+    <div class="top" class:framed={!current.wide}>
+      <header>
+        <h1>{current.title}</h1>
+        {#if store.busy}<span class="caption secondary" role="status">{store.busy}…</span>{/if}
+        {#if selected === "accounts" && store.accounts.length > 0}
+          <div class="tools">
+            <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another account (Ctrl+])" disabled={!!store.busy}>
+              <Icon name="switch" />Switch
+            </MenuButton>
+            <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title="Refresh (Ctrl+R)" onclick={refresh}><Icon name="refresh" /></button>
+          </div>
+        {/if}
+      </header>
+      {#if store.message}
+        <div
+          class="banner"
+          class:error={store.message.error}
+          role={store.message.error ? "alert" : "status"}
+          title={store.message.detail}
+        >
+          <span>{store.message.text}</span>
+          {#if store.message.error}
+            <button class="plain dismiss" aria-label="Dismiss" title="Dismiss" onclick={() => store.dismiss()}>
+              <Icon name="close" size={12} />
+            </button>
+          {/if}
         </div>
       {/if}
-    </header>
-    {#if store.message}
-      <div
-        class="banner"
-        class:error={store.message.error}
-        role={store.message.error ? "alert" : "status"}
-        title={store.message.detail}
-      >
-        <span>{store.message.text}</span>
-        {#if store.message.error}
-          <button class="plain dismiss" aria-label="Dismiss" title="Dismiss" onclick={() => store.dismiss()}>
-            <Icon name="close" size={12} />
-          </button>
-        {/if}
-      </div>
-    {/if}
-    {#if store.error && !store.list}
-      <div class="banner error" role="alert" title={store.error}>
-        HaryX couldn't read your accounts. Check that the haryx command-line tool is installed, then refresh.
-      </div>
-    {/if}
+      {#if store.error && !store.list}
+        <div class="banner error" role="alert" title={store.error}>
+          HaryX couldn't read your accounts. Check that the haryx command-line tool is installed, then refresh.
+        </div>
+      {/if}
+    </div>
     <div class="pane">
       <div class="frame" class:wide={current.wide}>
         <current.component />
@@ -267,7 +270,7 @@
     color: var(--label);
   }
   .dot.notice {
-    background: var(--amber);
+    background: var(--label-2);
   }
   .count {
     margin-left: auto;
@@ -304,13 +307,18 @@
     align-items: center;
     gap: 6px;
   }
-  main > .banner {
+  .top.framed {
+    width: 100%;
+    max-width: calc(720px + 40px);
+    margin-inline: auto;
+  }
+  .top > .banner {
     margin: 0 20px 8px;
     display: flex;
     align-items: flex-start;
     gap: 8px;
   }
-  main > .banner > span {
+  .top > .banner > span {
     flex: 1;
   }
   .dismiss {

@@ -8,6 +8,7 @@ use std::io::{BufRead, Write};
 use log::info;
 use serde_json::{Map, Value, json};
 
+use super::merge::TokenHome;
 use super::{JsonObject, Switcher};
 use crate::credentials::looks_like_api_key;
 use crate::error::{Error, Result};
@@ -137,8 +138,8 @@ pub(super) fn sequence_insert_sorted(data: &mut JsonObject, num: &str) {
 /// Where a capture lands: `(slot, slot to displace, slot to migrate from, carried settings)`.
 pub(super) struct Placement {
     pub(super) num: String,
-    displace: Option<(String, String, String)>,
-    migrate_from: Option<String>,
+    pub(super) displace: Option<(String, String, String)>,
+    pub(super) migrate_from: Option<String>,
     pub(super) carried: JsonObject,
 }
 
@@ -339,8 +340,16 @@ impl Switcher {
         if slot.is_none() && self.account_exists(&email, &org_uuid)? {
             return self.update_existing(&identity, alias.as_deref());
         }
-        let Some(placement) = self.place(slot, &email, &org_uuid, assume_yes)? else {
-            return Ok(());
+        let merge_into = match slot {
+            None => self.token_slot_for_login(&email)?,
+            Some(_) => None,
+        };
+        let placement = match &merge_into {
+            Some(num) => self.replace_in_place(num)?,
+            None => match self.place(slot, &email, &org_uuid, assume_yes)? {
+                Some(placement) => placement,
+                None => return Ok(()),
+            },
         };
         if let Some(alias) = &alias
             && let Some(conflict) = self.alias_in_use(alias, Some(&placement.num))?
@@ -368,6 +377,9 @@ impl Switcher {
         );
         self.reject_identity_drift_since_verify(&identity)?;
 
+        if merge_into.is_some() {
+            self.carry_mappings(&placement, &email, &org)?;
+        }
         self.vacate(&placement)?;
         let num = placement.num.clone();
         self.write_account_credentials(&num, &email, &creds)?;
@@ -405,6 +417,15 @@ impl Switcher {
         );
         if let (Some(from), Some(slot)) = (&placement.migrate_from, slot) {
             println!("{}", dimmed(&format!("Moved from slot {from} → {slot}")));
+        }
+        if merge_into.is_some() {
+            println!(
+                "{} Account {num}: {email} {} {}",
+                accent("Replaced"),
+                muted(&format!("[{tag}]")),
+                muted("(setup token now a login, settings kept)")
+            );
+            return Ok(());
         }
         println!(
             "{} Account {num}: {email} {}",
@@ -553,7 +574,16 @@ impl Switcher {
         self.init_sequence_file()?;
         self.migrate_org_fields()?;
         let mut slot = slot;
+        let mut merge_into = None;
         let email = match email.filter(|e| !e.is_empty()) {
+            Some(e) if slot.is_none() && !is_api_key => match self.token_home(e)? {
+                TokenHome::New => e.to_owned(),
+                TokenHome::Update { email } => email,
+                TokenHome::Replace { num, email } => {
+                    merge_into = Some(num);
+                    email
+                }
+            },
             Some(e) => e.to_owned(),
             None => {
                 let n = match slot {
@@ -602,10 +632,20 @@ impl Switcher {
                 replaced: false,
             }));
         }
-        let Some(mut placement) = self.place(slot, &email, "", assume_yes)? else {
-            return Ok(None);
+        let (placement, replaced) = match &merge_into {
+            Some(num) => {
+                let placement = self.replace_in_place(num)?;
+                self.carry_mappings(&placement, &email, "")?;
+                (placement, true)
+            }
+            None => {
+                let Some(mut placement) = self.place(slot, &email, "", assume_yes)? else {
+                    return Ok(None);
+                };
+                let replaced = self.adopt_replaced_login(&mut placement, &email)?;
+                (placement, replaced)
+            }
         };
-        let replaced = self.adopt_replaced_login(&mut placement, &email)?;
         self.vacate(&placement)?;
         let num = placement.num.clone();
         self.write_account_credentials(&num, &email, &credentials)?;

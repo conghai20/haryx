@@ -251,9 +251,16 @@ impl Switcher {
             self.store_relogin(&num, who, creds)?;
             return Ok(Some(self.report(&num, who, true)));
         }
-        let Some(placement) = self.place(req.slot, &who.email, &who.org_uuid, req.assume_yes)?
-        else {
-            return Ok(None);
+        let merge_into = match req.slot {
+            None => self.token_slot_for_login(&who.email)?,
+            Some(_) => None,
+        };
+        let placement = match &merge_into {
+            Some(num) => self.replace_in_place(num)?,
+            None => match self.place(req.slot, &who.email, &who.org_uuid, req.assume_yes)? {
+                Some(placement) => placement,
+                None => return Ok(None),
+            },
         };
         if let Some(alias) = alias
             && let Some(conflict) = self.alias_in_use(alias, Some(&placement.num))?
@@ -261,6 +268,9 @@ impl Switcher {
             return Err(Error::Validation(format!(
                 "Alias '{alias}' is already used by account {conflict}"
             )));
+        }
+        if merge_into.is_some() {
+            self.carry_mappings(&placement, &who.email, &who.org_uuid)?;
         }
         self.vacate(&placement)?;
         let num = placement.num.clone();
@@ -288,7 +298,11 @@ impl Switcher {
         data.insert("lastUpdated".into(), json!(get_timestamp()));
         self.write_json(&self.sequence_file, &data)?;
         info!("Added account {num} by login: {}", who.email);
-        Ok(Some(self.report(&num, who, false)))
+        let outcome = self.report(&num, who, false);
+        if merge_into.is_some() {
+            println!("Replaced the setup token in Account {num}; its settings were kept.");
+        }
+        Ok(Some(outcome))
     }
 
     fn report(&self, num: &str, who: &SignedIn, relogin: bool) -> LoginOutcome {

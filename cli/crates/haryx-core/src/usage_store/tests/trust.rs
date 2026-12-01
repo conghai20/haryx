@@ -160,6 +160,36 @@ fn rejected_probe_reading_trusted_through_backoff_until_window_reset() {
     assert!(f.entry("1").decision_value().is_none());
 }
 
+/// A refused probe on an exhausted weekly window: the 5-hour window rolling over mid-backoff
+/// does not free the account, so the reading stays decision-grade until the exhausted window
+/// resets (bounded by the ceiling), instead of turning "unavailable" while polling is parked.
+#[test]
+fn exhausted_window_keeps_a_rejected_reading_trusted_past_an_earlier_reset() {
+    let f = fixture();
+    let mut u = usage_resetting(f.clock.now(), Some(600.0), Some(86_400.0));
+    u["seven_day"]["pct"] = json!(100.0);
+    u["rejected"] =
+        json!({"retry_after_s": 85_000.0, "resets_at": iso_at(f.clock.now() + 86_400.0)});
+    u["source"] = json!(USAGE_SOURCE_HEADERS);
+    f.record("1", ok(u.clone()));
+    f.clock.advance(601.0);
+    assert_eq!(decision_usage(&f.entry("1")), Some(u));
+    f.clock.advance(RATE_LIMIT_TRUST_MAX_AGE_S);
+    assert!(f.entry("1").decision_value().is_none());
+}
+
+#[test]
+fn exhausted_window_keeps_a_429_reading_trusted_past_an_earlier_reset() {
+    let f = fixture();
+    let mut u = usage_resetting(f.clock.now(), Some(600.0), Some(86_400.0));
+    u["seven_day"]["pct"] = json!(100.0);
+    f.record("1", ok(u.clone()));
+    f.record("1", err("http-429"));
+    f.clock.advance(601.0);
+    f.record("1", err("http-429"));
+    assert_eq!(decision_usage(&f.entry("1")), Some(u));
+}
+
 #[test]
 fn trust_ceiling_wins_over_non_429_failure_state() {
     let f = fixture();

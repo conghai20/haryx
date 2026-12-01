@@ -43,6 +43,10 @@ private let claudeLoginOutput =
     ok.append("Signed in Account 3: a@x.com [Team]\r\n")
     #expect(ok.successMessage == "Signed in Account 3: a@x.com [Team]")
 
+    var merged = LoginTranscript()
+    merged.append("Added Account 5: c@x.com [Team]\r\nReplaced the setup token in Account 5; its settings were kept.\r\n")
+    #expect(merged.successMessage == "Replaced the setup token in Account 5; its settings were kept.")
+
     var failed = LoginTranscript()
     failed.append("Paste code here if prompted > \r\nError: You signed in as b@x.com, but Account-3 is a@x.com.\r\n")
     #expect(failed.failureMessage == "You signed in as b@x.com, but Account-3 is a@x.com.")

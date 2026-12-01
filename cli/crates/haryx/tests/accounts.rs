@@ -915,3 +915,112 @@ fn setup_token_replacing_the_live_browser_login_keeps_its_settings_and_goes_live
     assert_eq!(back.code, 0, "{}", back.err);
     assert_eq!(live_token(&s), token);
 }
+
+/// Sign `email` in through an organization, as a Team browser login does.
+fn login_in_org(s: &Sandbox, email: &str, uuid: &str, token: &str, org: &str) {
+    login(s, email, uuid, token);
+    let config = s.dir.path().join(".claude/.claude.json");
+    let mut cfg: Value = serde_json::from_str(&std::fs::read_to_string(&config).unwrap()).unwrap();
+    cfg["oauthAccount"]["organizationUuid"] = json!(org);
+    cfg["oauthAccount"]["organizationName"] = json!("Team");
+    std::fs::write(&config, cfg.to_string()).unwrap();
+}
+
+fn slots_of(s: &Sandbox, email: &str) -> Vec<String> {
+    let roster = s.roster();
+    let mut slots: Vec<String> = roster["accounts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter(|(_, a)| {
+            a["email"]
+                .as_str()
+                .is_some_and(|e| e.eq_ignore_ascii_case(email))
+        })
+        .map(|(num, _)| num.clone())
+        .collect();
+    slots.sort();
+    slots
+}
+
+#[test]
+fn setup_token_for_a_browser_login_email_merges_into_its_slot() {
+    let s = Sandbox::new();
+    std::fs::remove_file(s.store().join("sequence.json")).unwrap();
+    login(&s, "b@example.com", "u-b", "at-b");
+    assert_eq!(s.run(&["add"]).code, 0);
+    login_in_org(&s, "a@example.com", "u-a", "at-a", "org-a");
+    assert_eq!(s.run(&["add", "--alias", "work"]).code, 0);
+    assert_eq!(s.run(&["switch", "1"]).code, 0);
+
+    let add = s.run_with_stdin(
+        &["add-token", "-", "--email", "A@Example.com"],
+        "sk-ant-oat01-merged_Token-AA\n",
+    );
+    assert_eq!(add.code, 0, "{}{}", add.out, add.err);
+    assert!(
+        add.out.contains("Replaced Account 2: a@example.com"),
+        "{}",
+        add.out
+    );
+    assert_eq!(slots_of(&s, "a@example.com"), vec!["2"]);
+    let record = &s.roster()["accounts"]["2"];
+    assert_eq!(record["email"], "a@example.com");
+    assert_eq!(record["organizationUuid"], "");
+    assert_eq!(record["alias"], "work");
+}
+
+#[test]
+fn setup_token_matches_an_existing_token_email_whatever_its_case() {
+    let s = Sandbox::new();
+    let first = s.run_with_stdin(
+        &["add-token", "-", "--email", "t@example.com"],
+        "sk-ant-oat01-first_Token-AA\n",
+    );
+    assert_eq!(first.code, 0, "{}", first.err);
+    let again = s.run_with_stdin(
+        &["add-token", "-", "--email", "T@Example.COM"],
+        "sk-ant-oat01-second_Token-AA\n",
+    );
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert!(again.out.contains("Updated token"), "{}", again.out);
+    assert_eq!(slots_of(&s, "t@example.com"), vec!["3"]);
+}
+
+#[test]
+fn browser_login_for_a_setup_token_email_merges_into_its_slot() {
+    let s = Sandbox::new();
+    let token = s.run_with_stdin(
+        &["add-token", "-", "--email", "n@example.com"],
+        "sk-ant-oat01-token_Only-AA\n",
+    );
+    assert_eq!(token.code, 0, "{}", token.err);
+    assert_eq!(s.run(&["alias", "3", "nhan"]).code, 0);
+
+    login_in_org(&s, "N@example.com", "u-n", "at-n", "org-n");
+    let add = s.run(&["add"]);
+    assert_eq!(add.code, 0, "{}{}", add.out, add.err);
+    assert_eq!(slots_of(&s, "n@example.com"), vec!["3"]);
+    let record = &s.roster()["accounts"]["3"];
+    assert_eq!(record["email"], "N@example.com");
+    assert_eq!(record["organizationUuid"], "org-n");
+    assert_eq!(record["alias"], "nhan");
+    assert_eq!(s.roster()["activeAccountNumber"], 3);
+}
+
+#[test]
+fn setup_token_for_an_email_in_several_orgs_asks_for_a_slot() {
+    let s = Sandbox::new();
+    std::fs::remove_file(s.store().join("sequence.json")).unwrap();
+    login_in_org(&s, "a@example.com", "u-a", "at-a", "org-1");
+    assert_eq!(s.run(&["add"]).code, 0);
+    login_in_org(&s, "a@example.com", "u-a", "at-a2", "org-2");
+    assert_eq!(s.run(&["add"]).code, 0);
+    let add = s.run_with_stdin(
+        &["add-token", "-", "--email", "a@example.com"],
+        "sk-ant-oat01-ambiguous_Token-AA\n",
+    );
+    assert_ne!(add.code, 0);
+    assert!(add.err.contains("--slot"), "{}", add.err);
+    assert_eq!(slots_of(&s, "a@example.com"), vec!["1", "2"]);
+}

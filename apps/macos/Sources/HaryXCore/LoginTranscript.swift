@@ -51,10 +51,14 @@ public struct LoginTranscript: Sendable, Equatable {
         return lines.last ?? "Sign-in did not finish."
     }
 
-    /// The line haryx printed on success ("Signed in Account 3: …" / "Added Account 4: …").
+    /// The line haryx printed on success ("Signed in Account 3: …" / "Added Account 4: …" /
+    /// "Replaced the setup token in Account 5; …").
     public var successMessage: String? {
         text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            .last { $0.hasPrefix("Signed in") || $0.hasPrefix("Added") || $0.hasPrefix("Updated credentials") }
+            .last {
+                $0.hasPrefix("Signed in") || $0.hasPrefix("Added") || $0.hasPrefix("Replaced")
+                    || $0.hasPrefix("Updated credentials")
+            }
     }
 
     /// Terminal output → plain text, by replaying it on a screen: text lands at the cursor, and the

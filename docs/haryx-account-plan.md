@@ -4,8 +4,9 @@
 > sign-in is WeCoAp SSO (Keycloak) and the server is the HaryX API (`server/api/`). The sync engine,
 > its encryption and its merge rules below still hold.
 
-Status: built (2026-11-25) on `feat/haryx-account`; deployed to the hosted project `haryx-dev` the
-same day (both migrations, the `delete-account` function).
+Status: shipped in 0.2.0 on Supabase; moved to WeCoAp SSO and the HaryX API in 0.3.0. 0.3.1 matches a
+setup token to an account by email. The phase notes below record the Supabase build (2026-11-25,
+hosted project `haryx-dev`), which no longer runs.
 - Phase 0: done (spike locally, GitHub end to end on the hosted project).
 - Phase 1: `haryx login`, `logout`, `whoami`, `account delete`, verified against the hosted project
   (sign-in) and the local stack (delete, through the Edge Function).

@@ -1,6 +1,6 @@
 # HaryX for Windows: tray app plan
 
-Status: built (2026-11-24), all four phases, on branch `feat/windows-plan`. Tested by CI on
+Status: shipped in 0.1.4 (built 2026-11-24, all four phases; About & updates in 0.1.5). Tested by CI on
 `windows-latest` (CLI tests, app backend tests, UI type check and tests) and by running the app on
 macOS. **Not yet run on a real Windows machine**: the tray, toasts, terminals, the wake task and the
 installer need the manual checklist below before a release.

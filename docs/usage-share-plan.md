@@ -1,6 +1,9 @@
 # Usage share between machines — plan
 
-Status: built on all three surfaces (2026-11-27); the server migration is not deployed yet.
+Status: shipped in 0.2.0 on all three surfaces. The server side is the HaryX API's `usage` row kind
+(`server/api/internal/db/migrations/0003_sync.sql`), live since 0.3.0; the Supabase migration named
+in section 1 is gone with Supabase. 0.3.1 keeps a refused setup-token reading in use until its
+window resets.
 
 ## Problem
 

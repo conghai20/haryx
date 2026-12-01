@@ -4,6 +4,7 @@
 Rebuild every claude-swap command in Rust (`cli/`, plan in `haryx-cli-plan.md`), drop-in compatible with `cswap`: same commands, flags,
 prompts and `--json` shapes, verified against `packages/contracts/`. Port from `upstream/claude-swap/`
 (MIT, pinned in `upstream/README.md`). Then switch the macOS app to call `haryx`, falling back to `cswap`.
+Shipped in 0.1.0; both apps run `haryx`.
 
 ## Setup profiles
 `haryx ai profile`: list, save, export, import and apply a Claude Code setup (skills, hooks, MCPs, plugins)
@@ -33,9 +34,14 @@ Open: Apple sign-in waits for the Apple Services ID and key (owner).
 Homebrew (formula + cask), crates.io, Developer ID signed and notarized DMG on GitHub releases, and pip/npm wrapper
 packages for the CLI on macOS, Linux and Windows.
 
+Live: GitHub releases (CLI tarballs, DMG, Windows installers) with `install.sh` / `install.ps1`, which
+since 0.3.2 look the latest version up at the HaryX API. Open: crates.io, PyPI and npm are built but
+not published (the `PUBLISH_*` variables are unset), and the Homebrew tap repository
+(`conghai20/homebrew-tap`) does not exist yet, so neither the formula nor the cask is installable.
+
 ## Future parts
-- **Server** (Go): sync and team view; receives metadata only, never credentials.
-- **Web** dashboard.
+- **Team view** on the HaryX API and HaryX web (both built for single users; see
+  [sso-platform-plan.md](sso-platform-plan.md)); receives metadata only, never credentials.
 - **iOS and Android**, native.
 - **DevSecOps / SRE / Cloud** areas: undecided; after the AI-accounts core ships.
 

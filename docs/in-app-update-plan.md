@@ -1,6 +1,6 @@
 # In-app updates (macOS, Windows, CLI): plan
 
-Status: built (2026-11-24), branch `feat/in-app-update`. CLI, macOS app and Windows app are tested
+Status: shipped in 0.1.5 (built 2026-11-24). CLI, macOS app and Windows app are tested
 locally (CLI and Windows backend on macOS; the macOS updater against a real disk image). The Windows
 install path (silent NSIS run and relaunch) still needs a real Windows machine.
 
@@ -17,6 +17,10 @@ Built as planned, with these differences:
   only), since the webview has no opener plugin.
 - The menu bar row lives in `MenuBar/UpdateLine.swift`; the one line that shows it in
   `MenuBarPanel.swift` is left uncommitted with the owner's other edits to that file.
+- Since 0.3.2 the lookup goes to the HaryX API (`https://haryx.wecoap.com/api/v1/releases/latest`,
+  `server/api/internal/releases/`), which asks GitHub and caches the answer for 10 minutes, so
+  clients no longer meet GitHub's rate limit. `HARYX_API_URL` overrides it. The install scripts
+  and the landing page use the same endpoint; the files still download from the GitHub release.
 
 Decisions taken with the owner on 2026-11-24:
 - macOS: our own updater, reusing the `install.sh` steps. No Sparkle.

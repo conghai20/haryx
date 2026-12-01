@@ -1,6 +1,7 @@
 # Continue a session on another account: plan
 
-Status: built (2026-11-24) without the phase 0 spike, which needs an account at its limit. Tested
+Status: shipped in 0.1.5, narrowed to `haryx run` sessions and made group-aware in 0.2.0 (below).
+Built (2026-11-24) without the phase 0 spike, which needs an account at its limit. Tested
 with unit and CLI tests; not yet run against a real limit.
 
 **Phase 0, question 1, answered by the owner on 2026-11-26: yes.** A running default-profile

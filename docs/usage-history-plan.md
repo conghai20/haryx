@@ -1,6 +1,6 @@
 # Usage history and "where did my quota go": plan
 
-Status: built (2026-11-24): CLI, macOS Usage section, Windows Usage pane. Tested on this Mac
+Status: shipped in 0.1.5: CLI, macOS Usage section, Windows Usage pane. Tested on this Mac
 against ~190 MB of real transcripts (indexed in about 2 s).
 
 Built as planned, with these differences:

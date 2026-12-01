@@ -5,9 +5,10 @@
 | Path | Part | Status |
 |---|---|---|
 | `apps/macos/` | HaryX macOS app (SwiftUI menu bar + dashboard) | shipping |
-| `cli/` | `haryx` Rust CLI, drop-in replacement for `cswap`; owns accounts and credentials on the device | in progress |
-| `server/api/` | HaryX API (Go): checks WeCoAp SSO tokens, keeps encrypted sync rows, profiles, consents and the machine registry in its own Postgres; plan in `docs/sso-platform-plan.md` | built; deployed at `haryx.wecoap.com` |
-| `apps/platform/` | HaryX web (Vite + Svelte 5) at `/platform/`: machines, privacy center, and accounts, usage and profiles unlocked in the browser | built |
+| `cli/` | `haryx` Rust CLI, drop-in replacement for `cswap`; owns accounts and credentials on the device | shipping |
+| `server/api/` | HaryX API (Go): checks WeCoAp SSO tokens, keeps encrypted sync rows, profiles, consents and the machine registry in its own Postgres, and serves the latest-release lookup (`/api/v1/releases/latest`); plan in `docs/sso-platform-plan.md` | deployed at `haryx.wecoap.com` |
+| `apps/platform/` | HaryX web (Vite + Svelte 5) at `/platform/`: machines, privacy center, and accounts, usage and profiles unlocked in the browser | deployed |
+| `apps/landing/` | landing page (Astro), deployed to GitHub Pages by `pages.yml` | shipping |
 | `deploy/` | the server setup (compose, nginx site, realm steps, `cli-e2e.sh`, `release-platform.sh`): kept on the owner's machine, ignored by git because this repository is public | local only |
 | `apps/windows/` | HaryX Windows tray app (Tauri 2 + Svelte 5), plan in `docs/windows-app-plan.md` | built, untested on hardware |
 | `packages/mascots/` | mascot sprites exported from the macOS app for the Windows app | active |
@@ -16,7 +17,7 @@
 | `packages/design-tokens/` | palette, type, spacing generated per platform | planned (after the palette is final) |
 | `assets/brand/`, `scripts/brand/` | logo sources and generators (move to `packages/brand/` once logo work settles) | active |
 | `upstream/claude-swap/` | local, unpushed copy of upstream claude-swap (MIT) used as reference for the Rust port | reference |
-| `packaging/` | Homebrew, crates.io, npm, PyPI, signed DMG | planned |
+| `packaging/` | npm and PyPI wrappers (Homebrew formula and DMG are built by `scripts/release/` and `apps/macos/scripts/`; see `docs/release.md`) | active |
 
 Folders for future parts are created only when that work starts.
 
@@ -31,7 +32,9 @@ Folders for future parts are created only when that work starts.
 
 ## macOS app
 
-Native macOS (SwiftUI, macOS 26+, Liquid Glass) GUI over `cswap` (claude-swap ≥ 1.1), later `haryx`.
+Native macOS (SwiftUI, macOS 26+, Liquid Glass) GUI over the bundled `haryx` CLI (`haryx ai …`), falling
+back to `cswap` (claude-swap ≥ 1.1). The sections below were written against `cswap`; `haryx` keeps
+the same commands and `--json` shapes under `haryx ai`.
 Zero third-party dependencies. SwiftPM build → ad-hoc signed `.app`.
 
 ## How it talks to cswap

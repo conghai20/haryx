@@ -1,6 +1,8 @@
 # Plan: `haryx ai profile` — move a Claude Code setup between machines
 
-Status: built on `feat/ai-profile` (CLI phases 1-4 and the macOS Setup Profiles section).
+Status: shipped in 0.1.1 (CLI phases 1-4 and the macOS Setup Profiles section); the Windows app's
+Profiles pane followed in 0.1.4. Since 0.2.0, `haryx sync` carries saved profiles between signed-in
+machines too ([haryx-account-plan.md](haryx-account-plan.md)).
 
 ## Problem
 

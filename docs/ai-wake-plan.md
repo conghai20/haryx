@@ -1,6 +1,7 @@
 # `haryx ai wake`: auto-restart the 5-hour window
 
-Status: CLI implemented (2026-11-24); macOS app surfaces ship with the brand redesign.
+Status: shipped. CLI and the macOS Wake pane in 0.1.2; the Windows Wake pane (Task Scheduler) in
+0.1.4. Open: the Windows details panel has no per-account Wake toggle ([roadmap.md](roadmap.md)).
 
 Built as planned, with three differences:
 - Settings and state live in `wake.json` in the haryx store, not in `settings.json` keys.

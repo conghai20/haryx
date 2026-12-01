@@ -1,7 +1,8 @@
 # Account groups
 
-Status: built on branch `feat/haryx-account` (2026-11-26): CLI `3097467`, macOS `c169ee1`, Windows
-`80a97a6`. Awaiting a hands-on check in both apps.
+Status: shipped in 0.2.0 (2026-11-27): CLI `3097467`, macOS `c169ee1`, Windows `80a97a6`. 0.3.1
+added the In use card's group chips and kept an account's groups when `add-token --slot` replaces
+its login.
 
 ## Goal
 

@@ -1,6 +1,9 @@
 # Claude Desktop follows the Use button
 
-Status: built on branch `feat/desktop-follow` (2026-11-24); awaiting review and a hands-on check in the app.
+Status: shipped in 0.1.4, then **dropped in 0.2.0**. Use no longer quits and reopens Claude Desktop;
+each account card has its own Set Up/Open Desktop button instead (0.1.6), and the setting is now
+"Claude Desktop per account". macOS only (see `CLAUDE.md`). Kept for the per-account Desktop folder
+design, which still holds.
 
 ## Goal
 

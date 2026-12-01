@@ -6,7 +6,8 @@
 //! ([`FAILURE_TTL_S`]), so a dead network costs one attempt per hour rather than one per command.
 //! `updates.check = false` in settings turns the check off entirely: no request at all.
 //!
-//! The lookup asks GitHub's latest-release API ([`RELEASES_URL`]) and caches the release
+//! The lookup asks the HaryX API's latest release ([`releases_url`]), which answers GitHub's
+//! release fields for the latest published release, and caches the release
 //! [`trim`]med to what [`crate::release::Release`] reads, so `haryx upgrade --check` and the apps
 //! get notes and assets from the same cached answer. Older caches holding a bare version string
 //! still read. A version is also accepted as `version` or PyPI's `info.version`.
@@ -26,9 +27,14 @@ use crate::settings::load_update_settings;
 use crate::usage_store::system_clock;
 use crate::{PROG, VERSION};
 
-/// Where the latest release is looked up. GitHub never answers a draft or a pre-release here.
-pub const RELEASES_URL: Option<&str> =
-    Some("https://api.github.com/repos/conghai20/haryx/releases/latest");
+/// Where the latest release is looked up: `{API}/releases/latest`, the HaryX API
+/// (`HARYX_API_URL` points a build at another one). It never names a draft or a pre-release.
+pub fn releases_url() -> String {
+    format!(
+        "{}/releases/latest",
+        crate::account::Backend::from_env().api_url()
+    )
+}
 pub const CACHE_FILENAME: &str = "update_check.json";
 /// A successful lookup is kept for a day.
 pub const CACHE_TTL_S: f64 = 24.0 * 3600.0;
@@ -169,15 +175,15 @@ pub fn is_newer(latest: &str, current: &str) -> Option<bool> {
 
 /// The notice for a newer release, or `None`. Never fails: any problem means no notice.
 ///
-/// Off when `updates.check` is false. A no-op while [`RELEASES_URL`] is `None`. The caller skips it
+/// Off when `updates.check` is false. The caller skips it
 /// for `--json`, `purge` and `upgrade` runs, as upstream does.
 pub fn check_for_update(store_root: &Path) -> Option<String> {
     if !load_update_settings(store_root).check {
         return None;
     }
-    let url = RELEASES_URL?;
+    let url = releases_url();
     check_with(&cache_path(store_root), VERSION, system_clock(), || {
-        fetch_latest_release(url, FETCH_TIMEOUT)
+        fetch_latest_release(&url, FETCH_TIMEOUT)
             .map_err(|e| log::debug!("update lookup failed: {e}"))
             .ok()
     })
@@ -186,13 +192,13 @@ pub fn check_for_update(store_root: &Path) -> Option<String> {
 /// The latest release, from the cache unless `refresh`. `Err` names why a lookup failed; a
 /// cached failure (within the hour) reads as `Ok(None)`. Not gated on `updates.check`.
 pub fn latest_release(store_root: &Path, refresh: bool) -> Result<Option<Release>, String> {
-    let url = RELEASES_URL.ok_or("this build has no release channel")?;
+    let url = releases_url();
     let path = cache_path(store_root);
     let now = system_clock();
     let lookup = |refresh: bool| {
         let mut error = None;
         let data = cached_lookup(&path, now, refresh, || {
-            fetch_latest_release(url, FETCH_TIMEOUT)
+            fetch_latest_release(&url, FETCH_TIMEOUT)
                 .map_err(|e| error = Some(e))
                 .ok()
         });
@@ -290,7 +296,6 @@ pub fn fetch_latest_release(url: &str, timeout: Duration) -> Result<Value, Strin
     let mut resp = agent
         .get(url)
         .header("User-Agent", &format!("{PROG}/{VERSION}"))
-        .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| format!("could not reach {url}: {e}"))?;
     let data: Value = resp
@@ -493,11 +498,14 @@ mod tests {
     }
 
     #[test]
-    fn releases_url_is_the_github_latest_release() {
-        assert_eq!(
-            RELEASES_URL,
-            Some("https://api.github.com/repos/conghai20/haryx/releases/latest")
-        );
+    fn releases_url_is_the_haryx_api() {
+        // Unless HARYX_API_URL redirects the build, as no test here does.
+        if std::env::var_os(crate::account::client::API_URL_ENV).is_none() {
+            assert_eq!(
+                releases_url(),
+                "https://haryx.wecoap.com/api/v1/releases/latest"
+            );
+        }
     }
 
     #[test]

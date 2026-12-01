@@ -1,9 +1,10 @@
 //! The latest published HaryX release and the files in it: which asset this machine's app or CLI
 //! updates from, and downloading one with its `.sha256` checked.
 //!
-//! The release comes from GitHub's latest-release API ([`crate::update_check::RELEASES_URL`]),
-//! which never names a draft or a pre-release. Only the fields used here are kept ([`trim`]), so the
-//! cached copy stays small and keeps GitHub's key names: [`Release::from_json`] reads both.
+//! The release comes from the HaryX API ([`crate::update_check::releases_url`]), which answers
+//! GitHub's release fields and never names a draft or a pre-release. Only the fields used here are
+//! kept ([`trim`]), so the cached copy stays small and keeps GitHub's key names:
+//! [`Release::from_json`] reads both.
 //!
 //! Asset names follow `scripts/release/`: `HaryX-<v>.dmg`, `HaryX-<v>-<x64|arm64>-setup.exe`,
 //! `haryx-v<v>-<target>.tar.gz`, each with a `<name>.sha256` beside it.

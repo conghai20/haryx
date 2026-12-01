@@ -10,6 +10,7 @@
 #   HARYX_VERSION    install this version (e.g. 0.1.3) instead of the latest release
 #   HARYX_NO_OPEN=1  do not start HaryX after installing
 #   HARYX_BASE_URL   releases base URL (default https://github.com/conghai20/haryx/releases)
+#   HARYX_API_URL    HaryX API asked for the latest release (default https://haryx.wecoap.com/api/v1)
 
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 downloads many times slower while it draws a progress bar.
@@ -17,6 +18,7 @@ $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version Latest
 
 $DefaultBaseUrl = 'https://github.com/conghai20/haryx/releases'
+$DefaultApiUrl = 'https://haryx.wecoap.com/api/v1'
 
 # Throw rather than exit: under `irm ... | iex` an exit would close the user's PowerShell window.
 function Fail([string]$Message) {
@@ -31,20 +33,16 @@ function Get-Arch {
     }
 }
 
-# The latest version, from where /releases/latest redirects (no API call, no rate limit).
-function Resolve-Version([string]$BaseUrl) {
+# The latest version, from the HaryX API's latest release.
+function Resolve-Version([string]$ApiUrl) {
     if ($env:HARYX_VERSION) { return $env:HARYX_VERSION.TrimStart('v') }
     try {
-        $response = Invoke-WebRequest -Uri "$BaseUrl/latest" -Method Head -UseBasicParsing -MaximumRedirection 5
-        # Windows PowerShell 5.1 returns an HttpWebResponse (ResponseUri); PowerShell 7 an
-        # HttpResponseMessage (RequestMessage.RequestUri). Strict mode rejects the missing one.
-        $base = $response.BaseResponse
-        $final = if ($base.PSObject.Properties['ResponseUri']) { $base.ResponseUri } else { $base.RequestMessage.RequestUri }
+        $release = Invoke-RestMethod -Uri "$ApiUrl/releases/latest" -UseBasicParsing
     } catch {
-        Fail "cannot reach $BaseUrl/latest"
+        Fail "cannot reach $ApiUrl/releases/latest"
     }
-    $tag = ($final.AbsoluteUri -split '/tag/')[-1]
-    if (-not $tag -or $tag -eq $final.AbsoluteUri) { Fail "no published release found at $BaseUrl" }
+    $tag = if ($release.PSObject.Properties['tag_name']) { [string]$release.tag_name } else { '' }
+    if (-not $tag) { Fail "no published release found at $ApiUrl/releases/latest" }
     return $tag.TrimStart('v')
 }
 
@@ -68,7 +66,8 @@ function Test-Checksum([string]$File, [string]$ShaFile) {
 function Main {
     $base = if ($env:HARYX_BASE_URL) { $env:HARYX_BASE_URL } else { $DefaultBaseUrl }
     $arch = Get-Arch
-    $version = Resolve-Version $base
+    $api = if ($env:HARYX_API_URL) { $env:HARYX_API_URL } else { $DefaultApiUrl }
+    $version = Resolve-Version $api
     $name = "HaryX-$version-$arch-setup.exe"
     $work = Join-Path ([IO.Path]::GetTempPath()) ("haryx-" + [Guid]::NewGuid())
     New-Item -ItemType Directory -Path $work | Out-Null

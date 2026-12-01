@@ -22,6 +22,7 @@ import (
 	"github.com/conghai20/haryx/server/api/internal/db"
 	"github.com/conghai20/haryx/server/api/internal/export"
 	"github.com/conghai20/haryx/server/api/internal/machines"
+	"github.com/conghai20/haryx/server/api/internal/releases"
 	syncapi "github.com/conghai20/haryx/server/api/internal/sync"
 	"github.com/conghai20/haryx/server/api/internal/web"
 )
@@ -66,7 +67,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           routes(pool, store, auth.NewRemote(issuer, store.IsRevoked)),
+		Handler:           routes(pool, store, auth.NewRemote(issuer, store.IsRevoked), releases.New(releases.GitHubLatest)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // profile uploads are up to 10 MB
 		WriteTimeout:      time.Minute,
@@ -86,9 +87,9 @@ func run() error {
 	return srv.Shutdown(shutdown)
 }
 
-// routes: /api/v1/health is open; everything else under /api/v1/ needs a valid token, and
-// touches the caller's users row.
-func routes(pool *pgxpool.Pool, store *db.Store, verifier *auth.Verifier) http.Handler {
+// routes: /api/v1/health and /api/v1/releases/latest are open; everything else under /api/v1/
+// needs a valid token, and touches the caller's users row.
+func routes(pool *pgxpool.Pool, store *db.Store, verifier *auth.Verifier, latest http.Handler) http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		web.Error(w, http.StatusNotFound, "not_found")
@@ -109,6 +110,7 @@ func routes(pool *pgxpool.Pool, store *db.Store, verifier *auth.Verifier) http.H
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", health(pool))
+	mux.Handle("GET /api/v1/releases/latest", latest)
 	mux.Handle("/api/v1/", verifier.Middleware(touchUser(store, api)))
 	return mux
 }

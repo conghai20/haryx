@@ -95,7 +95,28 @@ else
   [ ! -e "$DEST/HaryX.app" ] && pass "missing release installs nothing" || fail "missing release left an app"
 fi
 
-# 5. No disk image left mounted by any run.
+# 5. The latest version comes from the HaryX API when HARYX_VERSION is not set. The notes name
+#    another tag on purpose: only the release's own tag_name counts.
+API="$WORK/api"
+mkdir -p "$API/releases"
+printf '{"tag_name":"v%s","published_at":"2026-12-01T00:00:00Z","body":"Not \\"tag_name\\":\\"v0.0.2\\", a, b","assets":[]}\n' \
+  "$VERSION" > "$API/releases/latest"
+DEST="$WORK/apps5"
+mkdir -p "$DEST"
+if HARYX_BASE_URL="file://$BASE" HARYX_API_URL="file://$API" HARYX_INSTALL_DIR="$DEST" HARYX_NO_OPEN=1 \
+    sh "$INSTALL" > "$WORK/out.log" 2>&1; then
+  [ "$(version_of "$DEST")" = "$VERSION" ] && pass "latest version read from the API" || fail "API version: wrong app"
+else
+  fail "API version lookup failed: $(cat "$WORK/out.log")"
+fi
+if HARYX_BASE_URL="file://$BASE" HARYX_API_URL="file://$WORK/nowhere" HARYX_INSTALL_DIR="$DEST" HARYX_NO_OPEN=1 \
+    sh "$INSTALL" > "$WORK/out.log" 2>&1; then
+  fail "unreachable API was accepted"
+else
+  grep -q "cannot reach" "$WORK/out.log" && pass "unreachable API refused" || fail "unreachable API: unclear error: $(cat "$WORK/out.log")"
+fi
+
+# 6. No disk image left mounted by any run.
 hdiutil info | grep -q "$WORK" && fail "a disk image is still mounted" || pass "no disk image left mounted"
 
 [ "$FAILURES" -eq 0 ] && echo "all install tests passed" || { echo "$FAILURES failure(s)" >&2; exit 1; }

@@ -1,8 +1,10 @@
-// Build-time lookup of the latest published release. The page must still build
-// (and stay correct) when GitHub is unreachable, so every failure returns null
-// and the page falls back to linking the Releases list.
+// Build-time lookup of the latest published release, from the HaryX API (it
+// answers GitHub's release fields). The page must still build (and stay correct)
+// when the API is unreachable, so every failure returns null and the page falls
+// back to linking the Releases list.
 
 const REPO = "conghai20/haryx";
+const API_URL = "https://haryx.wecoap.com/api/v1";
 const TIMEOUT_MS = 5000;
 
 export const REPO_URL = `https://github.com/${REPO}`;
@@ -22,8 +24,8 @@ function isRelease(value: unknown): value is { tag_name: string; html_url: strin
 
 export async function latestRelease(): Promise<Release | null> {
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers: { Accept: "application/vnd.github+json" },
+    const res = await fetch(`${API_URL}/releases/latest`, {
+      headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) {

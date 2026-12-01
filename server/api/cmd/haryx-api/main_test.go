@@ -28,7 +28,8 @@ func TestRoutes(t *testing.T) {
 	}
 	store := db.NewStore(pool)
 	// Nothing listens on the issuer: no request below gets as far as a key lookup.
-	h := routes(pool, store, auth.NewRemote("http://127.0.0.1:1/realms/wecoap", store.IsRevoked))
+	latest := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
+	h := routes(pool, store, auth.NewRemote("http://127.0.0.1:1/realms/wecoap", store.IsRevoked), latest)
 
 	get := func(path, authz string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -42,6 +43,9 @@ func TestRoutes(t *testing.T) {
 
 	if rec := get("/api/v1/health", ""); rec.Code != http.StatusOK || rec.Body.String() != "{\"status\":\"ok\"}\n" {
 		t.Errorf("health: %d %s", rec.Code, rec.Body)
+	}
+	if rec := get("/api/v1/releases/latest", ""); rec.Code != http.StatusTeapot {
+		t.Errorf("releases/latest is open: %d", rec.Code)
 	}
 	for _, path := range []string{"/api/v1/sync/rows", "/api/v1/machines", "/api/v1/me/export", "/api/v1/anything", "/api/v1/"} {
 		if rec := get(path, ""); rec.Code != http.StatusUnauthorized {

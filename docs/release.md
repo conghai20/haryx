@@ -60,4 +60,7 @@ apps/macos/scripts/package-dmg.sh                          # DMG (SIGN_IDENTITY 
 scripts/test-install.sh                                    # offline tests for the curl installer
 ```
 
-`haryx`'s own update check stays off until releases exist (`update_check::RELEASES_URL`).
+`haryx`, both apps (through `haryx upgrade --check`), the landing page and the install scripts look the
+latest release up at `https://haryx.wecoap.com/api/v1/releases/latest`. The API asks GitHub and keeps
+the answer for 10 minutes, so a published release reaches them within that; the files still download
+from the GitHub release.

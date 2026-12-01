@@ -12,10 +12,12 @@
 #   HARYX_INSTALL_DIR  where HaryX.app goes (default /Applications)
 #   HARYX_NO_OPEN=1    do not launch the app after installing
 #   HARYX_BASE_URL     releases base URL (default https://github.com/conghai20/haryx/releases)
+#   HARYX_API_URL      HaryX API asked for the latest release (default https://haryx.wecoap.com/api/v1)
 set -eu
 
 APP_NAME="HaryX.app"
 DEFAULT_BASE_URL="https://github.com/conghai20/haryx/releases"
+DEFAULT_API_URL="https://haryx.wecoap.com/api/v1"
 MIN_MACOS_MAJOR=26
 QUIT_WAIT_SECONDS=10
 
@@ -29,15 +31,17 @@ check_platform() {
   [ "$major" -ge "$MIN_MACOS_MAJOR" ] || die "HaryX needs macOS $MIN_MACOS_MAJOR or later (this Mac: $(sw_vers -productVersion))."
 }
 
-# The latest version, from where GitHub's /releases/latest redirects (no API call, no rate limit).
-resolve_version() { # base_url
+# The latest version, from the HaryX API's latest release. Its first field is tag_name, so the
+# first match is the release's own, whatever the notes after it say.
+resolve_version() { # api_url
   if [ -n "${HARYX_VERSION:-}" ]; then
     printf '%s' "${HARYX_VERSION#v}"
     return
   fi
-  url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$1/latest") || die "cannot reach $1/latest"
-  tag=${url##*/tag/}
-  [ "$tag" != "$url" ] && [ -n "$tag" ] || die "no published release found at $1"
+  json=$(curl -fsSL "$1/releases/latest") || die "cannot reach $1/releases/latest"
+  tag=$(printf '%s' "$json" | tr ',' '\n' \
+    | sed -n 's/^[{[:space:]]*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+  [ -n "$tag" ] || die "no published release found at $1/releases/latest"
   printf '%s' "${tag#v}"
 }
 
@@ -92,7 +96,7 @@ main() {
   install_dir=${HARYX_INSTALL_DIR:-/Applications}
   [ -d "$install_dir" ] || die "install folder does not exist: $install_dir"
 
-  version=$(resolve_version "$base")
+  version=$(resolve_version "${HARYX_API_URL:-$DEFAULT_API_URL}")
   dmg_name="HaryX-$version.dmg"
   work=$(mktemp -d)
   mount="$work/mnt"

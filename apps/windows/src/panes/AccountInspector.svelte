@@ -2,10 +2,11 @@
   // One account in detail, in the same order as macOS's inspector: who it is and its state, usage,
   // live sessions, switching settings, then rarely used housekeeping under Advanced. Every setting
   // saves as soon as it changes; text fields save on Enter or when focus leaves (the `change` event).
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { actions } from "../lib/actions";
   import { GROUP_MAX_CHARS, accountGroups, groupNames, isInGroup } from "../lib/groups";
   import { store } from "../lib/store.svelte";
+  import { wakeResultText, wakeStatusLine } from "../lib/text";
   import {
     FIVE_HOUR_S,
     SEVEN_DAY_S,
@@ -45,6 +46,10 @@
   const THRESHOLD_MAX = 99.9;
   /** The slider's starting point when no threshold is set. */
   const THRESHOLD_DEFAULT = 90;
+
+  // Wake status is local files only; read it whenever the panel opens, as macOS's panel does.
+  onMount(() => void store.loadWake());
+  let wakeRow = $derived(store.wake?.accounts.find((r) => r.number === a.number) ?? null);
 
   let style = $derived(store.styleFor(a));
   /** The colour slider's value while it is dragged, before it is saved. */
@@ -229,6 +234,35 @@
     {#if when(a.loginExpiresAt)}<p class="caption secondary">Login expires {when(a.loginExpiresAt)}</p>{/if}
     {#if usageFetchedLabel(a)}<p class="caption secondary">{usageFetchedLabel(a)}</p>{/if}
   </section>
+
+  {#if store.wake}
+    <section aria-labelledby="insp-wake">
+      <h3 id="insp-wake">Wake</h3>
+      <label class="line">
+        <input
+          type="checkbox"
+          checked={wakeRow?.on ?? false}
+          disabled={!!store.busy || !wakeRow}
+          onchange={(e) => store.setWake(String(a.number), e.currentTarget.checked)}
+        />
+        Start the next 5-hour window after each reset
+      </label>
+      {#if wakeRow?.on}
+        <p class="row">
+          <span>Status</span>
+          <span class="secondary">
+            {wakeStatusLine(wakeRow, store.now)}{#if wakeRow.lastResult} · {wakeResultText(wakeRow.lastResult)}{/if}
+          </span>
+        </p>
+        {#if !store.wake.agentInstalled}
+          <p class="row">
+            <span>Background check is off</span>
+            <button class="mini" disabled={!!store.busy} onclick={() => store.setWakeTask(true)}>Turn on</button>
+          </p>
+        {/if}
+      {/if}
+    </section>
+  {/if}
 
   {#if sessions.length > 0}
     <section aria-labelledby="insp-sessions">

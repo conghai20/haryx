@@ -3,40 +3,16 @@
   // per-account opt-in, and the recent wake events. Every change saves at once and reloads
   // `ai wake status --json`.
   import { onMount } from "svelte";
-  import { api } from "../lib/api";
-  import { describeError } from "../lib/errors";
   import { store } from "../lib/store.svelte";
-  import { relativeTime, wakeResultText } from "../lib/text";
+  import { relativeTime, wakeResultText, wakeStatusLine } from "../lib/text";
   import { displayName } from "../lib/tide";
-
-  interface WakeAccount {
-    number: number;
-    email: string;
-    alias?: string | null;
-    on: boolean;
-    lastWakeAt?: string | null;
-    lastCheckAt?: string | null;
-    nextDue?: string | null;
-    lastResult?: string | null;
-  }
-  interface WakeEvent {
-    at: number;
-    account?: string | null;
-    result: string;
-  }
-  interface WakeStatus {
-    accounts: WakeAccount[];
-    quietHours?: string | null;
-    weeklyCapPct: number;
-    agentInstalled: boolean;
-    events?: WakeEvent[] | null;
-  }
+  import type { WakeAccount, WakeStatus } from "../lib/types";
 
   const EVENTS_SHOWN = 20;
   const QUIET_RE = /^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/;
 
-  let wake = $state<WakeStatus | null>(null);
-  let loadError = $state<{ text: string; detail: string } | null>(null);
+  let wake = $derived(store.wake);
+  let loadError = $derived(store.wakeError);
   let quietOn = $state(false);
   let quietStart = $state("01:00");
   let quietEnd = $state("06:00");
@@ -48,31 +24,29 @@
   let someOn = $derived(onCount > 0 && !allOn);
   let events = $derived([...(wake?.events ?? [])].sort((a, b) => b.at - a.at).slice(0, EVENTS_SHOWN));
 
-  async function load() {
-    try {
-      const w = await api.json<WakeStatus>(["ai", "wake", "status", "--json"]);
-      wake = w;
-      loadError = null;
-      cap = Math.round(w.weeklyCapPct);
-      const m = w.quietHours ? QUIET_RE.exec(w.quietHours) : null;
-      quietOn = !!m;
-      if (m) {
-        quietStart = (m[1] ?? "01:00").padStart(5, "0");
-        quietEnd = (m[2] ?? "06:00").padStart(5, "0");
-      }
-    } catch (e) {
-      loadError = describeError(e, "Couldn't read wake status");
+  const load = () => store.loadWake();
+
+  /** The settings form follows each read of the stored wake settings. */
+  function fillForm(w: WakeStatus) {
+    cap = Math.round(w.weeklyCapPct);
+    const m = w.quietHours ? QUIET_RE.exec(w.quietHours) : null;
+    quietOn = !!m;
+    if (m) {
+      quietStart = (m[1] ?? "01:00").padStart(5, "0");
+      quietEnd = (m[2] ?? "06:00").padStart(5, "0");
     }
   }
+  $effect(() => {
+    if (wake) fillForm(wake);
+  });
 
   async function change(label: string, args: string[], success?: string) {
     await store.run(label, ["ai", "wake", ...args], { success });
     await load();
   }
 
-  const setOn = (ref: string, on: boolean) => change(on ? "Wake on" : "Wake off", [on ? "on" : "off", ref]);
-  const setTask = (install: boolean) =>
-    change(install ? "Installing the scheduled task" : "Removing the scheduled task", [install ? "install" : "uninstall"]);
+  const setOn = (ref: string, on: boolean) => store.setWake(ref, on);
+  const setTask = (install: boolean) => store.setWakeTask(install);
   /** Saves quiet hours and the weekly cap as soon as either changes; nothing when they match what is stored. */
   function saveSettings() {
     if (!wake || (quietOn && (!quietStart || !quietEnd))) return;
@@ -106,11 +80,7 @@
   }
 
   /** "Woke 2 hr ago · next in 34 min", relative; the result follows it. */
-  function statusLine(row: WakeAccount): string {
-    const last = Number.isNaN(time(row.lastWakeAt)) ? "No wake yet" : `Woke ${relativeTime(time(row.lastWakeAt), store.now)}`;
-    const next = Number.isNaN(time(row.nextDue)) ? "" : ` · next ${relativeTime(time(row.nextDue), store.now)}`;
-    return last + next;
-  }
+  const statusLine = (row: WakeAccount) => wakeStatusLine(row, store.now);
 
   const absoluteLine = (row: WakeAccount) => `Last wake ${when(row.lastWakeAt)} · Next due ${when(row.nextDue)}`;
 

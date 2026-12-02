@@ -20,6 +20,8 @@ cannot be released without one. Sections, in this order, only when they have ent
   before reopening it. macOS only, because Claude Desktop for Windows keeps its sign-in outside the
   folder, so a second folder opens already signed in as the first account
   (`docs/windows-app-plan.md`); the Windows app keeps no Desktop button for the same reason.
+- Windows app: a Wake section in the account details panel turns wake on or off for that account
+  and shows its status, as macOS's does.
 - Homebrew cask for the macOS app: `brew install --cask conghai20/tap/haryx` installs HaryX from the
   DMG and puts its `haryx` on the PATH. Homebrew 7 first needs `brew trust conghai20/tap`. macOS
   only, because the cask installs the macOS app; Windows has winget (waiting for the signing key).

@@ -47,6 +47,16 @@ export function wakeResultText(code: string | null | undefined): string {
   return code;
 }
 
+/** "Woke 2 hr ago · next in 34 min": a wake row's last and next wake, relative to `now`. */
+export function wakeStatusLine(row: { lastWakeAt?: string | null; nextDue?: string | null }, now: number): string {
+  const last = row.lastWakeAt ? Date.parse(row.lastWakeAt) : NaN;
+  const next = row.nextDue ? Date.parse(row.nextDue) : NaN;
+  return (
+    (Number.isNaN(last) ? "No wake yet" : `Woke ${relativeTime(last, now)}`) +
+    (Number.isNaN(next) ? "" : ` · next ${relativeTime(next, now)}`)
+  );
+}
+
 /**
  * A hook command for display: the home folder as ~, and a long command reduced to the name of the
  * script it runs plus its arguments up to the first flag. The full command belongs in the tooltip.

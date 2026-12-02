@@ -20,12 +20,24 @@ cannot be released without one. Sections, in this order, only when they have ent
   before reopening it. macOS only, because Claude Desktop for Windows keeps its sign-in outside the
   folder, so a second folder opens already signed in as the first account
   (`docs/windows-app-plan.md`); the Windows app keeps no Desktop button for the same reason.
+- Set Setup Token beside Sign In Again, on the cards and in the details panel, for an account that
+  needs signing in, such as one synced from another machine that has no login on this one. It opens
+  Replace with Setup Token, which keeps the account's alias, groups, priority and folder mappings.
+  Both apps; on macOS's grid cards it is a key icon, for room.
+- Windows app: a Wake section in the account details panel turns wake on or off for that account
+  and shows its status, as macOS's does.
 - Homebrew cask for the macOS app: `brew install --cask conghai20/tap/haryx` installs HaryX from the
   DMG and puts its `haryx` on the PATH. Homebrew 7 first needs `brew trust conghai20/tap`. macOS
   only, because the cask installs the macOS app; Windows has winget (waiting for the signing key).
 
 ### Fixed
 
+- Windows app: clicking an account card's name, mascot or usage opens its details panel. Only the
+  card's bare edge did before, because the content covered the card's click target.
+- Both apps run the `haryx` they ship with, ahead of one installed elsewhere. An older copy found
+  first (a Homebrew `haryx` a release behind) has no `ai statusline`, which left Live usage stuck on
+  "Checking…" and never turned on. Another copy is still used when its path is set in Preferences.
+  The Live usage switch now says when it can't read its status, instead of "Checking…" for good.
 - Releases update the Homebrew tap themselves (formula and cask), so `brew upgrade haryx` no longer
   stays a version behind when the manual copy is missed, as it did for 0.3.5.
 - The DMG's `.sha256` names the file without the build folder, so `shasum -c` works after download.

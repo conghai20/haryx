@@ -371,3 +371,30 @@ export interface StatuslineStatus {
   /** The user's own statusline, which the bridge still shows. */
   previous: string | null;
 }
+
+/** One account's row in `haryx ai wake status --json`. */
+export interface WakeAccount {
+  number: number;
+  email: string;
+  alias?: string | null;
+  on: boolean;
+  lastWakeAt?: string | null;
+  lastCheckAt?: string | null;
+  nextDue?: string | null;
+  lastResult?: string | null;
+}
+
+export interface WakeEvent {
+  at: number;
+  account?: string | null;
+  result: string;
+}
+
+/** `haryx ai wake status --json`. */
+export interface WakeStatus {
+  accounts: WakeAccount[];
+  quietHours?: string | null;
+  weeklyCapPct: number;
+  agentInstalled: boolean;
+  events?: WakeEvent[] | null;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hookSummary, liveUsageCaption, middleTruncate, relativeTime, tildePath, wakeResultText } from "./text";
+import { hookSummary, liveUsageCaption, middleTruncate, relativeTime, tildePath, wakeResultText, wakeStatusLine } from "./text";
 
 describe("text", () => {
   it("shows the home folder as ~", () => {
@@ -11,6 +11,14 @@ describe("text", () => {
   it("cuts long names in the middle so shared prefixes stay apart", () => {
     expect(middleTruncate("Dep1pj.claude03@ml.vn-cubesystem.com", 20)).toBe("Dep1pj.cla…ystem.com");
     expect(middleTruncate("short@x.io", 20)).toBe("short@x.io");
+  });
+
+  it("says a wake row's last and next wake relative to now", () => {
+    const now = Date.parse("2026-12-02T12:00:00Z");
+    expect(wakeStatusLine({ lastWakeAt: "2026-12-02T10:00:00Z", nextDue: "2026-12-02T12:34:00Z" }, now)).toBe(
+      "Woke 2 hr ago · next in 34 min",
+    );
+    expect(wakeStatusLine({}, now)).toBe("No wake yet");
   });
 
   it("says times relative to now", () => {

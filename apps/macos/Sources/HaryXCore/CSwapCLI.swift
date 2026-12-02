@@ -70,12 +70,13 @@ public struct CSwapCLI: Sendable {
     /// The selected backend's data folder (sequence.json, mappings.json, sessions/, the log).
     public static var backupRoot: String { selectedFlavor.storeRoot }
 
-    /// GUI apps get a bare PATH, so look where uv/pipx/brew/cargo install tools, and finally in
-    /// the app bundle (`Contents/Resources/bin`, the DMG build's bundled haryx) so a user-installed
-    /// copy always wins and stays upgradable.
-    public static let searchPaths = [
+    /// The haryx bundled in the app (`Contents/Resources/bin`, the DMG build's) first: it ships and
+    /// updates with the app, so the app never runs an older copy that lacks what it calls (a
+    /// Homebrew haryx a release behind left Live usage stuck). Then, for builds without one (GUI
+    /// apps get a bare PATH), where uv/pipx/brew/cargo install tools. Another copy is the override.
+    public static let searchPaths = (Bundle.main.resourceURL.map { [$0.appendingPathComponent("bin").path] } ?? []) + [
         home + "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", home + "/.cargo/bin", "/usr/bin",
-    ] + (Bundle.main.resourceURL.map { [$0.appendingPathComponent("bin").path] } ?? [])
+    ]
 
     /// The override when given; else `haryx` on any search path, then `cswap` as a fallback.
     public static func locate(override: String?, searchPaths: [String] = searchPaths) -> URL? {

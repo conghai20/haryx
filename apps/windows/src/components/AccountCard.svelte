@@ -8,7 +8,7 @@
   import { accountGroups, groupLabel, groupsInUse } from "../lib/groups";
   import { exhausted } from "../lib/handoff";
   import { store } from "../lib/store.svelte";
-  import { FIVE_HOUR_S, HIGH_PCT, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
+  import { FIVE_HOUR_S, HIGH_PCT, SETUP_TOKEN_TIP, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
   import type { Account } from "../lib/types";
   import Mascot from "./Mascot.svelte";
   import TideStaff from "./TideStaff.svelte";
@@ -21,6 +21,7 @@
     selected,
     onselect,
     oncontextmenu,
+    onsettoken,
   }: {
     account: Account;
     live?: boolean;
@@ -29,6 +30,8 @@
     selected: boolean;
     onselect: () => void;
     oncontextmenu: (e: MouseEvent) => void;
+    /** Opens the setup-token dialog for this account, keeping its settings. */
+    onsettoken: () => void;
   } = $props();
 
   let off = $derived(!!a.disabled);
@@ -38,10 +41,22 @@
   let weekPace = $derived(cardWeeklyPace(week, store.now));
   let running = $derived(store.runningFor(a));
   let note = $derived(statusNote(a));
+
+  /**
+   * A click anywhere on the card opens its details, except on the card's own controls. The card's
+   * content sits above the `.hit` button, so the button alone only caught clicks at the edge;
+   * `.hit` stays as the keyboard route, and its click bubbles here.
+   */
+  function selectFromCard(e: MouseEvent) {
+    if (e.target instanceof Element && e.target.closest("button:not(.hit), a, input, select")) return;
+    onselect();
+  }
 </script>
 
-<article style:view-transition-name={transitionName} class="card" class:live class:off class:selected class:limit={!off && exhausted(a)} aria-label={displayName(a)} {oncontextmenu}>
-  <button class="hit" aria-label="Inspect {displayName(a)}" onclick={onselect}></button>
+<!-- Keyboard users select through the .hit button. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<article style:view-transition-name={transitionName} class="card" class:live class:off class:selected class:limit={!off && exhausted(a)} aria-label={displayName(a)} onclick={selectFromCard} {oncontextmenu}>
+  <button class="hit" aria-label="Inspect {displayName(a)}"></button>
   <div class="identity">
     <Mascot account={a} size={live ? 96 : 72} />
     <div class="who">
@@ -81,7 +96,10 @@
       {/if}
       {#if live}
         <div class="actions">
-          {#if needsRelogin(a)}<button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>{/if}
+          {#if needsRelogin(a)}
+            <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
+            <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
+          {/if}
           <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
         </div>
       {/if}
@@ -117,6 +135,7 @@
     <div class="actions">
       {#if needsRelogin(a)}
         <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
+        <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
       {:else if off}
         <button class="mini" title="Put this account back in rotation" disabled={!!store.busy} onclick={() => actions.setDisabled(a, false)}>Turn on</button>
       {:else}

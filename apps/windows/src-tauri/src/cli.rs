@@ -76,8 +76,9 @@ pub fn program_name() -> &'static str {
     if cfg!(windows) { "haryx.exe" } else { "haryx" }
 }
 
-/// Where to look, most preferred first: an explicit override, then the user's own installs (so an
-/// upgradable copy wins), then the copy bundled next to the app.
+/// Where to look, most preferred first: an explicit override, then the copy bundled next to the app
+/// (it updates with the app, so the app never runs an older haryx that lacks what it calls), then
+/// the user's own installs, for builds without one.
 pub fn candidates(
     override_path: Option<&Path>,
     path_var: Option<&std::ffi::OsStr>,
@@ -89,15 +90,15 @@ pub fn candidates(
     if let Some(p) = override_path {
         out.push(p.to_path_buf());
     }
+    if let Some(dir) = bundled {
+        out.push(dir.join(name));
+    }
     if let Some(path_var) = path_var {
         out.extend(std::env::split_paths(path_var).map(|dir| dir.join(name)));
     }
     if let Some(home) = home {
         out.push(home.join(".cargo").join("bin").join(name));
         out.push(home.join(".local").join("bin").join(name));
-    }
-    if let Some(dir) = bundled {
-        out.push(dir.join(name));
     }
     out
 }
@@ -248,7 +249,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn candidates_prefer_override_then_path_then_home_then_bundle() {
+    fn candidates_prefer_override_then_bundle_then_path_then_home() {
         let path = std::env::join_paths([PathBuf::from("/p1"), PathBuf::from("/p2")]).unwrap();
         let list = candidates(
             Some(Path::new("/custom/haryx")),
@@ -258,16 +259,16 @@ mod tests {
         );
         let name = program_name();
         assert_eq!(list[0], PathBuf::from("/custom/haryx"));
-        assert_eq!(list[1], PathBuf::from("/p1").join(name));
-        assert_eq!(list[2], PathBuf::from("/p2").join(name));
+        assert_eq!(list[1], PathBuf::from("/app/bin").join(name));
+        assert_eq!(list[2], PathBuf::from("/p1").join(name));
+        assert_eq!(list[3], PathBuf::from("/p2").join(name));
         assert_eq!(
-            list[3],
+            list[4],
             PathBuf::from("/home/u")
                 .join(".cargo")
                 .join("bin")
                 .join(name)
         );
-        assert_eq!(list.last().unwrap(), &PathBuf::from("/app/bin").join(name));
     }
 
     #[test]

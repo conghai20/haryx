@@ -161,7 +161,7 @@ struct AccountInspector: View {
 
 fileprivate enum InspectorField { case alias, group }
 
-/// Mascot, name, state, and the actions used most: Switch, Sign In Again, Run Claude.
+/// Mascot, name, state, and the actions used most: Switch, Sign In Again, Run Claude, Set Setup Token.
 private struct InspectorHeader: View {
     @Environment(AppStore.self) private var store
     let account: Account
@@ -201,6 +201,8 @@ private struct InspectorHeader: View {
                 .help("Start Claude Code as this account in a new terminal")
                 Spacer(minLength: 0)
             }
+            // Its own row: the ~300 pt panel has no room for a fourth button beside the others.
+            if account.needsRelogin { SetupTokenButton(account: account) }
         }
     }
 

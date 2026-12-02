@@ -94,7 +94,7 @@ private struct CommandLineSection: View {
             } content: {
                 TextField("Path", text: $cswapPath, prompt: Text("Auto-detect"))
                     .onSubmit { store.relocateCLI(); Task { await store.refresh() } }
-                Text("Leave blank to find `haryx` (then `cswap`) in ~/.local/bin, /opt/homebrew/bin, /usr/local/bin or ~/.cargo/bin.")
+                Text("Leave blank to use the `haryx` inside HaryX, which updates with the app; without one, `haryx` (then `cswap`) in ~/.local/bin, /opt/homebrew/bin, /usr/local/bin or ~/.cargo/bin.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             ConfigRows(entries: ConfigLayout.groups(store.config).first { $0.title == "Command line" }?.entries ?? [],

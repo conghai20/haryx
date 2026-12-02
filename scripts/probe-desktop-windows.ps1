@@ -74,11 +74,15 @@ if (-not (Test-Path (Join-Path $Folder 'Local State'))) {
 }
 foreach ($default in $defaults) {
     if (-not (Test-Path $default)) { continue }
+    # Desktop 6.28899.6 creates an empty Claude-Data on every start (its MSIX userData
+    # relocation target); only files there mean data went outside the account folder.
+    $files = Get-ChildItem $default -Recurse -Force -File -ErrorAction SilentlyContinue
+    if (-not $files) {
+        Write-Host "note: $default exists but is empty"
+        continue
+    }
     $failures += "Desktop also wrote its default folder: $default"
-    # Say what landed there: an empty shell is a different finding from account data.
-    Write-Host "Contents of ${default}:"
-    Get-ChildItem $default -Recurse -Force -ErrorAction SilentlyContinue |
-        ForEach-Object { Write-Host ("  {0,10}  {1}" -f ($_.PSIsContainer ? '<dir>' : $_.Length), $_.FullName.Substring($default.Length)) }
+    $files | ForEach-Object { Write-Host ("  {0,10}  {1}" -f $_.Length, $_.FullName) }
 }
 
 if ($failures) {

@@ -6,7 +6,8 @@
 # a folder already present before the launch makes the "default folder untouched" check meaningless.
 $ErrorActionPreference = 'Stop'
 
-$MsixUrl = 'https://claude.ai/api/desktop/win32/x64/msix/latest/redirect'
+$Arch = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' ? 'arm64' : 'x64'
+$MsixUrl = "https://claude.ai/api/desktop/win32/$Arch/msix/latest/redirect"
 $Alias = 'claude-desktop.exe'           # uap5:ExecutionAlias in the package manifest
 $WaitSeconds = 60
 $Probe = Join-Path ($env:RUNNER_TEMP ? $env:RUNNER_TEMP : $env:TEMP) 'haryx-desktop-probe'

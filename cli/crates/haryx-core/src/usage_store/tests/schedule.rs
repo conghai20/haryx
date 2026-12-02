@@ -469,3 +469,38 @@ fn adopt_replaces_row_of_another_account() {
     assert_eq!(row["email"], json!("b@x.com"));
     assert_eq!(row["organizationUuid"], json!("org-2"));
 }
+
+// --- advance_live -------------------------------------------------------------------------------
+
+#[test]
+fn live_reading_counts_as_measured_now_and_holds_the_slot() {
+    let f = fixture();
+    f.record("1", ok(json!({"five_hour": {"pct": 20.0}})));
+    f.clock.advance(100.0);
+    let id = ident()["1"].clone();
+    let stored = f
+        .store
+        .advance_live("1", &id, 300.0, |old| {
+            assert_eq!(old, Some(&json!({"five_hour": {"pct": 20.0}})));
+            Some(usage())
+        })
+        .unwrap();
+    assert!(stored);
+    let e = f.entry("1");
+    assert_eq!(e.last_good, Some(usage()));
+    assert_eq!(e.age_s, Some(0.0));
+    assert_eq!(
+        f.raw()["accounts"]["1"]["heldUntil"],
+        json!(f.clock.now() + 300.0)
+    );
+}
+
+#[test]
+fn a_refused_live_reading_leaves_the_row_alone() {
+    let f = fixture();
+    f.record("1", ok(usage()));
+    let before = f.raw();
+    let id = ident()["1"].clone();
+    assert!(!f.store.advance_live("1", &id, 300.0, |_| None).unwrap());
+    assert_eq!(f.raw(), before);
+}

@@ -1,7 +1,8 @@
 <script lang="ts">
-  // AI settings: the app's AI-side preferences and haryx's own settings (`haryx config`) in plain
-  // words, grouped by task as on macOS: usage, notifications, usage history, terminal, run, command
-  // line. The auto-switch rules live in Auto-switch only. Every control saves as it changes.
+  // AI settings: everything about AI accounts, the app's and haryx's own (`haryx config`) in plain
+  // words, grouped by task as on macOS: usage reading, notifications, usage history, terminal, run.
+  // The auto-switch rules live in Auto-switch only; the app itself (tray, theme, the haryx command
+  // and its own settings) is in App preferences. Every control saves as it changes.
   import { onMount } from "svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import { actions } from "../lib/actions";
@@ -10,11 +11,10 @@
   import { openPane } from "../lib/nav";
   import { otherSections, SECTION_ORDER, type SettingSection } from "../lib/settings";
   import { store } from "../lib/store.svelte";
-  import type { Prefs, TerminalId } from "../lib/types";
+  import { liveUsageCaption } from "../lib/text";
+  import type { Prefs, StatuslineStatus, TerminalId } from "../lib/types";
   import ConfigRow from "../components/ConfigRow.svelte";
 
-  /** The refresh choices macOS offers. */
-  const REFRESH_CHOICES = [30, 60, 120, 300];
   /** The shells a Windows Terminal tab can run (the Rust side's TAB_SHELLS). */
   const TAB_SHELLS: TerminalId[] = ["pwsh", "powershell", "cmd"];
 
@@ -30,16 +30,9 @@
 
   let sections = $derived(otherSections(config.entries ?? []));
   const cliSection = (id: string) => sections.find((s) => s.section === id);
-  /** A newer CLI's groups this page doesn't place yet: after the known ones. */
+  /** A newer CLI's groups this page doesn't place yet: after the known ones. Command line is in App preferences. */
   let otherGroups = $derived(sections.filter((s) => !SECTION_ORDER.includes(s.section)));
   let shells = $derived(store.terminals.filter((t) => TAB_SHELLS.includes(t.id)));
-  let refreshChoices = $derived(
-    store.prefs && !REFRESH_CHOICES.includes(store.prefs.refreshSeconds)
-      ? [...REFRESH_CHOICES, store.prefs.refreshSeconds].sort((a, b) => a - b)
-      : REFRESH_CHOICES,
-  );
-
-  const refreshLabel = (s: number) => (s < 60 ? `${s} seconds` : s === 60 ? "1 minute" : `${s / 60} minutes`);
 
   async function chooseFolder() {
     try {
@@ -58,7 +51,34 @@
     }
   }
 
-  onMount(() => void config.load());
+  /** Live usage from Claude Code's statusline (`haryx ai statusline`). */
+  let live = $state<StatuslineStatus | null>(null);
+  let liveWorking = $state(false);
+
+  async function loadLive() {
+    try {
+      live = await api.json<StatuslineStatus>(["ai", "statusline", "status", "--json"]);
+    } catch {
+      live = null;
+    }
+  }
+
+  async function setLive(on: boolean) {
+    liveWorking = true;
+    try {
+      live = await api.json<StatuslineStatus>(["ai", "statusline", on ? "install" : "uninstall", "--json"]);
+      store.flash(on ? "Live usage on: sessions pick it up on their next update" : "Live usage off");
+    } catch (e) {
+      store.fail(e, "Couldn't change live usage");
+    } finally {
+      liveWorking = false;
+    }
+  }
+
+  onMount(() => {
+    void config.load();
+    void loadLive();
+  });
 </script>
 
 {#snippet cliRows(s: SettingSection | undefined)}
@@ -89,32 +109,30 @@
 
 {#if store.prefs}
   {@const prefs = store.prefs}
-  <section aria-labelledby="s-usage">
-    <h2 id="s-usage">Usage & tray</h2>
+  <section aria-labelledby="s-live">
+    <h2 id="s-live">Live usage</h2>
     <div class="row">
-      <label for="refresh">Refresh usage every</label>
-      <select
-        id="refresh"
-        value={String(prefs.refreshSeconds)}
-        onchange={(e) => store.savePrefs({ refreshSeconds: Number(e.currentTarget.value) })}
-      >
-        {#each refreshChoices as s (s)}<option value={String(s)}>{refreshLabel(s)}</option>{/each}
-      </select>
-    </div>
-    <div class="row">
-      <label for="tray-mascot">Show animated mascot in the tray</label>
+      <div class="words">
+        <label for="live-usage">Live usage from Claude Code</label>
+        <span class="caption">{liveUsageCaption(live)}</span>
+      </div>
       <input
-        id="tray-mascot"
+        id="live-usage"
         type="checkbox"
         role="switch"
         class="switch"
-        title="Replaces the HaryX mark with the active account's mascot, which walks while Claude runs."
-        checked={prefs.trayMascot}
-        onchange={(e) => store.savePrefs({ trayMascot: e.currentTarget.checked })}
+        checked={live?.installed ?? false}
+        disabled={!live || liveWorking}
+        onchange={(e) => setLive(e.currentTarget.checked)}
       />
     </div>
-    {@render cliRows(cliSection("usage"))}
+    <p class="caption">
+      Claude Code reads your usage from every reply it gets. With this on, its statusline hands that to HaryX, so the
+      account a session runs on is current without asking the usage endpoint. Sessions pick it up on their next update.
+    </p>
   </section>
+
+  {@render cliSectionBlock(cliSection("usage"))}
 
   <section aria-labelledby="s-notify">
     <h2 id="s-notify">Notifications</h2>
@@ -182,7 +200,6 @@
   </section>
 
   {@render cliSectionBlock(cliSection("run"))}
-  {@render cliSectionBlock(cliSection("commandLine"))}
   {#each otherGroups as s (s.section)}{@render cliSectionBlock(s)}{/each}
 {/if}
 

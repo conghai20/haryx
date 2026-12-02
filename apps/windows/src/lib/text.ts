@@ -41,7 +41,7 @@ export function wakeResultText(code: string | null | undefined): string {
   const i = code.indexOf(":");
   const kind = i === -1 ? code : code.slice(0, i);
   const why = i === -1 ? "" : code.slice(i + 1);
-  const reason = why === "disabled" ? "account is off" : why.replaceAll("-", " ");
+  const reason = why === "disabled" ? "out of rotation" : why.replaceAll("-", " ");
   if (kind === "skip") return `Skipped: ${reason}`;
   if (kind === "failed") return `Failed: ${reason}`;
   return code;
@@ -73,4 +73,15 @@ export function hookSummary(command: string, limit = 60): string {
   const args = (flag === -1 ? rest : rest.slice(0, flag)).map((t) => (isPath(t) ? lastName(t) : t)).join(" ");
   const name = lastName(tokens[pathIndex]!);
   return args ? `${name} ${args}` : name;
+}
+
+/** The line under the Live usage switch, in the macOS app's words. */
+export function liveUsageCaption(
+  s: { installed: boolean; command: string | null; previous: string | null } | null,
+): string {
+  if (!s) return "Checking…";
+  if (s.previous) return `Your statusline still shows: ${s.previous}`;
+  if (s.installed) return "The statusline shows 5-hour and weekly use.";
+  if (s.command) return `Keeps your statusline (${s.command}) showing.`;
+  return "Adds a statusline with 5-hour and weekly use.";
 }

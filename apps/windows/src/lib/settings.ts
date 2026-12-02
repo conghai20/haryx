@@ -113,12 +113,12 @@ export const KEY_ORDER = [
 /** Which section of AI settings a key's first word lands in: ui and updates share "Command line". */
 const SECTION_OF: Record<string, string> = { usage: "usage", history: "history", run: "run", ui: "commandLine", updates: "commandLine" };
 
-/** The known sections, in page order; usage's rows sit under the app's "Usage & tray" heading. */
+/** The known sections, in page order. "Command line" (the CLI's own look and updates) shows in App preferences. */
 export const SECTION_ORDER = ["usage", "history", "run", "commandLine"];
 
 /** Section titles for the settings outside auto-switch. */
 export const SECTION_TITLES: Record<string, string> = {
-  usage: "Usage & tray",
+  usage: "Usage reading",
   history: "Usage history",
   run: "Run",
   commandLine: "Command line",

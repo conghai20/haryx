@@ -115,6 +115,7 @@ final class AppStore {
             self?.notifier.post(Notice(key: "weekly:\(Date().timeIntervalSince1970)", category: .usage, title: title, body: body))
         }, name: { [weak self] n in self?.account(slot: n)?.displayName ?? "Account \(n)" })
         Task { await loadExtras() }
+        Task { await defaultLiveUsage() }
         if Prefs.d.bool(forKey: Prefs.autoOnLaunch) || Prefs.d.bool(forKey: Prefs.autoWasOn) { startAuto() }
         DispatchQueue.main.async { [weak self] in self?.offerCLIInstallIfNeeded() }
     }

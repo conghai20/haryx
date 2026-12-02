@@ -99,7 +99,10 @@
 
   function when(iso: string | null | undefined): string {
     const t = time(iso);
-    return Number.isNaN(t) ? "—" : new Date(t).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+    // "1 Dec, 14:05": the month in words, never an all-number date that reads differently by region.
+    return Number.isNaN(t)
+      ? "—"
+      : new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   }
 
   /** "Woke 2 hr ago · next in 34 min", relative; the result follows it. */
@@ -126,14 +129,15 @@
     <div class="row">
       <h2 id="wake-task">Background check</h2>
       <span class="spacer"></span>
-      <span class="caption">{wake.agentInstalled ? "Every minute" : "Off"}</span>
+      <span class="caption">{wake.agentInstalled ? "On, checks every minute" : "Off"}</span>
       <button disabled={!!store.busy} onclick={() => setTask(!wake?.agentInstalled)}>
-        {wake.agentInstalled ? "Remove" : "Install"}
+        {wake.agentInstalled ? "Turn off" : "Turn on"}
       </button>
     </div>
     <p class="caption">
-      When an opted-in account's 5-hour window resets, one 1-token request starts the next window. Checks with nothing
-      due read local files only.
+      A small background task that runs every minute, even while HaryX is closed. When an opted-in account's 5-hour
+      window resets, it sends one 1-token request to start the next window. Checks with nothing due read local files
+      only.
     </p>
   </section>
 
@@ -222,7 +226,7 @@
         {/each}
       </ul>
       {#if onCount > 0 && !wake.agentInstalled}
-        <p class="caption">The background check is off, so opted-in accounts are not checked. Install it above.</p>
+        <p class="caption">The background check is off, so opted-in accounts are not checked. Turn it on above.</p>
       {/if}
     {/if}
   </section>
@@ -236,7 +240,7 @@
         {#each events as ev, i (`${ev.at}-${i}`)}
           {@const at = ev.at * 1000}
           <li>
-            <span class="tertiary" title={new Date(at).toLocaleString()}>{relativeTime(at, store.now)}</span>
+            <span class="tertiary" title={when(new Date(at).toISOString())}>{relativeTime(at, store.now)}</span>
             <span class="truncate">{eventName(ev.account)}</span>
             <span class:secondary={!ev.result.startsWith("failed")} class:fail={ev.result.startsWith("failed")}
               >{wakeResultText(ev.result)}</span

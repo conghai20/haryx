@@ -70,8 +70,15 @@ struct HaryXApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Settings {
-            PreferencesPane().environment(delegate.store).frame(width: 520, height: 560)
-        }
+        // App Preferences lives in the dashboard (HaryX › App Preferences), so ⌘, opens it there
+        // instead of a second, separate settings window.
+        Settings { EmptyView() }
+            .commands {
+                CommandGroup(replacing: .appSettings) {
+                    Button("Settings…") { DashboardRouter.shared.open(.preferences) }
+                        .keyboardShortcut(",", modifiers: .command)
+                }
+                DashboardCommands(store: delegate.store)
+            }
     }
 }

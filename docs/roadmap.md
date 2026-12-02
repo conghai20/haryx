@@ -28,16 +28,18 @@ Backend: WeCoAp SSO (Keycloak) and the HaryX API in Vietnam. Plan:
 [sso-platform-plan.md](sso-platform-plan.md); the sync engine's design stays in
 [haryx-account-plan.md](haryx-account-plan.md).
 
-Open: Apple sign-in waits for the Apple Services ID and key (owner).
+Apple sign-in is configured on WeCoAp SSO (Services ID and key set, 2026-12-02).
 
 ## Distribution
 Homebrew (formula + cask), crates.io, Developer ID signed and notarized DMG on GitHub releases, and pip/npm wrapper
 packages for the CLI on macOS, Linux and Windows.
 
 Live: GitHub releases (CLI tarballs, DMG, Windows installers) with `install.sh` / `install.ps1`, which
-since 0.3.2 look the latest version up at the HaryX API. Open: crates.io, PyPI and npm are built but
-not published (the `PUBLISH_*` variables are unset), and the Homebrew tap repository
-(`conghai20/homebrew-tap`) does not exist yet, so neither the formula nor the cask is installable.
+since 0.3.2 look the latest version up at the HaryX API; crates.io, PyPI and npm (since 0.3.5); and
+the Homebrew tap `conghai20/homebrew-tap` with the formula and the app's cask. Open: the tap is
+updated by `publish.yml` only once the `HOMEBREW_TAP_TOKEN` secret and `PUBLISH_HOMEBREW` variable
+are set; the DMG is not signed or notarized (Developer ID secrets unset); winget waits for the
+Windows signing key.
 
 ## Future parts
 - **Team view** on the HaryX API and HaryX web (both built for single users; see

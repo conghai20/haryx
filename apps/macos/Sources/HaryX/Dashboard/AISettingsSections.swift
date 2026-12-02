@@ -1,33 +1,8 @@
 import HaryXCore
 import SwiftUI
 
-/// The app-side AI settings shown above the CLI's own settings in AI Settings: the usage reading in
-/// the menu bar, where terminals open, Claude Desktop following Use, and which notifications post.
-
-struct UsageDisplaySection: View {
-    @Environment(AppStore.self) private var store
-    /// The CLI's usage.* keys, which read usage and so belong with the app's own usage settings.
-    let readings: [ConfigEntry]
-    @Binding var unsaved: Set<String>
-    @AppStorage(Prefs.refreshSeconds) private var refreshSeconds = 60.0
-    @AppStorage(Prefs.menuBarPercent) private var menuBarPercent = true
-
-    var body: some View {
-        Section("Usage & menu bar") {
-            Picker("Refresh usage every", selection: $refreshSeconds) {
-                Text("30 seconds").tag(30.0)
-                Text("1 minute").tag(60.0)
-                Text("2 minutes").tag(120.0)
-                Text("5 minutes").tag(300.0)
-            }
-            Toggle("Show 5-hour % in the menu bar", isOn: $menuBarPercent)
-            Toggle("Show animated mascot in the menu bar", isOn: Binding(
-                get: { store.menuBarMascot }, set: { store.setMenuBarMascot($0) }))
-                .help("Replaces the HaryX mark with the active account's mascot, which walks while Claude runs. Costs a little CPU while it walks.")
-            ConfigRows(entries: readings, unsaved: $unsaved)
-        }
-    }
-}
+/// The app-side AI settings shown among the CLI's own settings in AI Settings: where terminals open,
+/// Claude Desktop following Use, and which notifications post. The menu bar is in App Preferences.
 
 struct TerminalSettingsSection: View {
     @Environment(AppStore.self) private var store
@@ -131,6 +106,53 @@ private struct NotifyToggle: View {
         case .reset: "Exhausted account is ready again"
         case .session: "Claude session finished (ran 1 min or longer)"
         case .autoSwitch: "Auto-switch problems (quarantine, all exhausted, errors)"
+        }
+    }
+}
+
+/// Live usage from Claude Code's statusline (`haryx ai statusline`): the account a session runs on
+/// is read from every response Claude Code gets, instead of every few minutes from the usage
+/// endpoint. The user's own statusline keeps showing.
+struct LiveUsageSection: View {
+    @Environment(AppStore.self) private var store
+    @State private var status: StatuslineStatus?
+    @State private var working = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { status?.installed ?? false }, set: { on in Task { await set(on) } })) {
+                Text("Live usage from Claude Code")
+                Text(caption)
+            }
+            .disabled(status == nil || working || store.cli == nil)
+        } header: { Text("Live usage") } footer: {
+            Text("Claude Code reads your usage from every reply it gets. With this on, its statusline hands that to HaryX, so the account a session runs on is current without asking the usage endpoint. Sessions pick it up on their next update.")
+        }
+        .task { await load() }
+    }
+
+    private var caption: String {
+        guard let status else { return "Checking…" }
+        if let previous = status.previous { return "Your statusline still shows: \(previous)" }
+        if status.installed { return "The statusline shows 5-hour and weekly use." }
+        if let command = status.command { return "Keeps your statusline (\(command)) showing." }
+        return "Adds a statusline with 5-hour and weekly use."
+    }
+
+    private func load() async {
+        guard let cli = store.cli, CSwapCLI.selectedFlavor == .haryx else { return }
+        status = try? await cli.json(StatuslineStatus.self, ["ai", "statusline", "status", "--json"])
+    }
+
+    private func set(_ on: Bool) async {
+        guard let cli = store.cli else { return }
+        working = true
+        defer { working = false }
+        do {
+            status = try await cli.json(StatuslineStatus.self, ["ai", "statusline", on ? "install" : "uninstall", "--json"])
+            store.flash(on ? "Live usage on: sessions pick it up on their next update" : "Live usage off")
+        } catch {
+            store.flash("Live usage: \(error.localizedDescription)", error: true)
         }
     }
 }

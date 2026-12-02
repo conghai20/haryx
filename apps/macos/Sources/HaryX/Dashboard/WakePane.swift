@@ -43,14 +43,14 @@ struct WakePane: View {
         Section {
             LabeledContent("Background check") {
                 HStack {
-                    Text(wake.agentInstalled ? "Every minute" : "Off").foregroundStyle(.secondary)
-                    Button(wake.agentInstalled ? "Remove" : "Install") {
+                    Text(wake.agentInstalled ? "On, checks every minute" : "Off").foregroundStyle(.secondary)
+                    Button(wake.agentInstalled ? "Turn Off" : "Turn On") {
                         Task { await store.setWakeAgent(installed: !wake.agentInstalled) }
                     }
                 }
             }
         } footer: {
-            Text("When an opted-in account's 5-hour window resets, one 1-token request starts the next window. Checks with nothing due read local files only.")
+            Text("A small background task that runs every minute, even while HaryX is closed. When an opted-in account's 5-hour window resets, it sends one 1-token request to start the next window. Checks with nothing due read local files only.")
         }
     }
 
@@ -96,7 +96,7 @@ struct WakePane: View {
             Text("Accounts")
         } footer: {
             if !wake.agentInstalled, wake.accounts.contains(where: \.on) {
-                Text("The background check is off, so opted-in accounts are not checked. Install it above.")
+                Text("The background check is off, so opted-in accounts are not checked. Turn it on above.")
             }
         }
     }
@@ -152,7 +152,8 @@ struct WakePane: View {
             if events.isEmpty { Text("No wakes yet.").foregroundStyle(.secondary) }
             ForEach(Array(events.enumerated()), id: \.offset) { _, ev in
                 HStack {
-                    Text(Self.when(ev.date)).monospacedDigit().foregroundStyle(.tertiary).frame(width: 130, alignment: .leading)
+                    Text(Self.relative(ev.date)).foregroundStyle(.tertiary).frame(width: 110, alignment: .leading)
+                        .help(Self.when(ev.date))
                     Text(eventName(ev.account)).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Text(WakeStatus.resultText(ev.result)).foregroundStyle(ev.failed ? Brand.limit : Color.secondary)
@@ -167,8 +168,9 @@ struct WakePane: View {
         return Int(ref).flatMap(store.account(slot:))?.displayName ?? "Account \(ref)"
     }
 
+    /// "1 Dec, 14:05": the month in words, never an all-number date that reads differently by region.
     static func when(_ date: Date?) -> String {
-        date?.formatted(date: .numeric, time: .shortened) ?? "—"
+        date?.formatted(.dateTime.day().month(.abbreviated).hour().minute()) ?? "—"
     }
 
     private var quietText: String {

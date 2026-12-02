@@ -36,6 +36,7 @@
         </li>
       {/each}
     </ul>
+    {#if store.mappings.some((m) => tildePath(m.path).startsWith("~"))}<p class="caption">~ is your home folder.</p>{/if}
   {/if}
 </section>
 
@@ -50,6 +51,9 @@
     </label>
     <button disabled={newSlot === "" || !!store.busy} onclick={chooseAndMap}>Choose folder and map…</button>
   </div>
+  <p class="caption">
+    {newSlot === "" ? "Choose an account first, then the folder that runs Claude as it." : "Then choose the folder; Claude run there uses this account."}
+  </p>
 </section>
 
 <style>

@@ -77,6 +77,8 @@ Logs go to the shared `~/Library/Logs/Claude/`, not into the data folder.
   - `haryx ai desktop status --json`: per account, whether a folder exists, its signed-in UUID, and
     whether that UUID mismatches the account.
   - `haryx ai desktop path <account>`: the folder the app should launch with.
+  - `haryx ai desktop open <account> [--relaunch]` (added later, macOS only): the app's
+    Open/Set Up Desktop button from the command line.
 - Tests first: config parsing, unknown vs mismatch, path keying.
 
 ## Phase 2: macOS app

@@ -153,7 +153,7 @@ pub enum Command {
     Wake(WakeAction),
     /// `statusline [status|install|uninstall|run]`.
     Statusline(StatuslineAction),
-    /// `desktop [status|path]`.
+    /// `desktop [status|path|open]`.
     Desktop(DesktopAction),
     /// `sessions [--json]`.
     Sessions { json: bool },

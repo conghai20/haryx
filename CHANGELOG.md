@@ -20,6 +20,10 @@ cannot be released without one. Sections, in this order, only when they have ent
   before reopening it. macOS only, because Claude Desktop for Windows keeps its sign-in outside the
   folder, so a second folder opens already signed in as the first account
   (`docs/windows-app-plan.md`); the Windows app keeps no Desktop button for the same reason.
+- Set Setup Token beside Sign In Again, on the cards and in the details panel, for an account that
+  needs signing in, such as one synced from another machine that has no login on this one. It opens
+  Replace with Setup Token, which keeps the account's alias, groups, priority and folder mappings.
+  Both apps; on macOS's grid cards it is a key icon, for room.
 - Windows app: a Wake section in the account details panel turns wake on or off for that account
   and shows its status, as macOS's does.
 - Homebrew cask for the macOS app: `brew install --cask conghai20/tap/haryx` installs HaryX from the

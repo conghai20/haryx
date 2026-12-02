@@ -9,6 +9,7 @@
   import { wakeResultText, wakeStatusLine } from "../lib/text";
   import {
     FIVE_HOUR_S,
+    SETUP_TOKEN_TIP,
     SEVEN_DAY_S,
     displayName,
     needsRelogin,
@@ -204,6 +205,9 @@
     {/if}
     {#if offersSignIn(a, store.now)}
       <button class:prominent={needsRelogin(a)} onclick={() => actions.signIn(a)}>Sign in again</button>
+    {/if}
+    {#if needsRelogin(a)}
+      <button title={SETUP_TOKEN_TIP} onclick={() => onreplacetoken(a)}>Set setup token</button>
     {/if}
     <button onclick={() => actions.runAs(a)}>Run Claude</button>
     <button onclick={() => actions.runInFolder(a)}>Run in Folder…</button>
@@ -430,10 +434,7 @@
 
   <div class="hairline"></div>
   <div class="actions">
-    <button
-      title="Use a claude setup-token token for this account instead of its browser login. Its alias, groups, priority and folder mappings are kept."
-      onclick={() => onreplacetoken(a)}>Replace with setup token…</button
-    >
+    <button title={SETUP_TOKEN_TIP} onclick={() => onreplacetoken(a)}>Replace with setup token…</button>
     <button class="danger" onclick={() => actions.remove(a)}>Remove account…</button>
   </div>
 </aside>

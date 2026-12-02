@@ -160,6 +160,7 @@
         transitionName="account-live"
         onselect={() => showDetails(live?.number ?? null)}
         oncontextmenu={(e) => live && openMenu(e, live)}
+        onsettoken={() => (replacing = live)}
       />
     {/if}
     {#each sections as section, i (section.key)}
@@ -206,6 +207,7 @@
             transitionName="account-{i}-{a.number}"
             onselect={() => showDetails(a.number)}
             oncontextmenu={(e) => openMenu(e, a)}
+            onsettoken={() => (replacing = a)}
           />
         {/each}
       </div>

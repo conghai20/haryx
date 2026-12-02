@@ -8,7 +8,7 @@
   import { accountGroups, groupLabel, groupsInUse } from "../lib/groups";
   import { exhausted } from "../lib/handoff";
   import { store } from "../lib/store.svelte";
-  import { FIVE_HOUR_S, HIGH_PCT, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
+  import { FIVE_HOUR_S, HIGH_PCT, SETUP_TOKEN_TIP, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
   import type { Account } from "../lib/types";
   import Mascot from "./Mascot.svelte";
   import TideStaff from "./TideStaff.svelte";
@@ -21,6 +21,7 @@
     selected,
     onselect,
     oncontextmenu,
+    onsettoken,
   }: {
     account: Account;
     live?: boolean;
@@ -29,6 +30,8 @@
     selected: boolean;
     onselect: () => void;
     oncontextmenu: (e: MouseEvent) => void;
+    /** Opens the setup-token dialog for this account, keeping its settings. */
+    onsettoken: () => void;
   } = $props();
 
   let off = $derived(!!a.disabled);
@@ -93,7 +96,10 @@
       {/if}
       {#if live}
         <div class="actions">
-          {#if needsRelogin(a)}<button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>{/if}
+          {#if needsRelogin(a)}
+            <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
+            <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
+          {/if}
           <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
         </div>
       {/if}
@@ -129,6 +135,7 @@
     <div class="actions">
       {#if needsRelogin(a)}
         <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
+        <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
       {:else if off}
         <button class="mini" title="Put this account back in rotation" disabled={!!store.busy} onclick={() => actions.setDisabled(a, false)}>Turn on</button>
       {:else}

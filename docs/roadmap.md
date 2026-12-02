@@ -59,3 +59,10 @@ All five are built (2026-11-24), together with the Windows tray app on top; see
 Open Windows app gap: the account details panel has no per-account Wake toggle (macOS shows one
 under Usage). Wake is set per account in the Windows Wake pane until the panel reads the wake
 state too.
+
+## Blocked: Claude Desktop per account on Windows
+The macOS app and `haryx ai desktop open` give each account its own Claude Desktop folder. On
+Windows this cannot work as designed: Desktop 6.28899.6 honours `--user-data-dir` but keeps its
+sign-in outside it, so every folder opens as the same account. Findings and the options left
+(the non-MSIX installer, swapping the shared sign-in entry, one Windows user per account) are in
+[windows-app-plan.md](windows-app-plan.md). Reopen when one of them is tested and passes.

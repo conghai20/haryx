@@ -73,7 +73,12 @@ if (-not (Test-Path (Join-Path $Folder 'Local State'))) {
     $failures += "The account folder has no 'Local State' after $WaitSeconds seconds."
 }
 foreach ($default in $defaults) {
-    if (Test-Path $default) { $failures += "Desktop also wrote its default folder: $default" }
+    if (-not (Test-Path $default)) { continue }
+    $failures += "Desktop also wrote its default folder: $default"
+    # Say what landed there: an empty shell is a different finding from account data.
+    Write-Host "Contents of ${default}:"
+    Get-ChildItem $default -Recurse -Force -ErrorAction SilentlyContinue |
+        ForEach-Object { Write-Host ("  {0,10}  {1}" -f ($_.PSIsContainer ? '<dir>' : $_.Length), $_.FullName.Substring($default.Length)) }
 }
 
 if ($failures) {

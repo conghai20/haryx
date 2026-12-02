@@ -24,7 +24,13 @@ pub(super) fn parse(first: &str, rest: &[String]) -> Option<Result<Invocation, E
         "unclaimed" => run_parser::<UnclaimedArgs>(rest).map(|a| {
             // Upstream tests `if args.purge:`, so an empty ID lists.
             let purge = a.purge.filter(|id| !id.is_empty());
-            invocation(a.debug, Command::Unclaimed { purge })
+            invocation(
+                a.debug,
+                Command::Unclaimed {
+                    purge,
+                    json: a.json,
+                },
+            )
         }),
         "alias" => run_parser::<AliasArgs>(rest).and_then(AliasArgs::into_invocation),
         "group" => run_parser::<GroupArgs>(rest).and_then(GroupArgs::into_invocation),
@@ -420,6 +426,10 @@ struct UnclaimedArgs {
     /// Delete this entry's bytes and manifest row
     #[arg(long, value_name = "ID")]
     purge: Option<String>,
+
+    /// Print the entries (or the purged id) as JSON
+    #[arg(long)]
+    json: bool,
 
     /// Enable debug logging
     #[arg(long)]

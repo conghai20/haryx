@@ -29,6 +29,10 @@ cannot be released without one. Sections, in this order, only when they have ent
 - Homebrew cask for the macOS app: `brew install --cask conghai20/tap/haryx` installs HaryX from the
   DMG and puts its `haryx` on the PATH. Homebrew 7 first needs `brew trust conghai20/tap`. macOS
   only, because the cask installs the macOS app; Windows has winget (waiting for the signing key).
+- `haryx unclaimed --json`: the stashed credential entries as JSON (`id`, `slot`, `reason`), and
+  `{"purged": ID}` with `--purge`. Both apps read it instead of the plain list, which stays as it
+  was. macOS still reads the plain list when it runs cswap, which has no `--json`. On macOS, a list
+  that can't be read now says so instead of showing "None stashed".
 
 ### Fixed
 

@@ -99,3 +99,24 @@ export function providerName(provider: string): string {
   const names: Record<string, string> = { github: "GitHub", google: "Google", apple: "Apple", email: "Email" };
   return names[provider] ?? provider;
 }
+
+/** One stashed credential from `haryx unclaimed --json` (`packages/contracts/haryx/unclaimed.json`). */
+export interface Unclaimed {
+  id: string;
+  /** "?" when the manifest names no slot, as the CLI's plain output prints it. */
+  slot: string;
+  reason: string;
+}
+
+/** `haryx unclaimed --json`'s stdout; throws on anything but the contract's array. */
+export function parseUnclaimed(stdout: string): Unclaimed[] {
+  const value: unknown = JSON.parse(stdout);
+  if (!Array.isArray(value)) throw new Error("haryx unclaimed --json did not print a list");
+  return value.map((row: unknown) => {
+    const r = (row ?? {}) as Record<string, unknown>;
+    if (typeof r.id !== "string" || typeof r.reason !== "string") {
+      throw new Error("haryx unclaimed --json printed an entry without an id or reason");
+    }
+    return { id: r.id, slot: typeof r.slot === "string" ? r.slot : "?", reason: r.reason };
+  });
+}

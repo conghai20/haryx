@@ -107,7 +107,7 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         } => sessions::continue_session(&session, &to, json, no_launch, debug),
         Command::Map { account, path } => accounts::map(account.as_deref(), path.as_deref(), debug),
         Command::Unmap { path } => accounts::unmap(path.as_deref(), debug),
-        Command::Unclaimed { purge } => accounts::unclaimed(purge.as_deref(), debug),
+        Command::Unclaimed { purge, json } => accounts::unclaimed(purge.as_deref(), json, debug),
         Command::Disable { account } => accounts::set_disabled(&account, true, debug),
         Command::Enable { account } => accounts::set_disabled(&account, false, debug),
         Command::Run(opts) => accounts::run(&opts, debug),

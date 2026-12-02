@@ -34,6 +34,8 @@ final class AppStore {
     private(set) var mappings: [DirectoryMapping] = []
     private(set) var priorities: [Int: Int] = [:]
     private(set) var unclaimed: [UnclaimedEntry] = []
+    /// Why the unclaimed list could not be read, when the last read failed.
+    private(set) var unclaimedError: String?
     private(set) var version = ""
     /// `haryx ai wake status`; nil with a cswap backend or before the first load.
     private(set) var wake: WakeStatus?
@@ -269,17 +271,28 @@ final class AppStore {
         catch { return .failure(error) }
     }
 
+    /// `haryx unclaimed --json`; cswap has only the text form.
+    private static func loadUnclaimed(_ cli: CSwapCLI) async -> Result<[UnclaimedEntry], Error> {
+        do {
+            if cli.flavor == .cswap { return .success(TextParsers.unclaimed(try await cli.checked(["unclaimed"]))) }
+            return .success(try await cli.json([UnclaimedEntry].self, ["unclaimed", "--json"]))
+        } catch { return .failure(error) }
+    }
+
     func loadExtras() async {
         guard let cli else { return }
         async let configList = try? cli.json(ConfigList.self, ["config", "list", "--json"])
         async let prio = try? cli.checked(["priority"])
-        async let uncl = try? cli.checked(["unclaimed"])
+        async let uncl = Self.loadUnclaimed(cli)
         async let ver = try? cli.checked(["--version"])
         async let wakeStatus = Self.loadWake(cli)
         // Keep the previous values when a call fails rather than blanking the UI.
         if let c = await configList { config = c.settings; configPath = c.path }
         if let p = await prio { priorities = TextParsers.priorities(p) }
-        if let u = await uncl { unclaimed = TextParsers.unclaimed(u) }
+        switch await uncl {
+        case .success(let u): unclaimed = u; unclaimedError = nil
+        case .failure(let e): unclaimedError = e.localizedDescription
+        }
         if let v = await ver { version = v.trimmingCharacters(in: .whitespacesAndNewlines) }
         apply(await wakeStatus)
         loadMappings()

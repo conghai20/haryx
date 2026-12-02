@@ -28,7 +28,6 @@ Still open:
 - **winget**: the release renders the manifests; submitting them to `microsoft/winget-pkgs` is a
   manual pull request.
 - **Claude Desktop follow** on Windows still needs its sign-in test; the app does not offer it.
-- **Unclaimed credentials** are read from `haryx unclaimed` text (no `--json` yet), as on macOS.
 
 ## Goal
 

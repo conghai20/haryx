@@ -13,7 +13,7 @@ public enum TextParsers {
         return result
     }
 
-    /// `cswap unclaimed` rows: `<id>  slot <slot>  <reason>`
+    /// `cswap unclaimed` rows: `<id>  slot <slot>  <reason>`. haryx has `unclaimed --json`.
     public static func unclaimed(_ text: String) -> [UnclaimedEntry] {
         text.split(separator: "\n").compactMap { line in
             guard let m = line.wholeMatch(of: #/(\S+)\s+slot\s+(\S+)\s+(.*)/#) else { return nil }

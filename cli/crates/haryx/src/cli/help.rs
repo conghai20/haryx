@@ -108,7 +108,7 @@ Commands:
   {ai} move <a> <slot>            assign an account to a slot (swaps if taken)
   {ai} auto                       auto-switch when nearing rate limits
   {ai} config [set KEY VALUE]     show or change settings (settings.json)
-  {ai} unclaimed [--purge ID]     list or drop stashed credential entries
+  {ai} unclaimed [--purge ID]     list or drop stashed credential entries (--json)
   {ai} export <path>              export accounts
   {ai} import <path>              import accounts
   {ai} import --from-cswap        copy accounts from an existing cswap store

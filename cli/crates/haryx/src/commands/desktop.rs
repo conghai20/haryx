@@ -24,8 +24,29 @@ pub fn run(action: &DesktopAction, debug: bool) -> Result<(), CommandError> {
             status(&rows, *json);
             Ok(())
         }
-        DesktopAction::Path { account } => path(&switcher, &rows, account),
+        DesktopAction::Path { account } => {
+            let row = account_row(&switcher, &rows, account)?;
+            path(row)
+        }
+        DesktopAction::Open { account, relaunch } => {
+            let row = account_row(&switcher, &rows, account)?;
+            open(row, *relaunch)
+        }
     }
+}
+
+#[cfg(target_os = "macos")]
+fn open(row: &AccountFolder, relaunch: bool) -> Result<(), CommandError> {
+    super::desktop_open::open(row, relaunch)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn open(_row: &AccountFolder, _relaunch: bool) -> Result<(), CommandError> {
+    Err(fail(Error::General(
+        "Opening Claude Desktop per account is macOS only: Claude Desktop for Windows keeps its \
+         sign-in outside the account folder"
+            .into(),
+    )))
 }
 
 fn row_json(row: &AccountFolder) -> Value {
@@ -77,19 +98,26 @@ fn status(rows: &[AccountFolder], json: bool) {
     }
 }
 
-fn path(switcher: &Switcher, rows: &[AccountFolder], account: &str) -> Result<(), CommandError> {
-    let (num, email, _) = switcher.resolve_account(account).map_err(fail)?;
-    let row = rows
-        .iter()
+fn account_row<'a>(
+    switcher: &Switcher,
+    rows: &'a [AccountFolder],
+    account: &str,
+) -> Result<&'a AccountFolder, CommandError> {
+    let (num, _, _) = switcher.resolve_account(account).map_err(fail)?;
+    rows.iter()
         .find(|r| r.number.to_string() == num)
         .ok_or_else(|| {
             fail(Error::AccountNotFound(format!(
                 "Account-{num} does not exist"
             )))
-        })?;
+        })
+}
+
+fn path(row: &AccountFolder) -> Result<(), CommandError> {
     let folder = row.folder.as_ref().ok_or_else(|| {
         fail(Error::General(format!(
-            "{email} has no account UUID, so it has no Claude Desktop folder"
+            "{} has no account UUID, so it has no Claude Desktop folder",
+            row.email
         )))
     })?;
     println!("{}", folder.display());

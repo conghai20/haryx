@@ -10,6 +10,7 @@ use super::{Command, Error, Invocation};
 pub enum DesktopAction {
     Status { json: bool },
     Path { account: String },
+    Open { account: String, relaunch: bool },
 }
 
 #[derive(Parser, Debug)]
@@ -17,11 +18,11 @@ pub enum DesktopAction {
     name = "desktop",
     bin_name = sub_bin("desktop"),
     about = p("Show each account's Claude Desktop data folder: whether it exists and which account \
-               it is signed into. The macOS app opens Claude Desktop on these folders."),
+               it is signed into, and open Claude Desktop on one (macOS only)."),
     after_help = desktop_epilog(),
     help_template = help::HELP_TEMPLATE,
     disable_help_subcommand = true,
-    subcommand_value_name = "{status,path}",
+    subcommand_value_name = "{status,path,open}",
     subcommand_help_heading = "Actions",
 )]
 struct DesktopArgs {
@@ -45,15 +46,25 @@ enum Verb {
         #[arg(value_name = "NUM|EMAIL|ALIAS")]
         account: String,
     },
+    /// Open Claude Desktop as one account, on its own folder (macOS only)
+    Open {
+        #[arg(value_name = "NUM|EMAIL|ALIAS")]
+        account: String,
+        /// Quit a Desktop running on another folder first (as with ⌘Q), then reopen it
+        #[arg(long)]
+        relaunch: bool,
+    },
 }
 
 fn desktop_epilog() -> String {
     p(
-        "Folders are never created, moved, copied or deleted by this command.
+        "Folders are never moved, copied or deleted. 'open' creates the account's folder the first time;
+sign in there once, with that account.
 
 Examples:
   {ai} desktop status --json
-  {ai} desktop path work",
+  {ai} desktop path work
+  {ai} desktop open work --relaunch",
     )
 }
 
@@ -64,6 +75,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
     let action = match args.action.unwrap_or(Verb::Status { json: false }) {
         Verb::Status { json } => DesktopAction::Status { json },
         Verb::Path { account } => DesktopAction::Path { account },
+        Verb::Open { account, relaunch } => DesktopAction::Open { account, relaunch },
     };
     Ok(Invocation {
         debug: args.debug,
@@ -111,5 +123,24 @@ mod tests {
         );
         assert!(parse_args(&["path"]).is_err());
         assert!(parse_args(&["path", "1", "2"]).is_err());
+    }
+
+    #[test]
+    fn open_takes_an_account_and_relaunch() {
+        assert_eq!(
+            parse_args(&["open", "work"]).unwrap(),
+            DesktopAction::Open {
+                account: "work".into(),
+                relaunch: false
+            }
+        );
+        assert_eq!(
+            parse_args(&["open", "2", "--relaunch"]).unwrap(),
+            DesktopAction::Open {
+                account: "2".into(),
+                relaunch: true
+            }
+        );
+        assert!(parse_args(&["open"]).is_err());
     }
 }

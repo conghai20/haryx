@@ -5,6 +5,8 @@ pub(crate) mod accounts;
 mod auto;
 mod config;
 mod desktop;
+#[cfg(target_os = "macos")]
+mod desktop_open;
 mod doctor;
 mod guard;
 mod listing;

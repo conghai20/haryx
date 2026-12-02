@@ -11,6 +11,16 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- `haryx ai desktop open ACCOUNT [--relaunch]`: open Claude Desktop as one account on its own data
+  folder from the command line, as the macOS app's Set Up/Open Desktop button does. It creates the
+  folder the first time (sign in there with that account), brings Desktop to the front when it is
+  already on that folder, and with `--relaunch` quits a Desktop running on another folder normally
+  before reopening it. macOS only, because Claude Desktop for Windows keeps its sign-in outside the
+  folder, so a second folder opens already signed in as the first account
+  (`docs/windows-app-plan.md`); the Windows app keeps no Desktop button for the same reason.
+
 ## [0.3.4] - 2026-12-01
 
 ### Added

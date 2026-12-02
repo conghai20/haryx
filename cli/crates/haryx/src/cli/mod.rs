@@ -149,7 +149,7 @@ pub enum Command {
     Profile(ProfileAction),
     /// `wake [status|on|off|config|run|install|uninstall]`.
     Wake(WakeAction),
-    /// `desktop [status|path]`.
+    /// `desktop [status|path|open]`.
     Desktop(DesktopAction),
     /// `sessions [--json]`.
     Sessions { json: bool },

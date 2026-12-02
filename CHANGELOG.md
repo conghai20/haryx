@@ -26,6 +26,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Fixed
 
+- Windows app: clicking an account card's name, mascot or usage opens its details panel. Only the
+  card's bare edge did before, because the content covered the card's click target.
 - Releases update the Homebrew tap themselves (formula and cask), so `brew upgrade haryx` no longer
   stays a version behind when the manual copy is missed, as it did for 0.3.5.
 - The DMG's `.sha256` names the file without the build folder, so `shasum -c` works after download.

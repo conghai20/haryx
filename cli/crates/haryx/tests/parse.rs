@@ -507,16 +507,33 @@ fn map_unmap_unclaimed_swap_move() {
             path: Some("/x".into())
         }
     );
-    assert_eq!(cmd(&["unclaimed"]), Command::Unclaimed { purge: None });
+    assert_eq!(
+        cmd(&["unclaimed"]),
+        Command::Unclaimed {
+            purge: None,
+            json: false
+        }
+    );
+    assert_eq!(
+        cmd(&["unclaimed", "--json"]),
+        Command::Unclaimed {
+            purge: None,
+            json: true
+        }
+    );
     assert_eq!(
         cmd(&["unclaimed", "--purge", "abc"]),
         Command::Unclaimed {
-            purge: Some("abc".into())
+            purge: Some("abc".into()),
+            json: false
         }
     );
     assert_eq!(
         cmd(&["unclaimed", "--purge", ""]),
-        Command::Unclaimed { purge: None }
+        Command::Unclaimed {
+            purge: None,
+            json: false
+        }
     );
     assert_eq!(
         cmd(&["swap", "1", "dev"]),

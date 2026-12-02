@@ -355,6 +355,10 @@ fn unclaimed_empty_and_unknown_purge() {
     let purge = s.run(&["unclaimed", "--purge", "nope"]);
     assert_eq!(purge.code, 1);
     assert_eq!(purge.err.trim_end(), "Error: no unclaimed entry nope");
+    assert_eq!(s.run(&["unclaimed", "--json"]).out, "[]\n");
+    let purge = s.run(&["unclaimed", "--purge", "nope", "--json"]);
+    assert_eq!(purge.code, 1);
+    assert!(purge.out.is_empty());
 }
 
 #[test]

@@ -131,8 +131,8 @@ pub enum Command {
     },
     /// `unmap [PATH]`.
     Unmap { path: Option<String> },
-    /// `unclaimed [--purge ID]`. An empty ID lists, as upstream's truthiness test does.
-    Unclaimed { purge: Option<String> },
+    /// `unclaimed [--purge ID] [--json]`. An empty ID lists, as upstream's truthiness test does.
+    Unclaimed { purge: Option<String>, json: bool },
     /// `alias [NUM|EMAIL] [NAME] [--unset]`.
     Alias(AccountSetting),
     /// `group [NUM|EMAIL|ALIAS] [NAME] [--remove NAME] [--unset]`.

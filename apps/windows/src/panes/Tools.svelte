@@ -4,6 +4,7 @@
   // Destructive actions ask first; purge also answers the CLI's own y/N prompt.
   import { onMount } from "svelte";
   import { ask, open, save } from "@tauri-apps/plugin-dialog";
+  import { parseUnclaimed, type Unclaimed } from "../lib/account";
   import { api } from "../lib/api";
   import { describeError } from "../lib/errors";
   import { store } from "../lib/store.svelte";
@@ -11,14 +12,7 @@
   import { displayName } from "../lib/tide";
   import Icon from "../components/Icon.svelte";
 
-  interface Unclaimed {
-    id: string;
-    slot: string;
-    reason: string;
-  }
-
   const JSON_FILTER = [{ name: "JSON", extensions: ["json"] }];
-  const UNCLAIMED_RE = /^(\S+)\s+slot\s+(\S+)\s+(.*)$/;
   /** How long imported usage readings stand in before this PC reads usage itself (as macOS). */
   const HOLD_CHOICES: { seconds: number; label: string }[] = [
     { seconds: 0, label: "Don't (read usage again now)" },
@@ -46,13 +40,9 @@
 
   async function loadUnclaimed() {
     try {
-      const r = await api.haryx(["unclaimed"]);
+      const r = await api.haryx(["unclaimed", "--json"]);
       if (!r.ok) throw r.message;
-      unclaimed = r.stdout
-        .split(/\r?\n/)
-        .map((line) => UNCLAIMED_RE.exec(line.trim()))
-        .filter((m): m is RegExpExecArray => m != null)
-        .map((m) => ({ id: m[1] ?? "", slot: m[2] ?? "", reason: m[3] ?? "" }));
+      unclaimed = parseUnclaimed(r.stdout);
       unclaimedError = null;
     } catch (e) {
       unclaimedError = describeError(e, "Couldn't read unclaimed credentials");

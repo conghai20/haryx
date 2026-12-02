@@ -11,7 +11,7 @@ use haryx_core::printer::{accent, bolded, dimmed, muted, warning};
 use haryx_core::settings::load_settings;
 use haryx_core::switcher::Switcher;
 use haryx_core::{AI_PROG, Error};
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use super::{CommandError, guard};
 use crate::cli::{AccountSetting, GroupCommand, ImportSource, RunOptions};
@@ -307,7 +307,7 @@ pub fn unmap(path: Option<&str>, debug: bool) -> Result<(), CommandError> {
     Ok(())
 }
 
-pub fn unclaimed(purge: Option<&str>, debug: bool) -> Result<(), CommandError> {
+pub fn unclaimed(purge: Option<&str>, json: bool, debug: bool) -> Result<(), CommandError> {
     let switcher = open(debug)?;
     let entries = switcher.list_unclaimed_credentials();
     if let Some(id) = purge.filter(|id| !id.is_empty()) {
@@ -315,13 +315,36 @@ pub fn unclaimed(purge: Option<&str>, debug: bool) -> Result<(), CommandError> {
             return Err(fail(Error::General(format!("no unclaimed entry {id}"))));
         }
         switcher.remove_unclaimed_credential(id).map_err(fail)?;
-        println!("{} {id}", accent("Purged"));
+        if json {
+            println!("{}", json!({ "purged": id }));
+        } else {
+            println!("{} {id}", accent("Purged"));
+        }
         return Ok(());
     }
-    if entries.is_empty() {
+    let rows = unclaimed_rows(&entries);
+    if json {
+        println!("{}", Value::Array(rows));
+        return Ok(());
+    }
+    if rows.is_empty() {
         println!("{}", dimmed("No unclaimed credential entries"));
         return Ok(());
     }
+    for row in &rows {
+        let slot = row["slot"].as_str().unwrap_or("?");
+        println!(
+            "{}  slot {slot}  {}",
+            row["id"].as_str().unwrap_or_default(),
+            row["reason"].as_str().unwrap_or_default()
+        );
+    }
+    Ok(())
+}
+
+/// The `unclaimed.json` contract: one `{id, slot, reason}` per stashed entry, sorted by id. `slot`
+/// is null when the manifest names none; `reason` falls back to the orphaned wording.
+fn unclaimed_rows(entries: &Map<String, Value>) -> Vec<Value> {
     let text = |meta: &Value, key: &str| {
         meta.get(key)
             .and_then(Value::as_str)
@@ -330,14 +353,16 @@ pub fn unclaimed(purge: Option<&str>, debug: bool) -> Result<(), CommandError> {
     };
     let mut ids: Vec<&String> = entries.keys().collect();
     ids.sort();
-    for id in ids {
-        let meta = &entries[id];
-        let slot = text(meta, "configSlot").unwrap_or_else(|| "?".to_owned());
-        let reason =
-            text(meta, "reason").unwrap_or_else(|| "orphaned (no manifest row)".to_owned());
-        println!("{id}  slot {slot}  {reason}");
-    }
-    Ok(())
+    ids.into_iter()
+        .map(|id| {
+            let meta = &entries[id];
+            json!({
+                "id": id,
+                "slot": text(meta, "configSlot"),
+                "reason": text(meta, "reason").unwrap_or_else(|| "orphaned (no manifest row)".to_owned()),
+            })
+        })
+        .collect()
 }
 
 pub fn set_disabled(account: &str, disabled: bool, debug: bool) -> Result<(), CommandError> {
@@ -480,4 +505,23 @@ pub fn run(opts: &RunOptions, debug: bool) -> Result<(), CommandError> {
         }
     };
     result.map_err(fail)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unclaimed_rows_match_the_contract() {
+        let contract: Value = serde_json::from_str(include_str!(
+            "../../../../../packages/contracts/haryx/unclaimed.json"
+        ))
+        .unwrap();
+        let entries = json!({
+            "b2": {"reason": ""},
+            "a1": {"configSlot": "4", "reason": "replaced by a new login"},
+        });
+        let rows = unclaimed_rows(entries.as_object().unwrap());
+        assert_eq!(Value::Array(rows), contract);
+    }
 }

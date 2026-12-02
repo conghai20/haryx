@@ -1,0 +1,4 @@
+[
+  { "id": "a1", "slot": "4", "reason": "replaced by a new login" },
+  { "id": "b2", "slot": null, "reason": "orphaned (no manifest row)" }
+]

@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-02
+
 ### Added
 
 - `haryx ai desktop open ACCOUNT [--relaunch]`: open Claude Desktop as one account on its own data
@@ -705,7 +707,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/conghai20/haryx/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/conghai20/haryx/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/conghai20/haryx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/conghai20/haryx/compare/v0.3.2...v0.3.3

@@ -185,6 +185,13 @@ func spritesAreWellFormed(_ species: Species) {
     #expect(CLIFlavor.of(found) == .haryx)
 }
 
+@Test func bundledHaryxComesBeforeUserInstalls() throws {
+    // A Homebrew haryx a release behind must not shadow the one that ships with the app.
+    let bundled = try #require(Bundle.main.resourceURL).appendingPathComponent("bin").path
+    #expect(CSwapCLI.searchPaths.first == bundled)
+    #expect(CSwapCLI.searchPaths.contains("/opt/homebrew/bin"))
+}
+
 @Test func flavorsKeepSeparateStores() {
     #expect(CLIFlavor.cswap.storeRoot.hasSuffix("/.claude-swap-backup"))
     #expect(CLIFlavor.haryx.logFileName == "haryx.log")

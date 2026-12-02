@@ -34,6 +34,10 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 - Windows app: clicking an account card's name, mascot or usage opens its details panel. Only the
   card's bare edge did before, because the content covered the card's click target.
+- Both apps run the `haryx` they ship with, ahead of one installed elsewhere. An older copy found
+  first (a Homebrew `haryx` a release behind) has no `ai statusline`, which left Live usage stuck on
+  "Checking…" and never turned on. Another copy is still used when its path is set in Preferences.
+  The Live usage switch now says when it can't read its status, instead of "Checking…" for good.
 - Releases update the Homebrew tap themselves (formula and cask), so `brew upgrade haryx` no longer
   stays a version behind when the manual copy is missed, as it did for 0.3.5.
 - The DMG's `.sha256` names the file without the build folder, so `shasum -c` works after download.

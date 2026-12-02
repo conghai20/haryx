@@ -11,7 +11,8 @@
   import { openPane } from "../lib/nav";
   import { otherSections, SECTION_ORDER, type SettingSection } from "../lib/settings";
   import { store } from "../lib/store.svelte";
-  import { liveUsageCaption } from "../lib/text";
+  import { describeError } from "../lib/errors";
+  import { LIVE_USAGE_UNREADABLE, liveUsageCaption } from "../lib/text";
   import type { Prefs, StatuslineStatus, TerminalId } from "../lib/types";
   import ConfigRow from "../components/ConfigRow.svelte";
 
@@ -53,13 +54,17 @@
 
   /** Live usage from Claude Code's statusline (`haryx ai statusline`). */
   let live = $state<StatuslineStatus | null>(null);
+  /** Why the status could not be read: shown in place of "Checking…", which would never end. */
+  let liveError = $state<string | null>(null);
   let liveWorking = $state(false);
 
   async function loadLive() {
     try {
       live = await api.json<StatuslineStatus>(["ai", "statusline", "status", "--json"]);
-    } catch {
+      liveError = null;
+    } catch (e) {
       live = null;
+      liveError = describeError(e).detail;
     }
   }
 
@@ -67,6 +72,7 @@
     liveWorking = true;
     try {
       live = await api.json<StatuslineStatus>(["ai", "statusline", on ? "install" : "uninstall", "--json"]);
+      liveError = null;
       store.flash(on ? "Live usage on: sessions pick it up on their next update" : "Live usage off");
     } catch (e) {
       store.fail(e, "Couldn't change live usage");
@@ -114,7 +120,7 @@
     <div class="row">
       <div class="words">
         <label for="live-usage">Live usage from Claude Code</label>
-        <span class="caption">{liveUsageCaption(live)}</span>
+        <span class="caption" title={liveError ?? undefined}>{liveError ? LIVE_USAGE_UNREADABLE : liveUsageCaption(live)}</span>
       </div>
       <input
         id="live-usage"

@@ -85,6 +85,9 @@ export function hookSummary(command: string, limit = 60): string {
   return args ? `${name} ${args}` : name;
 }
 
+/** The Live usage caption when its status cannot be read (macOS `LiveUsageSection.unreadable`). */
+export const LIVE_USAGE_UNREADABLE = "Couldn't read Live usage. A haryx older than 0.3.5 has none: update it (haryx upgrade).";
+
 /** The line under the Live usage switch, in the macOS app's words. */
 export function liveUsageCaption(
   s: { installed: boolean; command: string | null; previous: string | null } | null,

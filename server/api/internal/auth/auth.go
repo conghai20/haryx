@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
@@ -37,7 +38,18 @@ type User struct {
 	ID        string // `sub`
 	SessionID string // `sid`: the Keycloak session, one per signed-in machine or browser
 	Client    string // `azp`
+	// Email is the token's email when Keycloak marks it verified and it is a plain address, else
+	// "". Account mail goes to it.
+	Email  string
+	Locale string // "vi" or "en", from the `locale` claim; "vi" (the realm default) otherwise
 }
+
+// maxEmail is the longest address kept, in characters, as users_email_check.
+const maxEmail = 254
+
+// emailPattern is at least as strict as users_email_check, so an address that passes here never
+// fails the users row's insert.
+var emailPattern = regexp.MustCompile(`^[^\p{Z}\p{Cc}\s<>@]+@[^\p{Z}\p{Cc}\s<>@]+$`)
 
 // RevokedFunc reports whether a session was signed out from the web (revoked_sessions).
 type RevokedFunc func(ctx context.Context, sessionID string) (bool, error)
@@ -70,6 +82,27 @@ type claims struct {
 	Typ string `json:"typ"`
 	Azp string `json:"azp"`
 	Sid string `json:"sid"`
+
+	Email         string `json:"email"`
+	EmailVerified bool   `json:"email_verified"`
+	Locale        string `json:"locale"`
+}
+
+// email is the claims' address if it can be mailed: verified, and a plain address.
+func (c claims) email() string {
+	n := utf8.RuneCountInString(c.Email)
+	if !c.EmailVerified || n < 3 || n > maxEmail || !emailPattern.MatchString(c.Email) {
+		return ""
+	}
+	return c.Email
+}
+
+// locale is "en" for any English locale, else "vi".
+func (c claims) locale() string {
+	if c.Locale == "en" || strings.HasPrefix(c.Locale, "en-") || strings.HasPrefix(c.Locale, "en_") {
+		return "en"
+	}
+	return "vi"
 }
 
 // Verify returns the caller, ErrUnauthorized (wrapped with the reason), or a revoked-check error.
@@ -100,7 +133,7 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (User, error) {
 	if revoked {
 		return User{}, fmt.Errorf("%w: session %s signed out", ErrUnauthorized, c.Sid)
 	}
-	return User{ID: token.Subject, SessionID: c.Sid, Client: c.Azp}, nil
+	return User{ID: token.Subject, SessionID: c.Sid, Client: c.Azp, Email: c.email(), Locale: c.locale()}, nil
 }
 
 type contextKey struct{}

@@ -108,12 +108,12 @@ func TestTouchUser(t *testing.T) {
 	}
 	store := NewStore(pool)
 
-	if err := store.TouchUser(ctx, userA); err != nil {
+	if err := store.TouchUser(ctx, Visit{UserID: userA}); err != nil {
 		t.Fatal(err)
 	}
 	setLastSeen(t, pool, userA, "10 minutes")
 	before := lastSeen(t, pool, userA)
-	if err := store.TouchUser(ctx, userA); err != nil {
+	if err := store.TouchUser(ctx, Visit{UserID: userA}); err != nil {
 		t.Fatal(err)
 	}
 	if got := lastSeen(t, pool, userA); !got.Equal(before) {
@@ -121,13 +121,13 @@ func TestTouchUser(t *testing.T) {
 	}
 	setLastSeen(t, pool, userA, "2 hours")
 	stale := lastSeen(t, pool, userA)
-	if err := store.TouchUser(ctx, userA); err != nil {
+	if err := store.TouchUser(ctx, Visit{UserID: userA}); err != nil {
 		t.Fatal(err)
 	}
 	if got := lastSeen(t, pool, userA); !got.After(stale.Add(time.Hour)) {
 		t.Errorf("touch after two hours did not move last_seen: %v → %v", stale, got)
 	}
-	if err := store.TouchUser(ctx, "not-a-uuid"); err == nil {
+	if err := store.TouchUser(ctx, Visit{UserID: "not-a-uuid"}); err == nil {
 		t.Error("touch accepted a user id that is not a uuid")
 	}
 }
@@ -140,7 +140,7 @@ func TestDeleteInactiveUsers(t *testing.T) {
 	}
 	store := NewStore(pool)
 	for _, u := range []string{userA, userB} {
-		if err := store.TouchUser(ctx, u); err != nil {
+		if err := store.TouchUser(ctx, Visit{UserID: u}); err != nil {
 			t.Fatal(err)
 		}
 	}

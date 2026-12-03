@@ -11,6 +11,16 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Account mail from the HaryX API, in Vietnamese or English (from your WeCoAp language): a welcome
+  on your first sign-in, a notice when a new app or CLI signs in to your account, a receipt when a
+  machine is signed out from HaryX web, and warnings 30 and 7 days before an unused account's data
+  is erased. Mail goes only to a verified address. The API now keeps that address and your
+  language, refreshed on each sign-in, erased with the rest of your data, and included in the data
+  export. Server and web only: the CLI and both apps send the same requests as before, so they
+  need no change.
+
 ## [0.3.6] - 2026-12-02
 
 ### Added

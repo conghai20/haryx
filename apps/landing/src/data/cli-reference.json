@@ -2,7 +2,7 @@
   {
     "command": "haryx",
     "about": "HaryX: a control center for your AI workflow",
-    "help": "Usage: haryx <section> <command> [args] [options]\n\nHaryX: a control center for your AI workflow\n\nSections:\n  haryx ai <command>     AI coding accounts: usage, switching, sign-in, sessions\n                         ('haryx ai help' lists its commands)\n\nCommands:\n  haryx help             show this help\n  haryx login            sign this machine in to your HaryX account\n  haryx logout           sign this machine out of HaryX\n  haryx whoami           show the HaryX account this machine uses\n  haryx sync             sync settings and accounts between your machines\n  haryx account          consents, machines, export and deleting your HaryX account\n  haryx upgrade          self-upgrade to latest\n\nAliases: update=upgrade. Bare 'haryx' in a terminal opens the AI dashboard ('haryx ai tui').\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version"
+    "help": "Usage: haryx <section> <command> [args] [options]\n\nHaryX: a control center for your AI workflow\n\nSections:\n  haryx ai <command>     AI coding accounts: usage, switching, sign-in, sessions\n                         ('haryx ai help' lists its commands)\n\nCommands:\n  haryx help             show this help\n  haryx login            sign this machine in to your HaryX account\n  haryx logout           sign this machine out of HaryX\n  haryx whoami           show the HaryX account this machine uses\n  haryx sync             sync settings and accounts between your machines\n  haryx team             share token accounts with the members of a team\n  haryx account          consents, machines, export and deleting your HaryX account\n  haryx upgrade          self-upgrade to latest\n\nAliases: update=upgrade. Bare 'haryx' in a terminal opens the AI dashboard ('haryx ai tui').\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version"
   },
   {
     "command": "haryx ai",
@@ -63,6 +63,86 @@
     "command": "haryx sync profile",
     "about": "Setup profiles kept on the server (3 at most)",
     "help": "Setup profiles kept on the server (3 at most)\n\nUsage: haryx sync profile [OPTIONS] <COMMAND>\n\nCommands:\n  list    List the profiles on the server\n  push    Upload a saved profile (secrets redacted, no history, no credentials)\n  pull    Download a profile and import it as a saved profile (it is not applied)\n  remove  Remove a profile from the server\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx team",
+    "about": "Share setup-token and API-key accounts with the members of a team, end-to-end encrypted to each member's sync key. Browser logins are never shared.",
+    "help": "Usage: haryx team [OPTIONS] [{list,show,create,invite,revoke,join,approve,remove,role,leave,rename,delete,share,unshare,rotate}]\n\nShare setup-token and API-key accounts with the members of a team, end-to-end encrypted to each\nmember's sync key. Browser logins are never shared.\n\nActions:\n  list     Your teams, your open invites and your fingerprint (the default)\n  show     A team's members, open invites and shared accounts\n  create   Create a team; you become its admin\n  invite   Invite by email, or make a code link (no --email)\n  revoke   Revoke an open invite\n  join     Join with a code, an invite link, or an email invite's id\n  approve  Approve a pending member (compare their fingerprint first)\n  remove   Remove a member; their shared accounts leave their machines on the next sync\n  role     Make a member an admin, or an admin a member\n  leave    Leave the team\n  rename   Rename the team\n  delete   Delete the team and everything shared in it\n  share    Share a token account with members (no --to: with everyone, now and later)\n  unshare  Stop sharing an account (with everyone, or one member)\n  rotate   Send an account's current token to everyone it is shared with\n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help\n\nTeams need sync set up ('haryx sync unlock'): shares are encrypted to each member's sync key, and\narrive on their machines with 'haryx sync'. MEMBER is a user id, a unique prefix of one, or a label;\nACCOUNT is a slot number, alias or email.\n\nExamples:\n  haryx team create Studio --label Hai\n  haryx team invite --email an@example.com\n  haryx team approve An\n  haryx team share work@example.com --to An"
+  },
+  {
+    "command": "haryx team list",
+    "about": "Your teams, your open invites and your fingerprint (the default)",
+    "help": "Your teams, your open invites and your fingerprint (the default)\n\nUsage: haryx team list [OPTIONS]\n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team show",
+    "about": "A team's members, open invites and shared accounts",
+    "help": "A team's members, open invites and shared accounts\n\nUsage: haryx team show [OPTIONS]\n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team create",
+    "about": "Create a team; you become its admin",
+    "help": "Create a team; you become its admin\n\nUsage: haryx team create [OPTIONS] --label <LABEL> <NAME>\n\nArguments:\n  <NAME>  \n\nOptions:\n      --json           Print the result as JSON\n      --label <LABEL>  The name the other members see for you\n      --debug          Enable debug logging\n      --team <TEAM>    The team (its id or exact name); may be left out when you are in exactly one\n                       team\n  -h, --help           Print help"
+  },
+  {
+    "command": "haryx team invite",
+    "about": "Invite by email, or make a code link (no --email)",
+    "help": "Invite by email, or make a code link (no --email)\n\nUsage: haryx team invite [OPTIONS]\n\nOptions:\n      --email <EMAIL>  \n      --json           Print the result as JSON\n      --days <N>       Days the invite stays valid (default 7)\n      --debug          Enable debug logging\n      --team <TEAM>    The team (its id or exact name); may be left out when you are in exactly one\n                       team\n      --uses <N>       How many people a code link admits (default 10)\n  -h, --help           Print help"
+  },
+  {
+    "command": "haryx team revoke",
+    "about": "Revoke an open invite",
+    "help": "Revoke an open invite\n\nUsage: haryx team revoke [OPTIONS] <INVITE_ID>\n\nArguments:\n  <INVITE_ID>  \n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team join",
+    "about": "Join with a code, an invite link, or an email invite's id",
+    "help": "Join with a code, an invite link, or an email invite's id\n\nUsage: haryx team join [OPTIONS] --label <LABEL> <CODE|LINK|INVITE_ID>\n\nArguments:\n  <CODE|LINK|INVITE_ID>  \n\nOptions:\n      --json           Print the result as JSON\n      --label <LABEL>  The name the team's admins see for you\n      --debug          Enable debug logging\n      --team <TEAM>    The team (its id or exact name); may be left out when you are in exactly one\n                       team\n  -h, --help           Print help"
+  },
+  {
+    "command": "haryx team approve",
+    "about": "Approve a pending member (compare their fingerprint first)",
+    "help": "Approve a pending member (compare their fingerprint first)\n\nUsage: haryx team approve [OPTIONS] <MEMBER>\n\nArguments:\n  <MEMBER>  \n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team remove",
+    "about": "Remove a member; their shared accounts leave their machines on the next sync",
+    "help": "Remove a member; their shared accounts leave their machines on the next sync\n\nUsage: haryx team remove [OPTIONS] <MEMBER>\n\nArguments:\n  <MEMBER>  \n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team role",
+    "about": "Make a member an admin, or an admin a member",
+    "help": "Make a member an admin, or an admin a member\n\nUsage: haryx team role [OPTIONS] <MEMBER> <ROLE>\n\nArguments:\n  <MEMBER>  \n  <ROLE>    [possible values: admin, member]\n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team leave",
+    "about": "Leave the team",
+    "help": "Leave the team\n\nUsage: haryx team leave [OPTIONS]\n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team rename",
+    "about": "Rename the team",
+    "help": "Rename the team\n\nUsage: haryx team rename [OPTIONS] <NAME>\n\nArguments:\n  <NAME>  \n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team delete",
+    "about": "Delete the team and everything shared in it",
+    "help": "Delete the team and everything shared in it\n\nUsage: haryx team delete [OPTIONS]\n\nOptions:\n      --json         Print the result as JSON\n  -y, --yes          Do not ask for confirmation\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
+  },
+  {
+    "command": "haryx team share",
+    "about": "Share a token account with members (no --to: with everyone, now and later)",
+    "help": "Share a token account with members (no --to: with everyone, now and later)\n\nUsage: haryx team share [OPTIONS] <ACCOUNT>\n\nArguments:\n  <ACCOUNT>  \n\nOptions:\n      --json            Print the result as JSON\n      --to <MEMBER>...  \n      --accept-risk     Share a Pro/Max setup token although Anthropic's terms treat it as personal\n      --debug           Enable debug logging\n      --team <TEAM>     The team (its id or exact name); may be left out when you are in exactly one\n                        team\n  -h, --help            Print help"
+  },
+  {
+    "command": "haryx team unshare",
+    "about": "Stop sharing an account (with everyone, or one member)",
+    "help": "Stop sharing an account (with everyone, or one member)\n\nUsage: haryx team unshare [OPTIONS] <ACCOUNT>\n\nArguments:\n  <ACCOUNT>  \n\nOptions:\n      --from <MEMBER>  \n      --json           Print the result as JSON\n      --debug          Enable debug logging\n      --team <TEAM>    The team (its id or exact name); may be left out when you are in exactly one\n                       team\n  -h, --help           Print help"
+  },
+  {
+    "command": "haryx team rotate",
+    "about": "Send an account's current token to everyone it is shared with",
+    "help": "Send an account's current token to everyone it is shared with\n\nUsage: haryx team rotate [OPTIONS] <ACCOUNT>\n\nArguments:\n  <ACCOUNT>  \n\nOptions:\n      --json         Print the result as JSON\n      --debug        Enable debug logging\n      --team <TEAM>  The team (its id or exact name); may be left out when you are in exactly one\n                     team\n  -h, --help         Print help"
   },
   {
     "command": "haryx account",

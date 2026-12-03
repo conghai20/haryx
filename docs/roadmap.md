@@ -42,7 +42,9 @@ is not signed or notarized (Developer ID secrets unset); winget waits for the Wi
 
 ## Future parts
 - **Team view** on the HaryX API and HaryX web (both built for single users; see
-  [sso-platform-plan.md](sso-platform-plan.md)); receives metadata only, never credentials.
+  [sso-platform-plan.md](sso-platform-plan.md)). Changed 2026-12-03: a team admin can share
+  setup-token and API-key accounts with members, encrypted end to end to each member, and the team
+  shares one usage schedule per account; see [team-share-plan.md](team-share-plan.md).
 - **iOS and Android**, native.
 - **DevSecOps / SRE / Cloud** areas: undecided; after the AI-accounts core ships.
 

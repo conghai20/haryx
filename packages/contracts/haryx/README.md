@@ -27,3 +27,6 @@ keeps decoding haryx output as well as cswap's (`../cswap`).
 - `whoami.json`, `consents.json`, `machines.json`, `usage-sync.json` — the HaryX account contracts, camelCase;
   field rules are in `../README.md`. `consents.json` and `machines.json` are also the response bodies of
   `GET /api/v1/consents` and `GET /api/v1/machines`.
+- `team-list.json`, `team-show.json` — `haryx team list --json` and `haryx team show --json`; the
+  contract is in `docs/team-share-plan.md` (Contract). `invites` in `team-show.json` and `shares` are
+  present for admins only (empty for members).

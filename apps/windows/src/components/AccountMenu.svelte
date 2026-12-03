@@ -56,9 +56,14 @@
     list[(i + step + list.length) % list.length]?.focus();
   }
 
+  // Run first: `account` reads the parent's menu state, which closing clears, so an action started
+  // after `onclose()` would find no account.
   function pick(run: () => unknown) {
-    onclose();
-    void run();
+    try {
+      void run();
+    } finally {
+      onclose();
+    }
   }
 
   async function copyEmail() {

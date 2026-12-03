@@ -103,7 +103,13 @@ final class LoginSession: Identifiable {
     func cancel() {
         guard state.isRunning else { return }
         state = .cancelled
-        process?.terminate()
+        guard let process, process.isRunning else { return }
+        // `Process` starts the child in a process group of its own. Signal the whole group, so
+        // the `claude` that `haryx` (or the setup-token run) started ends too, not only its parent.
+        let pid = process.processIdentifier
+        if getpgid(pid) != pid || kill(-pid, SIGTERM) != 0 {
+            process.terminate()
+        }
     }
 
     private func startReading(_ fd: Int32) {

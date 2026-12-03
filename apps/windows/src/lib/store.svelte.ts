@@ -34,7 +34,11 @@ class Store {
   mappings = $state<Mapping[]>([]);
   /** An account the dashboard should select (the flyout's Info); Accounts takes and clears it. */
   revealSlot = $state<number | null>(null);
+  /** The flyout's Add Setup Token: Accounts opens its token dialog and clears this. */
+  addTokenRequested = $state(false);
   busy = $state<string | null>(null);
+  /** True while the backend reads the accounts list; spins the refresh icons, as macOS `isRefreshing`. */
+  refreshing = $state(false);
   /** The banner: a success line clears itself; an error stays until it is dismissed or replaced. */
   message = $state<{ text: string; error: boolean; detail?: string } | null>(null);
   now = $state(Date.now());
@@ -74,14 +78,15 @@ class Store {
       void this.loadMappings();
       void this.loadWeekReadings();
     });
+    await listen<boolean>("refreshing", (e) => (this.refreshing = e.payload));
+    // Start and stop from either window (or at login): every window follows at once.
+    await listen<boolean>("auto-running", (e) => (this.autoRunning = e.payload));
     await listen<SessionList>("sessions", (e) => {
       this.sessions = e.payload;
     });
     await listen<AutoEvent>("auto-event", (e) => {
+      // Running or not comes from "auto-running" alone: a run's "stopped" can land after the next start.
       this.autoLog = [...this.autoLog, e.payload].slice(-AUTO_LOG_MAX);
-      if (e.payload.kind === "started") this.autoRunning = true;
-      if (e.payload.kind === "stopped" || (e.payload.kind === "error" && e.payload.notificationTitle === "Auto-switch stopped"))
-        this.autoRunning = false;
     });
     await listen<Prefs>("prefs", (e) => (this.prefs = e.payload));
     await listen<UpdateInfo>("update", (e) => (this.update = e.payload));
@@ -164,6 +169,7 @@ class Store {
     this.cliPath = s.cliPath;
     this.storeRoot = s.storeRoot;
     this.update = s.update;
+    this.refreshing = s.refreshing ?? false;
   }
 
   async reload() {
@@ -240,12 +246,15 @@ class Store {
   }
 
   async toggleAuto() {
+    // The target, fixed before the call: the backend's "auto-running" event can land while the call
+    // is in flight, and flipping the flag afterwards would undo it.
+    const start = !this.autoRunning;
     try {
-      if (this.autoRunning) await api.autoStop();
-      else await api.autoStart();
-      this.autoRunning = !this.autoRunning;
+      if (start) await api.autoStart();
+      else await api.autoStop();
+      this.autoRunning = start;
     } catch (e) {
-      this.fail(e, this.autoRunning ? "Couldn't stop auto-switch" : "Couldn't start auto-switch");
+      this.fail(e, start ? "Couldn't start auto-switch" : "Couldn't stop auto-switch");
     }
   }
 }

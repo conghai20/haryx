@@ -38,7 +38,10 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+  let unclaimedLoading = $state(false);
+
   async function loadUnclaimed() {
+    unclaimedLoading = true;
     try {
       const r = await api.haryx(["unclaimed", "--json"]);
       if (!r.ok) throw r.message;
@@ -46,6 +49,8 @@
       unclaimedError = null;
     } catch (e) {
       unclaimedError = describeError(e, "Couldn't read unclaimed credentials");
+    } finally {
+      unclaimedLoading = false;
     }
   }
 
@@ -196,8 +201,8 @@
 <section aria-labelledby="t-unclaimed">
   <div class="line">
     <h2 id="t-unclaimed">Unclaimed credentials</h2>
-    <button class="plain icon-btn" aria-label="Refresh unclaimed credentials" title="Refresh" onclick={loadUnclaimed}>
-      <Icon name="refresh" size={14} />
+    <button class="plain icon-btn" aria-label="Refresh unclaimed credentials" title="Refresh" disabled={unclaimedLoading} onclick={loadUnclaimed}>
+      <Icon name="refresh" size={14} spinning={unclaimedLoading} />
     </button>
   </div>
   {#if unclaimedError}

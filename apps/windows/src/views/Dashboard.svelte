@@ -8,7 +8,7 @@
   import { teams } from "../lib/team.svelte";
   import { api } from "../lib/api";
   import { actions } from "../lib/actions";
-  import { OPEN_PANE_EVENT, REVEAL_ACCOUNT_EVENT, type PaneId } from "../lib/nav";
+  import { ADD_TOKEN_ROUTE, OPEN_PANE_EVENT, REVEAL_ACCOUNT_EVENT, type PaneId } from "../lib/nav";
   import { dashboardShortcut, rovingTarget, slug } from "../lib/keys";
   import Icon, { type IconName } from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
@@ -108,7 +108,10 @@
   let current = $derived(panes.find((p) => p.id === selected) ?? panes[0]);
 
   function openPane(id: string | null) {
-    if (panes.some((p) => p.id === id)) selected = id as PaneId;
+    if (id === ADD_TOKEN_ROUTE) {
+      selected = "accounts";
+      store.addTokenRequested = true;
+    } else if (panes.some((p) => p.id === id)) selected = id as PaneId;
   }
 
   function reveal(slot: number) {
@@ -189,7 +192,7 @@
             <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another account (Ctrl+])" disabled={!!store.busy}>
               <Icon name="switch" />Switch
             </MenuButton>
-            <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title="Refresh (Ctrl+R)" onclick={refresh}><Icon name="refresh" /></button>
+            <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title={store.refreshing ? "Refreshing…" : "Refresh (Ctrl+R)"} disabled={store.refreshing} onclick={refresh}><Icon name="refresh" spinning={store.refreshing} /></button>
           </div>
         {/if}
       </header>

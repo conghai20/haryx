@@ -68,10 +68,16 @@ struct MenuBarPanel: View {
                     .help(store.isRefreshing ? "Refreshing…" : "Refresh")
                     .keyboardShortcut("r")
                     .accessibilityLabel("Refresh")
-                Button { store.signInNew() } label: { Image(systemName: "plus") }
-                    .disabled(store.addLoginPending)
-                    .help(store.addLoginPending ? "A new-account sign-in is already open" : "Sign in a new account")
-                    .accessibilityLabel("Sign in a new account")
+                Menu {
+                    Button("Sign In New Account…") { store.signInNew() }
+                        .disabled(store.addLoginPending)
+                    Button("Add Current Claude Login…") { DashboardRouter.shared.add(.current) }
+                    Button("Add Setup Token / API Key…") { DashboardRouter.shared.add(.token) }
+                } label: { Image(systemName: "plus") }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Add an account")
+                    .accessibilityLabel("Add an account")
                 Menu {
                     Button("Open Dashboard") { DashboardWindow.shared.show() }.keyboardShortcut("d")
                     Section("Switch") {

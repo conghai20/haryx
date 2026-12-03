@@ -11,6 +11,13 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- A user guide in Vietnamese: `docs/user-guide.vi.md`, and the same guide on the landing site at
+  `/docs/huong-dan/` (sidebar: Use › Hướng dẫn). It covers install, the macOS and Windows apps,
+  HaryX web, sync, profiles, auto-switch, wake and troubleshooting. Docs only; the CLI and both
+  apps are unchanged.
+
 ## [0.3.7] - 2026-12-03
 
 ### Added

@@ -11,6 +11,13 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Changed
+
+- The user guide is now in English and up to date: `docs/user-guide.md`, and on the landing site at
+  `/docs/guide/` (sidebar: Use › User guide). `/docs/huong-dan/` redirects there. It now covers Set
+  Setup Token, `haryx ai desktop open`, the Live usage switch, Wake in the Windows account details,
+  and the Windows app's own pane names. Docs only; the CLI and both apps are unchanged.
+
 ## [0.3.8] - 2026-12-03
 
 ### Added

@@ -1,0 +1,509 @@
+---
+// The user guide. Keep it in step with docs/user-guide.md in the repo.
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import Cmd from "../../components/Cmd.astro";
+import { MAC_INSTALL, WIN_INSTALL } from "../../lib/install";
+import { RELEASES_URL } from "../../lib/release";
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const doc = (path: string) => `${base}docs/${path}`;
+const PLATFORM_URL = "https://haryx.wecoap.com/platform/";
+---
+
+<DocsLayout
+  title="User guide"
+  description="How to use HaryX: install, the macOS and Windows apps, HaryX web, sync, setup profiles, teams and the haryx command."
+>
+  <p class="lead">
+    HaryX is a control center for your Claude Code accounts. It shows each account's 5-hour and weekly usage, picks
+    which account Claude Code is signed in as, signs expired accounts back in, runs Claude as a given account per folder
+    or per terminal window, and carries your Claude Code setup from one machine to another.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Part</th><th>What it's for</th><th>Runs on</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>haryx</code> (CLI)</td>
+          <td>Everything, from the terminal</td>
+          <td>macOS, Linux, Windows</td>
+        </tr>
+        <tr>
+          <td>HaryX for macOS</td>
+          <td>Menu bar app and Dashboard</td>
+          <td>macOS 26+, Apple silicon</td>
+        </tr>
+        <tr>
+          <td>HaryX for Windows</td>
+          <td>System tray app and Dashboard</td>
+          <td>Windows 10 22H2 / 11, x64 or ARM64</td>
+        </tr>
+        <tr>
+          <td>HaryX web</td>
+          <td>Accounts, usage, profiles, machines and teams in a browser</td>
+          <td><a href={PLATFORM_URL}>haryx.wecoap.com/platform</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Both desktop apps drive the same <code>haryx</code> CLI underneath, so everything you do in an app has a matching
+    terminal command.
+  </p>
+
+  <h2 id="before-you-start">1. Before you start</h2>
+  <p>HaryX is an independent project. It is not made or supported by Anthropic.</p>
+  <ul>
+    <li>
+      <strong>Use it with your own accounts only.</strong> Don't share logins, and don't let other people use your
+      accounts through HaryX.
+    </li>
+    <li>
+      <strong>HaryX sends no model requests of its own.</strong> It stores Claude Code logins on your machine, reads
+      usage, and picks the account the official Claude Code uses. The one exception is Wake, which you turn on per
+      account: it sends the smallest possible request to start a new 5-hour window.
+    </li>
+    <li>
+      <strong>Plan limits still apply.</strong> Auto-switch is off by default. Don't use it to go past what your plan
+      allows.
+    </li>
+    <li>
+      <strong>Run one account switcher only.</strong> Claude refresh tokens rotate: if cswap and haryx (or two machines)
+      hold the same login, a refresh on one side signs the other out ("re-login needed"). If you use cswap, move over
+      with <code>haryx ai import --from-cswap</code> and stop using cswap.
+    </li>
+  </ul>
+  <p>
+    Further reading: <a href="https://www.anthropic.com/legal/consumer-terms">Consumer Terms</a>,
+    <a href="https://www.anthropic.com/legal/aup">Usage Policy</a>.
+  </p>
+
+  <h2 id="install">2. Install</h2>
+
+  <h3>macOS (app and CLI)</h3>
+  <p>Open Terminal and run:</p>
+  <Cmd code={MAC_INSTALL} />
+  <p>
+    The script downloads the latest DMG, checks its SHA-256, installs <code>HaryX.app</code> into
+    <code>/Applications</code> and opens it.
+  </p>
+  <p>Or install with Homebrew:</p>
+  <Cmd code={`brew trust conghai20/tap
+brew install --cask conghai20/tap/haryx`} />
+  <p>
+    Or download <code>HaryX-&lt;version&gt;.dmg</code> from <a href={RELEASES_URL}>GitHub Releases</a> and drag HaryX
+    into Applications.
+  </p>
+  <p>
+    The app is not notarized yet, so macOS blocks the first launch after a DMG or Homebrew install. Go to
+    <strong>System Settings › Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>, or run
+    <code>xattr -dr com.apple.quarantine /Applications/HaryX.app</code>.
+  </p>
+  <p>
+    On first launch the app offers to install the <code>haryx</code> command into <code>/usr/local/bin</code> (asks for
+    your password) or <code>~/.local/bin</code>. You can do it later in <strong>Preferences › Terminal command</strong>.
+    The command points inside the app, so updating the app updates the command too.
+  </p>
+
+  <h3>Windows (app and CLI)</h3>
+  <p>Open PowerShell and run:</p>
+  <Cmd code={WIN_INSTALL} shell="powershell" />
+  <p>The script installs HaryX for the current user (no admin rights needed) and starts the tray app.</p>
+  <p>
+    If you download <code>HaryX-&lt;version&gt;-x64-setup.exe</code> (or <code>-arm64-setup.exe</code>) in a browser,
+    SmartScreen warns because the installer is not signed yet: click <strong>More info › Run anyway</strong>.
+  </p>
+  <p>
+    The Windows app uses its own copy of <code>haryx</code> and does <strong>not</strong> add it to the PATH. To use
+    <code>haryx</code> in a terminal, install the CLI as well (below).
+  </p>
+
+  <h3>CLI only (macOS, Linux, Windows)</h3>
+  <Cmd code={`brew trust conghai20/tap && brew install conghai20/tap/haryx
+npm install --global @conghai20/haryx
+pipx install haryx
+cargo install --locked haryx`} />
+  <p>Details for each platform: <a href={doc("")}>Choose a platform</a>.</p>
+
+  <h3>Updates</h3>
+  <p>
+    Both apps check for a new version once a day and say so in the menu bar or tray. In
+    <strong>About &amp; Updates</strong>, choose: install automatically (download in the background, install on quit),
+    notify only (the default), or only when you check. A separately installed CLI updates with
+    <code>haryx upgrade</code>.
+  </p>
+
+  <h3>Where data is kept</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>System</th><th>Folder</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>macOS</td><td><code>~/Library/Application Support/HaryX</code></td></tr>
+        <tr><td>Linux</td><td><code>$XDG_DATA_HOME/haryx</code></td></tr>
+        <tr><td>Windows</td><td><code>%LOCALAPPDATA%\haryx</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Set <code>HARYX_HOME</code> to use another folder.</p>
+
+  <h2 id="quick-start">3. Quick start</h2>
+  <p>
+    You need Claude Code installed and signed in to at least one account. Check with <code>haryx ai doctor</code>.
+  </p>
+  <ol>
+    <li>
+      <strong>Add the signed-in account:</strong> <code>haryx ai add</code> (the app offers to add the current account
+      the first time it opens).
+    </li>
+    <li>
+      <strong>Add another account:</strong> <code>haryx ai login</code> opens a browser to sign in; the account in use
+      stays as it is. In the app: <strong>+</strong> / <strong>Sign In New Account</strong>.
+    </li>
+    <li><strong>See usage:</strong> <code>haryx ai list</code> shows each account with its 5-hour and weekly %.</li>
+    <li>
+      <strong>Switch accounts:</strong> <code>haryx ai switch 2</code> (number, email or alias). In the app:
+      <strong>Switch</strong> on the account.
+    </li>
+  </ol>
+  <p>Common commands:</p>
+  <Cmd code={`haryx ai switch --strategy best   # the account with the most quota left
+haryx ai run 2 -- --resume        # run Claude as account 2, in this terminal only
+haryx ai map 2                    # this folder always runs as account 2
+haryx ai login 3                  # fix "re-login needed" on account 3
+haryx ai alias 2 work             # give account 2 the short name "work"
+haryx ai auto                     # switch automatically at a threshold (optional)
+haryx                             # the terminal dashboard (TUI)
+haryx ai help                     # every command`} />
+
+  <h2 id="macos">4. macOS app</h2>
+
+  <h3>Menu bar</h3>
+  <p>
+    The menu bar icon is the mascot of the account in use, with its 5-hour usage %. The mascot shows the account's
+    state:
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>State</th><th>Meaning</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Breathing, blinking</td><td>Idle</td></tr>
+        <tr><td>Walking</td><td>A Claude session is running as this account</td></tr>
+        <tr><td>Sweating</td><td>90% or more of the quota used</td></tr>
+        <tr><td>Sleeping</td><td>The account is disabled</td></tr>
+        <tr><td>Error</td><td>Needs signing in again</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Click the icon to open the panel:</p>
+  <ul>
+    <li>the accounts, with usage bars;</li>
+    <li><strong>Switch</strong> (best / next / next-available), the <strong>Auto-switch</strong> toggle, <strong>Refresh</strong>;</li>
+    <li><strong>+</strong> to sign in a new account;</li>
+    <li>quick terminal actions, such as "Run Claude as account N".</li>
+  </ul>
+  <p>
+    The animated menu bar mascot uses about 4% CPU; turn it off in
+    <strong>Preferences › Animate menu bar mascot</strong> if you like.
+  </p>
+
+  <h3>Signing in</h3>
+  <p>
+    <strong>Sign In Again</strong> appears on an account that needs signing in again; <strong>Sign In New Account</strong>
+    adds one. Sign-in runs in its own window, with the sign-in link (Open / Copy), a field for the code, and the result.
+  </p>
+  <p>
+    Beside <strong>Sign In Again</strong>, <strong>Set Setup Token</strong> replaces the login with a setup token
+    instead. It is handy for an account synced from another machine that has no login on this one, and it keeps the
+    account's alias, groups, priority and folder mappings.
+  </p>
+
+  <h3>Dashboard</h3>
+  <p>Open it from the panel. The sidebar has four groups:</p>
+  <p><strong>Monitor</strong></p>
+  <ul>
+    <li>
+      <strong>Accounts</strong>: a card per account and a details panel on the right: switch / force switch, alias,
+      enable/disable, switch threshold, priority, move and swap, remove, run Claude as the account, its running
+      sessions, mascot species and color. Accounts can be gathered into groups.
+    </li>
+    <li><strong>Usage</strong>: usage history: tokens by day, account and model, and the cost at API prices.</li>
+    <li>
+      <strong>Sessions</strong>: the Claude Code sessions running now and their accounts. <strong>Continue</strong>
+      moves a session to another account when the current one runs out of quota.
+    </li>
+  </ul>
+  <p><strong>Automate</strong></p>
+  <ul>
+    <li><strong>Auto-switch</strong>: turn auto-switch on or off and watch its live event log.</li>
+    <li>
+      <strong>Wake</strong>: start the next 5-hour window as soon as the last one resets (per account, off by default),
+      with quiet hours and a weekly cap to skip.
+    </li>
+    <li><strong>Mappings</strong>: tie folders to accounts.</li>
+  </ul>
+  <p><strong>Set up</strong></p>
+  <ul>
+    <li>
+      <strong>Profiles</strong>: your current <code>~/.claude</code> and saved profiles, with warnings (broken hooks,
+      exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply, and roll back
+      the last apply.
+    </li>
+    <li>
+      <strong>Config</strong>: every <code>haryx ai config</code> key, including <strong>Live usage</strong> (the Claude
+      Code statusline).
+    </li>
+    <li>
+      <strong>Maintenance</strong>: export/import accounts, import usage from another machine, unclaimed credentials,
+      upgrade, erase all data.
+    </li>
+  </ul>
+  <p><strong>HaryX</strong></p>
+  <ul>
+    <li><strong>Team</strong>: teams, members, invites and shared accounts (see <a href="#teams">Teams</a>).</li>
+    <li><strong>HaryX account</strong>: WeCoAp ID sign-in, sync, consents.</li>
+    <li>
+      <strong>Preferences</strong>: default terminal (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm, Alacritty),
+      shell, appearance, notifications, the <code>haryx</code> terminal command.
+    </li>
+    <li><strong>About &amp; Updates</strong>: version and how updates are installed.</li>
+  </ul>
+
+  <h3>Notifications</h3>
+  <p>
+    Each kind can be turned on or off: account switched, usage at 80% / 95% or forecast to run out, needs signing in
+    again / sign-in about to expire / plan expired, quota reset, Claude session ended (1 minute or longer), auto-switch
+    failed or every account out of quota.
+  </p>
+
+  <h3>Claude Desktop per account (macOS only)</h3>
+  <p>
+    <strong>Set Up / Open Desktop</strong> on an account card opens Claude Desktop on that account's own data folder.
+    From the terminal: <code>haryx ai desktop open &lt;account&gt;</code> (<code>--relaunch</code> quits a Desktop
+    running on another account's folder first). Not on Windows: Claude Desktop for Windows keeps its sign-in outside the
+    data folder, so a second folder opens signed in as the first account.
+  </p>
+
+  <h2 id="windows">5. Windows app</h2>
+  <p>The app lives in the system tray (bottom right). Unlike macOS, the tray icon shows no %.</p>
+
+  <h3>Flyout</h3>
+  <p>Click the tray icon to open the flyout:</p>
+  <ul>
+    <li>usage of the account in use;</li>
+    <li>the next accounts, with <strong>Use</strong> / <strong>Switch</strong>;</li>
+    <li>a quick terminal menu.</li>
+  </ul>
+
+  <h3>Dashboard</h3>
+  <p>
+    The same groups as on macOS, with these pane names: <strong>Accounts</strong>, <strong>Usage</strong>,
+    <strong>Sessions</strong>; <strong>Auto-switch</strong>, <strong>Wake</strong>, <strong>Folder mappings</strong>;
+    <strong>Setup profiles</strong>, <strong>AI settings</strong>, <strong>Backup &amp; maintenance</strong>;
+    <strong>Team</strong>, <strong>App preferences</strong>, <strong>About &amp; updates</strong>.
+    <strong>HaryX account</strong> is at the foot of the sidebar. Each pane works as described for macOS; Wake can also
+    be turned on per account from the account's details panel.
+  </p>
+
+  <h2 id="web">6. HaryX web</h2>
+  <p>
+    Address: <a href={PLATFORM_URL}>haryx.wecoap.com/platform</a>. The web is optional and has data only once you turn
+    on sync (<a href="#sync">section 7</a>).
+  </p>
+  <ol>
+    <li>
+      <strong>Sign in</strong> with your WeCoAp ID. If the browser is already signed in to WeCoAp, the page opens
+      without a redirect.
+    </li>
+    <li>
+      <strong>Unlock</strong> with your <strong>Sync passphrase</strong> (the one you set on your first machine).
+      Decryption happens in the browser; the server never sees the passphrase or the key.
+    </li>
+  </ol>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Page</th><th>Shows</th><th>Needs unlock</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Accounts</td><td>Every account and its latest 5-hour / weekly readings</td><td>Yes</td></tr>
+        <tr><td>Usage</td><td>Usage reports by day, account and model</td><td>Yes</td></tr>
+        <tr><td>Profiles</td><td>Synced setup profiles</td><td>Yes</td></tr>
+        <tr><td>Team</td><td>Teams, members, invites (no tokens)</td><td>No</td></tr>
+        <tr><td>Machines</td><td>Signed-in machines (name, OS, HaryX version, last seen)</td><td>No</td></tr>
+        <tr><td>Privacy</td><td>Granted consents, withdraw a consent, download your data</td><td>No</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    The web is read-only. Switching accounts, signing in to Claude and running sessions still happen on your machines.
+  </p>
+
+  <h2 id="sync">7. Sync between machines (optional)</h2>
+  <Cmd code={`haryx login                        # sign in to WeCoAp ID (--no-browser over SSH)
+haryx account consent grant sync   # allow sync
+haryx sync unlock                  # first machine sets the passphrase; later machines enter it
+haryx sync                         # sync now
+haryx sync profile push work       # push a setup profile (secrets redacted, no history)`} />
+  <p>In the app, <strong>HaryX account</strong> does all of this.</p>
+  <p>
+    <strong>What syncs</strong> (end-to-end encrypted, opened only by your passphrase): settings, app preferences,
+    account settings, API-key and setup-token accounts, setup profiles, and a monthly usage summary per machine (tokens
+    by day, account and model; 5h/7d readings; never a project path, a session id or conversation content).
+  </p>
+  <p>
+    <strong>Never leaves your machine:</strong> browser Claude logins and conversation content. Each machine signs in to
+    Claude itself; accounts from your other machines show up so you can sign them in here.
+  </p>
+  <p><strong>Privacy:</strong></p>
+  <ul>
+    <li>Showing your machines on HaryX web is a separate consent from sync.</li>
+    <li>Withdrawing a consent deletes that data on the server.</li>
+    <li><code>haryx account export</code> downloads everything the server holds about you.</li>
+    <li>The servers are in Vietnam (<code>sso.wecoap.com</code>, <code>haryx.wecoap.com</code>).</li>
+  </ul>
+  <p>If you forget the passphrase, synced data can't be decrypted again; keep it somewhere safe.</p>
+
+  <h2 id="profiles">8. Move your Claude Code setup to another machine</h2>
+  <Cmd code={`haryx ai profile show                                      # what's in ~/.claude, with warnings
+haryx ai profile export work.haryx-profile                 # export to a file; secrets redacted (--secrets keeps them, encrypted)
+haryx ai profile import work work.haryx-profile --dry-run  # on the other machine: preview
+haryx ai profile import work work.haryx-profile --apply    # apply (backs up first)
+haryx ai profile rollback                                  # undo the last apply`} />
+  <p>
+    A profile holds settings, hooks, skills, agents, commands, rules, plugins, MCP servers, memory files, the other files
+    in <code>~/.claude</code>, and history (<code>--no-history</code> leaves it out). Logins, signed files, the whole
+    <code>~/.claude.json</code> and caches go in only when you choose. Everything that can run code is listed for you to
+    confirm before it is applied.
+  </p>
+  <p>In the app, <strong>Profiles</strong> does all of this.</p>
+
+  <h2 id="more">9. More features</h2>
+
+  <h3>Auto-switch</h3>
+  <p>
+    <code>haryx ai auto</code> (or the app's toggle) watches the account in use and, at its threshold, switches to
+    another of your accounts. Tune it:
+  </p>
+  <Cmd code={`haryx ai threshold 2 85   # account 2 switches away at 85%
+haryx ai priority 3 10    # prefer account 3 (higher is picked first)
+haryx ai disable 4        # leave account 4 out of the rotation`} />
+  <p>
+    When an account runs out of quota, HaryX can offer to continue the running session on another account
+    (<code>haryx ai sessions continue &lt;pid&gt;</code>).
+  </p>
+
+  <h3>Wake</h3>
+  <Cmd code={`haryx ai wake on 2 work                                   # turn on for account 2 and "work" ('all' = every account)
+haryx ai wake status
+haryx ai wake config --quiet 01:00-06:00 --weekly-cap 85  # quiet hours and weekly cap
+haryx ai wake install                                     # macOS: background job that checks every minute`} />
+  <p>
+    As soon as a 5-hour window resets, HaryX sends the smallest possible request to start the next one, so the clock
+    runs while you're away. It skips when the window has already started, during quiet hours, and once weekly usage
+    reaches the cap (90% by default).
+  </p>
+
+  <h3>Claude Code statusline</h3>
+  <p>
+    <code>haryx ai statusline install</code> shows live usage and the account name in Claude Code's statusline. In the
+    apps, it is the <strong>Live usage</strong> switch.
+  </p>
+
+  <h3>Usage history</h3>
+  <Cmd code={`haryx ai usage report    # tokens and cost at API prices, by account, project, session, model or day
+haryx ai usage quota     # 5-hour and weekly readings over time
+haryx ai usage summary   # this week per account: tokens, cost, times out of quota`} />
+  <p>History is read from Claude Code's own transcripts and stays on this machine.</p>
+
+  <h3>Token accounts</h3>
+  <p>
+    <code>haryx ai add-token</code> registers a setup token or an API key (paste the token, or <code>-</code> to read it
+    from stdin).
+  </p>
+
+  <h3 id="teams">Teams: share token accounts</h3>
+  <p>
+    A team admin shares <strong>setup-token</strong> or <strong>API-key</strong> accounts with members. Browser logins
+    are never shared. Tokens are encrypted end to end to each member's sync key, so the server holds ciphertext only.
+    Sync must be on first (<code>haryx sync unlock</code>).
+  </p>
+  <Cmd code={`haryx team create Studio --label Hai           # create a team; you are its admin
+haryx team invite --email an@example.com       # invite by email (no --email: a code link)
+haryx team join <code|link> --label An         # a member joins
+haryx team approve An                          # the admin approves (compare fingerprints first)
+haryx team share work@example.com --to An      # share (no --to: the whole team)
+haryx team unshare work@example.com            # stop sharing
+haryx team rotate work@example.com             # send a new token to everyone holding it`} />
+  <ul>
+    <li>
+      A shared account shows on each of the member's machines as a read-only slot marked "Shared by &lt;name&gt; ·
+      &lt;team&gt;", and leaves on the next sync once unshared or when the member is removed.
+    </li>
+    <li>
+      All machines in a team share one usage poll schedule per shared account, so a team doesn't multiply usage
+      requests or 429s.
+    </li>
+    <li>
+      Anthropic's terms treat Pro/Max accounts as personal; use from someone else's machine can get the account locked.
+      Sharing a Pro/Max setup token needs you to accept that risk (<code>--accept-risk</code>).
+    </li>
+    <li>
+      In the apps: the <strong>Team</strong> pane (first under HaryX) and <strong>Share</strong> on a token account. On
+      the web: the <strong>Team</strong> page for members and invites, and the join page
+      <code>/platform/join/&lt;code&gt;</code>. The web never handles tokens.
+    </li>
+  </ul>
+
+  <h2 id="troubleshooting">10. Troubleshooting</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Symptom</th><th>Fix</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>An account says "re-login needed"</td>
+          <td>
+            <code>haryx ai login &lt;n&gt;</code> or <strong>Sign In Again</strong> in the app. Make sure no cswap or
+            other machine holds the same login.
+          </td>
+        </tr>
+        <tr>
+          <td>"usage unavailable"</td>
+          <td>Usually brief; click <strong>Refresh</strong> or wait for the next reading.</td>
+        </tr>
+        <tr>
+          <td>macOS won't open the app</td>
+          <td><strong>System Settings › Privacy &amp; Security › Open Anyway</strong>.</td>
+        </tr>
+        <tr>
+          <td>Windows SmartScreen warning</td>
+          <td><strong>More info › Run anyway</strong>, or install with the PowerShell command.</td>
+        </tr>
+        <tr>
+          <td>No <code>haryx</code> command in the terminal</td>
+          <td>macOS: <strong>Preferences › Terminal command</strong>. Windows: install the CLI separately.</td>
+        </tr>
+        <tr>
+          <td>The web shows no accounts</td>
+          <td>
+            Check that you ran <code>haryx login</code>, granted the sync consent, ran <code>haryx sync</code>, and
+            unlocked with the right passphrase.
+          </td>
+        </tr>
+        <tr>
+          <td>General check</td>
+          <td><code>haryx ai doctor</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Every command is in the <a href={doc("reference/")}>CLI reference</a>.</p>
+</DocsLayout>

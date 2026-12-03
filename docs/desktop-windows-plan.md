@@ -165,12 +165,12 @@ ends. Rust's allocator and `CoTaskMemFree` both use the process heap, so the hea
 the double free and stops the process with `0xc0000374`. This runs four times per window, once
 per AppUserModel key.
 
-**Fix (not applied yet).** Give the property store a value it is allowed to free. Either wrap the
-borrowed value in `ManuallyDrop` (`let v = ManuallyDrop::new(lpwstr(&mut wide));
-store.SetValue(key, &*v)?;`), or allocate the string with `CoTaskMemAlloc` and let the
-`PROPVARIANT` own it. Unit tests don't reach this code (it only runs against a live window), so
-the check is a hand test: Open Desktop, and HaryX stays up while the Desktop window gets its
-account's taskbar button and icon.
+**Fix (applied).** `lpwstr` now returns `ManuallyDrop<PROPVARIANT>`, so the borrowed value is
+never cleared and `wide` is the only owner that frees the buffer. Returning it wrapped, rather
+than wrapping at the call site, keeps a later caller from bringing the double free back. Unit
+tests don't reach this code (it only runs against a live window), so the check is still a hand
+test: Open Desktop, and HaryX stays up while the Desktop window gets its account's taskbar button
+and icon.
 
 Not affected: the CLI (`haryx ai desktop open` launches Desktop, and the stamping lives only in
 the Windows app); the macOS app (no window stamping; the feature works there through

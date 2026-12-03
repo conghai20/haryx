@@ -282,6 +282,7 @@ mod taskbar {
     //! Win32: find Desktop processes and stamp their top-level windows.
 
     use std::collections::{BTreeSet, HashMap};
+    use std::mem::ManuallyDrop;
 
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
     use windows::Win32::Storage::EnhancedStorage::{
@@ -400,7 +401,8 @@ mod taskbar {
                 for (key, text) in values {
                     let mut wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
                     // SetValue copies the value, so it may point into `wide`.
-                    store.SetValue(key, &lpwstr(&mut wide))?;
+                    let value = lpwstr(&mut wide);
+                    store.SetValue(key, &*value)?;
                 }
                 store.Commit()?;
                 if let Some((big, small)) = self.icon(&target.icon) {
@@ -446,11 +448,14 @@ mod taskbar {
     }
 
     /// A `VT_LPWSTR` value borrowing `wide` (NUL-terminated); the AppUserModel keys need that type.
-    /// Never passed to `PropVariantClear`, which would free memory it does not own.
-    fn lpwstr(wide: &mut [u16]) -> PROPVARIANT {
-        PROPVARIANT {
+    ///
+    /// Wrapped in `ManuallyDrop` because `PROPVARIANT`'s own `Drop` runs `PropVariantClear`, which
+    /// would `CoTaskMemFree` the borrowed buffer; `wide` then frees it again (a heap-corruption
+    /// crash, `0xc0000374`, on the first window stamped). Never unwrap it.
+    fn lpwstr(wide: &mut [u16]) -> ManuallyDrop<PROPVARIANT> {
+        ManuallyDrop::new(PROPVARIANT {
             Anonymous: PROPVARIANT_0 {
-                Anonymous: std::mem::ManuallyDrop::new(PROPVARIANT_0_0 {
+                Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
                     vt: VT_LPWSTR,
                     wReserved1: 0,
                     wReserved2: 0,
@@ -460,7 +465,7 @@ mod taskbar {
                     },
                 }),
             },
-        }
+        })
     }
 
     /// Visible, unowned top-level windows and their process IDs: the ones with a taskbar button.

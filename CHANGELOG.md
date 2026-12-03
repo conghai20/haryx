@@ -35,6 +35,9 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Fixed
 
+- Windows: installing or updating HaryX while its bundled `haryx.exe` runs (Claude Code's statusline
+  bridge, a "Claude as this account" terminal) no longer stops at "Can't write ...\bin\haryx.exe". The
+  installer moves the running copies aside instead of overwriting them.
 - Windows app: **Sign In New Account**, **Sign In Again** and **Add Setup Token** no longer hang
   at "Starting…". The app's terminal now answers the cursor-position query (`ESC[6n`) that
   Windows' pseudoconsole sends before it lets the run print anything (#20). macOS was not

@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-03
+
 ### Added
 
 - Teams: a team admin shares setup-token and API-key accounts with members
@@ -743,7 +745,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.6...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.7...HEAD
+[0.3.7]: https://github.com/conghai20/haryx/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/conghai20/haryx/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/conghai20/haryx/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/conghai20/haryx/compare/v0.3.3...v0.3.4

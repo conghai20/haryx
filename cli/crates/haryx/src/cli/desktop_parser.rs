@@ -18,7 +18,7 @@ pub enum DesktopAction {
     name = "desktop",
     bin_name = sub_bin("desktop"),
     about = p("Show each account's Claude Desktop data folder: whether it exists and which account \
-               it is signed into, and open Claude Desktop on one (macOS only)."),
+               it is signed into, and open Claude Desktop on one (macOS and Windows)."),
     after_help = desktop_epilog(),
     help_template = help::HELP_TEMPLATE,
     disable_help_subcommand = true,
@@ -46,11 +46,12 @@ enum Verb {
         #[arg(value_name = "NUM|EMAIL|ALIAS")]
         account: String,
     },
-    /// Open Claude Desktop as one account, on its own folder (macOS only)
+    /// Open Claude Desktop as one account, on its own folder (macOS and Windows)
     Open {
         #[arg(value_name = "NUM|EMAIL|ALIAS")]
         account: String,
-        /// Quit a Desktop running on another folder first (as with ⌘Q), then reopen it
+        /// macOS: quit a Desktop running on another folder first (as with ⌘Q), then reopen it.
+        /// Windows opens each account next to the others and ignores it
         #[arg(long)]
         relaunch: bool,
     },
@@ -59,7 +60,8 @@ enum Verb {
 fn desktop_epilog() -> String {
     p(
         "Folders are never moved, copied or deleted. 'open' creates the account's folder the first time;
-sign in there once, with that account.
+sign in there once, with that account. On Windows each account's Desktop opens next to
+the others; on macOS one runs at a time.
 
 Examples:
   {ai} desktop status --json

@@ -6,6 +6,7 @@ mod autostart;
 mod autoswitch;
 mod cli;
 mod commands;
+mod desktop;
 mod job;
 mod login;
 mod mascot;
@@ -31,7 +32,12 @@ use crate::state::AppState;
 
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // A pinned Claude Desktop taskbar button relaunches HaryX with `--desktop <account>`.
+            if argv.iter().any(|a| a == desktop::RELAUNCH_FLAG) {
+                desktop::open_from_relaunch(app, &argv);
+                return;
+            }
             // A second launch (Start menu, autostart) opens the running app's dashboard.
             tray::show_dashboard(app, None);
         }))
@@ -50,9 +56,13 @@ pub fn run() {
             app.manage(login::Logins::default());
             app.manage(account::AccountLogin::default());
             app.manage(sync::Syncer::default());
+            app.manage(desktop::Desktops::default());
             tray::build(&handle)?;
             state::start_loops(&handle, tray::update);
             tray::start_animation(&handle);
+            desktop::start(&handle);
+            let argv: Vec<String> = std::env::args().collect();
+            desktop::open_from_relaunch(&handle, &argv);
             autostart::apply(&handle, &prefs);
             updater::start_loop(&handle);
             weekly::start_loop(&handle);
@@ -63,8 +73,9 @@ pub fn run() {
             if prefs.auto_switch_on_launch {
                 let _ = commands::auto_start(handle.clone(), handle.state());
             }
-            // Started by hand (not at login): show the dashboard once so the app is found.
-            if !std::env::args().any(|a| a == "--background") {
+            // Started by hand (not at login, not by a Desktop taskbar button): show the dashboard
+            // once so the app is found.
+            if !std::env::args().any(|a| a == "--background" || a == desktop::RELAUNCH_FLAG) {
                 tray::show_dashboard(&handle, None);
             }
             Ok(())
@@ -103,6 +114,7 @@ pub fn run() {
             commands::sync_now,
             commands::sync_after_change,
             commands::sync_info,
+            commands::desktop_rows,
             team::team,
         ])
         .build(tauri::generate_context!())

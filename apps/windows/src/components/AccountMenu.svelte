@@ -4,6 +4,7 @@
   // Escape, a click elsewhere, or a pick. Arrow keys move between items.
   import { onMount } from "svelte";
   import { actions } from "../lib/actions";
+  import { desktopAction, desktopTarget } from "../lib/desktop";
   import { accountGroups, groupNames, isInGroup } from "../lib/groups";
   import { store } from "../lib/store.svelte";
   import { displayName, needsRelogin } from "../lib/tide";
@@ -31,6 +32,7 @@
   const EDGE_PX = 8;
 
   let menu: HTMLDivElement;
+  let desktop = $derived(store.prefs?.desktopPerAccount ? desktopAction(desktopTarget(a.number, store.desktops)) : null);
   let left = $state(0);
   let top = $state(0);
   let names = $derived(groupNames(store.accounts));
@@ -88,6 +90,7 @@
   {/if}
   <button role="menuitem" onclick={() => pick(() => actions.runAs(a))}>Run Claude</button>
   <button role="menuitem" onclick={() => pick(() => actions.runInFolder(a))}>Run Claude in folder…</button>
+  {#if desktop}<button role="menuitem" onclick={() => pick(() => actions.openDesktop(a))}>{desktop}</button>{/if}
 
   <div class="sep" role="separator"></div>
   <p class="caption tertiary head" aria-hidden="true">Groups</p>

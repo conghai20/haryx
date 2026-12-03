@@ -1,6 +1,7 @@
 // Calls into the Rust backend. Every CLI call goes through `haryx` (allowlisted verbs, no shell).
 
 import { invoke } from "@tauri-apps/api/core";
+import type { DesktopRow } from "./desktop";
 import type { TeamAction } from "./team";
 import type { Job, LoginView, Mapping, Prefs, RunResult, Snapshot, SyncInfo, SyncResult, TerminalId, UpdateMode } from "./types";
 
@@ -12,6 +13,7 @@ export const api = {
   json: <T>(args: string[]) => invoke<T>("haryx_json", { args }),
   setPrefs: (prefs: Prefs) => invoke<void>("set_prefs", { prefs }),
   autoStart: () => invoke<void>("auto_start"),
+  desktopRows: () => invoke<DesktopRow[]>("desktop_rows"),
   autoStop: () => invoke<void>("auto_stop"),
   openTerminal: (job: Job, terminal?: TerminalId | null, folder?: string | null) =>
     invoke<void>("open_terminal", { job, terminal: terminal ?? null, folder: folder ?? null }),

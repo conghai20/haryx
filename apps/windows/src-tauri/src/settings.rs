@@ -43,6 +43,8 @@ pub struct Prefs {
     pub notify_auto_switch: bool,
     /// Show the active account's mascot in the tray instead of the HaryX mark.
     pub tray_mascot: bool,
+    /// Claude Desktop per account: card buttons and the taskbar button per account.
+    pub desktop_per_account: bool,
     /// Mascot choices by account identity (`email|org`); accounts not listed get a hashed species.
     pub mascot_styles: BTreeMap<String, MascotStyle>,
     /// Start HaryX when you sign in to Windows.
@@ -82,6 +84,7 @@ impl Default for Prefs {
             notify_session: true,
             notify_auto_switch: true,
             tray_mascot: false,
+            desktop_per_account: false,
             mascot_styles: BTreeMap::new(),
             launch_at_login: false,
             theme: Theme::System,

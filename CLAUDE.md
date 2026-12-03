@@ -35,10 +35,11 @@ not been built there yet. Each exception is written down where the next person w
 
 Known exceptions today:
 
-- **Claude Desktop per account** (the cards' Set Up/Open Desktop button) is macOS-only. Claude
-  Desktop for Windows keeps its sign-in outside `--user-data-dir`: a new account folder opens
-  already signed in as the last account (hand test, Desktop 6.28899.6, 2026-12-02;
-  `docs/windows-app-plan.md`). Separate folders cannot hold separate accounts there.
+- **Claude Desktop per account** is experimental and off by default on Windows. A hand test
+  (Desktop 6.28899.6, 2026-12-02; `docs/windows-app-plan.md`) found Desktop for Windows keeps one
+  sign-in for all `--user-data-dir` folders; the Windows build launches Desktop differently and
+  waits on the hardware checklist in `docs/desktop-windows-plan.md`. Windows opens each account's
+  Desktop side by side, so it has no "Ask before quitting Claude Desktop" switch.
 - **Menu bar % reading** is macOS-only; the Windows tray icon has no text.
 
 ## Installing a rebuilt macOS app

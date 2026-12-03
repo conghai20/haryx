@@ -12,7 +12,7 @@ HaryX gồm bốn phần, dùng chung một dữ liệu:
 | **`haryx`** (CLI) | Mọi chức năng, gõ lệnh trong terminal | macOS, Linux, Windows |
 | **HaryX cho macOS** | App trên thanh menu + bảng điều khiển (Dashboard) | macOS 26+, Apple silicon |
 | **HaryX cho Windows** | App ở khay hệ thống (tray) + Dashboard | Windows 10 22H2 / 11, x64 hoặc ARM64 |
-| **HaryX web** | Xem tài khoản, mức dùng, profile, máy từ trình duyệt | [haryx.wecoap.com/platform](https://haryx.wecoap.com/platform/) |
+| **HaryX web** | Xem tài khoản, mức dùng, profile, máy, nhóm từ trình duyệt | [haryx.wecoap.com/platform](https://haryx.wecoap.com/platform/) |
 
 Hai app desktop đều điều khiển cùng một CLI `haryx` bên trong, nên mọi thao tác trên app đều có lệnh
 tương ứng trong terminal.
@@ -198,6 +198,7 @@ Mở từ panel. Thanh bên chia thành các nhóm:
   nâng cấp, xóa toàn bộ dữ liệu.
 
 **HaryX**
+- **Team** — nhóm, thành viên, lời mời và tài khoản đã chia sẻ (xem mục 9).
 - **HaryX account** — đăng nhập WeCoAp ID, đồng bộ, đồng ý (consent).
 - **Preferences** — terminal mặc định (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm, Alacritty),
   shell, giao diện, thông báo, lệnh `haryx` trong terminal.
@@ -231,7 +232,7 @@ Bấm vào biểu tượng khay để mở flyout:
 ### Dashboard
 
 Các mục giống bản macOS: **Accounts**, **Usage**, **Sessions**, **Auto-switch**, **Wake**,
-**Mappings**, **Profiles**, **Settings**, **Tools**, **HaryX account**, **Preferences**,
+**Mappings**, **Profiles**, **Settings**, **Tools**, **Team**, **HaryX account**, **Preferences**,
 **About & updates**. Cách dùng từng mục như mô tả ở phần macOS.
 
 ---
@@ -253,6 +254,7 @@ Các mục:
 | **Accounts** | Mọi tài khoản và chỉ số 5 giờ / tuần mới nhất | Có |
 | **Usage** | Báo cáo mức dùng theo ngày, tài khoản, model | Có |
 | **Profiles** | Các setup profile đã đồng bộ | Có |
+| **Team** | Nhóm, thành viên, lời mời (không có token) | Không |
 | **Machines** | Các máy đã đăng nhập (tên, OS, phiên bản HaryX, lần cuối thấy) | Không |
 | **Privacy** | Các consent đã cấp, rút consent, tải dữ liệu | Không |
 
@@ -357,6 +359,32 @@ Lịch sử đọc từ transcript của chính Claude Code và chỉ lưu trên
 ### Tài khoản token
 
 `haryx ai add-token` đăng ký setup-token hoặc API key (dán token, hoặc `-` để đọc từ stdin).
+
+### Nhóm (Team): chia sẻ tài khoản token
+
+Admin của nhóm chia sẻ tài khoản **setup-token** hoặc **API key** cho thành viên. Tài khoản đăng nhập
+bằng trình duyệt không bao giờ được chia sẻ. Token được mã hóa đầu-cuối tới khóa đồng bộ của từng thành
+viên, nên server chỉ giữ bản mã. Cần bật đồng bộ trước (`haryx sync unlock`).
+
+```sh
+haryx team create Studio --label Hai           # tạo nhóm, bạn là admin
+haryx team invite --email an@example.com       # mời qua email (bỏ --email để tạo link mã)
+haryx team join <mã|link> --label An           # thành viên tham gia
+haryx team approve An                          # admin duyệt (so fingerprint trước)
+haryx team share work@example.com --to An      # chia sẻ (bỏ --to: cho cả nhóm)
+haryx team unshare work@example.com            # ngừng chia sẻ
+haryx team rotate work@example.com             # gửi token mới cho người đang giữ
+```
+
+- Tài khoản được chia sẻ hiện trên mọi máy của thành viên dưới dạng slot chỉ đọc, ghi
+  "Shared by <tên> · <nhóm>", và biến mất ở lần sync kế tiếp khi bị ngừng chia sẻ hoặc thành viên bị xóa.
+- Mọi máy trong nhóm dùng chung một lịch đọc mức dùng cho mỗi tài khoản chia sẻ, nên không nhân số
+  request hay lỗi 429.
+- Điều khoản của Anthropic coi tài khoản Pro/Max là cá nhân; dùng từ máy người khác có thể bị khóa.
+  Chia sẻ setup token của Pro/Max cần xác nhận rủi ro (`--accept-risk`).
+- Trong app: mục **Team** (đầu nhóm HaryX) và nút **Share** trên tài khoản token. Trên web: trang
+  **Team** để quản lý thành viên và lời mời, và trang tham gia `/platform/join/<mã>`. Web không bao
+  giờ xử lý token.
 
 ---
 

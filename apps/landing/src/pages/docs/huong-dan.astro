@@ -44,7 +44,7 @@ const PLATFORM_URL = "https://haryx.wecoap.com/platform/";
         </tr>
         <tr>
           <td>HaryX web</td>
-          <td>Xem tài khoản, mức dùng, profile, máy từ trình duyệt</td>
+          <td>Xem tài khoản, mức dùng, profile, máy, nhóm từ trình duyệt</td>
           <td><a href={PLATFORM_URL}>haryx.wecoap.com/platform</a></td>
         </tr>
       </tbody>
@@ -257,6 +257,7 @@ haryx ai help                     # mọi lệnh`} />
   </ul>
   <p><strong>HaryX</strong></p>
   <ul>
+    <li><strong>Team</strong>: nhóm, thành viên, lời mời và tài khoản đã chia sẻ (xem mục 9).</li>
     <li><strong>HaryX account</strong>: đăng nhập WeCoAp ID, đồng bộ, consent.</li>
     <li>
       <strong>Preferences</strong>: terminal mặc định (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm, Alacritty),
@@ -291,7 +292,7 @@ haryx ai help                     # mọi lệnh`} />
   <p>
     Các mục giống bản macOS: <strong>Accounts</strong>, <strong>Usage</strong>, <strong>Sessions</strong>,
     <strong>Auto-switch</strong>, <strong>Wake</strong>, <strong>Mappings</strong>, <strong>Profiles</strong>,
-    <strong>Settings</strong>, <strong>Tools</strong>, <strong>HaryX account</strong>, <strong>Preferences</strong>,
+    <strong>Settings</strong>, <strong>Tools</strong>, <strong>Team</strong>, <strong>HaryX account</strong>, <strong>Preferences</strong>,
     <strong>About &amp; updates</strong>. Cách dùng từng mục như mô tả ở <a href="#macos">phần macOS</a>.
   </p>
 
@@ -319,6 +320,7 @@ haryx ai help                     # mọi lệnh`} />
         <tr><td>Accounts</td><td>Mọi tài khoản và chỉ số 5 giờ / tuần mới nhất</td><td>Có</td></tr>
         <tr><td>Usage</td><td>Báo cáo mức dùng theo ngày, tài khoản, model</td><td>Có</td></tr>
         <tr><td>Profiles</td><td>Các setup profile đã đồng bộ</td><td>Có</td></tr>
+        <tr><td>Team</td><td>Nhóm, thành viên, lời mời (không có token)</td><td>Không</td></tr>
         <tr><td>Machines</td><td>Các máy đã đăng nhập (tên, OS, phiên bản HaryX, lần cuối thấy)</td><td>Không</td></tr>
         <tr><td>Privacy</td><td>Các consent đã cấp, rút consent, tải dữ liệu</td><td>Không</td></tr>
       </tbody>
@@ -407,6 +409,38 @@ haryx ai usage summary   # tuần này theo từng tài khoản: token, chi phí
   <p>
     <code>haryx ai add-token</code> đăng ký setup-token hoặc API key (dán token, hoặc <code>-</code> để đọc từ stdin).
   </p>
+
+  <h3>Nhóm (Team): chia sẻ tài khoản token</h3>
+  <p>
+    Admin của nhóm chia sẻ tài khoản <strong>setup-token</strong> hoặc <strong>API key</strong> cho thành viên. Tài khoản
+    đăng nhập bằng trình duyệt không bao giờ được chia sẻ. Token được mã hóa đầu-cuối tới khóa đồng bộ của từng thành
+    viên, nên server chỉ giữ bản mã. Cần bật đồng bộ trước (<code>haryx sync unlock</code>).
+  </p>
+  <Cmd code={`haryx team create Studio --label Hai           # tạo nhóm, bạn là admin
+haryx team invite --email an@example.com       # mời qua email (bỏ --email để tạo link mã)
+haryx team join <mã|link> --label An           # thành viên tham gia
+haryx team approve An                          # admin duyệt (so fingerprint trước)
+haryx team share work@example.com --to An      # chia sẻ (bỏ --to: cho cả nhóm)
+haryx team unshare work@example.com            # ngừng chia sẻ
+haryx team rotate work@example.com             # gửi token mới cho người đang giữ`} />
+  <ul>
+    <li>
+      Tài khoản được chia sẻ hiện trên mọi máy của thành viên dưới dạng slot chỉ đọc, ghi
+      “Shared by &lt;tên&gt; · &lt;nhóm&gt;”, và biến mất ở lần sync kế tiếp khi bị ngừng chia sẻ hoặc thành viên bị xóa.
+    </li>
+    <li>
+      Mọi máy trong nhóm dùng chung một lịch đọc mức dùng cho mỗi tài khoản chia sẻ, nên không nhân số request hay lỗi 429.
+    </li>
+    <li>
+      Điều khoản của Anthropic coi tài khoản Pro/Max là cá nhân; dùng từ máy người khác có thể bị khóa. Chia sẻ setup
+      token của Pro/Max cần xác nhận rủi ro (<code>--accept-risk</code>).
+    </li>
+    <li>
+      Trong app: mục <strong>Team</strong> (đầu nhóm HaryX) và nút <strong>Share</strong> trên tài khoản token. Trên web:
+      trang <strong>Team</strong> để quản lý thành viên và lời mời, và trang tham gia <code>/platform/join/&lt;mã&gt;</code>.
+      Web không bao giờ xử lý token.
+    </li>
+  </ul>
 
   <h2 id="su-co">10. Xử lý sự cố</h2>
   <div class="table-wrap">

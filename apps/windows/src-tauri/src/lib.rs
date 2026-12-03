@@ -7,6 +7,7 @@ mod autoswitch;
 mod cli;
 mod commands;
 mod desktop;
+mod job;
 mod login;
 mod mascot;
 mod models;

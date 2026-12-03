@@ -39,11 +39,22 @@
 </script>
 
 <script lang="ts">
-  let { name, size = 16 }: { name: IconName; size?: number } = $props();
+  let { name, size = 16, spinning = false }: { name: IconName; size?: number; spinning?: boolean } = $props();
+
+  // Spins while `spinning`, then finishes the current turn instead of snapping back (as macOS
+  // `.spinning`): a fetch quicker than one turn still shows one whole turn.
+  let turning = $state(false);
+  $effect(() => {
+    if (spinning) turning = true;
+  });
 </script>
 
 <svg
   class="icon"
+  class:turning
+  onanimationiteration={() => {
+    if (!spinning) turning = false;
+  }}
   width={size}
   height={size}
   viewBox="0 0 16 16"
@@ -62,5 +73,26 @@
   .icon {
     flex: none;
     display: block;
+  }
+  .turning {
+    transform-origin: center;
+    animation: icon-spin 0.9s linear infinite;
+  }
+  @keyframes icon-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  /* Reduce Motion swaps the spin for a gentle pulse, as macOS does. The !important outranks
+     app.css's reduced-motion rule, which turns every other animation off. */
+  @media (prefers-reduced-motion: reduce) {
+    .turning {
+      animation: icon-pulse 1.2s ease-in-out infinite !important;
+    }
+  }
+  @keyframes icon-pulse {
+    50% {
+      opacity: 0.35;
+    }
   }
 </style>

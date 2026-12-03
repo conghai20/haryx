@@ -163,7 +163,7 @@
     <span class="spacer"></span>
     {#if loading}<span class="caption secondary" role="status">Reading…</span>{/if}
     <button class="plain icon-btn" aria-label="Refresh usage" title="Read new transcript lines and refresh" onclick={load}>
-      <Icon name="refresh" />
+      <Icon name="refresh" spinning={loading} />
     </button>
   </div>
   {#if error}

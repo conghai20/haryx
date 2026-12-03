@@ -17,6 +17,10 @@ cannot be released without one. Sections, in this order, only when they have ent
   `/docs/guide/` (sidebar: Use › User guide). `/docs/huong-dan/` redirects there. It now covers Set
   Setup Token, `haryx ai desktop open`, the Live usage switch, Wake in the Windows account details,
   and the Windows app's own pane names. Docs only; the CLI and both apps are unchanged.
+- The tray panel's (macOS: menu bar panel's) ＋ is a menu now, with the dashboard's three ways in:
+  add the current login, sign in a new account, or add a setup token. The token choice opens the
+  dashboard on Accounts with its token dialog, since that flow opens a browser and the panel closes
+  when it loses focus.
 
 ### Fixed
 
@@ -32,6 +36,12 @@ cannot be released without one. Sections, in this order, only when they have ent
   account (**Replace with setup token…**, **Switch to**, **Sign in again…**, the group items,
   **Copy email**) did nothing, because the menu closed before reading which account it was for.
   The macOS menu and the CLI were not affected.
+- Windows app: the refresh buttons spin while they read, as on macOS: the dashboard's and the tray
+  panel's while the accounts list is read, and Profiles, Usage and Unclaimed credentials while
+  theirs load. A quick read still shows one whole turn; Reduce Motion pulses instead.
+- Windows app: starting or stopping auto-switch shows at once in the Auto-Switch pane, the sidebar
+  and the tray panel. Before, the window you clicked in could show the opposite of what was
+  running, and the other window could miss the stop.
 
 ## [0.3.8] - 2026-12-03
 

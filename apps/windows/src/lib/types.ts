@@ -176,6 +176,8 @@ export interface Snapshot {
   storeRoot: string | null;
   platform: string;
   update: UpdateInfo;
+  /** An accounts fetch is running (older backends leave it out). */
+  refreshing?: boolean;
 }
 
 /** A folder whose plain `haryx run` uses an account (`haryx map`; backend `models::Mapping`). */

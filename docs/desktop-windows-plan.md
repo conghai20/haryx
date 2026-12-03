@@ -122,6 +122,63 @@ For the Store build and then the direct-download build:
 If check 2 fails (B opens signed in as A), Desktop for Windows still keeps one sign-in for all
 folders even when launched this way: remove the feature, or keep it only for the taskbar split.
 
+### Hand test 2026-12-03: HaryX crashes after Open Desktop
+
+HaryX 0.3.8 (this branch), Windows 11 Pro 10.0.26300, Claude Desktop 18.19841.1 (Store, x64), one
+account folder. Symptom: after Open Desktop, the HaryX app keeps crashing.
+
+**Evidence.** The Windows Application log has four Application Error (1000) events for `HaryX.exe`
+0.3.8, all with the same signature:
+
+| Time | PID | Report Id |
+|---|---|---|
+| 22:12:26 | 0x3D00 | 6d89383a-191c-4567-8453-78c252527d3b |
+| 22:13:01 | 0x4EC0 | 064feb8e-3e55-4584-9590-469f706c50d8 |
+| 22:14:24 | 0x53B0 | e9603b63-71cc-42e4-a349-3c033e24009b |
+| 22:14:28 | 0x40D4 | 71bfe266-f7f3-4be1-b6e9-54a2c5b2229c |
+
+The signature: faulting module `ntdll.dll` 10.0.26100.9974, exception `0xc0000374` (heap
+corruption), offset `0x112fc5`. Full dumps are in `%LOCALAPPDATA%\CrashDumps\HaryX.exe.<pid>.dmp`
+(15616, 20160, 21424, 16596). HaryX writes no log of its own at these times (`haryx.log` is the
+CLI's log, and its last entry is 21:53).
+
+Each crash comes 2–4 s after a Claude Desktop window turns visible. The account folder's
+`logs\main.log` shows the window at 22:12:25, then `second-instance … shown` at 22:12:59 and
+22:14:22. The stamper loop in `desktop.rs` runs every 2 s (`TICK`), and its first job on a new
+visible Desktop window is to stamp it. Desktop itself stays up: its main process, started
+22:12:23, kept running throughout. The `stamped` map lives in memory only, so every restarted
+HaryX stamps the same window again and crashes again.
+
+**Cause.** In `taskbar::Stamper::apply` (`apps/windows/src-tauri/src/desktop.rs`):
+
+```rust
+let mut wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+store.SetValue(key, &lpwstr(&mut wide))?;
+```
+
+`lpwstr` builds a `VT_LPWSTR` `PROPVARIANT` that points into the Rust-owned `wide`. Its doc comment
+says the value is "never passed to `PropVariantClear`". But in `windows` 0.62 (the version in
+`Cargo.lock`), `windows::Win32::System::Com::StructuredStorage::PROPVARIANT` implements `Drop`,
+and that drop clears the value. The temporary drops at the end of the `SetValue` statement, which
+frees `wide`'s buffer through `CoTaskMemFree`. Then `wide` frees it again when the loop iteration
+ends. Rust's allocator and `CoTaskMemFree` both use the process heap, so the heap manager catches
+the double free and stops the process with `0xc0000374`. This runs four times per window, once
+per AppUserModel key.
+
+**Fix (not applied yet).** Give the property store a value it is allowed to free. Either wrap the
+borrowed value in `ManuallyDrop` (`let v = ManuallyDrop::new(lpwstr(&mut wide));
+store.SetValue(key, &*v)?;`), or allocate the string with `CoTaskMemAlloc` and let the
+`PROPVARIANT` own it. Unit tests don't reach this code (it only runs against a live window), so
+the check is a hand test: Open Desktop, and HaryX stays up while the Desktop window gets its
+account's taskbar button and icon.
+
+Not affected: the CLI (`haryx ai desktop open` launches Desktop, and the stamping lives only in
+the Windows app); the macOS app (no window stamping; the feature works there through
+LaunchServices).
+
+Correction to check 3 above: the account folders are under `%LOCALAPPDATA%\haryx\desktop\<uuid>\`,
+not `%APPDATA%`, and the cache is beside each folder (`<uuid>.cache`), not inside it.
+
 ## When the checklist passes
 
 - `CLAUDE.md` known exceptions: drop "Claude Desktop per account".

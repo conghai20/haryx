@@ -6,6 +6,7 @@ mod autostart;
 mod autoswitch;
 mod cli;
 mod commands;
+mod job;
 mod login;
 mod mascot;
 mod models;

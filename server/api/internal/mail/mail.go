@@ -1,0 +1,153 @@
+// Package mail sends the API's mail (team invites) through an authenticated SMTP submission
+// server with STARTTLS. Callers depend on Sender, so tests use a fake. Addresses are never logged.
+package mail
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"mime"
+	"mime/quotedprintable"
+	"net"
+	"net/mail"
+	"net/smtp"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// sendTimeout bounds one message, from dial to QUIT.
+const sendTimeout = 30 * time.Second
+
+// Message is one mail to one address. Subject and Body are plain text.
+type Message struct {
+	To      string
+	Subject string
+	Body    string
+}
+
+// Sender delivers a Message.
+type Sender interface {
+	Send(ctx context.Context, m Message) error
+}
+
+// SMTP sends through an authenticated submission server with STARTTLS.
+type SMTP struct {
+	Addr     string // host:port
+	Username string
+	Password string
+	From     mail.Address
+}
+
+// FromEnv reads HARYX_SMTP_HOST, HARYX_SMTP_PORT, HARYX_SMTP_USER, HARYX_SMTP_PASSWORD and
+// HARYX_SMTP_FROM. With any of them unset it returns nil and no error: mail is off, and invites
+// answer emailed:false. A set but malformed value is an error.
+func FromEnv() (*SMTP, error) {
+	host, port := os.Getenv("HARYX_SMTP_HOST"), os.Getenv("HARYX_SMTP_PORT")
+	user, password, fromText := os.Getenv("HARYX_SMTP_USER"), os.Getenv("HARYX_SMTP_PASSWORD"), os.Getenv("HARYX_SMTP_FROM")
+	if host == "" || port == "" || user == "" || password == "" || fromText == "" {
+		return nil, nil
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return nil, fmt.Errorf("HARYX_SMTP_PORT %q is not a port", port)
+	}
+	from, err := mail.ParseAddress(fromText)
+	if err != nil {
+		return nil, fmt.Errorf("HARYX_SMTP_FROM: %w", err)
+	}
+	return &SMTP{Addr: net.JoinHostPort(host, port), Username: user, Password: password, From: *from}, nil
+}
+
+// Send delivers m. It refuses to authenticate without TLS: the server must offer STARTTLS.
+func (s *SMTP) Send(ctx context.Context, m Message) error {
+	raw, err := compose(s.From, m, time.Now())
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", s.Addr)
+	if err != nil {
+		return fmt.Errorf("dial %s: %w", s.Addr, err)
+	}
+	deadline, _ := ctx.Deadline()
+	if err := conn.SetDeadline(deadline); err != nil {
+		conn.Close()
+		return err
+	}
+	host, _, _ := net.SplitHostPort(s.Addr)
+	c, err := smtp.NewClient(conn, host)
+	if err != nil {
+		conn.Close()
+		return fmt.Errorf("smtp hello: %w", err)
+	}
+	defer c.Close()
+	if ok, _ := c.Extension("STARTTLS"); !ok {
+		return errors.New("smtp server offers no STARTTLS")
+	}
+	if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+		return fmt.Errorf("starttls: %w", err)
+	}
+	if err := c.Auth(smtp.PlainAuth("", s.Username, s.Password, host)); err != nil {
+		return fmt.Errorf("smtp auth: %w", err)
+	}
+	if err := c.Mail(s.From.Address); err != nil {
+		return fmt.Errorf("smtp MAIL FROM: %w", err)
+	}
+	// The error from RCPT may quote the address: it is not wrapped, so it never reaches a log.
+	if err := c.Rcpt(m.To); err != nil {
+		return errors.New("smtp RCPT TO refused")
+	}
+	w, err := c.Data()
+	if err != nil {
+		return fmt.Errorf("smtp DATA: %w", err)
+	}
+	if _, err := w.Write(raw); err != nil {
+		return fmt.Errorf("smtp write: %w", err)
+	}
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("smtp end of data: %w", err)
+	}
+	return c.Quit()
+}
+
+// compose renders m as an RFC 5322 message: UTF-8 plain text, quoted-printable. A header value
+// holding CR or LF is refused, so no header can be injected.
+func compose(from mail.Address, m Message, now time.Time) ([]byte, error) {
+	if strings.ContainsAny(m.To+m.Subject, "\r\n") {
+		return nil, errors.New("mail header holds a line break")
+	}
+	to, err := mail.ParseAddress(m.To)
+	if err != nil {
+		return nil, errors.New("recipient is not an address")
+	}
+	id := make([]byte, 16)
+	if _, err := rand.Read(id); err != nil {
+		return nil, err
+	}
+	domain := from.Address[strings.LastIndexByte(from.Address, '@')+1:]
+
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "From: %s\r\n", from.String())
+	fmt.Fprintf(&b, "To: %s\r\n", to.String())
+	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", m.Subject))
+	fmt.Fprintf(&b, "Date: %s\r\n", now.Format(time.RFC1123Z))
+	fmt.Fprintf(&b, "Message-ID: <%s@%s>\r\n", hex.EncodeToString(id), domain)
+	b.WriteString("Auto-Submitted: auto-generated\r\n")
+	b.WriteString("MIME-Version: 1.0\r\n")
+	b.WriteString("Content-Type: text/plain; charset=utf-8\r\n")
+	b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	qp := quotedprintable.NewWriter(&b)
+	if _, err := qp.Write([]byte(strings.ReplaceAll(m.Body, "\n", "\r\n"))); err != nil {
+		return nil, err
+	}
+	if err := qp.Close(); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}

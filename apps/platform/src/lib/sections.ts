@@ -4,6 +4,7 @@ export const SECTIONS = [
   { id: "accounts", label: "Accounts", needsUnlock: true },
   { id: "usage", label: "Usage", needsUnlock: true },
   { id: "profiles", label: "Profiles", needsUnlock: true },
+  { id: "team", label: "Team", needsUnlock: false },
   { id: "machines", label: "Machines", needsUnlock: false },
   { id: "privacy", label: "Privacy", needsUnlock: false },
 ] as const;

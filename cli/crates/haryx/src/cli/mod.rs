@@ -30,6 +30,7 @@ mod profile_parser;
 mod sessions_parser;
 mod subparsers;
 mod sync_parser;
+mod team_parser;
 mod usage_parser;
 pub use usage_parser::UsageAction;
 mod statusline_parser;
@@ -42,6 +43,7 @@ pub use desktop_parser::DesktopAction;
 pub use profile_parser::{PartFlags, PluginsChoice, ProfileAction, SecretsChoice};
 pub use statusline_parser::StatuslineAction;
 pub use sync_parser::SyncAction;
+pub use team_parser::{TeamAction, TeamVerb};
 pub use wake_parser::WakeAction;
 
 /// One parsed invocation: the action plus the options every parser shares.
@@ -164,6 +166,8 @@ pub enum Command {
     Account(AccountAction),
     /// `sync [...]` (top level): encrypted sync between the account's machines.
     Sync(SyncAction),
+    /// `team [...]` (top level): share token accounts with the members of a team.
+    Team(TeamAction),
     /// `ai sessions continue SESSION [--to NUM|EMAIL|best] [--no-launch] [--json]`.
     SessionsContinue {
         session: String,
@@ -321,6 +325,7 @@ impl Command {
             Self::Account(AccountAction::Machines { .. }) => "account machines",
             Self::Account(AccountAction::RenameMachine { .. }) => "account machine rename",
             Self::Sync(_) => "sync",
+            Self::Team(_) => "team",
         }
     }
 }
@@ -407,6 +412,7 @@ pub fn parse(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
             account_parser::parse(first, rest)
         }
         Some((first, rest)) if first == "sync" => sync_parser::parse(rest),
+        Some((first, rest)) if first == "team" => team_parser::parse(rest),
         Some((first, _)) if AI_ONLY.contains(&first.as_str()) => Err(top::moved_to_ai(first)),
         Some((first, rest)) if rest.is_empty() && TOP_HELP.contains(&first.as_str()) => {
             Err(top::help())

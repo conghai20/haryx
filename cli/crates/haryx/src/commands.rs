@@ -16,6 +16,7 @@ mod profile_view;
 mod sessions;
 mod statusline;
 mod sync;
+mod team;
 mod upgrade;
 mod usage;
 mod wake;
@@ -92,6 +93,7 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         Command::Login(opts) => accounts::login(&opts, debug),
         Command::Account(action) => account::run(&action),
         Command::Sync(action) => sync::run(&action, debug),
+        Command::Team(action) => team::run(&action, debug),
         Command::Profile(action) => profile::run(&action, debug),
         Command::Wake(action) => wake::run(&action, debug),
         Command::Statusline(action) => statusline::run(&action, debug),

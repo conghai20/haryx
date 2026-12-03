@@ -20,6 +20,8 @@
     weeklyPace,
   } from "../lib/tide";
   import { SPECIES, baseHue, speciesTitle, type Mood } from "../lib/mascot";
+  import { isShared, parseShared, sharedBadge } from "../lib/team";
+  import { teams } from "../lib/team.svelte";
   import type { Account } from "../lib/types";
   import Mascot from "../components/Mascot.svelte";
   import TideStaff from "../components/TideStaff.svelte";
@@ -198,17 +200,22 @@
   </header>
 
   {#if statusNote(a)}<p class="note">{statusNote(a)}</p>{/if}
+  {#if parseShared(a.shared)}
+    {@const from = parseShared(a.shared)!}
+    <p class="note"><span class="badge">{sharedBadge(from)}</span> Only the team admin can change its token or email.</p>
+  {/if}
 
   <div class="buttons">
     {#if !a.active}
       <button class="primary" disabled={!!store.busy} onclick={() => actions.use(a)}>Switch</button>
     {/if}
-    {#if offersSignIn(a, store.now)}
+    {#if offersSignIn(a, store.now) && !isShared(a)}
       <button class:prominent={needsRelogin(a)} onclick={() => actions.signIn(a)}>Sign in again</button>
     {/if}
-    {#if needsRelogin(a)}
+    {#if needsRelogin(a) && !isShared(a)}
       <button title={SETUP_TOKEN_TIP} onclick={() => onreplacetoken(a)}>Set setup token</button>
     {/if}
+    {#if teams.offersShare(a)}<button onclick={() => (teams.shareRequest = a)}>Share…</button>{/if}
     <button onclick={() => actions.runAs(a)}>Run Claude</button>
     <button onclick={() => actions.runInFolder(a)}>Run in Folder…</button>
   </div>
@@ -434,7 +441,11 @@
 
   <div class="hairline"></div>
   <div class="actions">
-    <button title={SETUP_TOKEN_TIP} onclick={() => onreplacetoken(a)}>Replace with setup token…</button>
+    <button
+      title={isShared(a) ? "Shared by a team: only the team admin can change its token." : SETUP_TOKEN_TIP}
+      disabled={isShared(a)}
+      onclick={() => onreplacetoken(a)}>Replace with setup token…</button
+    >
     <button class="danger" onclick={() => actions.remove(a)}>Remove account…</button>
   </div>
 </aside>

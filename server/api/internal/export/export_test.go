@@ -18,6 +18,7 @@ import (
 	"github.com/conghai20/haryx/server/api/internal/db"
 	"github.com/conghai20/haryx/server/api/internal/machines"
 	syncapi "github.com/conghai20/haryx/server/api/internal/sync"
+	"github.com/conghai20/haryx/server/api/internal/teams"
 )
 
 const (
@@ -61,6 +62,10 @@ func newEnv(t *testing.T) (*pgxpool.Pool, http.Handler) {
 	data := consent.Require(pool, consent.Sync, syncapi.Routes(pool))
 	mux.Handle("/api/v1/sync/", data)
 	mux.Handle("/api/v1/profiles/", data)
+	team := consent.Require(pool, consent.Sync, teams.Routes(pool, nil))
+	mux.Handle("/api/v1/me/recipient", team)
+	mux.Handle("/api/v1/teams", team)
+	mux.Handle("/api/v1/teams/", team)
 	mux.Handle("GET /api/v1/me/export", Handler(pool))
 	return pool, mux
 }
@@ -121,6 +126,7 @@ func TestExportHoldsEverythingOfTheCallerAndNothingElse(t *testing.T) {
 	do(t, h, cliA, "PUT", "/api/v1/consents/sync", map[string]string{"version": "v2", "source": "cli"})
 	do(t, h, cliA, "POST", "/api/v1/sync/rows", map[string]string{"kind": "usage", "key": "aa", "body": "secretOfA"})
 	do(t, h, cliA, "PUT", "/api/v1/profiles/cd", "secretOfA!")
+	shareTeam(t, h)
 
 	for _, u := range []auth.User{cliA, webA} {
 		got, raw := export(t, h, u)
@@ -146,6 +152,16 @@ func TestExportHoldsEverythingOfTheCallerAndNothingElse(t *testing.T) {
 		if len(got.Profiles) != 1 || got.Profiles[0] != (syncapi.Profile{Name: "cd", Bytes: 10, UpdatedAt: got.Profiles[0].UpdatedAt}) {
 			t.Errorf("profiles %+v", got.Profiles)
 		}
+		if got.Recipient == nil || got.Recipient.Recipient != recipientA || len(got.Teams) != 1 ||
+			got.Teams[0].Name != "secretTeam" || got.Teams[0].Role != "member" || got.Teams[0].Label != "secretLabelA" ||
+			len(got.TeamShares) != 1 || got.TeamShares[0].Body != "c2VjcmV0T2ZB" ||
+			len(got.TeamKeys) != 1 || got.TeamKeys[0].Wrapped != "a2V5T2ZB" {
+			t.Errorf("team data %+v %+v %+v %+v", got.Recipient, got.Teams, got.TeamShares, got.TeamKeys)
+		}
+		if strings.Contains(raw, "secretLabelB") || strings.Contains(raw, "c2VjcmV0T2ZC") || strings.Contains(raw, "a2V5T2ZC") ||
+			strings.Contains(raw, recipientB) || strings.Contains(raw, "invitee@example.com") {
+			t.Errorf("A's export holds B's team data or an invitee's email: %s", raw)
+		}
 		if strings.Contains(raw, "secretOfA!") {
 			t.Error("the export carries a profile file's contents")
 		}
@@ -155,6 +171,12 @@ func TestExportHoldsEverythingOfTheCallerAndNothingElse(t *testing.T) {
 	}
 
 	got, raw := export(t, h, cliB)
+	if strings.Contains(raw, recipientA) || len(got.Teams) != 1 || got.Teams[0].Role != "admin" ||
+		len(got.TeamShares) != 1 || len(got.TeamKeys) != 1 {
+		t.Fatalf("B's export team data: %s", raw)
+	}
+	// B's team holds A as a member, and its id is no secret of A's: drop it before the check.
+	raw = strings.ReplaceAll(raw, got.Teams[0].TeamID, "")
 	if strings.Contains(raw, userA) || strings.Contains(raw, "secretOfA") || strings.Contains(raw, machineA) ||
 		len(got.SyncRows) != 1 || len(got.Machines) != 1 || len(got.Profiles) != 1 {
 		t.Fatalf("B's export: %s", raw)
@@ -164,7 +186,8 @@ func TestExportHoldsEverythingOfTheCallerAndNothingElse(t *testing.T) {
 func TestExportOfAnEmptyUserHasEmptyLists(t *testing.T) {
 	_, h := newEnv(t)
 	_, raw := export(t, h, cliA)
-	for _, field := range []string{`"machines":[]`, `"syncRows":[]`, `"profiles":[]`, `"history":[]`} {
+	for _, field := range []string{`"machines":[]`, `"syncRows":[]`, `"profiles":[]`, `"history":[]`,
+		`"recipient":null`, `"teams":[]`, `"teamShares":[]`, `"teamKeys":[]`} {
 		if !strings.Contains(raw, field) {
 			t.Errorf("no %s in %s", field, raw)
 		}
@@ -197,4 +220,32 @@ func TestExportFailures(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("database gone: %d, want 500", rec.Code)
 	}
+}
+
+const (
+	recipientA = "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+	recipientB = "age1pppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+)
+
+// shareTeam has B make a team, invite A by code and by email, approve A, and share to both.
+func shareTeam(t *testing.T, h http.Handler) {
+	t.Helper()
+	for u, rec := range map[auth.User]string{cliA: recipientA, cliB: recipientB} {
+		do(t, h, u, "PUT", "/api/v1/me/recipient", teams.Recipient{Recipient: rec, Fingerprint: teams.Fingerprint(rec)})
+	}
+	var team teams.Detail
+	if err := json.Unmarshal(do(t, h, cliB, "POST", "/api/v1/teams", map[string]string{"name": "secretTeam", "label": "secretLabelB"}).Body.Bytes(), &team); err != nil {
+		t.Fatal(err)
+	}
+	p := "/api/v1/teams/" + team.TeamID
+	do(t, h, cliB, "POST", p+"/invites", map[string]string{"email": "invitee@example.com"})
+	var inv teams.NewInvite
+	if err := json.Unmarshal(do(t, h, cliB, "POST", p+"/invites", map[string]any{}).Body.Bytes(), &inv); err != nil {
+		t.Fatal(err)
+	}
+	do(t, h, cliA, "POST", "/api/v1/teams/join", map[string]string{"code": *inv.Code, "label": "secretLabelA"})
+	do(t, h, cliB, "POST", p+"/members/"+userA+"/approve", nil)
+	do(t, h, cliB, "PUT", p+"/keys", map[string]any{"epoch": 1, "wrapped": map[string]string{userA: "a2V5T2ZB", userB: "a2V5T2ZC"}})
+	do(t, h, cliB, "PUT", p+"/shares/5a5a5a5a-0000-4000-8000-000000000001/"+userA, map[string]string{"scope": "all", "body": "c2VjcmV0T2ZB"})
+	do(t, h, cliB, "PUT", p+"/shares/5a5a5a5a-0000-4000-8000-000000000001/"+userB, map[string]string{"scope": "all", "body": "c2VjcmV0T2ZC"})
 }

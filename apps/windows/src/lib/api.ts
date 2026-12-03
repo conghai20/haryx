@@ -1,6 +1,7 @@
 // Calls into the Rust backend. Every CLI call goes through `haryx` (allowlisted verbs, no shell).
 
 import { invoke } from "@tauri-apps/api/core";
+import type { TeamAction } from "./team";
 import type { Job, LoginView, Mapping, Prefs, RunResult, Snapshot, SyncInfo, SyncResult, TerminalId, UpdateMode } from "./types";
 
 export const api = {
@@ -46,6 +47,8 @@ export const api = {
   /** Sync now if sync is on and this PC is signed in and unlocked; null when skipped. */
   syncAfterChange: () => invoke<SyncResult | null>("sync_after_change"),
   syncInfo: () => invoke<SyncInfo>("sync_info"),
+  /** One `haryx team` command, built and checked in the backend (`team.rs`): its JSON, or a failure. */
+  team: (action: TeamAction) => invoke<unknown>("team", { action }),
   updateSet: (opts: { mode?: UpdateMode; skip?: string }) =>
     invoke<void>("update_set", { mode: opts.mode ?? null, skip: opts.skip ?? null }),
 };

@@ -15,6 +15,11 @@
 //! Any failure (signed out, sync locked, offline, a server without the kind) leaves collection as
 //! it was without the share; the collector then widens its own cadence by the other machines its
 //! ledger saw ([`Pass`] absent or [`Pass::degraded`]).
+//!
+//! The rows live in a **scope**: the user's own `/sync/rows`, sealed with the sync key, or a
+//! team's `/teams/{team}/rows`, sealed with the team key, for accounts shared in that team
+//! (`docs/team-share-plan.md`). Same row format, same merge, one implementation: a [`Pass`] is
+//! one [`Scoped`] pass per scope, each over the accounts that scope coordinates.
 
 mod row;
 #[cfg(test)]
@@ -35,13 +40,19 @@ use crate::sync::sources::label;
 use crate::sync::{self, Document, KIND_USAGE, Opened, SyncError};
 use crate::usage_store::{CLAIM_TTL_S, Identities, Identity, SharedState, UsageStore};
 
-/// A connection to the sync server, with this machine's sync key.
+/// A connection to one scope's rows, with the key they are sealed with.
 pub struct Connection {
     pub remote: Box<dyn Remote + Send + Sync>,
     pub key: SyncKey,
+    /// `None`: the user's own rows; `Some(team id)`: that team's rows.
+    pub team: Option<String>,
 }
 
-type Connect = Box<dyn Fn() -> Result<Connection, SyncError> + Send + Sync>;
+/// The scopes to coordinate in. `teams` maps each slot coordinated in a team to the team's id
+/// (shared slots, and own slots of an account shared in a team); the connections it answers are
+/// the user's own (when sharing between machines is on) and those teams'.
+type Connect =
+    Box<dyn Fn(&BTreeMap<String, String>) -> Result<Vec<Connection>, SyncError> + Send + Sync>;
 
 /// This machine's handle on the shared usage rows.
 pub struct UsageShare {
@@ -62,8 +73,13 @@ fn unix_now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
 
-/// The signed-in session's connection, renewing the access token when needed.
-fn connect_store(store_root: &Path) -> Result<Connection, SyncError> {
+/// The signed-in session's connections, renewing the access token when needed: the user's own
+/// rows, and the rows of every team in `teams` whose key this machine holds (`haryx sync` keeps
+/// them, [`crate::team::keys`]). Opening one makes no request.
+fn connect_store(
+    store_root: &Path,
+    teams: &BTreeMap<String, String>,
+) -> Result<Vec<Connection>, SyncError> {
     let sessions = SessionStore::for_store(store_root);
     let backend = Backend::from_env();
     let session = sessions
@@ -71,10 +87,26 @@ fn connect_store(store_root: &Path) -> Result<Connection, SyncError> {
         .ok_or(SyncError::NotSignedIn)?;
     let key = sync::unlocked_key(sessions.vault(), &session.user.id, backend.issuer())?
         .ok_or(SyncError::Locked)?;
-    Ok(Connection {
-        remote: Box::new(Api::new(&backend, &sessions, &session.access_token)),
+    let api = || Api::new(&backend, &sessions, &session.access_token);
+    let mut out = vec![Connection {
+        remote: Box::new(api()),
         key,
-    })
+        team: None,
+    }];
+    let wanted: BTreeSet<&String> = teams.values().collect();
+    let mut held = crate::team::keys::load(sessions.vault(), &session.user.id, backend.issuer());
+    for team in wanted {
+        let Some(team_key) = held.remove(team) else {
+            debug!("usage share: no key for team {team} yet");
+            continue;
+        };
+        out.push(Connection {
+            remote: Box::new(crate::team::TeamRows::new(api(), team)),
+            key: team_key,
+            team: Some(team.clone()),
+        });
+    }
+    Ok(out)
 }
 
 impl UsageShare {
@@ -90,7 +122,7 @@ impl UsageShare {
         let root = store_root.to_path_buf();
         UsageShare::new(
             crate::machine::machine_id(store_root),
-            Box::new(move || connect_store(&root)),
+            Box::new(move |teams| connect_store(&root, teams)),
         )
     }
 
@@ -98,12 +130,54 @@ impl UsageShare {
         &self.machine
     }
 
-    /// Read the shared rows of `identities` and merge them into `store`. `None` when the share is
+    /// Read the shared rows of `identities` and merge them into `store`. `teams` maps the slots
+    /// coordinated in a team to its id; the others are the user's own. `None` when the share is
     /// unavailable this time (not signed in, locked, offline, refused); the reason is logged.
-    pub fn pull(&self, store: &UsageStore, identities: &Identities) -> Option<Pass<'_>> {
-        let conn = (self.connect)()
+    pub fn pull(
+        &self,
+        store: &UsageStore,
+        identities: &Identities,
+        teams: &BTreeMap<String, String>,
+    ) -> Option<Pass<'_>> {
+        let conns = (self.connect)(teams)
             .map_err(|err| debug!("usage share unavailable: {err}"))
             .ok()?;
+        let mut scopes = Vec::new();
+        let mut degraded = false;
+        let mut covered = BTreeSet::new();
+        for conn in conns {
+            let mine: Identities = identities
+                .iter()
+                .filter(|(num, _)| teams.get(*num) == conn.team.as_ref())
+                .map(|(n, i)| (n.clone(), i.clone()))
+                .collect();
+            if mine.is_empty() {
+                continue;
+            }
+            match self.pull_scope(store, conn, &mine) {
+                Some(scoped) => {
+                    covered.extend(mine.keys().cloned());
+                    scopes.push((scoped, mine));
+                }
+                None => degraded = true,
+            }
+        }
+        // A team account whose team key this machine lacks is not coordinated this pass.
+        degraded |= teams
+            .keys()
+            .any(|num| identities.contains_key(num) && !covered.contains(num));
+        if scopes.is_empty() {
+            return None;
+        }
+        Some(Pass { scopes, degraded })
+    }
+
+    fn pull_scope(
+        &self,
+        store: &UsageStore,
+        conn: Connection,
+        identities: &Identities,
+    ) -> Option<Scoped<'_>> {
         let listing = conn
             .remote
             .list_kind(KIND_USAGE)
@@ -129,7 +203,7 @@ impl UsageShare {
             debug!("usage share: merging failed: {err}");
             return None;
         }
-        Some(Pass {
+        Some(Scoped {
             share: self,
             conn,
             clock,
@@ -185,8 +259,68 @@ enum Wrote {
     Failed,
 }
 
-/// One collection pass's view of the shared rows.
+/// One collection pass's view of the shared rows, one [`Scoped`] pass per scope.
 pub struct Pass<'a> {
+    scopes: Vec<(Scoped<'a>, Identities)>,
+    /// A scope with accounts to coordinate was unavailable.
+    degraded: bool,
+}
+
+impl Pass<'_> {
+    /// The clock of the user's own scope (or the first one): the measured server skew.
+    #[cfg(test)]
+    pub(crate) fn clock(&self) -> Clock {
+        self.scopes
+            .first()
+            .map(|(s, _)| s.clock)
+            .unwrap_or_default()
+    }
+
+    /// Whether a scope was unavailable or a write failed this pass, so the machines are not
+    /// coordinated right now.
+    pub fn degraded(&self) -> bool {
+        self.degraded || self.scopes.iter().any(|(s, _)| s.degraded)
+    }
+
+    /// The slots some scope coordinates this pass.
+    pub fn coordinates(&self) -> BTreeSet<String> {
+        self.scopes
+            .iter()
+            .flat_map(|(_, mine)| mine.keys().cloned())
+            .collect()
+    }
+
+    /// [`Scoped::claim`] in every scope, over the accounts it coordinates.
+    pub fn claim(
+        &mut self,
+        store: &UsageStore,
+        claims: &BTreeMap<String, String>,
+        _identities: &Identities,
+        active: &BTreeSet<String>,
+    ) -> BTreeMap<String, String> {
+        let mut lost = BTreeMap::new();
+        for (scoped, mine) in &mut self.scopes {
+            lost.extend(scoped.claim(store, claims, mine, active));
+        }
+        lost
+    }
+
+    /// [`Scoped::push`] in every scope, over the accounts it coordinates.
+    pub fn push(
+        &mut self,
+        store: &UsageStore,
+        nums: &BTreeSet<String>,
+        _identities: &Identities,
+        active: &BTreeSet<String>,
+    ) {
+        for (scoped, mine) in &mut self.scopes {
+            scoped.push(store, nums, mine, active);
+        }
+    }
+}
+
+/// One scope's part of a [`Pass`].
+struct Scoped<'a> {
     share: &'a UsageShare,
     conn: Connection,
     clock: Clock,
@@ -195,12 +329,7 @@ pub struct Pass<'a> {
     degraded: bool,
 }
 
-impl Pass<'_> {
-    /// Whether a write failed this pass, so the machines are not coordinated right now.
-    pub fn degraded(&self) -> bool {
-        self.degraded
-    }
-
+impl Scoped<'_> {
     fn me(&self) -> &str {
         &self.share.machine
     }
@@ -275,7 +404,7 @@ impl Pass<'_> {
     /// Take the shared lease of every account this machine reserved. Returns the reservations
     /// lost to another machine (the caller releases them and does not fetch). A failed write keeps
     /// the remaining reservations: without the server, collection goes on as before the share.
-    pub fn claim(
+    fn claim(
         &mut self,
         store: &UsageStore,
         claims: &BTreeMap<String, String>,
@@ -330,7 +459,7 @@ impl Pass<'_> {
     /// Share the outcomes this machine recorded for `nums`, clearing its leases, and renew its
     /// active mark on the other active accounts. A row another machine changed since this pass
     /// read it is read again, merged, and written once more.
-    pub fn push(
+    fn push(
         &mut self,
         store: &UsageStore,
         nums: &BTreeSet<String>,

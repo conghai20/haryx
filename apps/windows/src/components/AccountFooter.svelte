@@ -9,6 +9,7 @@
   import { haryxAccount as acct } from "../lib/haryx.svelte";
   import { store } from "../lib/store.svelte";
   import { rovingTarget } from "../lib/keys";
+  import { openPane } from "../lib/nav";
 
   let { onopen }: { onopen: () => void } = $props();
 
@@ -77,6 +78,7 @@
         <div class="menu" role="menu" aria-label="HaryX account" tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
           <p class="menu-head caption tertiary">Signed in with {providerName(user.provider)}</p>
           <button role="menuitem" onclick={() => choose(onopen)}>Account &amp; sync…</button>
+          <button role="menuitem" onclick={() => choose(() => openPane("team"))}>Team…</button>
           <button role="menuitem" onclick={() => choose(() => void api.openLink(HARYX_WEB).catch((e) => store.flash(String(e), true)))}>Open HaryX on the web</button>
           <button role="menuitem" onclick={() => choose(() => void acct.signOut())}>Sign out</button>
         </div>

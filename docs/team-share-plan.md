@@ -1,6 +1,6 @@
 # Team share: an admin shares token accounts with members — plan
 
-Status: in progress on `feat/team-share`.
+Status: built on all surfaces (`feat/team-share`); not yet run end to end against a deployed API.
 
 ## Decisions
 
@@ -201,22 +201,23 @@ invites the link carries `?invite=<inviteId>` instead of a code.
 
 ### CLI
 
-`haryx team …`; `--team <id|name>` may be left out when the user is in exactly one team. Every
+`haryx team …`; `--team <id|name>` (teamId or exact name) may be left out when the user is in exactly one team. Every
 command takes `--json`.
 
 | Command | `--json` |
 |---|---|
 | `team list` | `team-list.json`: `{fingerprint, teams:[…GET /teams…], invites:[…]}` |
-| `team show` | `team-show.json`: `GET /teams/{team}` plus `shares:[{shareId,email,kind,scope,members:[userId]}]` (admins: from their own copies) |
+| `team show` | `team-show.json`: `GET /teams/{team}` plus `myUserId` (the caller's userId) and `shares:[{shareId,email,kind,scope,members:[userId]}]` (admins: from their own copies) |
 | `team create <name> --label <me>` | the new team |
 | `team invite [--email E] [--days N] [--uses N]` | the invite answer |
 | `team join <code|link|inviteId> --label <me>` | join answer |
+| `team revoke <inviteId>` | `{"ok":true}` |
 | `team approve <member>`, `team remove <member>`, `team role <member> admin|member`, `team leave`, `team rename <name>`, `team delete` | `{"ok":true}` |
 | `team share <account> [--to <member>…] [--accept-risk]` | `{shareId, members:[userId]}`; no `--to` = all; setup tokens need `--accept-risk` or `terms_unconfirmed` |
 | `team unshare <account> [--from <member>]` | `{"ok":true}` |
 | `team rotate <account>` | re-encrypts the account's current token to every holder: `{shareId, members}` |
 
-`<member>` is a userId, a unique userId prefix, or a label. `<account>` as in other commands.
+`<member>` is a userId, a unique userId prefix, or a label. `<account>` as in other commands, which includes the account's email.
 
 `haryx list --json` accounts gain `shared`: `null`, or `{teamId, teamName, sharedBy}` on a slot
 that came from a team. `sync` reports gain `team: {shares: n, added, removed, updated}`.

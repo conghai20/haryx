@@ -14,7 +14,7 @@ use super::SyncError;
 use crate::account::{AccountError, Backend, SessionStore};
 use crate::oauth::http::{self, FetchError, HttpResponse};
 
-const TIMEOUT: Duration = Duration::from_secs(20);
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(20);
 /// The API's caps (`server/api`: the `sync_rows_limit` and `profile_files_limit` triggers).
 const MAX_ROWS: usize = 500;
 const MAX_PROFILE_FILES: usize = 10;
@@ -91,6 +91,17 @@ pub(crate) enum Method {
     Delete,
 }
 
+impl Clone for Api {
+    fn clone(&self) -> Self {
+        Api {
+            base: self.base.clone(),
+            backend: self.backend.clone(),
+            sessions: self.sessions.clone(),
+            token: Mutex::new(self.token()),
+        }
+    }
+}
+
 impl Api {
     /// `access_token` is the one [`SessionStore::current`] handed out for `backend`.
     pub fn new(backend: &Backend, sessions: &SessionStore, access_token: &str) -> Self {
@@ -151,10 +162,26 @@ impl Api {
         timeout: Duration,
         expected: &[u16],
     ) -> Result<Option<HttpResponse>, SyncError> {
+        outcome(
+            self.call_raw(method, path, headers, body, timeout)?,
+            expected,
+        )
+    }
+
+    /// As [`Api::call`], but the API's answer is left to the caller to read (the session renewal
+    /// on a 401 still happens here). The outer error is only the session's.
+    pub(crate) fn call_raw(
+        &self,
+        method: Method,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+        timeout: Duration,
+    ) -> Result<Result<HttpResponse, FetchError>, SyncError> {
         let token = self.token();
         match self.send(method, path, headers, body, timeout, &token) {
             Err(FetchError::Http { status: 401, .. }) => {}
-            other => return outcome(other, expected),
+            other => return Ok(other),
         }
         let token = self.renew(&token)?;
         match self.send(method, path, headers, body, timeout, &token) {
@@ -163,7 +190,7 @@ impl Api {
                  '{} login' again",
                 crate::PROG
             ))),
-            other => outcome(other, expected),
+            other => Ok(other),
         }
     }
 
@@ -249,11 +276,6 @@ pub(crate) fn encode(text: &str) -> String {
         .collect()
 }
 
-/// `/sync/rows/{kind}/{key}`; the empty key keeps its trailing slash.
-fn row_path(kind: &str, key: &str) -> String {
-    format!("/sync/rows/{}/{}", encode(kind), encode(key))
-}
-
 fn row(value: &Value) -> Result<Row, SyncError> {
     let bad = || SyncError::Server("unexpected sync row in the response".into());
     let text = |k: &str| value.get(k).and_then(Value::as_str).map(str::to_owned);
@@ -302,25 +324,85 @@ fn parse_time(text: &str) -> Option<i64> {
 
 impl Remote for Api {
     fn list(&self) -> Result<Vec<Row>, SyncError> {
-        rows(&self.get("/sync/rows")?)
+        Rows::new(self, SYNC_ROWS).list()
     }
 
     fn list_kind(&self, kind: &str) -> Result<Listing, SyncError> {
-        let resp = self.get(&format!("/sync/rows?kind={}", encode(kind)))?;
+        Rows::new(self, SYNC_ROWS).list_kind(kind)
+    }
+
+    fn insert(&self, kind: &str, key: &str, body: &str) -> Result<Option<Row>, SyncError> {
+        Rows::new(self, SYNC_ROWS).insert(kind, key, body)
+    }
+
+    fn update(
+        &self,
+        kind: &str,
+        key: &str,
+        body: &str,
+        version: i64,
+    ) -> Result<Option<Row>, SyncError> {
+        Rows::new(self, SYNC_ROWS).update(kind, key, body, version)
+    }
+
+    fn delete(&self, kind: &str, key: &str) -> Result<(), SyncError> {
+        Rows::new(self, SYNC_ROWS).delete(kind, key)
+    }
+
+    fn delete_all(&self) -> Result<(), SyncError> {
+        self.call(Method::Delete, SYNC_ROWS, &[], &[], TIMEOUT, &[])
+            .map(drop)
+    }
+}
+
+/// The user's own rows.
+const SYNC_ROWS: &str = "/sync/rows";
+
+/// A collection of rows under `base` with the `/sync/rows` semantics (list, insert, If-Match
+/// update, delete): the user's own rows, or a team's (`/teams/{team}/rows`).
+pub(crate) struct Rows<'a> {
+    api: &'a Api,
+    base: &'a str,
+}
+
+impl<'a> Rows<'a> {
+    pub(crate) fn new(api: &'a Api, base: &'a str) -> Self {
+        Rows { api, base }
+    }
+
+    /// `{base}/{kind}/{key}`; the empty key keeps its trailing slash.
+    fn path(&self, kind: &str, key: &str) -> String {
+        format!("{}/{}/{}", self.base, encode(kind), encode(key))
+    }
+
+    pub(crate) fn list(&self) -> Result<Vec<Row>, SyncError> {
+        rows(&self.api.get(self.base)?)
+    }
+
+    pub(crate) fn list_kind(&self, kind: &str) -> Result<Listing, SyncError> {
+        let resp = self
+            .api
+            .get(&format!("{}?kind={}", self.base, encode(kind)))?;
         Ok(Listing {
             rows: rows(&resp)?,
             server_now: resp.headers.get("date").and_then(parse_http_date),
         })
     }
 
-    fn insert(&self, kind: &str, key: &str, body: &str) -> Result<Option<Row>, SyncError> {
+    pub(crate) fn insert(
+        &self,
+        kind: &str,
+        key: &str,
+        body: &str,
+    ) -> Result<Option<Row>, SyncError> {
         let payload = json!({"kind": kind, "key": key, "body": body});
-        self.json(Method::Post, "/sync/rows", &[], &payload, &[409])?
+        self.api
+            .json(Method::Post, self.base, &[], &payload, &[409])?
             .map(|resp| one_row(&resp))
             .transpose()
     }
 
-    fn update(
+    pub(crate) fn update(
         &self,
         kind: &str,
         key: &str,
@@ -331,24 +413,28 @@ impl Remote for Api {
         let headers = [("if-match", version.as_str())];
         let payload = json!({"body": body});
         // 412: another machine moved the row; 404: it is gone. Either way, pull again.
-        self.json(
-            Method::Put,
-            &row_path(kind, key),
-            &headers,
-            &payload,
-            &[412, 404],
-        )?
-        .map(|resp| one_row(&resp))
-        .transpose()
+        self.api
+            .json(
+                Method::Put,
+                &self.path(kind, key),
+                &headers,
+                &payload,
+                &[412, 404],
+            )?
+            .map(|resp| one_row(&resp))
+            .transpose()
     }
 
-    fn delete(&self, kind: &str, key: &str) -> Result<(), SyncError> {
-        self.call(Method::Delete, &row_path(kind, key), &[], &[], TIMEOUT, &[])
-            .map(drop)
-    }
-
-    fn delete_all(&self) -> Result<(), SyncError> {
-        self.call(Method::Delete, "/sync/rows", &[], &[], TIMEOUT, &[])
+    pub(crate) fn delete(&self, kind: &str, key: &str) -> Result<(), SyncError> {
+        self.api
+            .call(
+                Method::Delete,
+                &self.path(kind, key),
+                &[],
+                &[],
+                TIMEOUT,
+                &[],
+            )
             .map(drop)
     }
 }
@@ -488,8 +574,19 @@ mod tests {
 
     #[test]
     fn paths_encode_anything_unexpected() {
-        assert_eq!(row_path("app-prefs", "ab12"), "/sync/rows/app-prefs/ab12");
-        assert_eq!(row_path("settings", ""), "/sync/rows/settings/");
+        let api = Api::new(
+            &Backend::new(
+                "https://sso.example.test/realms/t",
+                "https://api.example.test",
+            ),
+            &SessionStore::for_store(std::path::Path::new("/nonexistent")),
+            "t",
+        );
+        let rows = Rows::new(&api, SYNC_ROWS);
+        assert_eq!(rows.path("app-prefs", "ab12"), "/sync/rows/app-prefs/ab12");
+        assert_eq!(rows.path("settings", ""), "/sync/rows/settings/");
+        let team = Rows::new(&api, "/teams/t1/rows");
+        assert_eq!(team.path("usage", "ab"), "/teams/t1/rows/usage/ab");
         assert_eq!(encode("a/b?c"), "a%2Fb%3Fc");
     }
 

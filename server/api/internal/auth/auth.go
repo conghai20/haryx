@@ -37,6 +37,11 @@ type User struct {
 	ID        string // `sub`
 	SessionID string // `sid`: the Keycloak session, one per signed-in machine or browser
 	Client    string // `azp`
+	// Email is the `email` claim, empty when the token has none. Only team invites read it, and
+	// only together with EmailVerified; it is never stored or logged.
+	Email string
+	// EmailVerified is the `email_verified` claim; a missing or non-boolean claim is false.
+	EmailVerified bool
 }
 
 // RevokedFunc reports whether a session was signed out from the web (revoked_sessions).
@@ -70,6 +75,10 @@ type claims struct {
 	Typ string `json:"typ"`
 	Azp string `json:"azp"`
 	Sid string `json:"sid"`
+	// Optional: a missing claim, or one of another type, reads as empty/false rather than
+	// refusing the token, since only team email invites use them.
+	Email         any `json:"email"`
+	EmailVerified any `json:"email_verified"`
 }
 
 // Verify returns the caller, ErrUnauthorized (wrapped with the reason), or a revoked-check error.
@@ -100,7 +109,9 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (User, error) {
 	if revoked {
 		return User{}, fmt.Errorf("%w: session %s signed out", ErrUnauthorized, c.Sid)
 	}
-	return User{ID: token.Subject, SessionID: c.Sid, Client: c.Azp}, nil
+	email, _ := c.Email.(string)
+	verified, _ := c.EmailVerified.(bool)
+	return User{ID: token.Subject, SessionID: c.Sid, Client: c.Azp, Email: email, EmailVerified: verified}, nil
 }
 
 type contextKey struct{}

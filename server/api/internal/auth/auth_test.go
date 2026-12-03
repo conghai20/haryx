@@ -156,6 +156,9 @@ func TestMiddleware(t *testing.T) {
 				if got.ID != testSub || got.SessionID != testSid || !Clients[got.Client] {
 					t.Fatalf("caller %+v", got)
 				}
+				if got.Email != "" || got.EmailVerified {
+					t.Fatalf("email claims from a token without them: %+v", got)
+				}
 				return
 			}
 			if got != (User{}) {
@@ -187,4 +190,35 @@ func hs256WithPublicKey(t *testing.T, r *realm) string {
 	}
 	out, _ := jws.CompactSerialize()
 	return out
+}
+
+// email and email_verified are optional: a token without them, or with odd types, is still good.
+func TestEmailClaims(t *testing.T) {
+	r := newRealm(t)
+	tests := []struct {
+		name     string
+		set      func(map[string]any)
+		email    string
+		verified bool
+	}{
+		{"none", func(map[string]any) {}, "", false},
+		{"verified", func(c map[string]any) { c["email"] = "An@Example.com"; c["email_verified"] = true }, "An@Example.com", true},
+		{"unverified", func(c map[string]any) { c["email"] = "an@example.com"; c["email_verified"] = false }, "an@example.com", false},
+		{"no email_verified", func(c map[string]any) { c["email"] = "an@example.com" }, "an@example.com", false},
+		{"email_verified as a string", func(c map[string]any) { c["email"] = "an@example.com"; c["email_verified"] = "true" }, "an@example.com", false},
+		{"email not a string", func(c map[string]any) { c["email"] = 7; c["email_verified"] = true }, "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := r.claims()
+			tt.set(c)
+			got, err := r.verifier(notRevoked).Verify(context.Background(), sign(t, r.key, r.kid, c))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Email != tt.email || got.EmailVerified != tt.verified {
+				t.Fatalf("email %q verified %v, want %q %v", got.Email, got.EmailVerified, tt.email, tt.verified)
+			}
+		})
+	}
 }

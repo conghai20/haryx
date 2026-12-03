@@ -42,6 +42,7 @@ struct ActiveAccountCard: View {
                     if account.offersSignIn { SignInAgainButton(account: account, prominent: account.needsRelogin) }
                     if account.needsRelogin { SetupTokenButton(account: account) }
                     DesktopButton(account: account, showsTitle: true)
+                    ShareButton(account: account, showsTitle: true)
                     TerminalButton(account: account)
                 }
                 .controlSize(.small)
@@ -136,6 +137,7 @@ struct AccountCard: View {
                     Button("Switch") { Task { await store.switchTo(account) } }.buttonStyle(.glass)
                 }
                 Spacer()
+                ShareButton(account: account, showsTitle: false)
                 DesktopButton(account: account, showsTitle: false)
                 TerminalButton(account: account)
             }

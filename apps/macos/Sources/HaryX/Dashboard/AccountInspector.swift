@@ -33,7 +33,13 @@ struct AccountInspector: View {
             advancedSection
             Section {
                 Button("Replace with Setup Token…") { DashboardRouter.shared.replaceWithToken(account.number) }
-                    .help("Use a claude setup-token token for this account instead of its browser login. Its alias, groups, priority and folder mappings are kept.")
+                    .disabled(account.isShared)
+                    .help(account.shared.map { "\($0.badge). Only the team admin can change its token or email." }
+                          ?? "Use a claude setup-token token for this account instead of its browser login. Its alias, groups, priority and folder mappings are kept.")
+                if store.offersShare(account) {
+                    Button("Share with Team…") { DashboardRouter.shared.share(account.number) }
+                        .help("Give team members a copy of this account's token, sealed to each of them.")
+                }
                 Button("Remove Account…", role: .destructive) { confirmRemove = true }
             }
         }

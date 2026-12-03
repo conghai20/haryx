@@ -22,8 +22,10 @@ import (
 	"github.com/conghai20/haryx/server/api/internal/db"
 	"github.com/conghai20/haryx/server/api/internal/export"
 	"github.com/conghai20/haryx/server/api/internal/machines"
+	"github.com/conghai20/haryx/server/api/internal/mail"
 	"github.com/conghai20/haryx/server/api/internal/releases"
 	syncapi "github.com/conghai20/haryx/server/api/internal/sync"
+	"github.com/conghai20/haryx/server/api/internal/teams"
 	"github.com/conghai20/haryx/server/api/internal/web"
 )
 
@@ -63,11 +65,21 @@ func run() error {
 		return fmt.Errorf("migrate: %w", err)
 	}
 	store := db.NewStore(pool)
+	smtp, err := mail.FromEnv()
+	if err != nil {
+		return err
+	}
+	var sender mail.Sender // a nil *SMTP would be a non-nil Sender
+	if smtp != nil {
+		sender = smtp
+	} else {
+		slog.Info("invite mail is off: HARYX_SMTP_* not set")
+	}
 	go sweep(ctx, store)
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           routes(pool, store, auth.NewRemote(issuer, store.IsRevoked), releases.New(releases.GitHubLatest)),
+		Handler:           routes(pool, store, auth.NewRemote(issuer, store.IsRevoked), releases.New(releases.GitHubLatest), sender),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // profile uploads are up to 10 MB
 		WriteTimeout:      time.Minute,
@@ -89,7 +101,7 @@ func run() error {
 
 // routes: /api/v1/health and /api/v1/releases/latest are open; everything else under /api/v1/
 // needs a valid token, and touches the caller's users row.
-func routes(pool *pgxpool.Pool, store *db.Store, verifier *auth.Verifier, latest http.Handler) http.Handler {
+func routes(pool *pgxpool.Pool, store *db.Store, verifier *auth.Verifier, latest http.Handler, sender mail.Sender) http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		web.Error(w, http.StatusNotFound, "not_found")
@@ -102,6 +114,11 @@ func routes(pool *pgxpool.Pool, store *db.Store, verifier *auth.Verifier, latest
 	api.Handle("/api/v1/sync/", data)
 	api.Handle("/api/v1/profiles", data)
 	api.Handle("/api/v1/profiles/", data)
+	// Team share is sync data too: shares are sealed to the sync key.
+	team := consent.Require(pool, consent.Sync, teams.Routes(pool, sender))
+	api.Handle("/api/v1/me/recipient", team)
+	api.Handle("/api/v1/teams", team)
+	api.Handle("/api/v1/teams/", team)
 	// The heartbeat answers 403 consent_required without the machines consent; the list does not.
 	registry := machines.Routes(pool)
 	api.Handle("/api/v1/machines", registry)
@@ -142,7 +159,8 @@ func health(pool *pgxpool.Pool) http.HandlerFunc {
 	}
 }
 
-// sweep, at start and then hourly: inactive users (with their data) and expired revocations.
+// sweep, at start and then hourly: inactive users (with their data), the emails of invites that
+// can no longer be accepted, and expired revocations.
 func sweep(ctx context.Context, store *db.Store) {
 	ticker := time.NewTicker(sweepEvery)
 	defer ticker.Stop()
@@ -161,6 +179,11 @@ func sweepOnce(ctx context.Context, store *db.Store) {
 		slog.Error("sweep inactive users", "err", err)
 	} else if n > 0 {
 		slog.Info("deleted inactive users", "deleted", n)
+	}
+	if n, err := store.ClearInviteEmails(ctx); err != nil {
+		slog.Warn("sweep invite emails", "err", err)
+	} else if n > 0 {
+		slog.Info("cleared expired invite emails", "cleared", n)
 	}
 	if n, err := store.DeleteExpiredRevocations(ctx); err != nil {
 		slog.Warn("sweep revoked sessions", "err", err)

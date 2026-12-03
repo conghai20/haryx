@@ -129,6 +129,7 @@ impl Switcher {
     /// Resolve and vet the slot a re-login targets: token and API-key slots have no login to renew.
     fn login_target(&self, identifier: &str) -> Result<Target> {
         let (num, email, org) = self.resolve_account(identifier)?;
+        self.refuse_shared(&num)?;
         let data = self.sequence()?;
         let is_api_key = text(account(&data, &num), "kind") == "api_key";
         if is_api_key || email.ends_with(TOKEN_EMAIL_DOMAIN) {

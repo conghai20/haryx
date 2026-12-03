@@ -13,6 +13,25 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- Teams: a team admin shares setup-token and API-key accounts with members
+  (`docs/team-share-plan.md`). Shares are encrypted end to end to each member's sync key, so the
+  HaryX API holds ciphertext only; browser logins are never shared. Members join by code/link or by
+  email invite and are approved by an admin, who compares their key fingerprint. A shared account
+  appears on every machine of the member as a read-only slot marked "Shared by <name> · <team>",
+  and leaves them on the next sync when unshared or when the member is removed. Rotate sends a new
+  token to everyone still holding the account. All members' machines share one usage poll schedule
+  per shared account (team key), so a team does not multiply usage requests or 429s.
+  - CLI: `haryx team list/show/create/invite/revoke/join/approve/remove/role/leave/rename/delete/
+    share/unshare/rotate`; `list --json` accounts gain `shared`, `sync` reports gain `team`.
+  - macOS and Windows apps: a Team pane (first under the HaryX heading), a Share action on token
+    accounts, the shared badge, and Replace/Sign In disabled on shared slots.
+  - Web platform: a Team page for members and invites, and a join landing at
+    `/platform/join/<code>`. It never handles tokens.
+  - HaryX API: migration `0006_teams.sql`, `/api/v1/teams…` and `/api/v1/me/recipient`; invite mail
+    through the same SMTP settings as account mail (without them the admin sends the link).
+  - Terms note: Anthropic's Consumer Terms treat a Pro/Max account as personal, and using one from
+    another person's machine can get it suspended. Sharing a setup token asks the admin to accept
+    that risk first (`--accept-risk` in the CLI).
 - Account mail from the HaryX API, in Vietnamese or English (from your WeCoAp language): a welcome
   on your first sign-in, a notice when a new app or CLI signs in to your account, a receipt when a
   machine is signed out from HaryX web, and warnings 30 and 7 days before an unused account's data

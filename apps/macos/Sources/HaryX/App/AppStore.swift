@@ -71,6 +71,8 @@ final class AppStore {
     let styles = MascotStyles()
     let notifier = Notifier()
     let accountSync = AccountSync()
+    /// Teams and shared accounts (`haryx team …`).
+    let teams = TeamModel()
 
     @ObservationIgnored private var loops: [Task<Void, Never>] = []
     @ObservationIgnored private var menuBarLoop: Task<Void, Never>?
@@ -298,6 +300,8 @@ final class AppStore {
         loadMappings()
         await reloadDesktop()
         await checkClaudeSetup()
+        // Teams decide whether cards offer Share; they need a signed-in HaryX account.
+        if accountSync.user != nil { await teams.reload() }
     }
 
     /// Re-read whether Claude Code is installed and signed in. A failed read keeps the last answer.

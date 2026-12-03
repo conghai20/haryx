@@ -21,6 +21,7 @@ use crate::settings::{
     LOCAL_ONLY_SETTINGS, SETTING_SPECS, set_setting, settings_path, unset_setting,
 };
 use crate::switcher::Switcher;
+use crate::switcher::shared::SHARED_FIELD;
 
 pub const APP_PREFS_FILE: &str = "app-prefs.json";
 
@@ -176,6 +177,9 @@ pub fn read_accounts(switcher: &Switcher) -> Result<(Vec<LocalAccount>, i64), Sy
             accounts
                 .iter()
                 .filter(|(_, rec)| !text(rec, "email").is_empty())
+                // A slot from a team share is the sharer's account, not this user's: it never
+                // travels in the user's own rows (`docs/team-share-plan.md`).
+                .filter(|(_, rec)| rec.get(SHARED_FIELD).is_none_or(Value::is_null))
                 .map(|(num, rec)| LocalAccount {
                     num: num.clone(),
                     email: text(rec, "email"),
@@ -189,9 +193,29 @@ pub fn read_accounts(switcher: &Switcher) -> Result<(Vec<LocalAccount>, i64), Sy
     Ok((accounts, mtime(switcher.sequence_file())))
 }
 
+/// The emails of the slots that came from a team share, lowercased.
+pub fn shared_emails(switcher: &Switcher) -> Vec<String> {
+    switcher
+        .shared_slots()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(num, _)| {
+            switcher
+                .account_email(&num)
+                .unwrap_or_default()
+                .to_lowercase()
+        })
+        .collect()
+}
+
 /// The key or token of an API-key or setup-token account; `None` for a browser login.
 pub fn token_of(switcher: &Switcher, account: &LocalAccount) -> Option<String> {
-    let creds = switcher.read_account_credentials(&account.num, &account.email, false);
+    slot_token(switcher, &account.num, &account.email)
+}
+
+/// The key or token of slot `num` when it is an API-key or setup-token account.
+pub fn slot_token(switcher: &Switcher, num: &str, email: &str) -> Option<String> {
+    let creds = switcher.read_account_credentials(num, email, false);
     let creds = creds.trim();
     if looks_like_api_key(Some(creds)) {
         return Some(creds.to_owned());

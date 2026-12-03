@@ -20,6 +20,7 @@ mod purge;
 mod relocate;
 mod sequence;
 mod session_profile;
+pub mod shared;
 mod storage;
 mod switch;
 mod synced;

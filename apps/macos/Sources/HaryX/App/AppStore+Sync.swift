@@ -10,6 +10,11 @@ extension AppStore {
         accountSync.onLocalChanged = { [weak self] in
             Task { await self?.refresh(); await self?.loadExtras() }
         }
+        teams.cliProvider = { [weak self] in self?.cli }
+        teams.onAccountsChanged = { [weak self] in
+            Task { await self?.refresh() }
+            self?.accountSync.syncSoon()
+        }
     }
 
     /// Side effects of preferences written by a pull; the rest are read where they are used.
@@ -20,5 +25,14 @@ extension AppStore {
         // Re-assigning runs the controller's mode change (an automatic download, say).
         if keys.contains(Prefs.updateMode) { updates.mode = updates.mode }
         if keys.contains(Prefs.desktopFollows) { Task { await reloadDesktop() } }
+    }
+}
+
+/// Team sharing, as account cards and menus offer it.
+extension AppStore {
+    /// "Share with Team…" shows on setup-token and API-key accounts of your own while you are an
+    /// admin of at least one team.
+    func offersShare(_ a: Account) -> Bool {
+        a.isShareable && accountSync.user != nil && !teams.adminTeams.isEmpty
     }
 }

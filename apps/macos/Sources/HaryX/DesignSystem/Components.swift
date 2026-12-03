@@ -86,6 +86,22 @@ struct RunningBadge: View {
     }
 }
 
+/// "Shared by Lan · Studio" on a slot that came from a team. Its token and email are the admin's.
+struct SharedBadge: View {
+    let shared: SharedFrom
+
+    var body: some View {
+        Label(shared.badge, systemImage: "person.2.fill")
+            .labelStyle(.titleAndIcon)
+            .font(.system(size: 9, weight: .semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Brand.cyan.opacity(0.12), in: Capsule())
+            .foregroundStyle(Brand.cyanText)
+            .help("\(shared.badge). Only the team admin can change its token or email.")
+    }
+}
+
 /// Account badges shared by rows and cards.
 struct AccountBadges: View {
     @Environment(AppStore.self) private var store
@@ -101,6 +117,7 @@ struct AccountBadges: View {
                     .help(account.isAPIKey ? "Signs in with an API key" : "Signs in with a claude setup-token token, valid for one year")
             }
             if !account.isDisabled, account.isExhausted { PlanBadge(text: "LIMIT", tint: .gray) }
+            if let shared = account.shared { SharedBadge(shared: shared) }
             if let n = store.sessions[account.number]?.count, n > 0 { RunningBadge(count: n) }
         }
     }
@@ -162,6 +179,24 @@ struct SignInAgainButton: View {
 
 /// "Set Setup Token" beside Sign In Again for an account that needs signing in: on a machine with
 /// no browser login for it (one synced from another machine), a setup token works without one.
+/// Share with Team: on setup-token and API-key accounts of your own, while you admin a team.
+struct ShareButton: View {
+    @Environment(AppStore.self) private var store
+    let account: Account
+    var showsTitle = false
+
+    var body: some View {
+        if store.offersShare(account) {
+            Button { DashboardRouter.shared.share(account.number) } label: {
+                if showsTitle { Label("Share", systemImage: "person.2") } else { Image(systemName: "person.2") }
+            }
+            .buttonStyle(.glass)
+            .help("Share this account with your team")
+            .accessibilityLabel("Share with Team")
+        }
+    }
+}
+
 /// Opens the Replace with Setup Token sheet, which keeps the account's settings.
 struct SetupTokenButton: View {
     @Environment(AppStore.self) private var store
@@ -173,7 +208,7 @@ struct SetupTokenButton: View {
             if showsTitle { Label("Set Setup Token", systemImage: "key") } else { Image(systemName: "key") }
         }
         .buttonStyle(.glass)
-        .disabled(store.busy != nil)
+        .disabled(store.busy != nil || account.isShared)
         .accessibilityLabel("Set Setup Token")
         .help("Use a claude setup-token token for \(account.email) instead of a browser login. Its alias, groups, priority and folder mappings are kept.")
     }
@@ -219,6 +254,9 @@ struct AccountContextMenu: View {
             NSPasteboard.general.setString(account.email, forType: .string)
         }
         Button("Export…") { DashboardRouter.shared.export([account.number]) }
+        if store.offersShare(account) {
+            Button("Share with Team…") { DashboardRouter.shared.share(account.number) }
+        }
         Divider()
         Button("Show in Dashboard") { DashboardRouter.shared.reveal(account.number) }
     }

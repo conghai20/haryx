@@ -290,6 +290,10 @@ pub struct ApiState {
     /// Every token is refused (401), as after a sign-out from the web.
     pub revoked: bool,
     pub machine_ids: Vec<String>,
+    /// `GET /teams`; `None` answers no teams.
+    pub teams: Option<Value>,
+    /// `GET /teams/{team}`, for every team id.
+    pub team: Option<Value>,
 }
 
 /// A fake HaryX API: consents, machines, export, and sync rows behind the Sync consent. Records
@@ -429,6 +433,18 @@ fn api_answer(st: &mut ApiState, method: &str, url: &str, body: &str) -> (u16, S
         ("GET", ["me", "export"]) => (200, r#"{"exportedAt":"2026-11-27T00:00:00Z"}"#.into()),
         (_, ["sync", ..]) if !st.sync => api_error(403, "consent_required"),
         ("GET", ["sync", "rows"]) => (200, "[]".into()),
+        ("GET", ["teams"]) => (
+            200,
+            st.teams
+                .clone()
+                .unwrap_or_else(|| json!({"teams": [], "invites": []}))
+                .to_string(),
+        ),
+        ("GET", ["teams", _]) => match &st.team {
+            Some(team) => (200, team.to_string()),
+            None => api_error(404, "not_member"),
+        },
+        ("GET", ["teams", _, "shares"]) => (200, "[]".into()),
         _ => api_error(404, "not_found"),
     }
 }

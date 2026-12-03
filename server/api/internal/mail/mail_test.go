@@ -69,7 +69,16 @@ func TestCompose(t *testing.T) {
 	} {
 		if _, err := compose(from, bad, time.Now()); err == nil {
 			t.Errorf("composed %+v", bad)
+		} else if strings.Contains(err.Error(), "example.com") {
+			t.Errorf("the error names the address: %v", err)
 		}
+	}
+}
+
+func TestSendFailsWithoutServer(t *testing.T) {
+	s := &SMTP{Addr: "127.0.0.1:1", Username: "u", Password: "p", From: mail.Address{Address: "no-reply@wecoap.com"}}
+	if err := s.Send(context.Background(), Message{To: "an@example.com", Subject: "s", Body: "b"}); err == nil {
+		t.Fatal("sent with nothing listening")
 	}
 }
 

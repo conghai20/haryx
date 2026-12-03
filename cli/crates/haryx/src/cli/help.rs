@@ -60,6 +60,7 @@ Commands:
   {prog} logout           sign this machine out of HaryX
   {prog} whoami           show the HaryX account this machine uses
   {prog} sync             sync settings and accounts between your machines
+  {prog} team             share token accounts with the members of a team
   {prog} account          consents, machines, export and deleting your HaryX account
   {prog} upgrade          self-upgrade to latest
 

@@ -131,7 +131,7 @@ struct StoredKey {
 }
 
 /// This machine's sync key for `user`/`project`, when sync is unlocked here.
-pub(crate) fn unlocked_key(
+pub fn unlocked_key(
     vault: &Vault,
     user: &str,
     project: &str,
@@ -336,6 +336,9 @@ pub struct Report {
     pub other_machine_accounts: Vec<RemoteAccount>,
     /// Values this machine could not take, with why.
     pub skipped: Vec<String>,
+    /// What the team step did (`docs/team-share-plan.md`); absent when it did not run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team: Option<crate::team::TeamReport>,
 }
 
 impl Report {
@@ -545,6 +548,7 @@ fn credential_items<'f>(
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Item<'f>>, SyncError> {
     let (accounts, accounts_at) = sources::read_accounts(ctx.switcher)?;
+    let shared = sources::shared_emails(ctx.switcher);
     let mut items = Vec::new();
     let mut local_keys = Vec::new();
     for account in &accounts {
@@ -583,6 +587,12 @@ fn credential_items<'f>(
         let signed_in_here = accounts
             .iter()
             .any(|a| a.email.eq_ignore_ascii_case(&email));
+        if shared.contains(&email.to_lowercase()) {
+            skipped.push(format!(
+                "{email}: token: that account is shared with you by a team on this machine"
+            ));
+            continue;
+        }
         if signed_in_here {
             skipped.push(format!(
                 "{email}: token: this machine has its own sign-in for that account"

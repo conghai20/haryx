@@ -209,10 +209,18 @@ fn row_key_order_matches_the_contract_fixture() {
             "usage",
             "alias",
             "usageFetchedAt",
-            "usageAgeSeconds"
+            "usageAgeSeconds",
+            "shared"
         ]
     );
     assert_eq!(r["usageAgeSeconds"], 158.8);
+}
+
+#[test]
+fn shared_is_null_on_own_slots_and_names_the_team_on_shared_ones() {
+    assert_eq!(row(|_| {})["shared"], Value::Null);
+    let mark = json!({"teamId": "t1", "teamName": "Studio", "sharedBy": "Hai"});
+    assert_eq!(row(|r| r.shared = Some(mark.clone()))["shared"], mark);
 }
 
 #[test]

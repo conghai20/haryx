@@ -39,9 +39,11 @@ type User struct {
 	SessionID string // `sid`: the Keycloak session, one per signed-in machine or browser
 	Client    string // `azp`
 	// Email is the token's email when Keycloak marks it verified and it is a plain address, else
-	// "". Account mail goes to it.
-	Email  string
-	Locale string // "vi" or "en", from the `locale` claim; "vi" (the realm default) otherwise
+	// "". Account mail goes to it, and team email invites match it; it is never logged.
+	Email string
+	// EmailVerified is the `email_verified` claim; a missing or non-boolean claim is false.
+	EmailVerified bool
+	Locale        string // "vi" or "en", from the `locale` claim; "vi" (the realm default) otherwise
 }
 
 // maxEmail is the longest address kept, in characters, as users_email_check.
@@ -82,24 +84,33 @@ type claims struct {
 	Typ string `json:"typ"`
 	Azp string `json:"azp"`
 	Sid string `json:"sid"`
+	// Optional: a missing claim, or one of another type, reads as empty/false rather than
+	// refusing the token, since only account mail and team email invites use them.
+	Email         any `json:"email"`
+	EmailVerified any `json:"email_verified"`
+	Locale        any `json:"locale"`
+}
 
-	Email         string `json:"email"`
-	EmailVerified bool   `json:"email_verified"`
-	Locale        string `json:"locale"`
+// verified is the `email_verified` claim, false unless it is the boolean true.
+func (c claims) verified() bool {
+	v, _ := c.EmailVerified.(bool)
+	return v
 }
 
 // email is the claims' address if it can be mailed: verified, and a plain address.
 func (c claims) email() string {
-	n := utf8.RuneCountInString(c.Email)
-	if !c.EmailVerified || n < 3 || n > maxEmail || !emailPattern.MatchString(c.Email) {
+	e, _ := c.Email.(string)
+	n := utf8.RuneCountInString(e)
+	if !c.verified() || n < 3 || n > maxEmail || !emailPattern.MatchString(e) {
 		return ""
 	}
-	return c.Email
+	return e
 }
 
 // locale is "en" for any English locale, else "vi".
 func (c claims) locale() string {
-	if c.Locale == "en" || strings.HasPrefix(c.Locale, "en-") || strings.HasPrefix(c.Locale, "en_") {
+	l, _ := c.Locale.(string)
+	if l == "en" || strings.HasPrefix(l, "en-") || strings.HasPrefix(l, "en_") {
 		return "en"
 	}
 	return "vi"
@@ -133,7 +144,7 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (User, error) {
 	if revoked {
 		return User{}, fmt.Errorf("%w: session %s signed out", ErrUnauthorized, c.Sid)
 	}
-	return User{ID: token.Subject, SessionID: c.Sid, Client: c.Azp, Email: c.email(), Locale: c.locale()}, nil
+	return User{ID: token.Subject, SessionID: c.Sid, Client: c.Azp, Email: c.email(), EmailVerified: c.verified(), Locale: c.locale()}, nil
 }
 
 type contextKey struct{}

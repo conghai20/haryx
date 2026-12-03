@@ -15,6 +15,7 @@ import (
 	"github.com/conghai20/haryx/server/api/internal/consent"
 	"github.com/conghai20/haryx/server/api/internal/machines"
 	syncapi "github.com/conghai20/haryx/server/api/internal/sync"
+	"github.com/conghai20/haryx/server/api/internal/teams"
 	"github.com/conghai20/haryx/server/api/internal/web"
 )
 
@@ -22,6 +23,7 @@ import (
 var Notes = []string{
 	"syncRows bodies and profile files are end-to-end encrypted: only your sync passphrase opens them.",
 	"profiles lists your profile files without their contents; download each with GET /api/v1/profiles/{name}.",
+	"teamShares and teamKeys are end-to-end encrypted to your sync key; recipient is its public half. Other members of your teams, and invitees' email addresses, are not yours and are not included.",
 	"Your WeCoAp ID profile (name, email, sign-in methods) is held by WeCoAp SSO, not HaryX: see https://sso.wecoap.com/realms/wecoap/account/.",
 }
 
@@ -37,7 +39,7 @@ type User struct {
 }
 
 // Export is the downloaded file. Consents and machines are the contracts' items, syncRows and
-// profiles what the sync API returns.
+// profiles what the sync API returns; recipient, teams, teamShares and teamKeys are team share's.
 type Export struct {
 	ExportedAt time.Time          `json:"exportedAt"`
 	User       User               `json:"user"`
@@ -45,6 +47,10 @@ type Export struct {
 	Machines   []machines.Machine `json:"machines"`
 	SyncRows   []syncapi.Row      `json:"syncRows"`
 	Profiles   []syncapi.Profile  `json:"profiles"`
+	Recipient  *teams.Recipient   `json:"recipient"`
+	Teams      []teams.Membership `json:"teams"`
+	TeamShares []teams.HeldShare  `json:"teamShares"`
+	TeamKeys   []teams.HeldKey    `json:"teamKeys"`
 	Notes      []string           `json:"notes"`
 }
 
@@ -91,6 +97,11 @@ func read(ctx context.Context, pool *pgxpool.Pool, user auth.User) (Export, erro
 		if out.Profiles, err = syncapi.Profiles(ctx, tx, user.ID); err != nil {
 			return fmt.Errorf("profiles: %w", err)
 		}
+		held, err := teams.ReadHeld(ctx, tx, user.ID)
+		if err != nil {
+			return fmt.Errorf("teams: %w", err)
+		}
+		out.Recipient, out.Teams, out.TeamShares, out.TeamKeys = held.Recipient, held.Teams, held.TeamShares, held.TeamKeys
 		return nil
 	})
 	out.ExportedAt = out.ExportedAt.UTC()

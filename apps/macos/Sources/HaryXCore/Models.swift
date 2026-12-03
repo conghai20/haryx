@@ -34,8 +34,14 @@ public struct Account: Decodable, Sendable, Identifiable, Hashable {
     public let usageError: String?
     /// `setup_token` or `api_key` when the slot holds one; absent for a browser login.
     public let credential: String?
+    /// The slot came from a team (`haryx team share`): its token and email are the admin's to change.
+    public let shared: SharedFrom?
 
     public var id: Int { number }
+    public var isShared: Bool { shared != nil }
+    /// Setup-token and API-key slots are the only ones a team admin can share.
+    public var isShareable: Bool { !isShared && (isAPIKey || credential == "setup_token") }
+    public var isSetupToken: Bool { !isAPIKey && credential == "setup_token" }
     /// Stable across slot moves: cswap identifies accounts by (email, org).
     public var identityKey: String { "\(email)|\(organizationUuid ?? "")" }
     public var displayName: String { alias ?? email }
@@ -47,8 +53,9 @@ public struct Account: Decodable, Sendable, Identifiable, Hashable {
         return credential == "setup_token" ? "SETUP TOKEN" : nil
     }
     public var needsRelogin: Bool { ["relogin_required", "no_credentials", "foreign_credential"].contains(usageStatus) }
-    /// Token and API-key slots (`add-token`) hold no Claude login, so `login` cannot renew them.
-    public var canRelogin: Bool { !isAPIKey && !email.hasSuffix("@token.local") }
+    /// Token and API-key slots (`add-token`) hold no Claude login, so `login` cannot renew them; nor
+    /// can a slot shared from a team, whose token only its admin changes.
+    public var canRelogin: Bool { !isShared && !isAPIKey && !email.hasSuffix("@token.local") }
     /// The stored login expires within `window` (default: the CLI's 7-day notice).
     public func loginDue(now: Date = Date(), window: TimeInterval = 7 * 86_400) -> Bool {
         guard let exp = loginExpiresAt else { return false }

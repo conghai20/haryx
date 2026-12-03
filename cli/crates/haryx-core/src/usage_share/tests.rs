@@ -21,9 +21,54 @@ struct Machine {
     clock: Arc<Mutex<f64>>,
     store: UsageStore,
     share: UsageShare,
+    /// Slot → team id: the slots coordinated in a team scope.
+    teams: BTreeMap<String, String>,
 }
 
+const TEAM: &str = "team-1";
+
 impl Machine {
+    /// A member of [`TEAM`] whose slot `1` is shared there: their own rows on `own` (own key), the
+    /// team's on `team` (the team key).
+    fn member(
+        id: &str,
+        own: &Arc<Memory>,
+        own_secret: &str,
+        team: &Arc<Memory>,
+        team_secret: &str,
+    ) -> Self {
+        let tmp = TempDir::new().unwrap();
+        let clock = Arc::new(Mutex::new(START));
+        let read = Arc::clone(&clock);
+        let store = UsageStore::with_clock(tmp.path(), Arc::new(move || *read.lock().unwrap()));
+        let (own, team) = (Arc::clone(own), Arc::clone(team));
+        let (own_secret, team_secret) = (own_secret.to_owned(), team_secret.to_owned());
+        let share = UsageShare::new(
+            id,
+            Box::new(move |_| {
+                Ok(vec![
+                    Connection {
+                        remote: Box::new(Arc::clone(&own)),
+                        key: SyncKey::from_secret(&own_secret)?,
+                        team: None,
+                    },
+                    Connection {
+                        remote: Box::new(Arc::clone(&team)),
+                        key: SyncKey::from_secret(&team_secret)?,
+                        team: Some(TEAM.to_owned()),
+                    },
+                ])
+            }),
+        );
+        Machine {
+            _tmp: tmp,
+            clock,
+            store,
+            share,
+            teams: BTreeMap::from([("1".to_owned(), TEAM.to_owned())]),
+        }
+    }
+
     fn new(id: &str, server: &Arc<Memory>, secret: &str) -> Self {
         let tmp = TempDir::new().unwrap();
         let clock = Arc::new(Mutex::new(START));
@@ -33,11 +78,12 @@ impl Machine {
         let secret = secret.to_owned();
         let share = UsageShare::new(
             id,
-            Box::new(move || {
-                Ok(Connection {
+            Box::new(move |_| {
+                Ok(vec![Connection {
                     remote: Box::new(Arc::clone(&server)),
                     key: SyncKey::from_secret(&secret)?,
-                })
+                    team: None,
+                }])
             }),
         );
         Machine {
@@ -45,6 +91,7 @@ impl Machine {
             clock,
             store,
             share,
+            teams: BTreeMap::new(),
         }
     }
 
@@ -61,7 +108,10 @@ impl Machine {
     fn collect(&self, outcome: &FetchRecord, active: &BTreeSet<String>) -> BTreeSet<String> {
         let ids = identities();
         let nums: Vec<String> = ids.keys().cloned().collect();
-        let mut pass = self.share.pull(&self.store, &ids).expect("share available");
+        let mut pass = self
+            .share
+            .pull(&self.store, &ids, &self.teams)
+            .expect("share available");
         let mut claims = self.store.reserve(&nums, &ids, true, true).unwrap();
         let lost = pass.claim(&self.store, &claims, &ids, active);
         self.store.release(&lost, &ids).unwrap();
@@ -130,8 +180,8 @@ fn the_second_machine_loses_the_lease_and_does_not_fetch() {
     let ids = identities();
     let nums: Vec<String> = ids.keys().cloned().collect();
     // Both read the (empty) server before either claims.
-    let mut pass_a = a.share.pull(&a.store, &ids).unwrap();
-    let mut pass_b = b.share.pull(&b.store, &ids).unwrap();
+    let mut pass_a = a.share.pull(&a.store, &ids, &BTreeMap::new()).unwrap();
+    let mut pass_b = b.share.pull(&b.store, &ids, &BTreeMap::new()).unwrap();
     let claims_a = a.store.reserve(&nums, &ids, true, true).unwrap();
     let claims_b = b.store.reserve(&nums, &ids, true, true).unwrap();
     assert_eq!(claims_a.len(), 1);
@@ -156,7 +206,7 @@ fn a_live_lease_from_another_machine_holds_this_one() {
     let (a, b, _) = pair();
     let ids = identities();
     let nums: Vec<String> = ids.keys().cloned().collect();
-    let mut pass_a = a.share.pull(&a.store, &ids).unwrap();
+    let mut pass_a = a.share.pull(&a.store, &ids, &BTreeMap::new()).unwrap();
     let claims = a.store.reserve(&nums, &ids, true, true).unwrap();
     assert!(
         pass_a
@@ -165,7 +215,7 @@ fn a_live_lease_from_another_machine_holds_this_one() {
     );
 
     b.advance(1.0);
-    b.share.pull(&b.store, &ids).unwrap();
+    b.share.pull(&b.store, &ids, &BTreeMap::new()).unwrap();
     assert!(b.entry().held(b.now()));
     assert!(b.store.reserve(&nums, &ids, true, true).unwrap().is_empty());
 }
@@ -227,7 +277,9 @@ fn an_account_active_elsewhere_reads_as_active() {
     let active = BTreeSet::from(["1".to_owned()]);
     a.collect(&FetchRecord::success(Some(usage(10.0))), &active);
 
-    b.share.pull(&b.store, &identities()).unwrap();
+    b.share
+        .pull(&b.store, &identities(), &BTreeMap::new())
+        .unwrap();
     assert!(b.entry().active_elsewhere(b.now()));
     b.advance(crate::poll_policy::ACTIVE_MARK_TTL_S + 1.0);
     assert!(!b.entry().active_elsewhere(b.now()));
@@ -238,7 +290,9 @@ fn own_rows_coming_back_change_nothing() {
     let (a, _, _) = pair();
     a.collect(&FetchRecord::success(Some(usage(10.0))), &BTreeSet::new());
     let before = a.entry();
-    a.share.pull(&a.store, &identities()).unwrap();
+    a.share
+        .pull(&a.store, &identities(), &BTreeMap::new())
+        .unwrap();
     let after = a.entry();
     assert!(!after.fetched_by_peer);
     assert_eq!(after.fetched_at, before.fetched_at);
@@ -317,9 +371,13 @@ fn an_unreachable_server_is_no_share() {
     let store = UsageStore::new(tmp.path());
     let share = UsageShare::new(
         "aaaa",
-        Box::new(|| Err(crate::sync::SyncError::NotSignedIn)),
+        Box::new(|_| Err(crate::sync::SyncError::NotSignedIn)),
     );
-    assert!(share.pull(&store, &identities()).is_none());
+    assert!(
+        share
+            .pull(&store, &identities(), &BTreeMap::new())
+            .is_none()
+    );
 }
 
 /// Two machines against a real HaryX API (the local compose stack): the `usage` kind, the
@@ -339,14 +397,15 @@ fn two_machines_against_the_api() {
         let (api, token, secret) = (api.clone(), token.clone(), secret.clone());
         let share = UsageShare::new(
             id,
-            Box::new(move || {
+            Box::new(move |_| {
                 // No stored session: a 401 is "not signed in", never a renewal.
                 let backend = Backend::new("http://127.0.0.1:9/realms/none", &api);
                 let sessions = SessionStore::file(std::env::temp_dir().join("haryx-e2e-none"));
-                Ok(Connection {
+                Ok(vec![Connection {
                     remote: Box::new(Api::new(&backend, &sessions, &token)),
                     key: SyncKey::from_secret(&secret)?,
-                })
+                    team: None,
+                }])
             }),
         );
         (tmp, store, share)
@@ -357,10 +416,14 @@ fn two_machines_against_the_api() {
     let (_tb, store_b, share_b) = machine("bbbb");
 
     // Both read before either claims; only the first lease wins on the server.
-    let mut pass_a = share_a.pull(&store_a, &ids).expect("server reachable");
-    let mut pass_b = share_b.pull(&store_b, &ids).expect("server reachable");
+    let mut pass_a = share_a
+        .pull(&store_a, &ids, &BTreeMap::new())
+        .expect("server reachable");
+    let mut pass_b = share_b
+        .pull(&store_b, &ids, &BTreeMap::new())
+        .expect("server reachable");
     assert!(
-        pass_a.clock.skew.abs() < 120.0,
+        pass_a.clock().skew.abs() < 120.0,
         "server clock read from Date"
     );
     let claims_a = store_a.reserve(&nums, &ids, true, true).unwrap();
@@ -386,9 +449,100 @@ fn two_machines_against_the_api() {
     pass_a.push(&store_a, &accepted, &ids, &BTreeSet::new());
     assert!(!pass_a.degraded());
 
-    share_b.pull(&store_b, &ids).unwrap();
+    share_b.pull(&store_b, &ids, &BTreeMap::new()).unwrap();
     let entry = store_b.entries(&ids, &[]).remove("1").unwrap();
     assert!(entry.fetched_by_peer);
     assert_eq!(entry.last_good, Some(usage(33.0)));
     assert!(store_b.reserve(&nums, &ids, true, true).unwrap().is_empty());
+}
+
+/// Two members of one team (different HaryX users, own keys and own rows) and one shared account.
+fn team_pair() -> (Machine, Machine, Arc<Memory>, Arc<Memory>, Arc<Memory>) {
+    let team = Arc::new(Memory::default());
+    let team_secret = SyncKey::generate().to_secret();
+    let (own_a, own_b) = (Arc::new(Memory::default()), Arc::new(Memory::default()));
+    let a = Machine::member(
+        "aaaa",
+        &own_a,
+        &SyncKey::generate().to_secret(),
+        &team,
+        &team_secret,
+    );
+    let b = Machine::member(
+        "bbbb",
+        &own_b,
+        &SyncKey::generate().to_secret(),
+        &team,
+        &team_secret,
+    );
+    (a, b, team, own_a, own_b)
+}
+
+#[test]
+fn two_members_fetch_a_shared_account_once_through_the_team_rows() {
+    let (a, b, team, own_a, own_b) = team_pair();
+    let fetched = a.collect(&FetchRecord::success(Some(usage(42.0))), &BTreeSet::new());
+    assert_eq!(fetched.len(), 1);
+    assert_eq!(team.snapshot().len(), 1, "the row is the team's");
+    assert!(own_a.snapshot().is_empty() && own_b.snapshot().is_empty());
+
+    b.advance(5.0);
+    let fetched = b.collect(&FetchRecord::success(Some(usage(99.0))), &BTreeSet::new());
+    assert!(fetched.is_empty(), "the other member adopts the reading");
+    assert_eq!(b.entry().last_good, Some(usage(42.0)));
+}
+
+#[test]
+fn a_429_for_one_member_parks_the_other_and_the_ledger_is_shared() {
+    let (a, b, _, _, _) = team_pair();
+    a.collect(
+        &FetchRecord::failure("http-429", Some(3600.0)),
+        &BTreeSet::new(),
+    );
+    b.advance(10.0);
+    let fetched = b.collect(&FetchRecord::success(Some(usage(1.0))), &BTreeSet::new());
+    assert!(
+        fetched.is_empty(),
+        "no probe inside the other member's block"
+    );
+    let entry = b.entry();
+    assert!(entry.in_backoff(b.now()));
+    assert_eq!(
+        entry.requests_last_hour, 1,
+        "the other member's request counts toward the cap"
+    );
+}
+
+#[test]
+fn a_member_with_another_team_key_cannot_read_the_rows() {
+    let (a, _, team, _, _) = team_pair();
+    a.collect(&FetchRecord::success(Some(usage(42.0))), &BTreeSet::new());
+    // A removed member: still holding a key, but not the team's current one.
+    let stale = Machine::member(
+        "cccc",
+        &Arc::new(Memory::default()),
+        &SyncKey::generate().to_secret(),
+        &team,
+        &SyncKey::generate().to_secret(),
+    );
+    let ids = identities();
+    stale.share.pull(&stale.store, &ids, &stale.teams).unwrap();
+    assert_eq!(stale.entry().last_good, None, "nothing it can open");
+}
+
+#[test]
+fn a_team_slot_without_its_team_key_is_not_coordinated() {
+    let own = Arc::new(Memory::default());
+    let secret = SyncKey::generate().to_secret();
+    let mut m = Machine::new("aaaa", &own, &secret);
+    m.teams = BTreeMap::from([("1".to_owned(), TEAM.to_owned())]);
+    let ids = identities();
+    assert!(
+        m.share.pull(&m.store, &ids, &m.teams).is_none(),
+        "the only slot's scope is missing"
+    );
+    assert!(
+        own.snapshot().is_empty(),
+        "never written to the user's own rows"
+    );
 }

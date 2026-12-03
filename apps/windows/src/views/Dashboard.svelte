@@ -4,6 +4,8 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { store } from "../lib/store.svelte";
+  import { haryxAccount } from "../lib/haryx.svelte";
+  import { teams } from "../lib/team.svelte";
   import { api } from "../lib/api";
   import { actions } from "../lib/actions";
   import { OPEN_PANE_EVENT, REVEAL_ACCOUNT_EVENT, type PaneId } from "../lib/nav";
@@ -23,6 +25,8 @@
   import AiSettings from "../panes/AiSettings.svelte";
   import Preferences from "../panes/Preferences.svelte";
   import Account from "../panes/Account.svelte";
+  import Team from "../panes/Team.svelte";
+  import ShareDialog from "../components/ShareDialog.svelte";
   import About from "../panes/About.svelte";
 
   // Sidebar sections, in the macOS app's order and words. Monitor, Automate and Set up hold the AI
@@ -41,6 +45,7 @@
     { id: "tools", group: "Set up", title: "Backup & maintenance", icon: "backup", wide: false, component: Tools },
     // Reached from the sidebar footer, not listed.
     { id: "account", group: "", title: "HaryX account", icon: "account", wide: false, component: Account },
+    { id: "team", group: "HaryX", title: "Team", icon: "team", wide: false, component: Team },
     { id: "preferences", group: "HaryX", title: "App preferences", icon: "preferences", wide: false, component: Preferences },
     { id: "about", group: "HaryX", title: "About & updates", icon: "about", wide: false, component: About },
   ] as const satisfies readonly { id: PaneId; icon: IconName; [k: string]: unknown }[];
@@ -95,6 +100,11 @@
   }
 
   let selected = $state<PaneId>("accounts");
+
+  // Teams decide whether cards offer Share; they need a signed-in HaryX account (as macOS AppStore).
+  $effect(() => {
+    if (haryxAccount.signedIn) void teams.reload();
+  });
   let current = $derived(panes.find((p) => p.id === selected) ?? panes[0]);
 
   function openPane(id: string | null) {
@@ -211,6 +221,10 @@
     </div>
   </main>
 </div>
+
+{#if teams.shareRequest}
+  <ShareDialog account={teams.shareRequest} onclose={() => (teams.shareRequest = null)} />
+{/if}
 
 <style>
   .dashboard {

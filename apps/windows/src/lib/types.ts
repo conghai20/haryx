@@ -35,6 +35,15 @@ export interface Account {
   /** The reading was taken by another of your machines (usage share through HaryX sync). */
   usageFromOtherMachine?: boolean | null;
   usageError?: string | null;
+  /** The slot came from a team (`haryx team share`): its token and email are the admin's to change. */
+  shared?: SharedFrom | null;
+}
+
+/** `shared` on a `list --json` account. */
+export interface SharedFrom {
+  teamId: string;
+  teamName: string;
+  sharedBy: string;
 }
 
 /** `rotation` in `list --json`: will the week last, over the accounts auto-switch may use (macOS `Rotation`). */

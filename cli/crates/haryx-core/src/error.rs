@@ -36,6 +36,9 @@ pub enum Error {
     Transfer(String),
     #[error("{0}")]
     Migration(String),
+    /// A slot that came from a team share: its token, email and org are the sharer's.
+    #[error("{0}")]
+    SharedReadOnly(String),
     #[error("{0}")]
     Io(#[from] std::io::Error),
     #[error("{0}")]

@@ -1,0 +1,47 @@
+{
+  "teamId": "7b1e2c44-9d0a-4f61-8c3e-2a5b6d7e8f90",
+  "name": "Studio",
+  "epoch": 2,
+  "role": "admin",
+  "myUserId": "3f0c6a52-6a3e-4d2b-9a57-0b7d1d6f9e21",
+  "members": [
+    {
+      "userId": "3f0c6a52-6a3e-4d2b-9a57-0b7d1d6f9e21",
+      "label": "Hai",
+      "role": "admin",
+      "status": "active",
+      "recipient": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+      "fingerprint": "cf7e 5682 3131 5068",
+      "joinedAt": "2026-12-03T08:00:00Z",
+      "hasKey": true
+    },
+    {
+      "userId": "0d5e8f8e-1111-4c2b-8a57-0b7d1d6f9e22",
+      "label": "Minh",
+      "role": "member",
+      "status": "pending",
+      "recipient": "age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj",
+      "fingerprint": "6a80 4773 9828 40fa",
+      "joinedAt": "2026-12-03T09:00:00Z",
+      "hasKey": false
+    }
+  ],
+  "invites": [
+    {
+      "inviteId": "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9",
+      "email": "an@example.com",
+      "expiresAt": "2026-12-10T08:00:00Z",
+      "maxUses": 1,
+      "uses": 0
+    }
+  ],
+  "shares": [
+    {
+      "shareId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "email": "team@example.com",
+      "kind": "setup-token",
+      "scope": "all",
+      "members": ["3f0c6a52-6a3e-4d2b-9a57-0b7d1d6f9e21"]
+    }
+  ]
+}

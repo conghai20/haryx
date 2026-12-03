@@ -19,6 +19,7 @@ struct DashboardCommands: Commands {
             }
             Divider()
             Button(DashboardSection.haryxAccount.title) { DashboardRouter.shared.open(.haryxAccount) }
+            Button(DashboardSection.team.title) { DashboardRouter.shared.open(.team) }
             Button(DashboardSection.about.title) { DashboardRouter.shared.open(.about) }
         }
         CommandMenu("Account") {

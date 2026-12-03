@@ -6,7 +6,7 @@
   import Wordmark from "../components/brand/Wordmark.svelte";
   import TideLine from "../components/brand/TideLine.svelte";
 
-  let { failed = false, onSignIn, onRetry }: { failed?: boolean; onSignIn: () => void; onRetry: () => void } = $props();
+  let { failed = false, joining = false, onSignIn, onRetry }: { failed?: boolean; joining?: boolean; onSignIn: () => void; onRetry: () => void } = $props();
 </script>
 
 <div class="relative isolate flex min-h-dvh flex-col overflow-hidden">
@@ -23,6 +23,10 @@
     <p class="text-ink-2 max-w-[34rem] text-lg">
       See every Claude account's tide, your usage, profiles and machines from HaryX on your Mac or PC. Synced data is end-to-end encrypted and opens only in your tab, with your sync passphrase.
     </p>
+
+    {#if joining}
+      <p class="text-ink mt-6 max-w-[34rem] font-semibold">You were invited to a HaryX team. Sign in to answer the invite; this link is kept through sign-in.</p>
+    {/if}
 
     {#if failed}
       <div class="mt-10 max-w-[34rem]" role="alert">

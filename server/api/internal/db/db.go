@@ -190,3 +190,11 @@ func (s *Store) DeleteExpiredRevocations(ctx context.Context) (int64, error) {
 	tag, err := s.pool.Exec(ctx, `delete from revoked_sessions where until <= now()`)
 	return tag.RowsAffected(), err
 }
+
+// ClearInviteEmails drops the address from team invites that can no longer be accepted (expired
+// or used up). HaryX keeps an invitee's email only while the invite is open.
+func (s *Store) ClearInviteEmails(ctx context.Context) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `update team_invites set email = null
+		where email is not null and (expires_at <= now() or uses >= max_uses)`)
+	return tag.RowsAffected(), err
+}

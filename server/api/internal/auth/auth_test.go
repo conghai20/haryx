@@ -155,7 +155,7 @@ func TestMiddleware(t *testing.T) {
 			}
 			if tt.want == http.StatusOK {
 				if got.ID != testSub || got.SessionID != testSid || !Clients[got.Client] ||
-					got.Email != "a@example.com" || got.Locale != "en" {
+					got.Email != "a@example.com" || !got.EmailVerified || got.Locale != "en" {
 					t.Fatalf("caller %+v", got)
 				}
 				return
@@ -189,6 +189,42 @@ func hs256WithPublicKey(t *testing.T, r *realm) string {
 	}
 	out, _ := jws.CompactSerialize()
 	return out
+}
+
+// email, email_verified and locale are optional: a token without them, or with odd types, is still
+// good. Email is kept only when verified and a plain address.
+func TestEmailClaims(t *testing.T) {
+	r := newRealm(t)
+	tests := []struct {
+		name     string
+		set      func(map[string]any)
+		email    string
+		verified bool
+	}{
+		{"none", func(map[string]any) {}, "", false},
+		{"verified", func(c map[string]any) { c["email"] = "An@Example.com"; c["email_verified"] = true }, "An@Example.com", true},
+		{"unverified", func(c map[string]any) { c["email"] = "an@example.com"; c["email_verified"] = false }, "", false},
+		{"no email_verified", func(c map[string]any) { c["email"] = "an@example.com" }, "", false},
+		{"email_verified as a string", func(c map[string]any) { c["email"] = "an@example.com"; c["email_verified"] = "true" }, "", false},
+		{"email not a string", func(c map[string]any) { c["email"] = 7; c["email_verified"] = true }, "", true},
+		{"locale not a string", func(c map[string]any) { c["email"] = "an@example.com"; c["email_verified"] = true; c["locale"] = 7 }, "an@example.com", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := r.claims()
+			delete(c, "email")
+			delete(c, "email_verified")
+			delete(c, "locale")
+			tt.set(c)
+			got, err := r.verifier(notRevoked).Verify(context.Background(), sign(t, r.key, r.kid, c))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Email != tt.email || got.EmailVerified != tt.verified {
+				t.Fatalf("email %q verified %v, want %q %v", got.Email, got.EmailVerified, tt.email, tt.verified)
+			}
+		})
+	}
 }
 
 func TestClaimsEmailAndLocale(t *testing.T) {

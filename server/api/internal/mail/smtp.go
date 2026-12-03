@@ -108,8 +108,9 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if err := c.Mail(s.From.Address); err != nil {
 		return fmt.Errorf("smtp MAIL FROM: %w", err)
 	}
+	// The error from RCPT may quote the address: it is not wrapped, so it never reaches a log.
 	if err := c.Rcpt(m.To); err != nil {
-		return fmt.Errorf("smtp RCPT TO: %w", err)
+		return errors.New("smtp RCPT TO refused")
 	}
 	w, err := c.Data()
 	if err != nil {
@@ -137,7 +138,8 @@ func compose(from mail.Address, m Message, now time.Time) ([]byte, error) {
 	}
 	to, err := mail.ParseAddress(m.To)
 	if err != nil {
-		return nil, fmt.Errorf("recipient: %w", err)
+		// Not wrapped: the parse error quotes the address.
+		return nil, errors.New("recipient is not an address")
 	}
 	id := make([]byte, 16)
 	if _, err := rand.Read(id); err != nil {

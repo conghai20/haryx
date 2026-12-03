@@ -16,11 +16,24 @@
   import Usage from "./views/Usage.svelte";
   import Profiles from "./views/Profiles.svelte";
   import Machines from "./views/Machines.svelte";
+  import Team from "./views/Team.svelte";
+  import Join from "./views/Join.svelte";
+  import { isJoinPath, parseJoinLink, type JoinTarget } from "./lib/teams";
   import Privacy from "./views/Privacy.svelte";
   import SignedOut from "./views/SignedOut.svelte";
   import Starting from "./views/Starting.svelte";
 
   let current = $state<SectionId>(sectionFromHash(location.hash));
+  // A join link (`/platform/join/<code>`, `?invite=<id>`) opens the join landing instead of the
+  // console; the path and query survive sign-in (auth.signIn keeps them in the redirect).
+  const base = import.meta.env.BASE_URL;
+  let joining = $state(isJoinPath(location.pathname, base) || new URLSearchParams(location.search).has("invite"));
+  const joinTarget: JoinTarget | null = parseJoinLink(location.pathname, location.search, base);
+  function leaveJoin() {
+    history.replaceState(null, "", `${base}#team`);
+    joining = false;
+    current = "team";
+  }
   let openId = $state<string | null>(null);
   let searching = $state(false);
   let heading = $state<HTMLHeadingElement>();
@@ -31,7 +44,7 @@
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   $effect(() => {
-    document.title = `${active.label} · HaryX`;
+    document.title = joining ? "Join a team · HaryX" : `${active.label} · HaryX`;
   });
 
   onMount(() => {
@@ -66,7 +79,9 @@
 {#if auth.status === "starting"}
   <Starting />
 {:else if auth.status === "signedOut" || auth.status === "failed"}
-  <SignedOut failed={auth.status === "failed"} onSignIn={auth.signIn} onRetry={() => location.reload() /* keycloak-js initialises once per page */} />
+  <SignedOut {joining} failed={auth.status === "failed"} onSignIn={auth.signIn} onRetry={() => location.reload() /* keycloak-js initialises once per page */} />
+{:else if joining}
+  <Join target={joinTarget} onDone={leaveJoin} />
 {:else}
   <a href="#content" class="bg-ink text-background sr-only z-50 px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
   <div class="relative min-h-dvh [--bar:5rem] lg:grid lg:grid-cols-[minmax(26rem,40%)_1fr]">
@@ -108,6 +123,8 @@
           <Usage />
         {:else if current === "profiles"}
           <Profiles />
+        {:else if current === "team"}
+          <Team />
         {:else if current === "machines"}
           <Machines />
         {:else}

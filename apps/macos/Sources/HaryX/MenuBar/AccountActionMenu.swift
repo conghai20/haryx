@@ -47,7 +47,9 @@ enum AccountActionMenu {
         let replaceItem = ActionItem("Replace with Setup Token…", symbol: "key") {
             DashboardRouter.shared.replaceWithToken(account.number)
         }
-        replaceItem.isEnabled = store.busy == nil
+        // A slot shared from a team keeps the admin's token: only they replace it.
+        replaceItem.isEnabled = store.busy == nil && !account.isShared
+        if let shared = account.shared { replaceItem.toolTip = "\(shared.badge). Only the admin can change its token." }
         menu.addItem(replaceItem)
         let removeItem = ActionItem("Remove…", symbol: "trash") {
             guard confirmRemove(account) else { return }

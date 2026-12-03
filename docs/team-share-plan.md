@@ -195,7 +195,7 @@ RFC 3339, ids are UUIDs, errors are `{"error": "<code>"}` as elsewhere in the AP
 | `POST /teams/{team}/rows`, `PUT /teams/{team}/rows/{kind}/{key}` (If-Match), `DELETE /teams/{team}/rows/{kind}/{key}` | active member | as `/sync/rows`, `kind` is only `usage` |
 
 Email: when `HARYX_SMTP_HOST`, `HARYX_SMTP_PORT`, `HARYX_SMTP_USER`, `HARYX_SMTP_PASSWORD`,
-`HARYX_SMTP_FROM` are set, the API sends the invite mail; otherwise `emailed: false` and the link is
+`HARYX_MAIL_FROM` are set, the API sends the invite mail; otherwise `emailed: false` and the link is
 for the admin to send. Invite link: `https://haryx.wecoap.com/platform/join/<code>`; for email
 invites the link carries `?invite=<inviteId>` instead of a code.
 

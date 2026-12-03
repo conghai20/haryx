@@ -181,7 +181,7 @@ func TestTeamAndMemberCaps(t *testing.T) {
 	store := db.NewStore(e.pool)
 	for i := range 20 {
 		u := fmt.Sprintf("0000%04d-0000-4000-8000-000000000000", i)
-		if err := store.TouchUser(ctx, u); err != nil {
+		if err := store.TouchUser(ctx, db.Visit{UserID: u}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := e.pool.Exec(ctx, `insert into consents values ($1, 'sync', true, 'test', now())`, u); err != nil {

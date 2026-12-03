@@ -200,8 +200,8 @@ func (h *handler) rename(w http.ResponseWriter, r *http.Request) {
 
 // signOut is step 2 of a web sign-out (A7): the web has ended the machine's Keycloak session with
 // the user's own token, and this refuses that session's access tokens still alive. The sid comes
-// from the caller's own machine row, never from the request. Dropping the row and revoking its
-// sid are one statement, so one transaction.
+// from the caller's own machine row, never from the request. Dropping the row, revoking its sid
+// and queuing the "signed out" mail are one statement, so one transaction.
 func (h *handler) signOut(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.FromContext(r.Context()) // only() checked it
 	id, ok := pathID(w, r)
@@ -209,7 +209,11 @@ func (h *handler) signOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tag, err := h.pool.Exec(r.Context(), `with gone as (
-			delete from machines where user_id = $1 and machine_id = $2 returning session_id)
+			delete from machines where user_id = $1 and machine_id = $2 returning session_id, name, os
+		), mail as (
+			insert into mail_outbox (user_id, kind, data)
+			select $1, 'machine_signed_out', jsonb_build_object('name', name, 'os', os, 'at', now()) from gone
+		)
 		insert into revoked_sessions (session_id, until) select session_id, now() + $3::interval from gone
 		on conflict (session_id) do update set until = greatest(revoked_sessions.until, excluded.until)`,
 		user.ID, id, revokeFor)

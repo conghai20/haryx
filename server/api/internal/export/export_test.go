@@ -52,7 +52,7 @@ func newEnv(t *testing.T) (*pgxpool.Pool, http.Handler) {
 		t.Fatal(err)
 	}
 	for _, u := range []string{userA, userB} {
-		if err := db.NewStore(pool).TouchUser(ctx, u); err != nil {
+		if err := db.NewStore(pool).TouchUser(ctx, db.Visit{UserID: u, Email: map[string]string{userA: "a@example.com"}[u], Locale: "en"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -134,7 +134,8 @@ func TestExportHoldsEverythingOfTheCallerAndNothingElse(t *testing.T) {
 			t.Fatalf("A's export holds B's data: %s", raw)
 		}
 		if got.User.ID != userA || got.User.FirstSeen.IsZero() || got.User.LastSeen.Before(got.User.FirstSeen) ||
-			got.ExportedAt.Before(got.User.LastSeen) {
+			got.ExportedAt.Before(got.User.LastSeen) || got.User.Email == nil || *got.User.Email != "a@example.com" ||
+			got.User.Locale != "en" {
 			t.Errorf("user %+v at %v", got.User, got.ExportedAt)
 		}
 		if len(got.Consents) != 2 || !got.Consents[0].Granted || len(got.Consents[0].History) != 3 ||

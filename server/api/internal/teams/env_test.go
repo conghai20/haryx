@@ -87,7 +87,7 @@ func newEnv(t *testing.T) *env {
 	}
 	store := db.NewStore(pool)
 	for _, u := range []string{userA, userB, userC, userD} {
-		if err := store.TouchUser(ctx, u); err != nil {
+		if err := store.TouchUser(ctx, db.Visit{UserID: u}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := pool.Exec(ctx, `insert into consents values ($1, 'sync', true, 'test', now())`, u); err != nil {

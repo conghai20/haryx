@@ -1,5 +1,7 @@
-// Package mail sends the API's mail (team invites) through an authenticated SMTP submission
-// server with STARTTLS. Callers depend on Sender, so tests use a fake. Addresses are never logged.
+// Package mail sends HaryX's account mail: the welcome, a new sign-in, a machine signed out from
+// the web, and the warnings before an idle account is deleted. Requests only queue mail in
+// mail_outbox (see db.TouchUser and the machines sign-out); Run sends it, so a slow or down mail
+// server never slows or fails a request.
 package mail
 
 import (
@@ -36,7 +38,7 @@ type Sender interface {
 	Send(ctx context.Context, m Message) error
 }
 
-// SMTP sends through an authenticated submission server with STARTTLS.
+// SMTP sends through an authenticated submission server with STARTTLS (mail.wecoap.com:587).
 type SMTP struct {
 	Addr     string // host:port
 	Username string
@@ -44,31 +46,38 @@ type SMTP struct {
 	From     mail.Address
 }
 
-// FromEnv reads HARYX_SMTP_HOST, HARYX_SMTP_PORT, HARYX_SMTP_USER, HARYX_SMTP_PASSWORD and
-// HARYX_SMTP_FROM. With any of them unset it returns nil and no error: mail is off, and invites
-// answer emailed:false. A set but malformed value is an error.
+// FromEnv reads the SMTP settings deploy/compose.yaml sets: HARYX_SMTP_HOST, HARYX_SMTP_PORT
+// (default 587), HARYX_SMTP_USER, HARYX_SMTP_PASSWORD and HARYX_MAIL_FROM (default
+// no-reply@wecoap.com). With no host it returns nil and no error: mail is off.
 func FromEnv() (*SMTP, error) {
-	host, port := os.Getenv("HARYX_SMTP_HOST"), os.Getenv("HARYX_SMTP_PORT")
-	user, password, fromText := os.Getenv("HARYX_SMTP_USER"), os.Getenv("HARYX_SMTP_PASSWORD"), os.Getenv("HARYX_SMTP_FROM")
-	if host == "" || port == "" || user == "" || password == "" || fromText == "" {
+	host := os.Getenv("HARYX_SMTP_HOST")
+	if host == "" {
 		return nil, nil
+	}
+	port := os.Getenv("HARYX_SMTP_PORT")
+	if port == "" {
+		port = "587"
 	}
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
 		return nil, fmt.Errorf("HARYX_SMTP_PORT %q is not a port", port)
 	}
+	user, password := os.Getenv("HARYX_SMTP_USER"), os.Getenv("HARYX_SMTP_PASSWORD")
+	if user == "" || password == "" {
+		return nil, errors.New("HARYX_SMTP_HOST is set without HARYX_SMTP_USER and HARYX_SMTP_PASSWORD")
+	}
+	fromText := os.Getenv("HARYX_MAIL_FROM")
+	if fromText == "" {
+		fromText = "HaryX <no-reply@wecoap.com>"
+	}
 	from, err := mail.ParseAddress(fromText)
 	if err != nil {
-		return nil, fmt.Errorf("HARYX_SMTP_FROM: %w", err)
+		return nil, fmt.Errorf("HARYX_MAIL_FROM: %w", err)
 	}
 	return &SMTP{Addr: net.JoinHostPort(host, port), Username: user, Password: password, From: *from}, nil
 }
 
 // Send delivers m. It refuses to authenticate without TLS: the server must offer STARTTLS.
 func (s *SMTP) Send(ctx context.Context, m Message) error {
-	raw, err := compose(s.From, m, time.Now())
-	if err != nil {
-		return err
-	}
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", s.Addr)
@@ -107,6 +116,10 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if err != nil {
 		return fmt.Errorf("smtp DATA: %w", err)
 	}
+	raw, err := compose(s.From, m, time.Now())
+	if err != nil {
+		return err
+	}
 	if _, err := w.Write(raw); err != nil {
 		return fmt.Errorf("smtp write: %w", err)
 	}
@@ -116,14 +129,16 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	return c.Quit()
 }
 
-// compose renders m as an RFC 5322 message: UTF-8 plain text, quoted-printable. A header value
-// holding CR or LF is refused, so no header can be injected.
+// compose renders m as an RFC 5322 message: UTF-8 plain text, quoted-printable. The address and
+// subject never hold CR or LF (the address is checked by auth and users_email_check, the subject
+// comes from messages.go), and are refused here if they do, so no header can be injected.
 func compose(from mail.Address, m Message, now time.Time) ([]byte, error) {
 	if strings.ContainsAny(m.To+m.Subject, "\r\n") {
 		return nil, errors.New("mail header holds a line break")
 	}
 	to, err := mail.ParseAddress(m.To)
 	if err != nil {
+		// Not wrapped: the parse error quotes the address.
 		return nil, errors.New("recipient is not an address")
 	}
 	id := make([]byte, 16)

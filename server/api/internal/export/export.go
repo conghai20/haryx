@@ -32,6 +32,10 @@ type User struct {
 	ID        string    `json:"id"`
 	FirstSeen time.Time `json:"firstSeen"`
 	LastSeen  time.Time `json:"lastSeen"`
+	// Email and Locale are where and in which language account mail goes; Email is null when
+	// the sign-in has no verified address.
+	Email  *string `json:"email"`
+	Locale string  `json:"locale"`
 }
 
 // Export is the downloaded file. Consents and machines are the contracts' items, syncRows and
@@ -74,8 +78,9 @@ func read(ctx context.Context, pool *pgxpool.Pool, user auth.User) (Export, erro
 	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, pool, opts, func(tx pgx.Tx) error {
 		var err error
-		if err = tx.QueryRow(ctx, `select now(), user_id::text, first_seen, last_seen from users
-			where user_id = $1`, user.ID).Scan(&out.ExportedAt, &out.User.ID, &out.User.FirstSeen, &out.User.LastSeen); err != nil {
+		if err = tx.QueryRow(ctx, `select now(), user_id::text, first_seen, last_seen, email, locale
+			from users where user_id = $1`, user.ID).Scan(&out.ExportedAt, &out.User.ID, &out.User.FirstSeen,
+			&out.User.LastSeen, &out.User.Email, &out.User.Locale); err != nil {
 			return fmt.Errorf("user: %w", err)
 		}
 		consents, err := consent.Read(ctx, tx, user.ID)

@@ -56,6 +56,7 @@ func (r *realm) claims() map[string]any {
 	return map[string]any{
 		"iss": r.issuer, "sub": testSub, "aud": []string{Audience, "account"},
 		"azp": "haryx-cli", "typ": "Bearer", "sid": testSid,
+		"email": "a@example.com", "email_verified": true, "locale": "en",
 		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
 	}
 }
@@ -153,7 +154,8 @@ func TestMiddleware(t *testing.T) {
 				t.Fatalf("status %d, want %d (body %s)", rec.Code, tt.want, rec.Body)
 			}
 			if tt.want == http.StatusOK {
-				if got.ID != testSub || got.SessionID != testSid || !Clients[got.Client] {
+				if got.ID != testSub || got.SessionID != testSid || !Clients[got.Client] ||
+					got.Email != "a@example.com" || got.Locale != "en" {
 					t.Fatalf("caller %+v", got)
 				}
 				return
@@ -187,4 +189,28 @@ func hs256WithPublicKey(t *testing.T, r *realm) string {
 	}
 	out, _ := jws.CompactSerialize()
 	return out
+}
+
+func TestClaimsEmailAndLocale(t *testing.T) {
+	long := strings.Repeat("a", 250) + "@x.vn"
+	for _, tc := range []struct {
+		c      claims
+		email  string
+		locale string
+	}{
+		{claims{Email: "a@example.com", EmailVerified: true, Locale: "en"}, "a@example.com", "en"},
+		{claims{Email: "a@example.com", EmailVerified: false, Locale: "en-US"}, "", "en"},
+		{claims{Email: "a@example.com\r\nBcc: x@y", EmailVerified: true}, "", "vi"},
+		{claims{Email: "a b@example.com", EmailVerified: true, Locale: "fr"}, "", "vi"},
+		{claims{Email: "no-at", EmailVerified: true}, "", "vi"},
+		{claims{Email: long, EmailVerified: true}, "", "vi"},
+		{claims{Email: "", EmailVerified: true, Locale: "vi"}, "", "vi"},
+	} {
+		if got := tc.c.email(); got != tc.email {
+			t.Errorf("email(%q) = %q, want %q", tc.c.Email, got, tc.email)
+		}
+		if got := tc.c.locale(); got != tc.locale {
+			t.Errorf("locale(%q) = %q, want %q", tc.c.Locale, got, tc.locale)
+		}
+	}
 }

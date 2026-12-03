@@ -16,6 +16,13 @@ cannot be released without one. Sections, in this order, only when they have ent
 - Homebrew cask for the macOS app: `brew install --cask conghai20/tap/haryx` installs HaryX from the
   DMG and puts its `haryx` on the PATH. Homebrew 7 first needs `brew trust conghai20/tap`. macOS
   only, because the cask installs the macOS app; Windows has winget (waiting for the signing key).
+- Account mail from the HaryX API, in Vietnamese or English (from your WeCoAp language): a welcome
+  on your first sign-in, a notice when a new app or CLI signs in to your account, a receipt when a
+  machine is signed out from HaryX web, and warnings 30 and 7 days before an unused account's data
+  is erased. Mail goes only to a verified address. The API now keeps that address and your
+  language, refreshed on each sign-in, erased with the rest of your data, and included in the data
+  export. Server and web only: the CLI and both apps send the same requests as before, so they
+  need no change.
 
 ### Fixed
 

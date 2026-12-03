@@ -40,6 +40,13 @@ cannot be released without one. Sections, in this order, only when they have ent
   export. Server and web only: the CLI and both apps send the same requests as before, so they
   need no change.
 
+### Fixed
+
+- Windows app: the In use card's usage reading no longer spills out of the card when the details
+  panel is open in a small window. The card now stacks by its own width, as macOS's does, not the
+  window's, and the cards give way to the details panel instead of pushing it off-screen. Windows
+  only: the macOS card already stacks when it doesn't fit, and the CLI has no UI.
+
 ## [0.3.6] - 2026-12-02
 
 ### Added

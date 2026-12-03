@@ -179,19 +179,24 @@
   .card.selected {
     background: var(--selected);
   }
-  /* The live card: identity left, the reading right; stacked when narrow. */
+  /* The live card: identity left, the reading right; stacked when the card is too narrow for both,
+     as macOS's ViewThatFits. Wrapping follows the card's own width, not the window's, so opening
+     the details panel stacks it too. */
   .card.live {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(260px, 420px) minmax(280px, 1fr);
-    gap: 24px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 14px 24px;
     padding: 18px;
   }
-  @media (max-width: 760px) {
-    .card.live {
-      grid-template-columns: 1fr;
-      gap: 14px;
-    }
+  .card.live > .identity {
+    flex: 1 1 260px;
+    max-width: 420px;
+    min-width: 0;
+  }
+  .card.live > .reading {
+    flex: 999 1 280px;
+    min-width: 0;
   }
   .card.off :global(canvas),
   .card.limit :global(canvas) {

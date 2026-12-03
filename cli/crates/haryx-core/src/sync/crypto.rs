@@ -17,6 +17,27 @@ use sha2::{Digest as _, Sha256};
 
 use super::SyncError;
 
+/// The fingerprint of an age recipient: the first 16 hex characters of SHA-256 over the `age1…`
+/// string, as four groups of four (`cf7e 5682 3131 5068`). What people compare out of band.
+pub fn fingerprint(recipient: &str) -> String {
+    let digest = Sha256::digest(recipient.trim().as_bytes());
+    let hex: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
+    hex.as_bytes()
+        .chunks(4)
+        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `plain` encrypted to someone else's recipient (`age1…`), base64: a team share or key wrap.
+pub fn seal_to(recipient: &str, plain: &[u8]) -> Result<String, SyncError> {
+    let to = age::x25519::Recipient::from_str(recipient.trim())
+        .map_err(|e| SyncError::Invalid(format!("not an age recipient: {e}")))?;
+    let cipher = age::encrypt(&to, plain)
+        .map_err(|e| SyncError::Local(format!("could not encrypt: {e}")))?;
+    Ok(STANDARD.encode(cipher))
+}
+
 /// Shortest sync passphrase. The wrapped key sits on the server, so a short one could be guessed
 /// offline by anyone who obtained the database.
 pub const MIN_PASSPHRASE_LEN: usize = 12;
@@ -106,6 +127,16 @@ impl SyncKey {
     /// Identifies this key without revealing it: equal checks, same key.
     pub fn check(&self) -> String {
         self.row_key(CHECK_LABEL)
+    }
+
+    /// The public half (`age1…`): what others encrypt to this key with ([`seal_to`]).
+    pub fn recipient(&self) -> String {
+        self.identity.to_public().to_string()
+    }
+
+    /// This key's [`fingerprint`].
+    pub fn fingerprint(&self) -> String {
+        fingerprint(&self.recipient())
     }
 
     /// `plain` encrypted to this key, base64: a row body.
@@ -270,5 +301,31 @@ mod tests {
         );
         assert_ne!(a, key.row_key("account:me@example.com|"));
         assert_ne!(a, SyncKey::generate().row_key("account:you@example.com|"));
+    }
+
+    #[test]
+    fn fingerprints_match_the_contract_vectors() {
+        // `packages/contracts/haryx/team-show.json`: the members' recipients and fingerprints.
+        assert_eq!(
+            fingerprint("age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"),
+            "cf7e 5682 3131 5068"
+        );
+        assert_eq!(
+            fingerprint("age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj"),
+            "6a80 4773 9828 40fa"
+        );
+        let key = SyncKey::generate();
+        assert!(key.recipient().starts_with("age1"));
+        assert_eq!(key.fingerprint(), fingerprint(&key.recipient()));
+        assert_eq!(key.fingerprint().len(), 19);
+    }
+
+    #[test]
+    fn sealed_to_a_recipient_opens_only_with_its_key() {
+        let key = SyncKey::generate();
+        let body = seal_to(&key.recipient(), b"hello").unwrap();
+        assert_eq!(key.open(&body).unwrap(), b"hello");
+        assert!(SyncKey::generate().open(&body).is_none());
+        assert!(seal_to("age1nonsense", b"x").is_err());
     }
 }

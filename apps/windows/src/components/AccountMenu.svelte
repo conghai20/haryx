@@ -7,6 +7,8 @@
   import { accountGroups, groupNames, isInGroup } from "../lib/groups";
   import { store } from "../lib/store.svelte";
   import { displayName, needsRelogin } from "../lib/tide";
+  import { isShared } from "../lib/team";
+  import { teams } from "../lib/team.svelte";
   import type { Account } from "../lib/types";
 
   let {
@@ -74,7 +76,7 @@
 <!-- The backdrop only catches the click that closes the menu. -->
 <div class="backdrop" role="presentation" onclick={onclose} oncontextmenu={(e) => { e.preventDefault(); onclose(); }}></div>
 <div bind:this={menu} class="menu" role="menu" aria-label="{displayName(a)} actions" style:left="{left}px" style:top="{top}px">
-  {#if needsRelogin(a)}
+  {#if needsRelogin(a) && !isShared(a)}
     <button role="menuitem" onclick={() => pick(() => actions.signIn(a))}>Sign in again…</button>
   {:else if !a.active}
     <button role="menuitem" disabled={!!store.busy} onclick={() => pick(() => actions.use(a))}>Switch to {displayName(a)}</button>
@@ -108,9 +110,16 @@
     {a.disabled ? "Return to rotation" : "Hold out of rotation"}
   </button>
   <button role="menuitem" onclick={() => pick(copyEmail)}>Copy email</button>
-  <button role="menuitem" disabled={!!store.busy} onclick={() => pick(() => onreplacetoken(a))}>
+  <button
+    role="menuitem"
+    disabled={!!store.busy || isShared(a)}
+    title={isShared(a) ? "Shared by a team: only the team admin can change its token." : undefined}
+    onclick={() => pick(() => onreplacetoken(a))}>
     Replace with setup token…
   </button>
+  {#if teams.offersShare(a)}
+    <button role="menuitem" onclick={() => pick(() => (teams.shareRequest = a))}>Share with team…</button>
+  {/if}
 </div>
 
 <style>

@@ -9,6 +9,8 @@
   import { exhausted } from "../lib/handoff";
   import { store } from "../lib/store.svelte";
   import { FIVE_HOUR_S, HIGH_PCT, SETUP_TOKEN_TIP, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
+  import { isShared, parseShared, sharedBadge } from "../lib/team";
+  import { teams } from "../lib/team.svelte";
   import type { Account } from "../lib/types";
   import Mascot from "./Mascot.svelte";
   import TideStaff from "./TideStaff.svelte";
@@ -36,6 +38,7 @@
 
   let off = $derived(!!a.disabled);
   let five = $derived(a.usage?.fiveHour);
+  let shared = $derived(parseShared(a.shared));
   let week = $derived(a.usage?.sevenDay);
   let pace = $derived(paceLine(five, store.now));
   let weekPace = $derived(cardWeeklyPace(week, store.now));
@@ -81,6 +84,9 @@
             >{credentialLabel(a)}</span
           >
         {/if}
+        {#if shared}
+          <span class="badge shared" title="{sharedBadge(shared)}. Only the team admin can change its token or email.">{sharedBadge(shared)}</span>
+        {/if}
         {#if !off && exhausted(a)}<span class="badge">Limit</span>{/if}
         {#if running > 0}
           <span class="caption running"><span class="dot"></span> {running === 1 ? "running" : `${running} running`}</span>
@@ -96,11 +102,12 @@
       {/if}
       {#if live}
         <div class="actions">
-          {#if needsRelogin(a)}
+          {#if needsRelogin(a) && !isShared(a)}
             <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
             <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
           {/if}
           <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
+          {#if teams.offersShare(a)}<button class="mini" onclick={() => (teams.shareRequest = a)}>Share…</button>{/if}
         </div>
       {/if}
     </div>
@@ -133,7 +140,7 @@
 
   {#if !live}
     <div class="actions">
-      {#if needsRelogin(a)}
+      {#if needsRelogin(a) && !isShared(a)}
         <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
         <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
       {:else if off}
@@ -142,11 +149,18 @@
         <button class="mini" disabled={!!store.busy} onclick={() => actions.use(a)}>Switch</button>
       {/if}
       <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
+      {#if teams.offersShare(a)}<button class="mini" onclick={() => (teams.shareRequest = a)}>Share…</button>{/if}
     </div>
   {/if}
 </article>
 
 <style>
+  .badge.shared {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .week-tide {
     margin-top: 2px;
   }

@@ -103,7 +103,7 @@
 <section class="border-rule grid max-w-3xl gap-3 border-t py-8 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="your-data">
   <div class="grid gap-2">
     <h3 id="your-data" class="text-lg font-semibold">Your data</h3>
-    <p class="text-ink-2 max-w-xl">Download everything HaryX holds about you as one JSON file. HaryX erases its data after 12 months without use.</p>
+    <p class="text-ink-2 max-w-xl">Download everything HaryX holds about you as one JSON file. HaryX keeps your verified email to send account mail: a welcome, new sign-ins, machines signed out, and a warning 30 and 7 days before it erases your data after 12 months without use.</p>
     {#if exportError}<p class="text-red-text text-sm" role="alert">{exportError}</p>{/if}
   </div>
   <div class="sm:pt-1"><Button variant="outline" onclick={download}>Download my data</Button></div>

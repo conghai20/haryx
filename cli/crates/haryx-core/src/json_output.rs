@@ -438,6 +438,8 @@ pub struct AccountRowInput<'a> {
     /// `setup_token` or `api_key` ([`crate::credentials::credential_kind`]); `None` for a
     /// browser login, which is every account the key is absent from.
     pub credential: Option<&'a str>,
+    /// `{teamId, teamName, sharedBy}` of a slot that came from a team share.
+    pub shared: Option<Value>,
 }
 
 /// A full account row for `list --json`. Optional keys are added only when they carry something, so a
@@ -497,6 +499,8 @@ pub fn account_row(input: &AccountRowInput<'_>) -> Value {
             input.backoff_until,
         ));
     }
+    // Last, so the fields every haryx reads keep their places.
+    row.insert("shared".into(), input.shared.clone().unwrap_or(Value::Null));
     Value::Object(row)
 }
 
@@ -513,7 +517,7 @@ pub fn exception_name(err: &Error) -> &'static str {
         Error::Lock(_) => "LockError",
         Error::ClaudeCodeLockTimeout(_) => "ClaudeCodeLockTimeout",
         Error::AccountNotFound(_) => "AccountNotFoundError",
-        Error::Validation(_) => "ValidationError",
+        Error::Validation(_) | Error::SharedReadOnly(_) => "ValidationError",
         Error::Transfer(_) => "TransferError",
         Error::Migration(_) => "MigrationError",
     }

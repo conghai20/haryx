@@ -226,13 +226,30 @@ impl Switcher {
         self.with_state(|s| s.poll_inputs_override = None);
     }
 
-    /// The share with this user's other machines, when the setting allows it. Never built under
-    /// `cfg(test)` (it would reach the real Keychain session): tests inject one.
-    pub(crate) fn usage_share(&self) -> Option<&crate::usage_share::UsageShare> {
-        if !self.usage_settings().share_between_machines {
+    /// The share with this user's other machines and teams, with the slots it coordinates: team
+    /// slots always (one budget across every member), the user's own ones only when the setting
+    /// allows it. Never built under `cfg(test)` (it would reach the real Keychain session): tests
+    /// inject one.
+    pub(crate) fn usage_share(
+        &self,
+        identities: &Identities,
+    ) -> Option<(
+        &crate::usage_share::UsageShare,
+        Identities,
+        BTreeMap<String, String>,
+    )> {
+        let teams = self.usage_teams();
+        let own = self.usage_settings().share_between_machines;
+        let scoped: Identities = identities
+            .iter()
+            .filter(|(num, _)| own || teams.contains_key(*num))
+            .map(|(n, i)| (n.clone(), i.clone()))
+            .collect();
+        if scoped.is_empty() {
             return None;
         }
-        self.usage_share
+        let share = self
+            .usage_share
             .get_or_init(|| {
                 if cfg!(test) {
                     None
@@ -240,7 +257,8 @@ impl Switcher {
                     Some(crate::usage_share::UsageShare::for_store(&self.backup_dir))
                 }
             })
-            .as_ref()
+            .as_ref()?;
+        Some((share, scoped, teams))
     }
 
     fn usage_settings(&self) -> UsageSettings {
@@ -490,14 +508,16 @@ impl Switcher {
             .map(|(num, _)| num.clone())
             .collect();
         // Ask the other machines only when something here would be fetched.
-        let mut pass = self.usage_share().and_then(|share| {
-            if !store.any_eligible(&requested, &identities, respect_plans, repair_overslept) {
-                return None;
-            }
-            let pass = share.pull(store, &identities);
-            entries = store.entries(&identities, &models);
-            pass
-        });
+        let mut pass = self
+            .usage_share(&identities)
+            .and_then(|(share, scoped, teams)| {
+                if !store.any_eligible(&requested, &identities, respect_plans, repair_overslept) {
+                    return None;
+                }
+                let pass = share.pull(store, &scoped, &teams);
+                entries = store.entries(&identities, &models);
+                pass
+            });
         let mut claims = store
             .reserve(&requested, &identities, respect_plans, repair_overslept)
             .unwrap_or_else(|err| {
@@ -514,7 +534,11 @@ impl Switcher {
                 entries = store.entries(&identities, &models);
             }
         }
-        let coordinated = pass.as_ref().is_some_and(|p| !p.degraded());
+        let coordinated: BTreeSet<String> = pass
+            .as_ref()
+            .filter(|p| !p.degraded())
+            .map(|p| p.coordinates())
+            .unwrap_or_default();
         let now = store.now();
         for (num, info) in &by_num {
             if sentinels.contains_key(num) || !info.is_active || claims.contains_key(num) {
@@ -538,7 +562,7 @@ impl Switcher {
                 .filter_map(|n| by_num.get(n).copied())
                 .collect();
             let records = self.run_usage_fetches(&targets, &pre);
-            let plans = self.plans_after_fetch(&records, &pre, &by_num, coordinated);
+            let plans = self.plans_after_fetch(&records, &pre, &by_num, &coordinated);
             let accepted = store
                 .record(&records, &identities, Some(&claims), Some(&plans))
                 .unwrap_or_else(|err| {
@@ -632,7 +656,7 @@ impl Switcher {
         records: &BTreeMap<String, FetchRecord>,
         pre: &BTreeMap<String, UsageEntry>,
         by_num: &BTreeMap<String, &AccountInfo>,
-        coordinated: bool,
+        coordinated: &BTreeSet<String>,
     ) -> BTreeMap<String, PollPlan> {
         let now = self.usage_store.now();
         let (threshold, weekly_threshold, models) = self.poll_policy_inputs();
@@ -657,7 +681,7 @@ impl Switcher {
                 let (next, interval) = poll_policy::plan_after_fetch_random(&input);
                 // Not coordinated with the machines this account's ledger saw: poll that much
                 // less often, so together they stay inside the one budget.
-                let peers = if coordinated {
+                let peers = if coordinated.contains(num) {
                     0
                 } else {
                     before.map_or(0, |b| b.peers_seen)

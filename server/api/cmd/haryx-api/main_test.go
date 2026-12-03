@@ -29,7 +29,7 @@ func TestRoutes(t *testing.T) {
 	store := db.NewStore(pool)
 	// Nothing listens on the issuer: no request below gets as far as a key lookup.
 	latest := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
-	h := routes(pool, store, auth.NewRemote("http://127.0.0.1:1/realms/wecoap", store.IsRevoked), latest)
+	h := routes(pool, store, auth.NewRemote("http://127.0.0.1:1/realms/wecoap", store.IsRevoked), latest, nil)
 
 	get := func(path, authz string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)

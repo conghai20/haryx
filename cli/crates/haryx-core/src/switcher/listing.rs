@@ -508,6 +508,7 @@ impl Switcher {
                     login_expires_at: login.as_deref(),
                     subscription_plan: plan.as_ref(),
                     credential: crate::credentials::credential_kind(&info.credentials),
+                    shared: super::shared::list_json(&seq, &n),
                 })
             })
             .collect();

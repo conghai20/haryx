@@ -406,7 +406,8 @@ fn list_json_matches_the_contract_shape() {
             "isOrganization",
             "active",
             "usageStatus",
-            "usage"
+            "usage",
+            "shared"
         ]
     );
 }

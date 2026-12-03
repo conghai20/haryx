@@ -43,7 +43,7 @@ enum DashboardHeading: String, CaseIterable, Identifiable {
 }
 
 enum DashboardSection: String, CaseIterable, Identifiable {
-    case accounts, usage, sessions, autoSwitch, wake, mappings, profiles, config, maintenance, haryxAccount, preferences, about
+    case accounts, usage, sessions, autoSwitch, wake, mappings, profiles, config, maintenance, haryxAccount, team, preferences, about
     var id: String { rawValue }
 
     var heading: DashboardHeading {
@@ -51,14 +51,14 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .accounts, .usage, .sessions: .monitor
         case .autoSwitch, .wake, .mappings: .automate
         case .profiles, .config, .maintenance: .setUp
-        case .haryxAccount, .preferences, .about: .app
+        case .haryxAccount, .team, .preferences, .about: .app
         }
     }
 
     var group: DashboardGroup {
         switch self {
         case .accounts, .usage, .sessions, .autoSwitch, .wake, .mappings, .profiles, .config, .maintenance: .ai
-        case .haryxAccount, .preferences, .about: .app
+        case .haryxAccount, .team, .preferences, .about: .app
         }
     }
 
@@ -74,6 +74,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .config: "AI settings"
         case .maintenance: "Backup & maintenance"
         case .haryxAccount: "HaryX account"
+        case .team: "Team"
         case .preferences: "App preferences"
         case .about: "About & updates"
         }
@@ -91,6 +92,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .config: "slider.horizontal.3"
         case .maintenance: "externaldrive.badge.timemachine"
         case .haryxAccount: "person.crop.circle"
+        case .team: "person.3"
         case .preferences: "gearshape"
         case .about: "info.circle"
         }
@@ -176,6 +178,16 @@ final class DashboardRouter {
         DashboardWindow.shared.show()
     }
 
+    /// The account the Share with Team sheet is up for.
+    var sharing: Int?
+
+    /// Opens the Accounts pane with the Share with Team sheet up for this account.
+    func share(_ slot: Int) {
+        select(slot)
+        sharing = slot
+        DashboardWindow.shared.show()
+    }
+
     /// Opens the dashboard on this account's detail inspector.
     func reveal(_ slot: Int) {
         select(slot)
@@ -216,6 +228,7 @@ struct DashboardView: View {
                 case .config: ConfigPane()
                 case .maintenance: MaintenancePane()
                 case .haryxAccount: HaryXAccountPane()
+                case .team: TeamPane()
                 case .preferences: PreferencesPane()
                 case .about: AboutPane()
                 }
@@ -398,6 +411,10 @@ struct AccountsPane: View {
             if let slot = router.replacingWithToken, let account = store.account(slot: slot) {
                 AddAccountSheet(mode: .token, replacing: account)
             }
+        }
+        .sheet(isPresented: Binding(get: { router.sharing != nil },
+                                    set: { if !$0 { router.sharing = nil } })) {
+            if let slot = router.sharing, let account = store.account(slot: slot) { ShareAccountSheet(account: account) }
         }
         .sheet(isPresented: Binding(get: { router.renamingGroup != nil },
                                     set: { if !$0 { router.renamingGroup = nil } })) {

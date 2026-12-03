@@ -30,6 +30,15 @@ Backend: WeCoAp SSO (Keycloak) and the HaryX API in Vietnam. Plan:
 
 Apple sign-in is configured on WeCoAp SSO (Services ID and key set, 2026-12-02).
 
+Account mail (shipped: welcome, new sign-in, machine signed out, deletion warnings). Later:
+- **First sync from a new machine**: a security notice when a machine first uploads sync data.
+- **Policy changed**: mail when the Terms or Privacy version that consents record changes.
+- **Privacy receipts**: mail confirming a withdrawn consent or erased data.
+- **Keycloak security mail** (password or 2FA changed, failed sign-ins): turn on the realm's
+  `email` event listener. The realm is shared with other WeCoAp products, so decide that for all.
+- **Weekly usage digest** and **new release** mail: opt-in only, which needs a mail preference
+  in HaryX web and both apps, and an unsubscribe link.
+
 ## Distribution
 Homebrew (formula + cask), crates.io, Developer ID signed and notarized DMG on GitHub releases, and pip/npm wrapper
 packages for the CLI on macOS, Linux and Windows.
@@ -42,7 +51,9 @@ is not signed or notarized (Developer ID secrets unset); winget waits for the Wi
 
 ## Future parts
 - **Team view** on the HaryX API and HaryX web (both built for single users; see
-  [sso-platform-plan.md](sso-platform-plan.md)); receives metadata only, never credentials.
+  [sso-platform-plan.md](sso-platform-plan.md)). Changed 2026-12-03: a team admin can share
+  setup-token and API-key accounts with members, encrypted end to end to each member, and the team
+  shares one usage schedule per account; see [team-share-plan.md](team-share-plan.md).
 - **iOS and Android**, native.
 - **DevSecOps / SRE / Cloud** areas: undecided; after the AI-accounts core ships.
 

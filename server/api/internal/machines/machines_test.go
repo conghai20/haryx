@@ -68,7 +68,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	for _, u := range []string{userA, userB} {
-		if err := db.NewStore(pool).TouchUser(ctx, u); err != nil {
+		if err := db.NewStore(pool).TouchUser(ctx, db.Visit{UserID: u}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -312,7 +312,15 @@ func TestSignOutRevokesOnlyThatMachine(t *testing.T) {
 	if l := e.list(pcA); len(l) != 1 || l[0].MachineID != pc || !l[0].SignedIn {
 		t.Fatalf("after sign-out: %+v", l)
 	}
+	// One "signed out" mail, naming the machine, and none for the failed second try.
+	if n := e.count(`select count(*) from mail_outbox where user_id = '` + userA + `' and kind = 'machine_signed_out'
+		and data->>'name' = 'Work MacBook' and data->>'os' = 'macos' and data ? 'at'`); n != 1 {
+		t.Fatalf("%d signed-out mails, want 1", n)
+	}
 	e.expect(e.do(webA, "DELETE", "/api/v1/machines/"+mac+"/session", nil), http.StatusNotFound, "not_found")
+	if n := e.count(`select count(*) from mail_outbox where kind = 'machine_signed_out'`); n != 1 {
+		t.Fatalf("a failed sign-out queued mail: %d", n)
+	}
 
 	// The real auth middleware, with the store's revoked check, in front of the routes.
 	key, err := rsa.GenerateKey(rand.Reader, 2048)

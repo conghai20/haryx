@@ -93,14 +93,88 @@ func (s *Store) IsRevoked(ctx context.Context, sessionID string) (bool, error) {
 	return revoked, err
 }
 
-// TouchUser records a request from the user: it creates their row on the first one, and moves
-// last_seen at most once an hour after that, so a busy user costs no write per request. Handlers
-// run after it, so the row their foreign keys need always exists.
-func (s *Store) TouchUser(ctx context.Context, userID string) error {
-	_, err := s.pool.Exec(ctx, `insert into users (user_id) values ($1)
-		on conflict (user_id) do update set last_seen = now()
-		where users.last_seen < now() - interval '1 hour'`, userID)
+// Visit is one authenticated request, as TouchUser records it.
+type Visit struct {
+	UserID    string
+	SessionID string
+	Email     string // verified, or "" (stored as null)
+	Locale    string // "vi" or "en"
+	// IsMachine is true for haryx-cli, the apps and the CLI: their sessions are sign-ins of a
+	// machine, and a new one is mailed about. The web's are not.
+	IsMachine bool
+}
+
+// newSignInDelay gives a new machine time to send its first heartbeat, so the mail can name it.
+const newSignInDelay = 2 * time.Minute
+
+// TouchUser records a request from the user, in one statement:
+//   - it creates their row on the first one, and queues the welcome mail;
+//   - it moves last_seen at most once an hour after that, so a busy user costs no write per
+//     request, and clears the deletion warnings of the idle stretch that ended;
+//   - it keeps email and locale those of the latest token;
+//   - it records a machine's session the first time it is seen, and queues the new sign-in mail
+//     unless it is the user's first session (the welcome covers that one, and before 0006 HaryX
+//     kept no sessions, so an existing user's first is not news either).
+//
+// Handlers run after it, so the row their foreign keys need always exists.
+func (s *Store) TouchUser(ctx context.Context, v Visit) error {
+	var email *string
+	if v.Email != "" {
+		email = &v.Email
+	}
+	locale := v.Locale
+	if locale == "" {
+		locale = "vi"
+	}
+	_, err := s.pool.Exec(ctx, `with u as (
+			insert into users (user_id, email, locale) values ($1, $2, $3)
+			on conflict (user_id) do update set
+				last_seen = case when users.last_seen < now() - interval '1 hour' then now() else users.last_seen end,
+				retention_warned = case when users.last_seen < now() - interval '1 hour' then 0 else users.retention_warned end,
+				email = excluded.email,
+				locale = excluded.locale
+			where users.last_seen < now() - interval '1 hour'
+				or users.email is distinct from excluded.email
+				or users.locale is distinct from excluded.locale
+			returning xmax = 0 as created
+		), s as (
+			insert into seen_sessions (session_id, user_id) select $4, $1 where $5
+			on conflict (session_id) do nothing
+			returning session_id
+		)
+		insert into mail_outbox (user_id, kind, data, send_after)
+		select $1, 'welcome', '{}', now() from u where created
+		union all
+		select $1, 'new_sign_in', jsonb_build_object('sessionId', $4::text, 'at', now()), now() + $6::interval
+		from s
+		where not exists (select 1 from u where created)
+			and exists (select 1 from seen_sessions o where o.user_id = $1)`,
+		v.UserID, email, locale, v.SessionID, v.IsMachine && v.SessionID != "", newSignInDelay)
 	return err
+}
+
+// Retention warnings: the deletion notices go out 30 and 7 days before an idle user is deleted.
+const (
+	warnFirst = 30 * 24 * time.Hour
+	warnLast  = 7 * 24 * time.Hour
+)
+
+// QueueRetentionWarnings queues the deletion notice each idle user with an email is due, at most
+// once per notice per idle stretch. A user already past the 7-day mark gets only that one.
+func (s *Store) QueueRetentionWarnings(ctx context.Context, retention time.Duration) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `with due as (
+			select user_id, case when last_seen < now() - $2::interval then 2 else 1 end as stage
+			from users
+			where email is not null and last_seen < now() - $1::interval
+		), w as (
+			update users u set retention_warned = d.stage from due d
+			where u.user_id = d.user_id and d.stage > u.retention_warned
+			returning u.user_id, d.stage
+		)
+		insert into mail_outbox (user_id, kind)
+		select user_id, case stage when 2 then 'retention_7d' else 'retention_30d' end from w`,
+		retention-warnFirst, retention-warnLast)
+	return tag.RowsAffected(), err
 }
 
 // DeleteInactiveUsers deletes the users with no request for `retention`, and with them, through
@@ -114,5 +188,13 @@ func (s *Store) DeleteInactiveUsers(ctx context.Context, retention time.Duration
 // has expired, and Keycloak refuses its refresh token.
 func (s *Store) DeleteExpiredRevocations(ctx context.Context) (int64, error) {
 	tag, err := s.pool.Exec(ctx, `delete from revoked_sessions where until <= now()`)
+	return tag.RowsAffected(), err
+}
+
+// ClearInviteEmails drops the address from team invites that can no longer be accepted (expired
+// or used up). HaryX keeps an invitee's email only while the invite is open.
+func (s *Store) ClearInviteEmails(ctx context.Context) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `update team_invites set email = null
+		where email is not null and (expires_at <= now() or uses >= max_uses)`)
 	return tag.RowsAffected(), err
 }

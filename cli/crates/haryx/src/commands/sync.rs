@@ -101,7 +101,7 @@ fn with_session(action: &SyncAction, debug: bool) -> Result<(), SyncError> {
     match action {
         SyncAction::Run { json } => {
             heartbeat(&api, &root)?;
-            run_sync(&ctx, *json)
+            run_sync(&ctx, &api, *json)
         }
         SyncAction::HasPassphrase { .. } => {
             let has = sync::has_passphrase(&api)?;
@@ -159,8 +159,10 @@ fn heartbeat(api: &Api, root: &std::path::Path) -> Result<(), SyncError> {
     Ok(())
 }
 
-fn run_sync(ctx: &Context<'_>, json: bool) -> Result<(), SyncError> {
-    let report = sync::run(ctx)?;
+fn run_sync(ctx: &Context<'_>, api: &Api, json: bool) -> Result<(), SyncError> {
+    let mut report = sync::run(ctx)?;
+    let teams = haryx_core::team::HttpTeams::new(api.clone());
+    report.team = Some(haryx_core::team::sync_step(ctx, &teams));
     if json {
         let mut value = serde_json::to_value(&report).map_err(local)?;
         if let Some(map) = value.as_object_mut() {
@@ -197,6 +199,9 @@ fn print_report(report: &Report) {
     }
     for s in &report.skipped {
         warning(&format!("  Not applied: {s}"));
+    }
+    if let Some(team) = &report.team {
+        super::team::print_sync_report(team);
     }
     if !report.other_machine_accounts.is_empty() {
         println!("On your other machines, not signed in here:");

@@ -14,7 +14,6 @@ use crate::credentials::looks_like_api_key;
 use crate::error::{Error, Result};
 use crate::mappings::MappingStore;
 use crate::models::{get_timestamp, normalize_alias};
-use crate::oauth::SETUP_TOKEN_SCOPES;
 use crate::printer::{accent, dimmed, muted, warning};
 use crate::usage_store::Identities;
 
@@ -114,7 +113,7 @@ pub(super) fn text(record: Option<&JsonObject>, key: &str) -> String {
         .to_owned()
 }
 
-fn sequence_remove(data: &mut JsonObject, num: &str) {
+pub(super) fn sequence_remove(data: &mut JsonObject, num: &str) {
     let n: i64 = num.parse().unwrap_or(-1);
     if let Some(seq) = data.get_mut("sequence").and_then(Value::as_array_mut) {
         seq.retain(|v| v.as_i64() != Some(n));
@@ -259,6 +258,9 @@ impl Switcher {
 
     /// Drop a displaced or migrated slot's files and roster row.
     pub(super) fn vacate(&self, placement: &Placement) -> Result<()> {
+        if let Some((d_num, _, _)) = &placement.displace {
+            self.refuse_shared(d_num)?;
+        }
         if let Some((d_num, d_email, d_org)) = &placement.displace {
             self.delete_account_files(d_num, d_email)?;
             let mut data = self.sequence()?;
@@ -599,15 +601,15 @@ impl Switcher {
             }
         };
         self.reject_cross_kind_collision(&email, is_api_key)?;
-        let credentials = if is_api_key {
-            token.clone()
+        if let Some(n) = slot {
+            self.refuse_shared(&n.to_string())?;
         } else {
-            json!({"claudeAiOauth": {"accessToken": token, "scopes": SETUP_TOKEN_SCOPES}})
-                .to_string()
-        };
-        let config = json!({"oauthAccount": {"emailAddress": email, "accountUuid": "",
-            "organizationUuid": null, "organizationName": null}})
-        .to_string();
+            self.refuse_shared_email(&email)?;
+        }
+        if let Some(num) = &merge_into {
+            self.refuse_shared(num)?;
+        }
+        let (credentials, config) = super::shared::token_files(&token, &email, is_api_key);
         let kind_label = if is_api_key { "API key" } else { "token" };
 
         if slot.is_none() && self.account_exists(&email, "")? {

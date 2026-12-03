@@ -58,6 +58,11 @@ class Auth {
     return this.kc.tokenParsed?.sid as string | undefined;
   }
 
+  /** The caller's HaryX user id: the API keys users by the token's `sub` (team member lists use it). */
+  get userId(): string | undefined {
+    return this.kc.tokenParsed?.sub;
+  }
+
   /** A token valid for at least 30 s; ends the session if refresh fails. */
   async token(): Promise<string> {
     try {
@@ -70,7 +75,9 @@ class Auth {
     return this.kc.token;
   }
 
-  signIn = () => this.kc.login({ redirectUri: location.origin + location.pathname });
+  // The query is kept so a deep link (`/platform/join/<code>`, `?invite=<id>`) survives the round trip
+  // through WeCoAp sign-in; keycloak-js returns its own answer in the fragment and strips it.
+  signIn = () => this.kc.login({ redirectUri: location.origin + location.pathname + location.search });
   signOut = () => this.kc.logout({ redirectUri: location.origin + location.pathname });
   drop = () => {
     this.stop?.();

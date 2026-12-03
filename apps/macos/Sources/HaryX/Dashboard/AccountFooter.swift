@@ -78,6 +78,7 @@ private struct SignedInMenu: View {
         Menu {
             Section("Signed in with \(user.providerName)") {
                 Button("Account & Sync…") { DashboardRouter.shared.section = .haryxAccount }
+                Button("Team…") { DashboardRouter.shared.section = .team }
                 Link("Open HaryX on the Web", destination: HaryXLinks.web)
                 Button("Sign Out") { Task { error = await sync.signOut() } }
             }

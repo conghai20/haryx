@@ -49,6 +49,7 @@ pub mod statusline;
 pub mod subscription;
 pub mod switcher;
 pub mod sync;
+pub mod team;
 pub mod transfer;
 pub mod update_check;
 pub mod usage_history;

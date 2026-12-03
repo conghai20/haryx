@@ -15,6 +15,7 @@ export type PaneId =
   | "settings"
   | "tools"
   | "account"
+  | "team"
   | "preferences"
   | "about";
 

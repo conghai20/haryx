@@ -68,9 +68,10 @@ The Rust CLI targets macOS, Linux and Windows, but these parts are macOS/Linux-s
 All five are built (2026-11-24), together with the Windows tray app on top; see
 [windows-app-plan.md](windows-app-plan.md) for what changed from the plan and what is still open.
 
-## Blocked: Claude Desktop per account on Windows
-The macOS app and `haryx ai desktop open` give each account its own Claude Desktop folder. On
-Windows this cannot work as designed: Desktop 6.28899.6 honours `--user-data-dir` but keeps its
-sign-in outside it, so every folder opens as the same account. Findings and the options left
-(the non-MSIX installer, swapping the shared sign-in entry, one Windows user per account) are in
-[windows-app-plan.md](windows-app-plan.md). Reopen when one of them is tested and passes.
+## Testing: Claude Desktop per account on Windows
+Built as an experimental, off-by-default setting (plan and checklist:
+[desktop-windows-plan.md](desktop-windows-plan.md)). An earlier test found Desktop 6.28899.6 keeps
+its sign-in outside `--user-data-dir` when launched through the `claude-desktop.exe` alias
+([windows-app-plan.md](windows-app-plan.md)); this build launches `claude.exe` by path with its own
+cache folder, as `claude-multi-account` does. The hardware checklist decides whether it ships on
+or is removed.

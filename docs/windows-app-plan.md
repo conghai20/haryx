@@ -27,7 +27,8 @@ Still open:
 - **Code signing**: unsigned by decision for now.
 - **winget**: the release renders the manifests; submitting them to `microsoft/winget-pkgs` is a
   manual pull request.
-- **Claude Desktop follow** on Windows still needs its sign-in test; the app does not offer it.
+- **Claude Desktop per account** on Windows is built as an experimental, off-by-default setting
+  with a different launch; it waits on the checklist in [desktop-windows-plan.md](desktop-windows-plan.md).
 
 ## Goal
 

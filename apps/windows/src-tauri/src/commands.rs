@@ -506,6 +506,19 @@ pub fn sync_info(syncer: State<'_, crate::sync::Syncer>) -> Value {
     syncer.info()
 }
 
+/// Each account's Claude Desktop folder and running processes, as last read; empty while
+/// "Claude Desktop per account" is off. Opening one goes through `haryx ai desktop open`.
+#[tauri::command]
+pub fn desktop_rows(
+    desktops: State<'_, crate::desktop::Desktops>,
+) -> Vec<crate::desktop::DesktopRow> {
+    desktops
+        .rows
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
 #[cfg(test)]
 mod sign_in_link_tests {
     use super::is_sign_in_link;

@@ -6,6 +6,7 @@
   // so it keeps the full tide reading; "Off: held out of rotation" takes the note line.
   import { actions } from "../lib/actions";
   import { accountGroups, groupLabel, groupsInUse } from "../lib/groups";
+  import { desktopAction, desktopHelp, desktopTarget } from "../lib/desktop";
   import { exhausted } from "../lib/handoff";
   import { store } from "../lib/store.svelte";
   import { FIVE_HOUR_S, HIGH_PCT, SETUP_TOKEN_TIP, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
@@ -44,6 +45,8 @@
   let weekPace = $derived(cardWeeklyPace(week, store.now));
   let running = $derived(store.runningFor(a));
   let note = $derived(statusNote(a));
+  let desktopTargetFor = $derived(desktopTarget(a.number, store.desktops));
+  let desktop = $derived(store.prefs?.desktopPerAccount ? desktopAction(desktopTargetFor) : null);
 
   /**
    * A click anywhere on the card opens its details, except on the card's own controls. The card's
@@ -107,6 +110,7 @@
             <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
           {/if}
           <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
+          {#if desktop}<button class="mini" title={desktopHelp(desktopTargetFor, a.email)} onclick={() => actions.openDesktop(a)}>{desktop}</button>{/if}
           {#if teams.offersShare(a)}<button class="mini" onclick={() => (teams.shareRequest = a)}>Share…</button>{/if}
         </div>
       {/if}
@@ -149,6 +153,7 @@
         <button class="mini" disabled={!!store.busy} onclick={() => actions.use(a)}>Switch</button>
       {/if}
       <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
+      {#if desktop}<button class="mini" title={desktopHelp(desktopTargetFor, a.email)} onclick={() => actions.openDesktop(a)}>{desktop}</button>{/if}
       {#if teams.offersShare(a)}<button class="mini" onclick={() => (teams.shareRequest = a)}>Share…</button>{/if}
     </div>
   {/if}

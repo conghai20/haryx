@@ -112,6 +112,8 @@ export interface Prefs {
   notifySession: boolean;
   notifyAutoSwitch: boolean;
   trayMascot: boolean;
+  /** Claude Desktop per account: card buttons, each account's Desktop with its own taskbar button. */
+  desktopPerAccount: boolean;
   /** Mascot choices by identity key (`email|org`); unlisted accounts get a hashed species. */
   mascotStyles: Record<string, MascotStyle>;
   launchAtLogin: boolean;

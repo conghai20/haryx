@@ -11,6 +11,21 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Windows, experimental: Claude Desktop per account (AI settings › Claude Desktop, off by default).
+  Account cards and their right-click menu get Set Up Desktop / Open Desktop / Show Desktop, which
+  open Claude Desktop on that account's own folder, next to any other account's Desktop; HaryX
+  never quits one on Windows (macOS still quits Desktop first, because macOS runs one copy of
+  Claude.app). Each account's Desktop gets its own taskbar button with the account's mascot as
+  icon, and a pinned button reopens Desktop as that account. Works with the Microsoft Store and the
+  direct-download installs. Not yet proven that each folder keeps its own sign-in on Windows: an
+  earlier test found one sign-in shared by all folders; this launches Desktop differently
+  (as `GiovanniTrevisan/claude-multi-account` does) and needs the hardware checklist in
+  `docs/desktop-windows-plan.md`.
+- `haryx ai desktop open` works on Windows (side by side; `--relaunch` is ignored there), and
+  `haryx ai desktop status --json` names each folder's running Desktop processes (`processIds`).
+
 ## [0.3.8] - 2026-12-03
 
 ### Added

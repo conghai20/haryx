@@ -7,6 +7,7 @@ import { groupOrdered } from "./groups";
 import { stuckSessions } from "./handoff";
 import { SPECIES, identityKey, mood, resolve, type Mood, type Style } from "./mascot";
 import { describeError } from "./errors";
+import type { DesktopRow } from "./desktop";
 import { ordered } from "./tide";
 import type { QuotaReport } from "./usage";
 import type { Account, AccountList, AutoEvent, ClaudeSetup, Mapping, MascotStyle, Prefs, SessionList, Snapshot, UpdateInfo, WakeStatus } from "./types";
@@ -25,6 +26,8 @@ class Store {
   cliPath = $state<string | null>(null);
   storeRoot = $state<string | null>(null);
   update = $state<UpdateInfo | null>(null);
+  /** Each account's Claude Desktop folder; empty while "Claude Desktop per account" is off. */
+  desktops = $state<DesktopRow[]>([]);
   /** `haryx ai doctor`: null until read. */
   claudeSetup = $state<ClaudeSetup | null>(null);
   /** Folders `haryx map` ties to an account, sorted by path. */
@@ -82,6 +85,8 @@ class Store {
     });
     await listen<Prefs>("prefs", (e) => (this.prefs = e.payload));
     await listen<UpdateInfo>("update", (e) => (this.update = e.payload));
+    await listen<DesktopRow[]>("desktop", (e) => (this.desktops = e.payload));
+    this.desktops = await api.desktopRows();
     setInterval(() => (this.now = Date.now()), 30_000);
   }
 

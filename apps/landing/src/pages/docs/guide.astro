@@ -282,13 +282,24 @@ haryx ai help                     # every command`} />
     failed or every account out of quota.
   </p>
 
-  <h3>Claude Desktop per account (macOS only)</h3>
+  <h3>Claude Desktop per account</h3>
   <p>
     <strong>Set Up / Open Desktop</strong> on an account card opens Claude Desktop on that account's own data folder.
-    From the terminal: <code>haryx ai desktop open &lt;account&gt;</code> (<code>--relaunch</code> quits a Desktop
-    running on another account's folder first). Not on Windows: Claude Desktop for Windows keeps its sign-in outside the
-    data folder, so a second folder opens signed in as the first account.
+    From the terminal: <code>haryx ai desktop open &lt;account&gt;</code>.
   </p>
+  <ul>
+    <li>
+      <strong>macOS:</strong> one Desktop runs at a time. Opening another account quits the running one first
+      (<code>--relaunch</code> on the command line).
+    </li>
+    <li>
+      <strong>Windows (experimental, off by default):</strong> turn on AI settings › Claude Desktop › “Claude Desktop per
+      account”. Each account's Desktop opens next to the others, with its own taskbar button and the account's mascot as
+      icon; <strong>Show Desktop</strong> brings an open one to the front. If the browser does not come back to Desktop
+      after signing in, sign in with a login code. Not yet proven that each folder keeps its own sign-in on Windows: if a
+      second account's Desktop opens already signed in as the first, turn the setting off.
+    </li>
+  </ul>
 
   <h2 id="windows">5. Windows app</h2>
   <p>The app lives in the system tray (bottom right). Unlike macOS, the tray icon shows no %.</p>

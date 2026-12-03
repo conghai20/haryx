@@ -217,12 +217,19 @@ Each kind can be turned on or off: account switched, usage at 80% / 95% or forec
 signing in again / sign-in about to expire / plan expired, quota reset, Claude session ended (1
 minute or longer), auto-switch failed or every account out of quota.
 
-### Claude Desktop per account (macOS only)
+### Claude Desktop per account
 
 **Set Up / Open Desktop** on an account card opens Claude Desktop on that account's own data folder.
-From the terminal: `haryx ai desktop open <account>` (`--relaunch` quits a Desktop running on another
-account's folder first). Not on Windows: Claude Desktop for Windows keeps its sign-in outside the
-data folder, so a second folder opens signed in as the first account.
+From the terminal: `haryx ai desktop open <account>`.
+
+- **macOS:** one Desktop runs at a time. Opening another account quits the running one first
+  (`--relaunch` on the command line).
+- **Windows (experimental, off by default):** turn on AI settings › Claude Desktop › "Claude Desktop
+  per account". Each account's Desktop opens next to the others, with its own taskbar button and
+  the account's mascot as icon; **Show Desktop** brings an open one to the front. If the browser
+  does not come back to Desktop after signing in, sign in with a login code. Not yet proven that
+  each folder keeps its own sign-in on Windows: if a second account's Desktop opens already signed
+  in as the first, turn the setting off.
 
 ---
 

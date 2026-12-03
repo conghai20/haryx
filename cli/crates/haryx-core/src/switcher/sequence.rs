@@ -598,6 +598,21 @@ impl Switcher {
     }
 }
 
+/// `sequence.json` key: when the active account last changed (ISO, milliseconds). The statusline
+/// bridge reads it to tell a session's reading taken before the switch from one taken after.
+pub const SWITCHED_AT: &str = "switchedAt";
+
+/// Make slot `num` the active account of `data` and stamp `lastUpdated`; stamp [`SWITCHED_AT`]
+/// too when that changes the active account.
+pub(crate) fn set_active_account(data: &mut JsonObject, num: i64) {
+    if data.get("activeAccountNumber").and_then(Value::as_i64) != Some(num) {
+        let at = jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%S%.3fZ");
+        data.insert(SWITCHED_AT.into(), json!(at.to_string()));
+    }
+    data.insert("activeAccountNumber".into(), json!(num));
+    data.insert("lastUpdated".into(), json!(get_timestamp()));
+}
+
 /// Python's `str.isdigit()` for the ASCII digits slot numbers use.
 pub(crate) fn is_digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())

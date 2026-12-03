@@ -101,6 +101,9 @@ pub fn read(values: &Values, clock: Clock) -> SharedState {
         last_good: values.get("lastGood").filter(|v| v.is_object()).cloned(),
         fetched_at: time(values, "fetchedAt", clock),
         fetched_by: text(values, "fetchedBy"),
+        fetched_on: text(values, "fetchedOn")
+            .map(|n| crate::machine::clean_name(&n))
+            .filter(|n| !n.is_empty()),
         next_poll_at: time(values, "nextPollAt", clock),
         poll_interval_s: values.get("pollIntervalS").and_then(Value::as_f64),
         backoff_until: time(values, "backoffUntil", clock),
@@ -114,12 +117,14 @@ pub fn read(values: &Values, clock: Clock) -> SharedState {
 }
 
 /// What this machine writes for one account. `me` replaces [`LOCAL_MACHINE`] in the ledger and
-/// names a reading this machine took. Ledger entries and active marks past their window are
-/// dropped.
+/// names a reading this machine took; `name` is this machine's name, given only in the user's own
+/// scope, so a team's rows never carry the names of its members' machines. Ledger entries and
+/// active marks past their window are dropped.
 pub fn write(
     identity: &(String, String),
     state: &SharedState,
     me: &str,
+    name: Option<&str>,
     clock: Clock,
     now: f64,
 ) -> Values {
@@ -140,6 +145,10 @@ pub fn write(
         .map(|(by, until)| (by.clone(), number(clock.to_server(*until))))
         .collect();
     let fetched_by = state.fetched_by.clone().unwrap_or_else(|| me.to_owned());
+    let fetched_on = name.and_then(|name| match &state.fetched_by {
+        None => Some(name.to_owned()),
+        Some(_) => state.fetched_on.clone(),
+    });
     BTreeMap::from([
         ("email".to_owned(), json!(identity.0)),
         ("org".to_owned(), json!(identity.1)),
@@ -149,6 +158,10 @@ pub fn write(
         ),
         ("fetchedAt".to_owned(), server(state.fetched_at)),
         ("fetchedBy".to_owned(), json!(fetched_by)),
+        (
+            "fetchedOn".to_owned(),
+            fetched_on.map_or(Value::Null, |n| json!(n)),
+        ),
         ("nextPollAt".to_owned(), server(state.next_poll_at)),
         (
             "pollIntervalS".to_owned(),

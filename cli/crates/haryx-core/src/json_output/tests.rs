@@ -346,6 +346,13 @@ fn a_reading_from_another_machine_is_marked() {
         r.usage_fetched_at = Some(1_000.0);
     });
     assert_eq!(peer["usageFromOtherMachine"], json!(true));
+    assert!(peer.get("usageFetchedOn").is_none());
+    let named = row(|r| {
+        r.usage_from_other_machine = true;
+        r.usage_fetched_at = Some(1_000.0);
+        r.usage_fetched_on = Some("CV16003MAC-HAI");
+    });
+    assert_eq!(named["usageFetchedOn"], json!("CV16003MAC-HAI"));
     let own = row(|r| r.usage_fetched_at = Some(1_000.0));
     assert!(own.get("usageFromOtherMachine").is_none());
 }

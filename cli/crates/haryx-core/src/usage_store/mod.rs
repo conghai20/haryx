@@ -452,10 +452,10 @@ impl UsageStore {
     /// Store a reading Claude Code just measured for slot `num` (the statusline bridge,
     /// [`crate::statusline`]), when `advance` accepts it against the stored `lastGood`.
     ///
-    /// `advance` sees the stored reading (identity-checked) and returns the reading to store, or
-    /// `None` to leave the row untouched; the decision is made under the store lock, so two bridges
-    /// racing cannot store a reading older than the other's. An accepted reading counts as measured
-    /// now, is held for `hold_s` (no collector fetches the slot meanwhile; see [`Self::adopt`] for
+    /// `advance` sees the stored reading (identity-checked) and the store's clock, and returns the
+    /// reading to store, or `None` to leave the row untouched; the decision is made under the store
+    /// lock, so two bridges racing cannot store a reading older than the other's. An accepted
+    /// reading counts as measured now by this machine, is held for `hold_s` (no collector fetches the slot meanwhile; see [`Self::adopt`] for
     /// the hold's bounds) and is added to the quota history. No request is made, so the request
     /// ledger is untouched. Returns whether the reading was stored.
     pub fn advance_live(
@@ -463,17 +463,20 @@ impl UsageStore {
         num: &str,
         identity: &Identity,
         hold_s: f64,
-        advance: impl FnOnce(Option<&Value>) -> Option<Value>,
+        advance: impl FnOnce(Option<&Value>, f64) -> Option<Value>,
     ) -> Result<bool> {
         let now = self.now();
         let _lock = self.lock()?;
         let mut rows = self.read_rows();
         let row = matching_row(&mut rows, num, identity);
-        let Some(usage) = advance(row.get("lastGood")) else {
+        let Some(usage) = advance(row.get("lastGood"), now) else {
             return Ok(false);
         };
         row.insert("lastGood".into(), usage);
         row.insert("fetchedAt".into(), number(now));
+        // This machine read it, not the peer that read the last one.
+        row.shift_remove("fetchedBy");
+        row.shift_remove("fetchedOn");
         apply_hold(row, hold_s, now);
         let sample = Value::Object(row.clone());
         self.write_rows(rows)?;
@@ -579,6 +582,7 @@ fn apply_success(row: &mut Row, rec: &FetchRecord, plan: Option<&PollPlan>, now:
     row.insert("lastGood".into(), rec.usage.clone().unwrap_or(Value::Null));
     row.insert("fetchedAt".into(), number(now));
     row.shift_remove("fetchedBy");
+    row.shift_remove("fetchedOn");
     // Replace the old, possibly due plan in the outcome transaction so no collector can slip into
     // a record→replan gap.
     if let Some((next_poll_at, interval)) = plan {
@@ -702,6 +706,8 @@ fn entry_of(row: &Row, now: f64, models: &[String]) -> UsageEntry {
         claim_until,
         held_until,
         fetched_by_peer: str_field(row, "fetchedBy").is_some_and(|by| !by.is_empty()),
+        fetched_on: str_field(row, "fetchedOn")
+            .filter(|_| str_field(row, "fetchedBy").is_some_and(|by| !by.is_empty())),
         active_elsewhere_until: num(row.get("activeElsewhereUntil")),
         requests_last_hour: peer::requests_in_window(row, now),
         peers_seen: peer::peers_in_window(row, now),

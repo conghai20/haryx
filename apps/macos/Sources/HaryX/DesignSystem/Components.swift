@@ -153,10 +153,10 @@ struct TerminalMenuItems: View {
 
 /// Per-account context menu, shared by the menu bar rows and dashboard cards.
 /// "Sign In Again" for an account that needs it, or a spinner while its sign-in is pending.
+/// Always the prominent style: wherever it shows, signing in is the thing to do.
 struct SignInAgainButton: View {
     @Environment(AppStore.self) private var store
     let account: Account
-    var prominent = true
 
     var body: some View {
         if store.loginPending(for: account) {
@@ -165,14 +165,12 @@ struct SignInAgainButton: View {
                 Text("Waiting for sign-in…").font(.caption).foregroundStyle(.secondary)
             }
             .help("Finish the sign-in in its window and your browser")
-        } else if prominent {
-            Button("Sign In Again") { store.signInAgain(account) }
-                .buttonStyle(.glassProminent).tint(.orange)
-                .help("Open Claude Code's sign-in for \(account.email)")
         } else {
             Button("Sign In Again") { store.signInAgain(account) }
-                .buttonStyle(.glass)
-                .help("Renew \(account.email)'s login before it expires")
+                .buttonStyle(.glassProminent).tint(.orange)
+                .help(account.needsRelogin
+                    ? "Open Claude Code's sign-in for \(account.email)"
+                    : "Renew \(account.email)'s login before it expires")
         }
     }
 }

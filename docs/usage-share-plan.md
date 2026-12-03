@@ -40,6 +40,7 @@ A new sync row kind, `usage`, one row per account. Key: `SyncKey::row_key("usage
 |---|---|
 | `email`, `org` | identity (inside the encryption only) |
 | `lastGood`, `fetchedAt`, `fetchedBy` | the newest reading, when (server time) and which machine |
+| `fetchedOn` | that machine's name, shown as "Usage fetched …, on <name>"; the user's own rows only, never a team's (`null` there and from older versions) |
 | `nextPollAt`, `pollIntervalS` | the shared plan |
 | `backoffUntil`, `last429At` | the shared failure state |
 | `claimUntil`, `claimBy` | the lease of the machine fetching now |

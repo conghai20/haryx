@@ -16,6 +16,9 @@
 //! collector does not poll the account (a [`HOLD_S`] hold); once they stop, polling resumes.
 
 mod install;
+mod owner;
+
+pub use owner::{Owner, SWITCH_SETTLE_S, answered_since, owner};
 
 pub use install::{Installed, install, previous_command, status, uninstall};
 
@@ -202,8 +205,27 @@ fn session_account(switcher: &Switcher) -> Result<Option<SessionAccount>> {
     Ok(Some((slot, identity, name)))
 }
 
+/// When the active account last changed (`sequence.json`'s `switchedAt`), as epoch seconds.
+fn switched_at(switcher: &Switcher) -> Option<f64> {
+    let roster = switcher.get_sequence_data().ok()??;
+    roster
+        .get(crate::switcher::SWITCHED_AT)
+        .and_then(Value::as_str)
+        .and_then(parse_iso_epoch)
+}
+
+/// The session's transcript file named in a statusline input.
+fn transcript(input: &Value) -> Option<&Path> {
+    input
+        .get("transcript_path")
+        .and_then(Value::as_str)
+        .filter(|p| !p.is_empty())
+        .map(Path::new)
+}
+
 /// Store the usage in one statusline input for the session's account, and name that account.
 /// Never fails the caller's statusline: an unknown login or a missing roster just stores nothing.
+/// A reading that is not the account's own ([`owner`]) is not stored; the line still shows it.
 pub fn feed(switcher: &Switcher, input: &Value) -> Result<Fed> {
     let Some((slot, identity, name)) = session_account(switcher)? else {
         return Ok(Fed {
@@ -213,9 +235,18 @@ pub fn feed(switcher: &Switcher, input: &Value) -> Result<Fed> {
         });
     };
     let stored = match reading(input) {
-        Some(fresh) => switcher
-            .usage_store
-            .advance_live(&slot, &identity, HOLD_S, |old| advance(old, &fresh))?,
+        Some(fresh) => {
+            switcher
+                .usage_store
+                .advance_live(&slot, &identity, HOLD_S, |old, now| {
+                    let trusted = match owner(old, &fresh, now) {
+                        Owner::Same => true,
+                        Owner::Other => false,
+                        Owner::Unknown => answered_since(switched_at(switcher), transcript(input)),
+                    };
+                    trusted.then(|| advance(old, &fresh)).flatten()
+                })?
+        }
         None => false,
     };
     Ok(Fed {

@@ -123,6 +123,8 @@ pub struct UsageEntry {
     pub held_until: Option<f64>,
     /// The reading was taken by another machine sharing usage (`crate::usage_share`).
     pub fetched_by_peer: bool,
+    /// The name of that machine, when it shared one.
+    pub fetched_on: Option<String>,
     /// Until when another machine reported this account as its active one.
     pub active_elsewhere_until: Option<f64>,
     /// Usage fetches of this account in the trailing ledger window, every machine counted.

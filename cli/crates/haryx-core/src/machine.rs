@@ -79,7 +79,8 @@ pub fn default_name() -> String {
         .unwrap_or_else(|| os().to_owned())
 }
 
-fn clean_name(name: &str) -> String {
+/// `name` without control characters, cut to what the API takes.
+pub(crate) fn clean_name(name: &str) -> String {
     let name = name.trim();
     name.strip_suffix(".local")
         .unwrap_or(name)

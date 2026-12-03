@@ -145,6 +145,9 @@ describe("usageFetchedLabel", () => {
   it("names another machine's reading", () => {
     const a = { ...acct(1, false), usageAgeSeconds: 120, usageFromOtherMachine: true };
     expect(usageFetchedLabel(a)).toBe("Usage fetched 2 min ago, on another machine");
+    expect(usageFetchedLabel({ ...a, usageFetchedOn: "CV16003MAC-HAI" })).toBe(
+      "Usage fetched 2 min ago, on CV16003MAC-HAI",
+    );
   });
 
   it("is absent without a reading", () => {

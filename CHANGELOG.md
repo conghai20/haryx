@@ -21,6 +21,10 @@ cannot be released without one. Sections, in this order, only when they have ent
   the `claude` it started, instead of only its direct parent (#21). Windows: each run is held in a
   job object that also ends it when HaryX exits or crashes. macOS: cancelling signals the run's
   process group. The CLI starts no background runs, so it is unchanged.
+- Windows app: the account card's right-click menu works again. Every item that acts on the
+  account (**Replace with setup token…**, **Switch to**, **Sign in again…**, the group items,
+  **Copy email**) did nothing, because the menu closed before reading which account it was for.
+  The macOS menu and the CLI were not affected.
 
 ## [0.3.8] - 2026-12-03
 

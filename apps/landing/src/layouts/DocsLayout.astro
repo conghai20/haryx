@@ -11,10 +11,8 @@ import SiteFooter from "../components/SiteFooter.astro";
 interface Props {
   title: string;
   description: string;
-  /** The page's language, for `<html lang>`; the docs are English unless a page says otherwise. */
-  lang?: string;
 }
-const { title, description, lang = "en" } = Astro.props;
+const { title, description } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 const NAV = [
@@ -28,14 +26,14 @@ const NAV = [
       ["cli/", "Command line only"],
     ],
   },
-  { group: "Use", pages: [["huong-dan/", "Hướng dẫn (Tiếng Việt)"]] },
+  { group: "Use", pages: [["guide/", "User guide"]] },
   { group: "Reference", pages: [["reference/", "CLI reference"]] },
 ] as const;
 const here = Astro.url.pathname.replace(/\/?$/, "/");
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang="en">
   <head>
     <SiteHead title={`${title} · HaryX docs`} description={description} />
   </head>

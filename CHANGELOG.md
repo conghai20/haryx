@@ -13,9 +13,6 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
-- Homebrew cask for the macOS app: `brew install --cask conghai20/tap/haryx` installs HaryX from the
-  DMG and puts its `haryx` on the PATH. Homebrew 7 first needs `brew trust conghai20/tap`. macOS
-  only, because the cask installs the macOS app; Windows has winget (waiting for the signing key).
 - Account mail from the HaryX API, in Vietnamese or English (from your WeCoAp language): a welcome
   on your first sign-in, a notice when a new app or CLI signs in to your account, a receipt when a
   machine is signed out from HaryX web, and warnings 30 and 7 days before an unused account's data
@@ -24,8 +21,39 @@ cannot be released without one. Sections, in this order, only when they have ent
   export. Server and web only: the CLI and both apps send the same requests as before, so they
   need no change.
 
+## [0.3.6] - 2026-12-02
+
+### Added
+
+- `haryx ai desktop open ACCOUNT [--relaunch]`: open Claude Desktop as one account on its own data
+  folder from the command line, as the macOS app's Set Up/Open Desktop button does. It creates the
+  folder the first time (sign in there with that account), brings Desktop to the front when it is
+  already on that folder, and with `--relaunch` quits a Desktop running on another folder normally
+  before reopening it. macOS only, because Claude Desktop for Windows keeps its sign-in outside the
+  folder, so a second folder opens already signed in as the first account
+  (`docs/windows-app-plan.md`); the Windows app keeps no Desktop button for the same reason.
+- Set Setup Token beside Sign In Again, on the cards and in the details panel, for an account that
+  needs signing in, such as one synced from another machine that has no login on this one. It opens
+  Replace with Setup Token, which keeps the account's alias, groups, priority and folder mappings.
+  Both apps; on macOS's grid cards it is a key icon, for room.
+- Windows app: a Wake section in the account details panel turns wake on or off for that account
+  and shows its status, as macOS's does.
+- Homebrew cask for the macOS app: `brew install --cask conghai20/tap/haryx` installs HaryX from the
+  DMG and puts its `haryx` on the PATH. Homebrew 7 first needs `brew trust conghai20/tap`. macOS
+  only, because the cask installs the macOS app; Windows has winget (waiting for the signing key).
+- `haryx unclaimed --json`: the stashed credential entries as JSON (`id`, `slot`, `reason`), and
+  `{"purged": ID}` with `--purge`. Both apps read it instead of the plain list, which stays as it
+  was. macOS still reads the plain list when it runs cswap, which has no `--json`. On macOS, a list
+  that can't be read now says so instead of showing "None stashed".
+
 ### Fixed
 
+- Windows app: clicking an account card's name, mascot or usage opens its details panel. Only the
+  card's bare edge did before, because the content covered the card's click target.
+- Both apps run the `haryx` they ship with, ahead of one installed elsewhere. An older copy found
+  first (a Homebrew `haryx` a release behind) has no `ai statusline`, which left Live usage stuck on
+  "Checking…" and never turned on. Another copy is still used when its path is set in Preferences.
+  The Live usage switch now says when it can't read its status, instead of "Checking…" for good.
 - Releases update the Homebrew tap themselves (formula and cask), so `brew upgrade haryx` no longer
   stays a version behind when the manual copy is missed, as it did for 0.3.5.
 - The DMG's `.sha256` names the file without the build folder, so `shasum -c` works after download.
@@ -689,7 +717,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/conghai20/haryx/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/conghai20/haryx/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/conghai20/haryx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/conghai20/haryx/compare/v0.3.2...v0.3.3

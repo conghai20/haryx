@@ -160,6 +160,25 @@ struct SignInAgainButton: View {
     }
 }
 
+/// "Set Setup Token" beside Sign In Again for an account that needs signing in: on a machine with
+/// no browser login for it (one synced from another machine), a setup token works without one.
+/// Opens the Replace with Setup Token sheet, which keeps the account's settings.
+struct SetupTokenButton: View {
+    @Environment(AppStore.self) private var store
+    let account: Account
+    var showsTitle = true
+
+    var body: some View {
+        Button { DashboardRouter.shared.replaceWithToken(account.number) } label: {
+            if showsTitle { Label("Set Setup Token", systemImage: "key") } else { Image(systemName: "key") }
+        }
+        .buttonStyle(.glass)
+        .disabled(store.busy != nil)
+        .accessibilityLabel("Set Setup Token")
+        .help("Use a claude setup-token token for \(account.email) instead of a browser login. Its alias, groups, priority and folder mappings are kept.")
+    }
+}
+
 extension Account {
     /// The alias, else the email's local part: enough to tell accounts apart on a button.
     var shortName: String { alias ?? String(email.split(separator: "@").first ?? Substring(email)) }

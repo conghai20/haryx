@@ -132,6 +132,14 @@ func parsesCswapDates(_ raw: String) {
     #expect(unclaimed.first?.slot == "4" && unclaimed.first?.reason == "orphaned (no manifest row)")
 }
 
+@Test func decodesUnclaimedContract() throws {
+    let entries = try JSONDecoder().decode([UnclaimedEntry].self, from: Data(contentsOf: contractsDir.appendingPathComponent("../haryx/unclaimed.json")))
+    #expect(entries == [
+        UnclaimedEntry(id: "a1", slot: "4", reason: "replaced by a new login"),
+        UnclaimedEntry(id: "b2", slot: "?", reason: "orphaned (no manifest row)"),
+    ])
+}
+
 @Test func parsesAutoEvents() {
     let sw = AutoEvent.parse(line: #"{"schemaVersion":1,"event":"switch","ts":"2026-11-20T10:00:00Z","trigger":"at-limit","from":{"number":"1","email":"a@x"},"to":{"number":"2","email":"b@x"}}"#)
     #expect(sw?.summary.contains("Account-1") == true && sw?.summary.contains("Account-2") == true)
@@ -183,6 +191,13 @@ func spritesAreWellFormed(_ species: Species) {
     let found = try #require(CSwapCLI.locate(override: nil, searchPaths: [first.path, second.path]))
     #expect(found.lastPathComponent == "haryx")
     #expect(CLIFlavor.of(found) == .haryx)
+}
+
+@Test func bundledHaryxComesBeforeUserInstalls() throws {
+    // A Homebrew haryx a release behind must not shadow the one that ships with the app.
+    let bundled = try #require(Bundle.main.resourceURL).appendingPathComponent("bin").path
+    #expect(CSwapCLI.searchPaths.first == bundled)
+    #expect(CSwapCLI.searchPaths.contains("/opt/homebrew/bin"))
 }
 
 @Test func flavorsKeepSeparateStores() {

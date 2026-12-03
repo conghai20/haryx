@@ -108,7 +108,7 @@ Commands:
   {ai} move <a> <slot>            assign an account to a slot (swaps if taken)
   {ai} auto                       auto-switch when nearing rate limits
   {ai} config [set KEY VALUE]     show or change settings (settings.json)
-  {ai} unclaimed [--purge ID]     list or drop stashed credential entries
+  {ai} unclaimed [--purge ID]     list or drop stashed credential entries (--json)
   {ai} export <path>              export accounts
   {ai} import <path>              import accounts
   {ai} import --from-cswap        copy accounts from an existing cswap store
@@ -116,7 +116,7 @@ Commands:
   {ai} profile [show|export|import|apply]  move your Claude Code setup between machines
   {ai} wake [on|off|status|install]  start the next 5h window right after a reset
   {ai} statusline [install|uninstall]  live usage from Claude Code's statusline
-  {ai} desktop [status|path]      each account's Claude Desktop data folder
+  {ai} desktop [status|path|open]  each account's Claude Desktop folder; open it (macOS)
   {ai} sessions [--json]          running Claude Code sessions and their accounts
   {ai} sessions continue <pid>    end a session and resume it on another account
   {ai} usage [report|quota|summary]  usage history: tokens and API-price cost

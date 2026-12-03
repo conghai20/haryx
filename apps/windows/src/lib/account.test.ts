@@ -6,10 +6,12 @@ import usageSync from "../../../../packages/contracts/haryx/usage-sync.json";
 import loginEvents from "../../../../packages/contracts/haryx/login-events.json";
 import syncResult from "../../../../packages/contracts/haryx/sync-result.json";
 import syncStatus from "../../../../packages/contracts/haryx/sync-status.json";
+import unclaimed from "../../../../packages/contracts/haryx/unclaimed.json";
 import {
   isFailure,
   overwriteLine,
   parseCli,
+  parseUnclaimed,
   passphraseProblem,
   providerName,
   syncProblem,
@@ -119,5 +121,23 @@ describe("syncedAgo", () => {
     expect(syncedAgo("2026-11-25T09:45:00Z", now)).toBe("Synced 15 min ago");
     expect(syncedAgo("2026-11-25T07:00:00Z", now)).toBe("Synced 3 h ago");
     expect(syncedAgo("2026-11-20T07:00:00Z", now)).toMatch(/^Synced /);
+  });
+});
+
+describe("parseUnclaimed", () => {
+  it("reads the contract, a missing slot as ?", () => {
+    expect(parseUnclaimed(JSON.stringify(unclaimed))).toEqual([
+      { id: "a1", slot: "4", reason: "replaced by a new login" },
+      { id: "b2", slot: "?", reason: "orphaned (no manifest row)" },
+    ]);
+  });
+
+  it("reads an empty list", () => {
+    expect(parseUnclaimed("[]\n")).toEqual([]);
+  });
+
+  it("refuses the old plain-text output", () => {
+    expect(() => parseUnclaimed("a1  slot 4  orphaned (no manifest row)")).toThrow();
+    expect(() => parseUnclaimed('[{"slot": "4"}]')).toThrow();
   });
 });

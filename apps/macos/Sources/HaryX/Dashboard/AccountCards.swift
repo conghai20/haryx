@@ -40,6 +40,7 @@ struct ActiveAccountCard: View {
                 Spacer(minLength: 10)
                 HStack(spacing: 8) {
                     if account.offersSignIn { SignInAgainButton(account: account, prominent: account.needsRelogin) }
+                    if account.needsRelogin { SetupTokenButton(account: account) }
                     DesktopButton(account: account, showsTitle: true)
                     TerminalButton(account: account)
                 }
@@ -125,6 +126,8 @@ struct AccountCard: View {
             HStack {
                 if account.offersSignIn {
                     SignInAgainButton(account: account, prominent: account.needsRelogin)
+                    // Icon only: a 264 pt card has no room for a second titled button.
+                    if account.needsRelogin { SetupTokenButton(account: account, showsTitle: false) }
                 } else if isOff {
                     Button("Turn On") { Task { await store.setDisabled(account, false) } }
                         .buttonStyle(.glass)

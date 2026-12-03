@@ -116,6 +116,8 @@ private struct NotifyToggle: View {
 struct LiveUsageSection: View {
     @Environment(AppStore.self) private var store
     @State private var status: StatuslineStatus?
+    /// Why the status could not be read: shown in place of "Checking…", which would never end.
+    @State private var loadError: String?
     @State private var working = false
 
     var body: some View {
@@ -124,6 +126,7 @@ struct LiveUsageSection: View {
                 Text("Live usage from Claude Code")
                 Text(caption)
             }
+            .help(loadError ?? "")
             .disabled(status == nil || working || store.cli == nil)
         } header: { Text("Live usage") } footer: {
             Text("Claude Code reads your usage from every reply it gets. With this on, its statusline hands that to HaryX, so the account a session runs on is current without asking the usage endpoint. Sessions pick it up on their next update.")
@@ -132,6 +135,7 @@ struct LiveUsageSection: View {
     }
 
     private var caption: String {
+        if loadError != nil { return LiveUsageSection.unreadable }
         guard let status else { return "Checking…" }
         if let previous = status.previous { return "Your statusline still shows: \(previous)" }
         if status.installed { return "The statusline shows 5-hour and weekly use." }
@@ -141,8 +145,16 @@ struct LiveUsageSection: View {
 
     private func load() async {
         guard let cli = store.cli, CSwapCLI.selectedFlavor == .haryx else { return }
-        status = try? await cli.json(StatuslineStatus.self, ["ai", "statusline", "status", "--json"])
+        do {
+            status = try await cli.json(StatuslineStatus.self, ["ai", "statusline", "status", "--json"])
+            loadError = nil
+        } catch {
+            loadError = error.localizedDescription
+        }
     }
+
+    /// The caption when the status cannot be read; the Windows app uses the same words.
+    static let unreadable = "Couldn't read Live usage. A haryx older than 0.3.5 has none: update it (haryx upgrade)."
 
     private func set(_ on: Bool) async {
         guard let cli = store.cli else { return }
@@ -150,6 +162,7 @@ struct LiveUsageSection: View {
         defer { working = false }
         do {
             status = try await cli.json(StatuslineStatus.self, ["ai", "statusline", on ? "install" : "uninstall", "--json"])
+            loadError = nil
             store.flash(on ? "Live usage on: sessions pick it up on their next update" : "Live usage off")
         } catch {
             store.flash("Live usage: \(error.localizedDescription)", error: true)

@@ -1,0 +1,23 @@
+name: Desktop probe (Windows)
+
+# Phase 0 steps 1-2 for Claude Desktop per account on Windows: does Desktop honour
+# --user-data-dir? Not part of CI: it downloads Desktop's latest release, so it runs by hand
+# and whenever the probe itself changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/probe-desktop-windows.ps1
+      - .github/workflows/desktop-probe-windows.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - shell: pwsh
+        run: ./scripts/probe-desktop-windows.ps1

@@ -185,10 +185,27 @@ public struct DirectoryMapping: Sendable, Identifiable, Hashable {
     public var identityKey: String { "\(email)|\(organizationUuid)" }
 }
 
-public struct UnclaimedEntry: Sendable, Identifiable, Hashable {
+/// One `haryx unclaimed --json` row (`packages/contracts/haryx/unclaimed.json`). A missing slot
+/// reads as "?", as the CLI's plain output prints it.
+public struct UnclaimedEntry: Sendable, Identifiable, Hashable, Decodable {
     public let id: String
     public let slot: String
     public let reason: String
+
+    public init(id: String, slot: String, reason: String) {
+        self.id = id
+        self.slot = slot
+        self.reason = reason
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, slot, reason }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        slot = try c.decodeIfPresent(String.self, forKey: .slot) ?? "?"
+        reason = try c.decode(String.self, forKey: .reason)
+    }
 }
 
 // MARK: - JSON decoding

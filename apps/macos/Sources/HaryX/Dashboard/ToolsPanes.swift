@@ -130,7 +130,12 @@ struct MaintenancePane: View {
             }
 
             Section {
-                if store.unclaimed.isEmpty { Text("None stashed").foregroundStyle(.secondary) }
+                if let error = store.unclaimedError {
+                    Label("Couldn't read unclaimed credentials: \(error)", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                } else if store.unclaimed.isEmpty {
+                    Text("None stashed").foregroundStyle(.secondary)
+                }
                 ForEach(store.unclaimed) { u in
                     HStack {
                         VStack(alignment: .leading) {

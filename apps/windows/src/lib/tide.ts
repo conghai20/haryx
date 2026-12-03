@@ -164,6 +164,10 @@ export function loginDue(a: Account, now: number): boolean {
   return !Number.isNaN(exp) && exp - now < LOGIN_DUE_MS;
 }
 
+/** The tooltip of every setup-token button: what using one changes, and what it keeps. */
+export const SETUP_TOKEN_TIP =
+  "Use a claude setup-token token for this account instead of a browser login. Its alias, groups, priority and folder mappings are kept.";
+
 /** Whether to offer "Sign In Again" now (macOS `Account.offersSignIn`). */
 export function offersSignIn(a: Account, now: number): boolean {
   return canRelogin(a) && (needsRelogin(a) || loginDue(a, now));

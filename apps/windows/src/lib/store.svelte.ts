@@ -9,7 +9,7 @@ import { SPECIES, identityKey, mood, resolve, type Mood, type Style } from "./ma
 import { describeError } from "./errors";
 import { ordered } from "./tide";
 import type { QuotaReport } from "./usage";
-import type { Account, AccountList, AutoEvent, ClaudeSetup, Mapping, MascotStyle, Prefs, SessionList, Snapshot, UpdateInfo } from "./types";
+import type { Account, AccountList, AutoEvent, ClaudeSetup, Mapping, MascotStyle, Prefs, SessionList, Snapshot, UpdateInfo, WakeStatus } from "./types";
 
 const AUTO_LOG_MAX = 200;
 const FLASH_MS = 6000;
@@ -38,6 +38,10 @@ class Store {
   /** Each account's weekly readings over the last 7 days ([epoch s, %]), for its Week Tide. Kept only
    *  while usage history is on; empty otherwise, and the tide draws its average instead. */
   weekReadings = $state<Record<number, [number, number][]>>({});
+  /** `haryx ai wake status`, for the Wake pane and the details panel; null before the first read. */
+  wake = $state<WakeStatus | null>(null);
+  /** Why wake status could not be read (an older haryx without `ai wake`), when it could not. */
+  wakeError = $state<{ text: string; detail: string } | null>(null);
 
   accounts = $derived<Account[]>(ordered(this.list?.accounts ?? []));
   active = $derived<Account | null>(this.accounts.find((a) => a.active) ?? null);
@@ -103,6 +107,32 @@ class Store {
     } catch {
       // An older haryx without `ai usage`: the tides draw averages.
     }
+  }
+
+  /** Re-read `haryx ai wake status` (local files only). */
+  async loadWake() {
+    try {
+      this.wake = await api.json<WakeStatus>(["ai", "wake", "status", "--json"]);
+      this.wakeError = null;
+    } catch (e) {
+      this.wakeError = describeError(e, "Couldn't read wake status");
+    }
+  }
+
+  /** `haryx ai wake on|off <ref>`; `ref` is an account number or "all". */
+  async setWake(ref: string, on: boolean) {
+    await this.run(on ? "Wake on" : "Wake off", ["ai", "wake", on ? "on" : "off", ref]);
+    await this.loadWake();
+  }
+
+  /** Install or remove the scheduled task that runs the wake check. */
+  async setWakeTask(install: boolean) {
+    await this.run(install ? "Installing the scheduled task" : "Removing the scheduled task", [
+      "ai",
+      "wake",
+      install ? "install" : "uninstall",
+    ]);
+    await this.loadWake();
   }
 
   async loadMappings() {

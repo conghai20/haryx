@@ -35,9 +35,10 @@ not been built there yet. Each exception is written down where the next person w
 
 Known exceptions today:
 
-- **Claude Desktop per account** (the cards' Set Up/Open Desktop button) is macOS-only. The
-  Windows app has no Desktop launcher, and the `haryx ai desktop` folder handling has not been
-  checked against Claude Desktop for Windows.
+- **Claude Desktop per account** (the cards' Set Up/Open Desktop button) is macOS-only. Claude
+  Desktop for Windows keeps its sign-in outside `--user-data-dir`: a new account folder opens
+  already signed in as the last account (hand test, Desktop 6.28899.6, 2026-12-02;
+  `docs/windows-app-plan.md`). Separate folders cannot hold separate accounts there.
 - **Menu bar % reading** is macOS-only; the Windows tray icon has no text.
 
 ## Installing a rebuilt macOS app

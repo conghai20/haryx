@@ -45,10 +45,9 @@ packages for the CLI on macOS, Linux and Windows.
 
 Live: GitHub releases (CLI tarballs, DMG, Windows installers) with `install.sh` / `install.ps1`, which
 since 0.3.2 look the latest version up at the HaryX API; crates.io, PyPI and npm (since 0.3.5); and
-the Homebrew tap `conghai20/homebrew-tap` with the formula and the app's cask. Open: the tap is
-updated by `publish.yml` only once the `HOMEBREW_TAP_TOKEN` secret and `PUBLISH_HOMEBREW` variable
-are set; the DMG is not signed or notarized (Developer ID secrets unset); winget waits for the
-Windows signing key.
+the Homebrew tap `conghai20/homebrew-tap` with the formula and the app's cask, which `publish.yml`
+updates on each release (`HOMEBREW_TAP_TOKEN` and `PUBLISH_HOMEBREW` set 2026-12-01). Open: the DMG
+is not signed or notarized (Developer ID secrets unset); winget waits for the Windows signing key.
 
 ## Future parts
 - **Team view** on the HaryX API and HaryX web (both built for single users; see
@@ -67,6 +66,9 @@ The Rust CLI targets macOS, Linux and Windows, but these parts are macOS/Linux-s
 All five are built (2026-11-24), together with the Windows tray app on top; see
 [windows-app-plan.md](windows-app-plan.md) for what changed from the plan and what is still open.
 
-Open Windows app gap: the account details panel has no per-account Wake toggle (macOS shows one
-under Usage). Wake is set per account in the Windows Wake pane until the panel reads the wake
-state too.
+## Blocked: Claude Desktop per account on Windows
+The macOS app and `haryx ai desktop open` give each account its own Claude Desktop folder. On
+Windows this cannot work as designed: Desktop 6.28899.6 honours `--user-data-dir` but keeps its
+sign-in outside it, so every folder opens as the same account. Findings and the options left
+(the non-MSIX installer, swapping the shared sign-in entry, one Windows user per account) are in
+[windows-app-plan.md](windows-app-plan.md). Reopen when one of them is tested and passes.

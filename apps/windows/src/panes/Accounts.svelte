@@ -306,17 +306,19 @@
     view-transition-name: account-details;
   }
   .layout {
+    --card-width: 264px;
     display: grid;
     grid-template-columns: 1fr;
     gap: 16px;
   }
+  /* The cards column gives way to the details panel down to one card's width, not to its widest
+     content's, so the panel stays in the window. */
   .layout.with-inspector {
-    grid-template-columns: 1fr minmax(300px, 380px);
+    grid-template-columns: minmax(var(--card-width), 1fr) minmax(300px, 380px);
   }
   /* Fixed-width cards (as macOS CardFlow): the details panel changes how many fit in a row, never
      how wide a card is, so opening it moves cards to the next row instead of stretching them. */
   .cards {
-    --card-width: 264px;
     display: grid;
     grid-template-columns: repeat(auto-fill, min(var(--card-width), 100%));
     gap: 16px;

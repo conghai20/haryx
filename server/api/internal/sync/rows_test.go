@@ -29,6 +29,11 @@ func TestRowLifecycle(t *testing.T) {
 	}
 	e.expect(e.do(userA, "POST", "/api/v1/sync/rows", row("settings", "", "b3RoZXI=")), http.StatusConflict, "exists")
 	e.expect(e.do(userA, "POST", "/api/v1/sync/rows", row("usage", "ab12", "eA==")), http.StatusCreated, "")
+	// The kinds for other tools' accounts (migration 0007) are stored like any other.
+	e.expect(e.do(userA, "POST", "/api/v1/sync/rows", row("provider-account", "cd34", "eA==")), http.StatusCreated, "")
+	e.expect(e.do(userA, "POST", "/api/v1/sync/rows", row("provider-credential", "cd34", "eA==")), http.StatusCreated, "")
+	e.expect(e.do(userA, "DELETE", "/api/v1/sync/rows/provider-account/cd34", nil), http.StatusNoContent, "")
+	e.expect(e.do(userA, "DELETE", "/api/v1/sync/rows/provider-credential/cd34", nil), http.StatusNoContent, "")
 
 	// The empty key is addressed with a trailing slash.
 	rec = e.do(userA, "PUT", "/api/v1/sync/rows/settings/", map[string]string{"body": "Yg=="}, "If-Match", "1")
@@ -83,6 +88,7 @@ func TestRowValidation(t *testing.T) {
 		code   string
 	}{
 		{"unknown kind", row("secrets", "", "eA=="), 400, "invalid_kind"},
+		{"provider kind with no tool", row("provider-", "", "eA=="), 400, "invalid_kind"},
 		{"no kind", map[string]string{"body": "eA=="}, 400, "invalid_kind"},
 		{"readable key", row("account", "You@Example.com", "eA=="), 400, "invalid_key"},
 		{"uppercase key", row("account", "AB", "eA=="), 400, "invalid_key"},

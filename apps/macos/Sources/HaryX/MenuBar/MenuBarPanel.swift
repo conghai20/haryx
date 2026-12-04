@@ -157,7 +157,7 @@ private struct ActiveTide: View {
             } else if let note = account.statusNote {
                 Text(note).font(.callout).foregroundStyle(Brand.warn)
             }
-            if account.offersSignIn { SignInAgainButton(account: account, prominent: account.needsRelogin).controlSize(.small) }
+            if account.offersSignIn { SignInAgainButton(account: account).controlSize(.small) }
         }
         .contentShape(.rect)
         .onTapGesture { AccountActionMenu.show(for: account, store: store) }

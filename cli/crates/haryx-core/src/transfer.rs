@@ -20,7 +20,7 @@ use crate::keychain::Security;
 use crate::models::pyfmt::json_dumps_pretty;
 use crate::models::{Platform, get_timestamp, normalize_alias, normalize_group, normalize_groups};
 use crate::oauth::credential_fingerprint;
-use crate::switcher::{JsonObject, Switcher, groups_of, write_groups};
+use crate::switcher::{JsonObject, Switcher, groups_of, set_active_account, write_groups};
 use crate::usage_store::Identities;
 use crate::{AI_PROG, PROG, VERSION};
 
@@ -723,11 +723,7 @@ fn finish_import(
         && matches!(data.get("activeAccountNumber"), None | Some(Value::Null))
             | (data.get("activeAccountNumber").and_then(Value::as_i64) == Some(0))
     {
-        data.insert(
-            "activeAccountNumber".into(),
-            json!(slot.parse::<i64>().unwrap_or_default()),
-        );
-        data.insert("lastUpdated".into(), json!(get_timestamp()));
+        set_active_account(data, slot.parse::<i64>().unwrap_or_default());
         switcher.write_json(switcher.sequence_file(), data)?;
     }
     let mut summary = format!(

@@ -424,6 +424,8 @@ pub struct AccountRowInput<'a> {
     pub usage_age_s: Option<f64>,
     /// The reading was taken by another of the user's machines (`crate::usage_share`).
     pub usage_from_other_machine: bool,
+    /// The name of that machine, when it shared one.
+    pub usage_fetched_on: Option<&'a str>,
     pub last_good_usage: Option<&'a Value>,
     pub last_error: Option<&'a str>,
     /// The live backoff only; a lapsed one is the caller's to withhold.
@@ -481,6 +483,9 @@ pub fn account_row(input: &AccountRowInput<'_>) -> Value {
     }
     if input.usage_from_other_machine && input.usage_fetched_at.is_some() {
         row.insert("usageFromOtherMachine".into(), json!(true));
+        if let Some(on) = input.usage_fetched_on {
+            row.insert("usageFetchedOn".into(), json!(on));
+        }
     }
     if has_usage {
         row.extend(usage_freshness_fields(

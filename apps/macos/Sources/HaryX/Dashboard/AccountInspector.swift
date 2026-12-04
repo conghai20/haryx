@@ -195,7 +195,7 @@ private struct InspectorHeader: View {
                         .keyboardShortcut(.return, modifiers: .command)
                         .help("Switch to \(account.displayName) (⌘↩)")
                 }
-                if account.offersSignIn { SignInAgainButton(account: account, prominent: account.needsRelogin) }
+                if account.offersSignIn { SignInAgainButton(account: account) }
                 Menu("Run Claude") {
                     TerminalMenuItems { store.runClaude(as: account, app: $0) }
                     Divider()
@@ -354,7 +354,7 @@ private struct UsageSection: View {
             }
             if let age = account.usageAgeSeconds {
                 let ago = Date(timeIntervalSinceNow: -age).formatted(.relative(presentation: .named))
-                LabeledContent("Usage fetched", value: account.usageFromOtherMachine == true ? "\(ago), on another machine" : ago)
+                LabeledContent("Usage fetched", value: account.usageFetchedWhere.map { "\(ago), \($0)" } ?? ago)
             }
         }
     }

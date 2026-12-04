@@ -204,7 +204,8 @@ export function usageFetchedLabel(a: Account): string | null {
   const minutes = Math.round(age / 60);
   const ago =
     age < 60 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago`;
-  return a.usageFromOtherMachine ? `Usage fetched ${ago}, on another machine` : `Usage fetched ${ago}`;
+  if (!a.usageFromOtherMachine) return `Usage fetched ${ago}`;
+  return `Usage fetched ${ago}, on ${a.usageFetchedOn || "another machine"}`;
 }
 
 // ---- Week Tide and the rotation verdict (macOS `WeekTide.swift`)

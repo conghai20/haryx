@@ -12,14 +12,14 @@
 use log::{debug, error, info, warn};
 use serde_json::{Map, Value, json};
 
-use super::{JsonObject, Switcher};
+use super::{JsonObject, Switcher, set_active_account};
 use crate::claude_locks::{claude_config_lock, claude_credentials_lock};
 use crate::credentials::{CredentialBackend, looks_like_api_key};
 use crate::error::{Error, Result};
 use crate::fsutil::{WriteOptions, atomic_write_text};
 use crate::json_output::account_ref;
 use crate::locking::{DEFAULT_LOCK_TIMEOUT, FileLock};
-use crate::models::{SwitchRollback, SwitchTransaction, get_timestamp};
+use crate::models::{SwitchRollback, SwitchTransaction};
 use crate::oauth::{self, AccountIdentity};
 use crate::printer::{accent, dimmed, warning};
 use crate::{AI_PROG, PROG, paths, session};
@@ -74,8 +74,7 @@ impl SwitchRollback for Switcher {
         let Some(mut data) = self.get_sequence_data()? else {
             return Ok(());
         };
-        data.insert("activeAccountNumber".into(), json!(account_number));
-        data.insert("lastUpdated".into(), json!(get_timestamp()));
+        set_active_account(&mut data, account_number);
         self.write_json(&self.sequence_file, &data)
     }
 }
@@ -685,11 +684,7 @@ impl Switcher {
             self.write_live_config(&target_text, &oauth_section, emit_output, warnings)?;
             tx.record_step("config_written");
             info!("Updated config file");
-            data.insert(
-                "activeAccountNumber".into(),
-                json!(target.parse::<i64>().unwrap_or_default()),
-            );
-            data.insert("lastUpdated".into(), json!(get_timestamp()));
+            set_active_account(&mut data, target.parse::<i64>().unwrap_or_default());
             self.write_json(&self.sequence_file, &data)?;
             tx.record_step("sequence_updated");
             info!("Switched from account {current_num} to {target}");
@@ -904,11 +899,7 @@ impl Switcher {
             creds_written = true;
             self.write_live_config(&target_text, &oauth_section, emit_output, warnings)?;
             config_written = true;
-            data.insert(
-                "activeAccountNumber".into(),
-                json!(target.parse::<i64>().unwrap_or_default()),
-            );
-            data.insert("lastUpdated".into(), json!(get_timestamp()));
+            set_active_account(data, target.parse::<i64>().unwrap_or_default());
             self.write_json(&self.sequence_file, data)
         })();
         if let Err(err) = result {

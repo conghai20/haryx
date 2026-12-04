@@ -391,3 +391,15 @@ fn validate_email_shapes() {
     assert!(!Switcher::validate_email("@example.com"));
     assert!(!Switcher::validate_email("a@example.c"));
 }
+
+#[test]
+fn a_new_active_account_stamps_switched_at_and_a_repeat_does_not() {
+    let mut data = sample().as_object().unwrap().clone();
+    super::set_active_account(&mut data, 2);
+    assert_eq!(data["activeAccountNumber"], json!(2));
+    let first = data[super::SWITCHED_AT].as_str().unwrap().to_owned();
+    assert!(crate::oauth::parse_iso_epoch(&first).is_some());
+    data.insert(super::SWITCHED_AT.into(), json!("2026-01-01T00:00:00.000Z"));
+    super::set_active_account(&mut data, 2);
+    assert_eq!(data[super::SWITCHED_AT], json!("2026-01-01T00:00:00.000Z"));
+}

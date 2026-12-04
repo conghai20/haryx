@@ -34,6 +34,8 @@ export interface Account {
   usageAgeSeconds?: number | null;
   /** The reading was taken by another of your machines (usage share through HaryX sync). */
   usageFromOtherMachine?: boolean | null;
+  /** The name of that machine, when it shared one; older CLIs omit it. */
+  usageFetchedOn?: string | null;
   usageError?: string | null;
   /** The slot came from a team (`haryx team share`): its token and email are the admin's to change. */
   shared?: SharedFrom | null;

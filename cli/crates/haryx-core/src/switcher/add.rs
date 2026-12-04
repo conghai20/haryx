@@ -9,7 +9,7 @@ use log::info;
 use serde_json::{Map, Value, json};
 
 use super::merge::TokenHome;
-use super::{JsonObject, Switcher};
+use super::{JsonObject, Switcher, set_active_account};
 use crate::credentials::looks_like_api_key;
 use crate::error::{Error, Result};
 use crate::mappings::MappingStore;
@@ -405,11 +405,7 @@ impl Switcher {
             .as_object_mut()
             .map(|a| a.insert(num.clone(), Value::Object(record)));
         sequence_insert_sorted(&mut data, &num);
-        data.insert(
-            "activeAccountNumber".into(),
-            json!(num.parse::<i64>().unwrap_or_default()),
-        );
-        data.insert("lastUpdated".into(), json!(get_timestamp()));
+        set_active_account(&mut data, num.parse::<i64>().unwrap_or_default());
         self.write_json(&self.sequence_file, &data)?;
 
         let tag = Self::get_display_tag(&email, &org_name, &org);
@@ -471,11 +467,7 @@ impl Switcher {
         {
             record.insert("alias".into(), json!(alias));
         }
-        seq.insert(
-            "activeAccountNumber".into(),
-            json!(num.parse::<i64>().unwrap_or_default()),
-        );
-        seq.insert("lastUpdated".into(), json!(get_timestamp()));
+        set_active_account(&mut seq, num.parse::<i64>().unwrap_or_default());
         self.write_json(&self.sequence_file, &seq)?;
         let tag = Self::get_display_tag(email, &org_name, org_uuid);
         info!("Updated credentials for account {num}: {email}");

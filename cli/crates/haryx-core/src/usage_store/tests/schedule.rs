@@ -480,7 +480,8 @@ fn live_reading_counts_as_measured_now_and_holds_the_slot() {
     let id = ident()["1"].clone();
     let stored = f
         .store
-        .advance_live("1", &id, 300.0, |old| {
+        .advance_live("1", &id, 300.0, |old, now| {
+            assert_eq!(now, f.clock.now());
             assert_eq!(old, Some(&json!({"five_hour": {"pct": 20.0}})));
             Some(usage())
         })
@@ -501,6 +502,22 @@ fn a_refused_live_reading_leaves_the_row_alone() {
     f.record("1", ok(usage()));
     let before = f.raw();
     let id = ident()["1"].clone();
-    assert!(!f.store.advance_live("1", &id, 300.0, |_| None).unwrap());
+    assert!(!f.store.advance_live("1", &id, 300.0, |_, _| None).unwrap());
     assert_eq!(f.raw(), before);
+}
+
+#[test]
+fn a_live_reading_is_this_machines_not_the_peer_that_read_the_last_one() {
+    let f = fixture();
+    f.record("1", ok(json!({"five_hour": {"pct": 20.0}})));
+    let mut raw = f.raw();
+    raw["accounts"]["1"]["fetchedBy"] = json!("peer-machine");
+    f.write_raw(&raw.to_string());
+    let id = ident()["1"].clone();
+    assert!(
+        f.store
+            .advance_live("1", &id, 300.0, |_, _| Some(usage()))
+            .unwrap()
+    );
+    assert!(f.raw()["accounts"]["1"].get("fetchedBy").is_none());
 }

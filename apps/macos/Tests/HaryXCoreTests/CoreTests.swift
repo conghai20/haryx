@@ -330,6 +330,11 @@ func profileFixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     let list = try CSwapJSON.decoder.decode(AccountList.self, from: Data(row.utf8))
     #expect(list.accounts[0].usageFromOtherMachine == true)
     #expect(list.accounts[1].usageFromOtherMachine == nil)
+    #expect(list.accounts[0].usageFetchedWhere == "on another machine")
+    #expect(list.accounts[1].usageFetchedWhere == nil)
+    let named = #"{"schemaVersion":1,"activeAccountNumber":1,"accounts":[{"number":1,"email":"a@x.com","active":true,"usageStatus":"ok","usageFromOtherMachine":true,"usageFetchedOn":"Home PC"}]}"#
+    let namedList = try CSwapJSON.decoder.decode(AccountList.self, from: Data(named.utf8))
+    #expect(namedList.accounts[0].usageFetchedWhere == "on Home PC")
 }
 
 @Test func credentialChipNamesTokensAndKeys() throws {

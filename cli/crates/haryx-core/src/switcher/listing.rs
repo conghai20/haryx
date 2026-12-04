@@ -498,6 +498,7 @@ impl Switcher {
                     usage_fetched_at: entry.fetched_at,
                     usage_age_s: entry.age_s,
                     usage_from_other_machine: entry.fetched_by_peer,
+                    usage_fetched_on: entry.fetched_on.as_deref(),
                     last_good_usage: entry.last_good.as_ref(),
                     last_error: entry.last_error.as_deref(),
                     backoff_until: entry.backoff_until.filter(|_| entry.in_backoff(now)),

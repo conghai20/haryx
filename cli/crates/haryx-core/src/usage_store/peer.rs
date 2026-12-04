@@ -36,6 +36,8 @@ pub struct SharedState {
     pub fetched_at: Option<f64>,
     /// The machine that took `last_good`; `None` for this machine.
     pub fetched_by: Option<String>,
+    /// That machine's name, when it shared one (the user's own rows only, never a team's).
+    pub fetched_on: Option<String>,
     pub next_poll_at: Option<f64>,
     pub poll_interval_s: Option<f64>,
     pub backoff_until: Option<f64>,
@@ -138,6 +140,10 @@ fn merge_row(row: &mut Row, peer: &SharedState, me: &str, now: f64) {
             Some(by) => row.insert("fetchedBy".into(), json!(by)),
             None => row.shift_remove("fetchedBy"),
         };
+        match &peer.fetched_on {
+            Some(on) => row.insert("fetchedOn".into(), json!(on)),
+            None => row.shift_remove("fetchedOn"),
+        };
         // The schedule is shared: whoever fetched last planned the next poll.
         if let Some(at) = peer.next_poll_at {
             row.insert("nextPollAt".into(), number(at));
@@ -198,6 +204,7 @@ fn shared_of(row: &Row) -> SharedState {
         last_good: row.get("lastGood").filter(|v| v.is_object()).cloned(),
         fetched_at: num(row.get("fetchedAt")),
         fetched_by: str_field(row, "fetchedBy"),
+        fetched_on: str_field(row, "fetchedOn"),
         next_poll_at: num(row.get("nextPollAt")),
         poll_interval_s: num(row.get("pollIntervalS")),
         backoff_until: num(row.get("backoffUntil")),

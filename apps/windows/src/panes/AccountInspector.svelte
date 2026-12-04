@@ -210,7 +210,7 @@
       <button class="primary" disabled={!!store.busy} onclick={() => actions.use(a)}>Switch</button>
     {/if}
     {#if offersSignIn(a, store.now) && !isShared(a)}
-      <button class:prominent={needsRelogin(a)} onclick={() => actions.signIn(a)}>Sign in again</button>
+      <button class="prominent" onclick={() => actions.signIn(a)}>Sign in again</button>
     {/if}
     {#if needsRelogin(a) && !isShared(a)}
       <button title={SETUP_TOKEN_TIP} onclick={() => onreplacetoken(a)}>Set setup token</button>
@@ -547,9 +547,10 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  /* Dark text on the dark theme's bright amber, as on the account card. */
   .prominent {
     background: var(--amber);
-    color: white;
+    color: light-dark(white, #1c1c1c);
   }
   .danger {
     color: var(--red);

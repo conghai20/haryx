@@ -63,7 +63,8 @@ pub use groups::{GroupAdded, GroupRenamed, groups_of, write_groups};
 pub use listing::{error_note, last_seen_note, sentinel_note};
 pub use login::{LoginOutcome, LoginRequest};
 pub use perform::{Provenance, SwitchOp};
-pub use sequence::LineageKey;
+pub(crate) use sequence::set_active_account;
+pub use sequence::{LineageKey, SWITCHED_AT};
 pub use usage::AccountInfo;
 
 /// A parsed `sequence.json` (or any JSON object file).

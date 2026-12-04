@@ -39,7 +39,7 @@ struct ActiveAccountCard: View {
                 GroupChips(account: account)
                 Spacer(minLength: 10)
                 HStack(spacing: 8) {
-                    if account.offersSignIn { SignInAgainButton(account: account, prominent: account.needsRelogin) }
+                    if account.offersSignIn { SignInAgainButton(account: account) }
                     if account.needsRelogin { SetupTokenButton(account: account) }
                     DesktopButton(account: account, showsTitle: true)
                     ShareButton(account: account, showsTitle: true)
@@ -126,7 +126,7 @@ struct AccountCard: View {
             CardNote(account: account)
             HStack {
                 if account.offersSignIn {
-                    SignInAgainButton(account: account, prominent: account.needsRelogin)
+                    SignInAgainButton(account: account)
                     // Icon only: a 264 pt card has no room for a second titled button.
                     if account.needsRelogin { SetupTokenButton(account: account, showsTitle: false) }
                 } else if isOff {

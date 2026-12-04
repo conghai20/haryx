@@ -31,6 +31,8 @@ public struct Account: Decodable, Sendable, Identifiable, Hashable {
     public let usageAgeSeconds: Double?
     /// The reading was taken by another of your machines (usage share through HaryX sync).
     public let usageFromOtherMachine: Bool?
+    /// The name of that machine, when it shared one; older CLIs omit it.
+    public let usageFetchedOn: String?
     public let usageError: String?
     /// `setup_token` or `api_key` when the slot holds one; absent for a browser login.
     public let credential: String?
@@ -38,6 +40,13 @@ public struct Account: Decodable, Sendable, Identifiable, Hashable {
     public let shared: SharedFrom?
 
     public var id: Int { number }
+
+    /// Where another machine's reading came from ("on Home PC"), or nil for this Mac's own.
+    public var usageFetchedWhere: String? {
+        guard usageFromOtherMachine == true else { return nil }
+        if let name = usageFetchedOn, !name.isEmpty { return "on \(name)" }
+        return "on another machine"
+    }
     public var isShared: Bool { shared != nil }
     /// Setup-token and API-key slots are the only ones a team admin can share.
     public var isShareable: Bool { !isShared && (isAPIKey || credential == "setup_token") }

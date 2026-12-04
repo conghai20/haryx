@@ -11,8 +11,25 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Changed
+
+- An account's usage read on another of your machines now names that machine ("Usage fetched
+  2 min ago, on Home PC") instead of "on another machine", in the macOS and Windows apps
+  (`list --json` gains `usageFetchedOn`). The name travels only in your own sync rows, never in a
+  team's. Readings shared by an older HaryX still say "on another machine".
+- Sign In Again is always the highlighted (amber) button wherever it shows, including for a login
+  that is only close to expiring, on macOS and Windows.
+
 ### Fixed
 
+- Usage: the Claude Code statusline bridge could store another account's usage for the active one.
+  An idle session keeps showing the limits of the account it last ran on; after a switch (often
+  auto-switch) the bridge credited them to the new account, and sync spread the wrong figure to
+  your other machines (seen as 7d 5% for an account at 98%). A reading is now stored only when
+  its reset times match the account's running windows, or, when no stored window can tell, when
+  the session has answered since the switch (`sequence.json` records `switchedAt`).
+- Usage: a statusline reading kept the id of the machine that took the reading before it, so it was
+  shared as that machine's and that machine ignored it as its own.
 - Windows: Sign In opened an empty sign-in window that could not be closed, and opening the
   dashboard from the tray could freeze the same way. Both windows were built on the app's main
   thread from a blocking command, which deadlocks on Windows. Windows only, because the macOS app

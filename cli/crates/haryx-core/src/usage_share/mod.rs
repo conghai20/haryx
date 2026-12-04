@@ -57,6 +57,9 @@ type Connect =
 /// This machine's handle on the shared usage rows.
 pub struct UsageShare {
     machine: String,
+    /// This machine's name, shared with a reading it took so the others can say where it came
+    /// from.
+    name: String,
     connect: Connect,
 }
 
@@ -113,6 +116,7 @@ impl UsageShare {
     pub fn new(machine: impl Into<String>, connect: Connect) -> Self {
         UsageShare {
             machine: machine.into(),
+            name: crate::machine::default_name(),
             connect,
         }
     }
@@ -334,6 +338,11 @@ impl Scoped<'_> {
         &self.share.machine
     }
 
+    /// This machine's name in the user's own scope; none in a team's.
+    fn name(&self) -> Option<&str> {
+        self.conn.team.is_none().then_some(self.share.name.as_str())
+    }
+
     /// Compare-and-set `state` as the row of `num`.
     fn write(&mut self, num: &str, identity: &Identity, state: &SharedState, now: f64) -> Wrote {
         let Some(row_key) = self.keys.get(num).cloned() else {
@@ -344,7 +353,7 @@ impl Scoped<'_> {
             kind: KIND_USAGE.to_owned(),
             key: row_key.clone(),
             version: current.map_or(1, |v| v + 1),
-            values: row::write(identity, state, self.me(), self.clock, now),
+            values: row::write(identity, state, self.me(), self.name(), self.clock, now),
             changed_at: self.clock.to_server(now) as i64,
         };
         let sealed = serde_json::to_vec(&doc)

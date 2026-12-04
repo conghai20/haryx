@@ -170,6 +170,7 @@ fn a_reading_from_another_machine_is_adopted_instead_of_fetched() {
     );
     let entry = b.entry();
     assert!(entry.fetched_by_peer);
+    assert_eq!(entry.fetched_on, Some(crate::machine::default_name()));
     assert_eq!(entry.last_good, Some(usage(42.0)));
     assert!(entry.next_poll_at.is_some(), "the shared plan came with it");
 }
@@ -319,9 +320,10 @@ fn the_clock_offset_converts_both_ways() {
         ..SharedState::default()
     };
     let identity = ("you@example.com".to_owned(), "org".to_owned());
-    let values = row::write(&identity, &state, "aaaa", clock, 1_000.0);
+    let values = row::write(&identity, &state, "aaaa", Some("Work Mac"), clock, 1_000.0);
     assert_eq!(values["fetchedAt"], json!(900.0));
     assert_eq!(values["fetchedBy"], json!("aaaa"));
+    assert_eq!(values["fetchedOn"], json!("Work Mac"));
     assert_eq!(values["requests"], json!([[890.0, "aaaa"]]));
     let back = row::read(&values, clock);
     assert_eq!(back.fetched_at, Some(1_000.0));
@@ -544,5 +546,32 @@ fn a_team_slot_without_its_team_key_is_not_coordinated() {
     assert!(
         own.snapshot().is_empty(),
         "never written to the user's own rows"
+    );
+}
+
+#[test]
+fn a_shared_reading_names_the_machine_that_took_it_but_never_in_a_team() {
+    let clock = Clock::new(1_000.0, None);
+    let identity = ("you@example.com".to_owned(), "org".to_owned());
+    let mine = SharedState {
+        fetched_at: Some(1_000.0),
+        ..SharedState::default()
+    };
+    let relayed = SharedState {
+        fetched_by: Some("bbbb".to_owned()),
+        fetched_on: Some("Home PC".to_owned()),
+        ..mine.clone()
+    };
+    let own = |s: &SharedState| row::write(&identity, s, "aaaa", Some("Work Mac"), clock, 1_000.0);
+    assert_eq!(own(&mine)["fetchedOn"], json!("Work Mac"));
+    assert_eq!(own(&relayed)["fetchedOn"], json!("Home PC"));
+    let team = row::write(&identity, &relayed, "aaaa", None, clock, 1_000.0);
+    assert_eq!(team["fetchedOn"], Value::Null);
+
+    let mut values = own(&relayed);
+    values.insert("fetchedOn".into(), json!("Evil\u{7}\nName"));
+    assert_eq!(
+        row::read(&values, clock).fetched_on.as_deref(),
+        Some("EvilName")
     );
 }

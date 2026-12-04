@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.12] - 2026-12-05
+
 ### Added
 
 - Antigravity CLI accounts: `haryx ai --provider antigravity` (`add`, `login`, `run`, `list`,
@@ -960,7 +962,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.11...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.12...HEAD
+[0.3.12]: https://github.com/conghai20/haryx/compare/v0.3.11...v0.3.12
 [0.3.11]: https://github.com/conghai20/haryx/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/conghai20/haryx/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/conghai20/haryx/compare/v0.3.8...v0.3.9

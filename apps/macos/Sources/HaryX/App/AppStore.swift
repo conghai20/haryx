@@ -295,7 +295,7 @@ final class AppStore {
         case .success(let u): unclaimed = u; unclaimedError = nil
         case .failure(let e): unclaimedError = e.localizedDescription
         }
-        if let v = await ver { version = v.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if let v = await ver { version = TextParsers.version(v) }
         apply(await wakeStatus)
         loadMappings()
         await reloadDesktop()

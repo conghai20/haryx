@@ -59,9 +59,11 @@ curl -fsSL https://raw.githubusercontent.com/conghai20/haryx/main/scripts/instal
 ```
 
 It downloads the latest DMG, checks its SHA-256, installs `HaryX.app` in `/Applications` (replacing an
-older copy) and opens it. After that HaryX updates itself (About & Updates). A download through `curl` is not marked as coming
+older copy), links the `haryx` command into `~/.local/bin` (adding that folder to PATH in your shell
+profile if it is not there yet) and opens the app. After that HaryX updates itself (About & Updates). A download through `curl` is not marked as coming
 from the internet, so macOS opens the app without asking for approval in Privacy & Security.
-Options: `HARYX_VERSION=0.1.2` pins a version, `HARYX_INSTALL_DIR=~/Applications` changes the folder.
+Options: `HARYX_VERSION=0.1.2` pins a version, `HARYX_INSTALL_DIR=~/Applications` changes the folder,
+`HARYX_NO_PATH=1` leaves PATH alone. A `haryx` already on PATH (Homebrew, cargo) is never replaced.
 
 Or download `HaryX-<version>.dmg` from [GitHub Releases](https://github.com/conghai20/haryx/releases)
 and drag HaryX to Applications. The DMG is not notarized yet, so on first open macOS blocks it: open
@@ -86,7 +88,8 @@ irm https://raw.githubusercontent.com/conghai20/haryx/main/scripts/install.ps1 |
 ```
 
 It downloads the latest `HaryX-<version>-<x64|arm64>-setup.exe`, checks its SHA-256 and installs HaryX
-for your user (no admin rights), then starts it in the tray. After that HaryX updates itself (About &
+for your user (no admin rights), puts the bundled `haryx` on your user PATH (new terminals see it;
+uninstalling takes it off), then starts it in the tray. After that HaryX updates itself (About &
 updates). The installer is
 not code-signed yet: a copy downloaded with a browser gets a SmartScreen warning (More info › Run
 anyway), which the script avoids. `HARYX_VERSION=0.1.3` pins a version. Needs Windows 10 22H2 or 11.
@@ -238,7 +241,10 @@ scripts/package-dmg.sh      # → apps/macos/build/HaryX-<version>.dmg with hary
 - **Dashboard**: account cards plus an inspector with every CLI control: switch / force switch, alias,
   enable/disable, threshold, priority, move, swap, remove, run Claude as the account, live sessions, mascot species
   and colour. Also panes for auto-switch (live event log), folder mappings, every `config` key,
-  export/import/import-usage, unclaimed credentials, upgrade and purge.
+  export/import/import-usage, unclaimed credentials, upgrade and purge. Maintenance opens with the
+  `haryx ai doctor` report: Claude Code's path, the sign-in, the config read, Claude Desktop (with
+  Anthropic's download link when missing), and each problem's fix. `haryx ai doctor --fix` installs a
+  missing Claude Code.
 - **Setup Profiles**: browse the live `~/.claude` and saved profiles with status badges (broken hook, plain secret,
   missing secret), save snapshots, export with redacted or encrypted secrets, import a file, review the dry-run plan
   and the code it installs, apply, delete, and undo the last apply.

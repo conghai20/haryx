@@ -5,7 +5,9 @@
   // SetupTokenTerminal.
   import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
+  import { actions } from "../lib/actions";
   import { api } from "../lib/api";
+  import { store } from "../lib/store.svelte";
   import type { LoginView } from "../lib/types";
 
   let { ontoken }: { ontoken: (token: string) => void } = $props();
@@ -29,7 +31,11 @@
   let finishing = $derived(recent.some((l) => l.includes("Finishing")));
   // From the raw output (the backend reads it): Claude Code may clear its screen after printing it.
   let printed = $derived(run?.token ?? null);
+  /** It could not start: say why and, when `haryx ai doctor` finds no Claude Code, offer its fix. */
+  let startFailed = $state(false);
+  let claudeMissing = $derived(startFailed && store.claudeSetup?.claude === null);
   let status = $derived.by(() => {
+    if (startFailed) return "claude setup-token could not start.";
     if (!run) return "Starting claude setup-token…";
     if (run.state === "running") {
       if (awaitingRetry) {
@@ -46,19 +52,28 @@
     return "Cancelled.";
   });
 
+  let disposed = false;
+
+  async function start() {
+    error = null;
+    startFailed = false;
+    try {
+      const started = await api.setupTokenStart();
+      if (disposed) return api.loginDispose(started);
+      id = started;
+      run = (await api.loginGet(started)) ?? run;
+    } catch (e) {
+      error = `Couldn't start claude setup-token: ${String(e)}`;
+      startFailed = true;
+      await store.checkClaudeSetup();
+    }
+  }
+
   onMount(() => {
-    let disposed = false;
     const off = listen<LoginView>("setup-token", (e) => {
       if (e.payload.id === id) run = e.payload;
     });
-    api
-      .setupTokenStart()
-      .then(async (started) => {
-        if (disposed) return api.loginDispose(started);
-        id = started;
-        run = (await api.loginGet(started)) ?? run;
-      })
-      .catch((e) => (error = `Couldn't start claude setup-token: ${String(e)}`));
+    void start();
     return () => {
       disposed = true;
       off.then((f) => f());
@@ -165,6 +180,14 @@
   {/if}
   {#if running && sendNote}<p class="caption secondary" role="status">{sendNote}</p>{/if}
   {#if error}<p class="caption problem" role="alert">{error}</p>{/if}
+  {#if startFailed}
+    <div class="row">
+      {#if claudeMissing}
+        <button type="button" class="primary" onclick={() => actions.terminal({ kind: "install-claude" })}>Install Claude Code</button>
+      {/if}
+      <button type="button" onclick={start}>Try again</button>
+    </div>
+  {/if}
   <!-- Without trailing blank rows, so the newest line sits at the bottom of the view. -->
   <pre bind:this={outputEl}>{run?.text.trimEnd() || "Starting…"}</pre>
 </section>

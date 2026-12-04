@@ -203,7 +203,13 @@ export interface ClaudeSetup {
   ready: boolean;
   claude: string | null;
   email: string | null;
+  /** The `.claude.json` read for the sign-in; absent from older CLIs. */
+  configPath?: string | null;
   installCommand: string;
+  /** Claude Desktop, where installed; absent from older CLIs. Never a problem on its own. */
+  desktop?: string | null;
+  /** Anthropic's Claude Desktop download page. */
+  desktopDownload?: string;
   /** First is the one to fix first (signing in needs Claude Code installed). */
   problems: { code: "claude_missing" | "not_signed_in" | string; message: string; fix: string }[];
 }

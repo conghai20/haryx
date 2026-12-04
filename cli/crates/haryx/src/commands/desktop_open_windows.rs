@@ -117,6 +117,11 @@ fn cache_folder(folder: &Path) -> PathBuf {
     folder.with_file_name(name)
 }
 
+/// Claude Desktop's executable, when installed (see [`locate`]).
+pub fn installed() -> Option<PathBuf> {
+    locate().ok()
+}
+
 /// Claude Desktop's executable: the direct-download install first, then the Microsoft Store one.
 fn locate() -> Result<PathBuf, String> {
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);

@@ -5,7 +5,9 @@
 //! Claude Code's sign-in reads the pasted code in raw mode, so pipes do not work: it needs a terminal.
 
 use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -428,10 +430,53 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
 /// and reads the token it prints. Its updates arrive as the `setup-token` event; the dialog
 /// disposes of it when it closes.
 pub fn start_setup_token(app: &AppHandle) -> Result<u64, String> {
+    let claude_dir = claude_dir(app)?;
     let argv = setup_token_argv();
     let mut command = CommandBuilder::new(&argv[0]);
     command.args(&argv[1..]);
+    let path = claude_dir.and_then(|dir| path_with(&dir, std::env::var_os("PATH").as_deref()));
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
     spawn(app, command, Kind::SetupToken, "Setup token".into(), None)
+}
+
+/// The folder `claude` is in, as `haryx ai doctor` finds it: on PATH or where Claude Code's
+/// installers put it. HaryX's own PATH often lacks that folder, and one added after HaryX started
+/// never reaches it. A missing Claude Code is an error naming the fix, rather than cmd's "'claude'
+/// is not recognized". `None` when doctor cannot answer (an older haryx): PATH alone, as before.
+fn claude_dir(app: &AppHandle) -> Result<Option<PathBuf>, String> {
+    let report = match app
+        .state::<Arc<AppState>>()
+        .cli()?
+        .json(&["ai", "doctor", "--json"])
+    {
+        Ok(report) => report,
+        Err(_) => return Ok(None),
+    };
+    claude_from_report(&report).map(|claude| claude.parent().map(Path::to_path_buf))
+}
+
+/// `claude` from a `haryx ai doctor --json` report, or its first problem with the fix.
+fn claude_from_report(report: &serde_json::Value) -> Result<PathBuf, String> {
+    if let Some(claude) = report["claude"].as_str() {
+        return Ok(PathBuf::from(claude));
+    }
+    let problem = &report["problems"][0];
+    let message = problem["message"]
+        .as_str()
+        .unwrap_or("Claude Code is not installed.");
+    Err(
+        format!("{message} {}", problem["fix"].as_str().unwrap_or(""))
+            .trim_end()
+            .to_string(),
+    )
+}
+
+/// `dir` ahead of the folders in `current` (a PATH value).
+fn path_with(dir: &Path, current: Option<&OsStr>) -> Option<OsString> {
+    let rest = current.map(std::env::split_paths).into_iter().flatten();
+    std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(rest)).ok()
 }
 
 /// `claude setup-token`. Through `cmd /c` on Windows, which finds `claude.exe` or npm's
@@ -823,6 +868,42 @@ mod tests {
             t.append(&[b'x'; 4096]);
         }
         assert!(t.raw.len() <= MAX_RAW);
+    }
+
+    #[test]
+    fn setup_token_finds_claude_where_doctor_did() {
+        let report = serde_json::json!({"claude": "/h/.local/bin/claude", "problems": []});
+        assert_eq!(
+            claude_from_report(&report),
+            Ok(PathBuf::from("/h/.local/bin/claude"))
+        );
+        let dir = Path::new("/h/.local/bin");
+        let joined = path_with(
+            dir,
+            Some(OsStr::new(
+                &std::env::join_paths(["/usr/bin", "/bin"]).unwrap(),
+            )),
+        )
+        .unwrap();
+        let parts: Vec<PathBuf> = std::env::split_paths(&joined).collect();
+        assert_eq!(
+            parts,
+            ["/h/.local/bin", "/usr/bin", "/bin"].map(PathBuf::from)
+        );
+        assert_eq!(
+            std::env::split_paths(&path_with(dir, None).unwrap()).collect::<Vec<_>>(),
+            [PathBuf::from("/h/.local/bin")]
+        );
+    }
+
+    #[test]
+    fn setup_token_without_claude_names_the_fix() {
+        let report = serde_json::json!({"claude": null, "problems": [
+            {"code": "claude_missing", "message": "Claude Code is not installed, or haryx cannot find it.",
+             "fix": "Install it with `irm https://claude.ai/install.ps1 | iex`."}]});
+        let error = claude_from_report(&report).unwrap_err();
+        assert!(error.starts_with("Claude Code is not installed"));
+        assert!(error.contains("install.ps1"));
     }
 
     #[test]

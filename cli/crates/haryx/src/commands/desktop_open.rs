@@ -44,6 +44,12 @@ pub fn process_ids(folders: &[Option<&Path>]) -> Option<Vec<Vec<u32>>> {
     )
 }
 
+/// Where Claude Desktop is installed, found the way `open` finds what it launches; `None` when it
+/// is not. `haryx ai doctor` reports this, so it never disagrees with a launch.
+pub fn installed_app() -> Option<std::path::PathBuf> {
+    platform::installed()
+}
+
 const USER_DATA_FLAG: &str = "--user-data-dir=";
 const LAUNCH_TIMEOUT: Duration = Duration::from_secs(15);
 const POLL_INTERVAL: Duration = Duration::from_millis(250);

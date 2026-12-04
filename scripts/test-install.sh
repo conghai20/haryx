@@ -26,6 +26,8 @@ make_app() { # dir marker
 </dict></plist>
 EOF
   cp /usr/bin/true "$1/HaryX.app/Contents/MacOS/HaryX"
+  mkdir -p "$1/HaryX.app/Contents/Resources/bin"
+  cp /usr/bin/true "$1/HaryX.app/Contents/Resources/bin/haryx"
   codesign --force --sign - "$1/HaryX.app" 2>/dev/null
 }
 
@@ -41,8 +43,13 @@ make_release() { # base
   (cd "$dir" && shasum -a 256 "$PWD/HaryX-$VERSION.dmg" > "HaryX-$VERSION.dmg.sha256")
 }
 
+# Every run gets a scratch HOME and a PATH without ~/.local/bin, so linking the CLI never touches
+# the real ~/.local/bin or shell profile.
+TEST_HOME="$WORK/home"
+TEST_PATH=/usr/bin:/bin:/usr/sbin:/sbin
 run_install() { # base install_dir
-  HARYX_BASE_URL="file://$1" HARYX_VERSION="$VERSION" HARYX_INSTALL_DIR="$2" HARYX_NO_OPEN=1 \
+  HOME="$TEST_HOME" SHELL=/bin/zsh PATH="$TEST_PATH" \
+    HARYX_BASE_URL="file://$1" HARYX_VERSION="$VERSION" HARYX_INSTALL_DIR="$2" HARYX_NO_OPEN=1 \
     sh "$INSTALL" > "$WORK/out.log" 2>&1
 }
 
@@ -103,20 +110,48 @@ printf '{"tag_name":"v%s","published_at":"2026-12-01T00:00:00Z","body":"Not \\"t
   "$VERSION" > "$API/releases/latest"
 DEST="$WORK/apps5"
 mkdir -p "$DEST"
-if HARYX_BASE_URL="file://$BASE" HARYX_API_URL="file://$API" HARYX_INSTALL_DIR="$DEST" HARYX_NO_OPEN=1 \
+if HOME="$TEST_HOME" PATH="$TEST_PATH" HARYX_BASE_URL="file://$BASE" HARYX_API_URL="file://$API" HARYX_INSTALL_DIR="$DEST" HARYX_NO_OPEN=1 \
     sh "$INSTALL" > "$WORK/out.log" 2>&1; then
   [ "$(version_of "$DEST")" = "$VERSION" ] && pass "latest version read from the API" || fail "API version: wrong app"
 else
   fail "API version lookup failed: $(cat "$WORK/out.log")"
 fi
-if HARYX_BASE_URL="file://$BASE" HARYX_API_URL="file://$WORK/nowhere" HARYX_INSTALL_DIR="$DEST" HARYX_NO_OPEN=1 \
+if HOME="$TEST_HOME" PATH="$TEST_PATH" HARYX_BASE_URL="file://$BASE" HARYX_API_URL="file://$WORK/nowhere" HARYX_INSTALL_DIR="$DEST" HARYX_NO_OPEN=1 \
     sh "$INSTALL" > "$WORK/out.log" 2>&1; then
   fail "unreachable API was accepted"
 else
   grep -q "cannot reach" "$WORK/out.log" && pass "unreachable API refused" || fail "unreachable API: unclear error: $(cat "$WORK/out.log")"
 fi
 
-# 6. No disk image left mounted by any run.
+# 6. The bundled CLI is linked in ~/.local/bin, which is put on PATH in the login profile once.
+rm -rf "$TEST_HOME"
+DEST="$WORK/apps6"
+mkdir -p "$DEST"
+if run_install "$BASE" "$DEST" && run_install "$BASE" "$DEST"; then
+  [ "$(readlink "$TEST_HOME/.local/bin/haryx")" = "$DEST/HaryX.app/Contents/Resources/bin/haryx" ] \
+    && pass "haryx linked into the installed app" || fail "haryx not linked: $(cat "$WORK/out.log")"
+  [ "$(grep -c '.local/bin' "$TEST_HOME/.zprofile" 2>/dev/null)" = "1" ] \
+    && pass "~/.local/bin added to PATH once" || fail "profile PATH line missing or repeated"
+else
+  fail "CLI link run exited non-zero: $(cat "$WORK/out.log")"
+fi
+# Another haryx already on PATH is left alone, and so is the profile.
+rm -rf "$TEST_HOME" && mkdir -p "$WORK/other" && cp /usr/bin/true "$WORK/other/haryx"
+if HOME="$TEST_HOME" SHELL=/bin/zsh PATH="$WORK/other:$TEST_PATH" HARYX_BASE_URL="file://$BASE" \
+    HARYX_VERSION="$VERSION" HARYX_INSTALL_DIR="$DEST" HARYX_NO_OPEN=1 sh "$INSTALL" > "$WORK/out.log" 2>&1; then
+  [ ! -e "$TEST_HOME/.local/bin/haryx" ] && [ ! -e "$TEST_HOME/.zprofile" ] \
+    && pass "existing haryx on PATH left alone" || fail "linked over an existing haryx"
+else
+  fail "install with an existing haryx exited non-zero: $(cat "$WORK/out.log")"
+fi
+rm -rf "$TEST_HOME"
+if HARYX_NO_PATH=1 run_install "$BASE" "$DEST"; then
+  [ ! -e "$TEST_HOME/.local/bin/haryx" ] && pass "HARYX_NO_PATH=1 skips the link" || fail "HARYX_NO_PATH=1 still linked"
+else
+  fail "HARYX_NO_PATH run exited non-zero: $(cat "$WORK/out.log")"
+fi
+
+# 7. No disk image left mounted by any run.
 hdiutil info | grep -q "$WORK" && fail "a disk image is still mounted" || pass "no disk image left mounted"
 
 [ "$FAILURES" -eq 0 ] && echo "all install tests passed" || { echo "$FAILURES failure(s)" >&2; exit 1; }

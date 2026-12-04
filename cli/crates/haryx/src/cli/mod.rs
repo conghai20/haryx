@@ -65,8 +65,9 @@ pub enum Command {
     List { token_status: bool, json: bool },
     /// `status` / `--status`.
     Status { json: bool },
-    /// `doctor`: whether Claude Code is installed and signed in, with the fix for each problem.
-    Doctor { json: bool },
+    /// `doctor`: whether Claude Code is installed and signed in, with the fix for each problem;
+    /// `fix` installs a missing Claude Code first.
+    Doctor { json: bool, fix: bool },
     /// Bare `switch` / `--switch`: rotate, or pick by quota with `--strategy`.
     Switch {
         strategy: Option<SwitchStrategy>,

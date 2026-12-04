@@ -180,8 +180,12 @@ pub const WECOAP_LINKS: &[&str] = &[
     "https://www.wecoap.com/en/privacy-policy/",
 ];
 
+/// Anthropic's Claude Desktop download page (`haryx ai doctor`'s `desktopDownload`), matched exactly.
+pub const ANTHROPIC_LINKS: &[&str] = &["https://claude.com/download"];
+
 pub fn is_allowed_link(url: &str) -> bool {
     WECOAP_LINKS.contains(&url)
+        || ANTHROPIC_LINKS.contains(&url)
         || url == LINK_PREFIX
         || url
             .strip_prefix(LINK_PREFIX)
@@ -466,6 +470,8 @@ mod tests {
             assert!(is_allowed_link(url), "{url}");
         }
         assert!(!is_allowed_link("https://haryx.wecoap.com/platform/x"));
+        assert!(is_allowed_link("https://claude.com/download"));
+        assert!(!is_allowed_link("https://claude.com/download/x"));
         assert!(!is_allowed_link("https://sso.wecoap.com/admin/"));
         assert!(!is_allowed_link("https://www.wecoap.com/"));
     }

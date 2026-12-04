@@ -14,6 +14,9 @@ pub const INSTALL_COMMAND: &str = if cfg!(windows) {
     "curl -fsSL https://claude.ai/install.sh | bash"
 };
 
+/// Anthropic's download page for Claude Desktop (macOS and Windows; there is no Linux build).
+pub const DESKTOP_DOWNLOAD_URL: &str = "https://claude.com/download";
+
 /// What stands between this machine and a working `haryx ai`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
@@ -108,6 +111,39 @@ pub fn claude_bin() -> crate::Result<PathBuf> {
             Problem::ClaudeMissing.fix()
         ))
     })
+}
+
+/// Run Anthropic's Claude Code installer ([`INSTALL_COMMAND`]) and wait for it. Its output goes to
+/// stderr when `quiet_stdout`, so a `--json` report on stdout stays parseable.
+pub fn install_claude(quiet_stdout: bool) -> crate::Result<()> {
+    let mut command = if cfg!(windows) {
+        let mut c = std::process::Command::new("powershell.exe");
+        c.args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            INSTALL_COMMAND,
+        ]);
+        c
+    } else {
+        let mut c = std::process::Command::new("/bin/sh");
+        c.args(["-c", INSTALL_COMMAND]);
+        c
+    };
+    if quiet_stdout {
+        command.stdout(std::io::stderr());
+    }
+    let status = command.status().map_err(|e| {
+        crate::Error::General(format!("Could not start the Claude Code installer: {e}"))
+    })?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(crate::Error::General(format!(
+            "The Claude Code installer failed ({status}). Run `{INSTALL_COMMAND}` yourself to see why."
+        )))
+    }
 }
 
 /// Where Claude Code's installers put `claude`, beyond `PATH`.

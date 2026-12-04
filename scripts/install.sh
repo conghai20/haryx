@@ -11,6 +11,7 @@
 #   HARYX_VERSION      install this version (e.g. 0.1.1) instead of the latest release
 #   HARYX_INSTALL_DIR  where HaryX.app goes (default /Applications)
 #   HARYX_NO_OPEN=1    do not launch the app after installing
+#   HARYX_NO_PATH=1    do not put the haryx command on PATH
 #   HARYX_BASE_URL     releases base URL (default https://github.com/conghai20/haryx/releases)
 #   HARYX_API_URL      HaryX API asked for the latest release (default https://haryx.wecoap.com/api/v1)
 set -eu
@@ -90,6 +91,53 @@ install_app() { # source_app install_dir
   codesign --verify --strict "$target" 2>/dev/null || die "the installed app's signature does not verify: $target"
 }
 
+is_haryx_link() { # path
+  [ -L "$1" ] && readlink "$1" | grep -q 'HaryX\.app/'
+}
+
+# The login shell's profile, where a PATH line is read by every new terminal window.
+shell_profile() {
+  case "${SHELL:-}" in
+    */zsh) printf '%s' "$HOME/.zprofile" ;;
+    */bash) printf '%s' "$HOME/.bash_profile" ;;
+    *) printf '%s' "$HOME/.profile" ;;
+  esac
+}
+
+# Put the bundled CLI on PATH as the app's "Install for Me Only" does: a link in ~/.local/bin (no
+# password), which updates with the app. A haryx already on PATH (Homebrew, cargo, the app's
+# /usr/local/bin link) and a file that is not a HaryX link are left alone.
+link_cli() { # app_path
+  [ "${HARYX_NO_PATH:-}" = "1" ] && return 0
+  bundled="$1/Contents/Resources/bin/haryx"
+  [ -x "$bundled" ] || return 0
+  bin="$HOME/.local/bin"
+  link="$bin/haryx"
+  existing=$(command -v haryx 2>/dev/null || true)
+  if [ -n "$existing" ] && [ "$existing" != "$link" ]; then
+    # A HaryX link elsewhere (the app's /usr/local/bin one) already follows this app.
+    if is_haryx_link "$existing"; then say "haryx is on PATH at $existing"; else say "haryx is already on PATH at $existing; left as is."; fi
+    return 0
+  fi
+  if { [ -e "$link" ] || [ -L "$link" ]; } && ! is_haryx_link "$link"; then
+    say "$link is not a HaryX link; left as is."
+    return 0
+  fi
+  mkdir -p "$bin" && ln -sfh "$bundled" "$link" || { say "Could not link haryx in $bin"; return 0; }
+  case ":$PATH:" in
+    *":$bin:"*) say "haryx is on PATH at $link" ;;
+    *)
+      profile=$(shell_profile)
+      line='export PATH="$HOME/.local/bin:$PATH"'
+      if grep -qsF "$line" "$profile" || printf '\n# Added by the HaryX installer\n%s\n' "$line" 2>/dev/null >> "$profile"; then
+        say "Linked haryx at $link and added ~/.local/bin to PATH in $profile; open a new terminal to use it."
+      else
+        say "Linked haryx at $link. Add ~/.local/bin to your PATH to use it."
+      fi
+      ;;
+  esac
+}
+
 main() {
   check_platform
   base=${HARYX_BASE_URL:-$DEFAULT_BASE_URL}
@@ -117,6 +165,7 @@ main() {
   install_app "$mount/$APP_NAME" "$install_dir"
   hdiutil detach -quiet "$mount" >/dev/null 2>&1 || true
   say "Installed HaryX $version in $install_dir/$APP_NAME"
+  link_cli "$install_dir/$APP_NAME"
 
   if [ "${HARYX_NO_OPEN:-}" != "1" ]; then
     open "$install_dir/$APP_NAME"

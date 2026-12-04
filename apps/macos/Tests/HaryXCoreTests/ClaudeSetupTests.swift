@@ -24,6 +24,30 @@ private let notReadyJSON = """
     #expect(!setup.ready)
     #expect(setup.next?.kind == .claudeMissing)
     #expect(setup.installCommand.contains("install.sh"))
+    #expect(setup.configPath == "/Users/x/.claude.json")
+}
+
+@Test func reportFromAnOlderCLIWithoutConfigPathStillDecodes() throws {
+    let json = """
+    {"ready": true, "claude": "/x/claude", "signedIn": true, "email": "a@x.com",
+     "installCommand": "curl -fsSL https://claude.ai/install.sh | bash", "problems": []}
+    """
+    let setup = try CSwapJSON.decoder.decode(ClaudeSetup.self, from: Data(json.utf8))
+    #expect(setup.ready)
+    #expect(setup.configPath == nil)
+    #expect(setup.desktopDownload == nil, "an older CLI does not check Desktop, so the app shows no Desktop row")
+}
+
+@Test func doctorReportsClaudeDesktopAndItsDownloadPage() throws {
+    let json = """
+    {"ready": true, "claude": "/x/claude", "signedIn": true, "email": "a@x.com",
+     "installCommand": "curl -fsSL https://claude.ai/install.sh | bash", "problems": [],
+     "desktop": null, "desktopDownload": "https://claude.com/download"}
+    """
+    let setup = try CSwapJSON.decoder.decode(ClaudeSetup.self, from: Data(json.utf8))
+    #expect(setup.ready, "a missing Claude Desktop is not a problem")
+    #expect(setup.desktop == nil)
+    #expect(setup.desktopDownload == ClaudeDesktop.downloadURL.absoluteString)
 }
 
 @Test func signedOutReportPointsAtSigningIn() throws {

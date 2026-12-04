@@ -33,6 +33,13 @@
   const cliSection = (id: string) => sections.find((s) => s.section === id);
   /** A newer CLI's groups this page doesn't place yet: after the known ones. Command line is in App preferences. */
   let otherGroups = $derived(sections.filter((s) => !SECTION_ORDER.includes(s.section)));
+  /** `haryx ai doctor` found no Claude Desktop (a CLI that does not check it says nothing). */
+  let desktopMissing = $derived(!!store.claudeSetup?.desktopDownload && !store.claudeSetup.desktop);
+
+  function setDesktopPerAccount(on: boolean) {
+    store.savePrefs({ desktopPerAccount: on });
+    if (on) void store.checkClaudeSetup();
+  }
   let shells = $derived(store.terminals.filter((t) => TAB_SHELLS.includes(t.id)));
 
   async function chooseFolder() {
@@ -221,9 +228,15 @@
         role="switch"
         class="switch"
         checked={prefs.desktopPerAccount}
-        onchange={(e) => store.savePrefs({ desktopPerAccount: e.currentTarget.checked })}
+        onchange={(e) => setDesktopPerAccount(e.currentTarget.checked)}
       />
     </div>
+    {#if prefs.desktopPerAccount && desktopMissing}
+      <p class="caption desktop-missing" role="status">
+        Claude Desktop is not installed.
+        <button class="link" onclick={() => actions.downloadDesktop()}>Download Claude Desktop from Anthropic</button>
+      </p>
+    {/if}
   </section>
 
   {@render cliSectionBlock(cliSection("run"))}
@@ -288,6 +301,9 @@
   }
   .status {
     margin-bottom: 12px;
+  }
+  .desktop-missing {
+    color: var(--amber);
   }
   .link {
     background: none;

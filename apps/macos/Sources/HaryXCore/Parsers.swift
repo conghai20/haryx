@@ -2,6 +2,12 @@ import Foundation
 
 /// Parsers for the few cswap outputs that have no `--json` form.
 public enum TextParsers {
+    /// `--version` output (`haryx 0.3.7`, older `haryx 0.3.7 (claude-swap 1.4.0)`, `cswap 1.4.0`): the version alone.
+    public static func version(_ text: String) -> String {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        return String(words.count > 1 ? words[1] : words.first ?? "")
+    }
+
     /// `cswap priority` rows: `  Account-3  me@x.com  10`
     public static func priorities(_ text: String) -> [Int: Int] {
         var result: [Int: Int] = [:]

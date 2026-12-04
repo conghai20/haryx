@@ -777,10 +777,26 @@ fn every_command_has_a_name() {
 
 #[test]
 fn doctor_lives_in_the_ai_section() {
-    assert_eq!(cmd(&["ai", "doctor"]), Command::Doctor { json: false });
+    assert_eq!(
+        cmd(&["ai", "doctor"]),
+        Command::Doctor {
+            json: false,
+            fix: false
+        }
+    );
+    assert_eq!(
+        cmd(&["ai", "doctor", "--fix"]),
+        Command::Doctor {
+            json: false,
+            fix: true
+        }
+    );
     assert_eq!(
         cmd(&["ai", "doctor", "--json"]),
-        Command::Doctor { json: true }
+        Command::Doctor {
+            json: true,
+            fix: false
+        }
     );
     assert!(
         parse(&args(&["doctor"]), false).is_err(),

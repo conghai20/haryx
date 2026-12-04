@@ -407,10 +407,13 @@ pub fn login_start(app: AppHandle, slot: Option<u32>, title: String) -> Result<u
     crate::login::start(&app, slot, title)
 }
 
-/// `claude setup-token` for the Add Setup Token dialog; its updates arrive as `setup-token`.
+/// `claude setup-token` for the Add Setup Token dialog; its updates arrive as `setup-token`. Off
+/// the main thread: it asks `haryx ai doctor` where `claude` is first.
 #[tauri::command]
-pub fn setup_token_start(app: AppHandle) -> Result<u64, String> {
-    crate::login::start_setup_token(&app)
+pub async fn setup_token_start(app: AppHandle) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::login::start_setup_token(&app))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Press Return in a run (Claude Code's "Press Enter to retry").

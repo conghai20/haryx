@@ -14,6 +14,9 @@ pub const INSTALL_COMMAND: &str = if cfg!(windows) {
     "curl -fsSL https://claude.ai/install.sh | bash"
 };
 
+/// Anthropic's download page for Claude Desktop (macOS and Windows; there is no Linux build).
+pub const DESKTOP_DOWNLOAD_URL: &str = "https://claude.com/download";
+
 /// What stands between this machine and a working `haryx ai`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
@@ -108,6 +111,78 @@ pub fn claude_bin() -> crate::Result<PathBuf> {
             Problem::ClaudeMissing.fix()
         ))
     })
+}
+
+/// Run Anthropic's Claude Code installer ([`INSTALL_COMMAND`]) and wait for it. Its output goes to
+/// stderr when `quiet_stdout`, so a `--json` report on stdout stays parseable.
+pub fn install_claude(quiet_stdout: bool) -> crate::Result<()> {
+    let mut command = if cfg!(windows) {
+        let mut c = std::process::Command::new("powershell.exe");
+        c.args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            INSTALL_COMMAND,
+        ]);
+        c
+    } else {
+        let mut c = std::process::Command::new("/bin/sh");
+        c.args(["-c", INSTALL_COMMAND]);
+        c
+    };
+    if quiet_stdout {
+        command.stdout(std::io::stderr());
+    }
+    let status = command.status().map_err(|e| {
+        crate::Error::General(format!("Could not start the Claude Code installer: {e}"))
+    })?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(crate::Error::General(format!(
+            "The Claude Code installer failed ({status}). Run `{INSTALL_COMMAND}` yourself to see why."
+        )))
+    }
+}
+
+/// Where Claude Desktop is installed. Optional for haryx: only Claude Desktop per account (macOS
+/// app) needs it. Always `None` on Linux.
+pub fn find_desktop(home: &Path, local_app_data: Option<&Path>) -> Option<PathBuf> {
+    // `symlink_metadata`: Windows launch aliases are reparse points that do not resolve as files.
+    desktop_candidates(home, local_app_data)
+        .into_iter()
+        .find(|p| std::fs::symlink_metadata(p).is_ok())
+}
+
+/// Claude Desktop for this process's home and, on Windows, `%LOCALAPPDATA%`.
+pub fn desktop_app() -> Option<PathBuf> {
+    let home = crate::paths::home_dir().ok()?;
+    let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    find_desktop(&home, local_app_data.as_deref())
+}
+
+fn desktop_candidates(home: &Path, local_app_data: Option<&Path>) -> Vec<PathBuf> {
+    if cfg!(target_os = "macos") {
+        vec![
+            PathBuf::from("/Applications/Claude.app"),
+            home.join("Applications").join("Claude.app"),
+        ]
+    } else if cfg!(windows) {
+        let local =
+            local_app_data.map_or_else(|| home.join("AppData").join("Local"), Path::to_path_buf);
+        vec![
+            // The MSIX build's launch alias (`docs/windows-app-plan.md`).
+            local
+                .join("Microsoft")
+                .join("WindowsApps")
+                .join("claude-desktop.exe"),
+            // The older per-user installer.
+            local.join("AnthropicClaude").join("claude.exe"),
+        ]
+    } else {
+        Vec::new()
+    }
 }
 
 /// Where Claude Code's installers put `claude`, beyond `PATH`.
@@ -224,6 +299,27 @@ mod tests {
             signed_in_email: Some("a@x.com".into()),
         };
         assert!(ready.is_ready());
+    }
+
+    #[test]
+    fn finds_claude_desktop_in_the_users_own_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let local = tmp.path().join("local");
+        assert!(find_desktop(&home, Some(&local)).is_none() || cfg!(target_os = "macos"));
+        let app = if cfg!(target_os = "macos") {
+            home.join("Applications/Claude.app")
+        } else {
+            local.join("AnthropicClaude").join("claude.exe")
+        };
+        executable(&app);
+        let found = find_desktop(&home, Some(&local));
+        if cfg!(any(target_os = "macos", windows)) {
+            // A system-wide /Applications/Claude.app comes first on a Mac that has one.
+            assert!(found.is_some());
+        } else {
+            assert_eq!(found, None, "there is no Claude Desktop for Linux");
+        }
     }
 
     #[test]

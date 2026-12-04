@@ -21,7 +21,13 @@ public struct ClaudeSetup: Decodable, Sendable, Equatable {
     public let ready: Bool
     public let claude: String?
     public let email: String?
+    /// The `.claude.json` read for the sign-in; absent from older CLIs.
+    public let configPath: String?
     public let installCommand: String
+    /// Claude Desktop, where installed; never a problem on its own. Absent from older CLIs.
+    public let desktop: String?
+    /// Anthropic's Claude Desktop download page; nil from CLIs that do not check Desktop.
+    public let desktopDownload: String?
     public let problems: [Problem]
 
     /// The problem to fix first (signing in needs Claude Code installed).

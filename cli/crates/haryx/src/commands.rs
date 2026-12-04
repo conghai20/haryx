@@ -98,7 +98,7 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         Command::Wake(action) => wake::run(&action, debug),
         Command::Statusline(action) => statusline::run(&action, debug),
         Command::Desktop(action) => desktop::run(&action, debug),
-        Command::Doctor { json } => doctor::run(json, debug),
+        Command::Doctor { json, fix } => doctor::run(json, fix, debug),
         Command::Sessions { json } => sessions::run(json, debug),
         Command::Usage { action, json } => usage::run(&action, json, debug),
         Command::SessionsContinue {

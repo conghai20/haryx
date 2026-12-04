@@ -48,6 +48,11 @@ struct DesktopSettingsSection: View {
                 Text("Open Desktop on a card quits the running Claude Desktop first.")
             }
             .disabled(!desktopFollows)
+            if desktopFollows && !DesktopLauncher.isInstalled {
+                Label("Claude Desktop is not installed.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Brand.warn)
+                Link("Download Claude Desktop from Anthropic", destination: ClaudeDesktop.downloadURL)
+            }
         } header: { Text("Claude Desktop") } footer: {
             Text("Each account gets its own Claude Desktop folder: sign in once with Set Up Desktop on its card, then Open Desktop reopens Claude Desktop as that account. Use, auto-switch and AI Wake never quit or open Desktop. Each folder takes about 750 MB.")
         }

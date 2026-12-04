@@ -8,6 +8,7 @@ import SwiftUI
 struct SetupTokenTerminal: View {
     let onToken: (String) -> Void
 
+    @Environment(AppStore.self) private var store
     @State private var session: LoginSession?
     @State private var startError: String?
     @State private var code = ""
@@ -42,8 +43,17 @@ struct SetupTokenTerminal: View {
                         Text(sendNote).font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                if case .failed = session.state, let missing = claudeMissing {
+                    // `env` could not find `claude`: say so with doctor's fix.
+                    Text(LocalizedStringKey("\(missing.message) \(missing.fix)")).font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Install Claude Code") { store.installClaude() }.controlSize(.small)
+                }
                 output(session)
             }
+        }
+        .onChange(of: session?.state) { _, state in
+            if case .failed = state { Task { await store.checkClaudeSetup() } }
         }
         .onChange(of: session.flatMap { TokenFormat.setupToken(in: $0.transcript.raw) }) { _, printed in
             if let printed { onToken(printed) }
@@ -142,6 +152,10 @@ struct SetupTokenTerminal: View {
             .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 6))
             .onChange(of: session.transcript.text) { proxy.scrollTo("end", anchor: .bottomLeading) }
         }
+    }
+
+    private var claudeMissing: ClaudeSetup.Problem? {
+        store.claudeSetup?.problems.first { $0.kind == .claudeMissing }
     }
 
     private func start() {

@@ -70,6 +70,7 @@ struct MaintenancePane: View {
 
     var body: some View {
         Form {
+            DoctorSection()
             Section {
                 // Folded to one line: twenty accounts would push Export a screen down.
                 Fold(isExpanded: $showExportAccounts) {

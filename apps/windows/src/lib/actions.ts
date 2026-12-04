@@ -12,6 +12,24 @@ import { cleanToken } from "./token";
 import type { Account, Job } from "./types";
 
 /** Group changes sync to the other machines at once, not on the 15-minute loop. */
+/**
+ * Signing in runs Claude Code. When `haryx ai doctor` cannot find it, offer its installer rather
+ * than a sign-in that fails. True when Claude Code is there, or when doctor cannot tell.
+ */
+async function ensureClaude(title: string): Promise<boolean> {
+  await store.checkClaudeSetup();
+  const missing = store.claudeSetup?.problems.find((p) => p.code === "claude_missing");
+  if (!missing) return true;
+  const install = await ask(`${missing.message} ${missing.fix.replaceAll("`", "")}`, {
+    title,
+    kind: "warning",
+    okLabel: "Install Claude Code",
+    cancelLabel: "Cancel",
+  });
+  if (install) await actions.terminal({ kind: "install-claude" });
+  return false;
+}
+
 async function groupChange(run: Promise<boolean>): Promise<boolean> {
   const ok = await run;
   if (ok) haryxAccount.syncSoon();
@@ -162,6 +180,7 @@ export const actions = {
 
   /** Sign in (again) in HaryX's own sign-in window; a terminal only when that cannot start. */
   async signIn(a: Account | null) {
+    if (!(await ensureClaude("Sign in"))) return;
     const slot = a ? a.number : null;
     try {
       await api.loginStart(slot, a ? `Sign in again: ${a.email}` : "Sign in new account");

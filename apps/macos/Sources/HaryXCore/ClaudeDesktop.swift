@@ -50,6 +50,8 @@ public enum DesktopTarget: Equatable, Sendable {
 
 public enum ClaudeDesktop {
     public static let bundleID = "com.anthropic.claudefordesktop"
+    /// Anthropic's download page (the CLI's `DESKTOP_DOWNLOAD_URL`).
+    public static let downloadURL = URL(string: "https://claude.com/download")!
     static let userDataFlag = "--user-data-dir"
 
     public static func target(for number: Int, in status: DesktopStatus) -> DesktopTarget {

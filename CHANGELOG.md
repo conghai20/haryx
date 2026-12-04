@@ -11,6 +11,37 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- The installers put the `haryx` command on PATH.
+  - macOS: `install.sh` links the bundled CLI into `~/.local/bin` and adds that folder to PATH in
+    the login shell's profile (`~/.zprofile`, `~/.bash_profile` or `~/.profile`) when it is missing.
+    A `haryx` already on PATH is left alone; `HARYX_NO_PATH=1` skips the step. (The DMG has no
+    installer step; the app's first-launch offer and the Homebrew cask's `binary` already cover it.)
+  - Windows: the setup adds `%LOCALAPPDATA%\HaryX\bin` to the user PATH (no admin rights), and the
+    uninstaller removes it; an update keeps it. Works for `install.ps1` and a downloaded setup alike.
+- The doctor report in the apps: Maintenance (macOS) and Tools (Windows) open with a Doctor section
+  showing what `haryx ai doctor` found (Claude Code's path, the signed-in email, the config read),
+  Ready or each problem with its fix, and Run Doctor Again. Before, the apps showed the report only as
+  a banner while something was wrong.
+- `haryx ai doctor --fix` installs a missing Claude Code (Anthropic's installer) and reports again;
+  it exits non-zero when Claude Code is still missing. With `--json` the installer's output goes to
+  stderr, so the report stays parseable.
+- `haryx ai doctor` checks Claude Desktop (`desktop` and `desktopDownload` in `--json`; a line in the
+  text report on macOS and Windows). A missing Desktop is never a problem on its own: only Claude
+  Desktop per account needs it. The apps' Doctor section shows it, with Anthropic's download link.
+- macOS: with Claude Desktop per account on and no Claude Desktop installed, AI Settings says so with
+  the download link, and Open/Set Up Desktop offers the download page instead of an error.
+
+### Fixed
+
+- Windows: without Claude Code, Sign in and Add/Replace Setup Token failed with nothing to act on
+  (Replace Token showed cmd's "'claude' is not recognized"). Sign in now checks first and offers
+  Install Claude Code; the setup-token run says what is missing, with Install Claude Code and Try
+  again. The setup-token run also finds `claude` where `haryx ai doctor` does (the installer's
+  folder), not only on HaryX's own PATH, which misses a folder added after HaryX started. macOS
+  offers the same install step when a sign-in or setup-token run finds no Claude Code.
+
 ## [0.3.7] - 2026-12-03
 
 ### Added

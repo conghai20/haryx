@@ -27,6 +27,10 @@ enum DesktopLauncher {
         }
     }
 
+    static var isInstalled: Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: ClaudeDesktop.bundleID) != nil
+    }
+
     static var running: NSRunningApplication? {
         NSRunningApplication.runningApplications(withBundleIdentifier: ClaudeDesktop.bundleID)
             .first { !$0.isTerminated }

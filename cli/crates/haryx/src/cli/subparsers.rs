@@ -46,8 +46,15 @@ pub(super) fn parse(first: &str, rest: &[String]) -> Option<Result<Invocation, E
             )
         }),
         "login" => run_parser::<LoginArgs>(rest).and_then(LoginArgs::into_invocation),
-        "doctor" => run_parser::<DoctorArgs>(rest)
-            .map(|a| invocation(a.debug, Command::Doctor { json: a.json })),
+        "doctor" => run_parser::<DoctorArgs>(rest).map(|a| {
+            invocation(
+                a.debug,
+                Command::Doctor {
+                    json: a.json,
+                    fix: a.fix,
+                },
+            )
+        }),
         "move" => run_parser::<MoveArgs>(rest).map(|a| {
             invocation(
                 a.debug,
@@ -401,6 +408,10 @@ struct UnmapArgs {
     infer_long_args = true,
 )]
 struct DoctorArgs {
+    /// Install Claude Code when it is missing (runs Anthropic's installer)
+    #[arg(long)]
+    fix: bool,
+
     /// Print the result as JSON
     #[arg(long)]
     json: bool,

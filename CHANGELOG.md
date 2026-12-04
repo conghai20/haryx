@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.11] - 2026-12-04
+
 ### Changed
 
 - An account's usage read on another of your machines now names that machine ("Usage fetched
@@ -882,7 +884,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.10...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.11...HEAD
+[0.3.11]: https://github.com/conghai20/haryx/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/conghai20/haryx/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/conghai20/haryx/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/conghai20/haryx/compare/v0.3.7...v0.3.8

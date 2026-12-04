@@ -29,6 +29,26 @@
   import Icon from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
   import { ADD_TOKEN_ROUTE } from "../lib/nav";
+  import ProviderTabs from "../components/ProviderTabs.svelte";
+  import ProviderFlyout, { loadProvider as loadProviderData } from "../components/ProviderFlyout.svelte";
+  import { PROVIDER_KEY, loadProvider, saveProvider, type Provider } from "../lib/gemini";
+  import { antigravity } from "../lib/antigravity.svelte";
+  import { gemini } from "../lib/gemini.svelte";
+
+  // Shared with the dashboard's tabs: picking here moves the dashboard too, and back.
+  let provider = $state<Provider>(loadProvider());
+  function pick(p: Provider) {
+    saveProvider(p);
+    provider = p;
+    void loadProviderData(p);
+  }
+  let providerRefreshing = $derived(
+    provider === "gemini" ? gemini.loading : provider === "antigravity" ? antigravity.loading || antigravity.usageLoading : store.refreshing,
+  );
+  function refresh() {
+    if (provider === "claude") void api.refresh();
+    else void loadProviderData(provider);
+  }
 
   // The ＋ menu, the dashboard's three ways in. The token dialog opens on the dashboard: it runs a
   // terminal and a browser, which would hide the flyout (it hides when it loses focus).
@@ -88,7 +108,14 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<!-- Reload the picked provider each time the flyout opens (it takes focus), and follow the dashboard's pick. -->
+<svelte:window
+  onkeydown={onKey}
+  onfocus={() => provider !== "claude" && void loadProviderData(provider)}
+  onstorage={(e) => {
+    if (e.key === PROVIDER_KEY) provider = loadProvider();
+  }}
+/>
 
 {#snippet accountRow(a: Account)}
   {@const f = a.usage?.fiveHour}
@@ -160,7 +187,8 @@
 <main class="flyout">
   <header>
     <Lockup size={18} />
-    <!-- A switch, as on macOS: it reads as a control and shows its state. -->
+    <!-- A switch, as on macOS: it reads as a control and shows its state. Auto-switch is Claude's. -->
+    {#if provider === "claude"}
     <button
       class="plain caption auto"
       class:on={store.autoRunning}
@@ -169,12 +197,17 @@
       title={store.autoRunning ? "Stop auto-switch" : "Start auto-switch"}
       onclick={() => store.toggleAuto()}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
+    {/if}
     <span class="spacer"></span>
-    <button class="plain" title={store.refreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={store.refreshing} onclick={() => api.refresh()}><Icon name="refresh" size={14} spinning={store.refreshing} /></button>
-    <MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add an account"><Icon name="plus" size={14} /></MenuButton>
+    <button class="plain" title={providerRefreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={providerRefreshing} onclick={refresh}><Icon name="refresh" size={14} spinning={providerRefreshing} /></button>
+    {#if provider === "claude"}<MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add an account"><Icon name="plus" size={14} /></MenuButton>{/if}
   </header>
 
+  <div class="tabs"><ProviderTabs {provider} onpick={pick} compact /></div>
   <div class="hairline"></div>
+  {#if provider !== "claude"}
+    <ProviderFlyout {provider} />
+  {:else}
   <ClaudeSetupBanner compact />
 
   {#if active}
@@ -258,7 +291,8 @@
     </div>
   </section>
 
-  {#if store.stuck.length > 0}
+  {/if}
+  {#if provider === "claude" && store.stuck.length > 0}
     {@const target = bestTarget(store.accounts, store.stuck[0]?.account ?? null)}
     {#if target}
       <div class="update caption stuck-row">
@@ -283,7 +317,7 @@
       <button onclick={() => api.openDashboard("about")}>Details</button>
     </div>
   {/if}
-  {#if store.lastAutoEvent}
+  {#if provider === "claude" && store.lastAutoEvent}
     <p class="caption event truncate" title={store.lastAutoEvent.summary}>{store.lastAutoEvent.summary}</p>
   {/if}
   {#if store.message}
@@ -292,6 +326,7 @@
     <div class="banner" role="status">{store.busy}…</div>
   {/if}
 
+  {#if provider === "claude"}
   <footer>
     <button
       class="primary switch"
@@ -335,9 +370,13 @@
       {/if}
     </div>
   </footer>
+  {/if}
 </main>
 
 <style>
+  .tabs {
+    margin-top: 10px;
+  }
   .flyout {
     height: 100%;
     padding: 14px;

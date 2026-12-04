@@ -5,7 +5,7 @@
 import type { UsageReport } from "./usage";
 
 /** The AI section's provider picker. Claude is the default; the tray and flyout stay Claude-only. */
-export type Provider = "claude" | "gemini";
+export type Provider = "claude" | "gemini" | "antigravity";
 
 /** Every Gemini command starts with these words. */
 export const GEMINI = ["ai", "--provider", "gemini"] as const;
@@ -80,7 +80,7 @@ export function parseGeminiList(value: unknown): GeminiList {
 }
 
 /** The row's title: its alias, else "Account N". */
-export function geminiName(a: GeminiAccount): string {
+export function geminiName(a: Pick<GeminiAccount, "num" | "alias">): string {
   return a.alias ?? `Account ${a.num}`;
 }
 
@@ -93,11 +93,14 @@ export function geminiKind(a: GeminiAccount): string {
   return a.keyHint ? `API key …${a.keyHint}` : "API key";
 }
 
-/** The doctor's verdict as a banner line (macOS words), or null when Gemini CLI is ready. */
-export function doctorProblem(d: GeminiDoctor): string | null {
-  if (!d.installed) return "Gemini CLI is not installed.";
+/** The doctor's verdict as a banner line (macOS words), or null when the CLI (`name`) is ready. */
+export function doctorProblem(
+  d: Pick<GeminiDoctor, "installed" | "supported" | "version" | "minVersion">,
+  name = "Gemini CLI",
+): string | null {
+  if (!d.installed) return `${name} is not installed.`;
   if (!d.supported) {
-    return `Gemini CLI ${d.version ? `${d.version} ` : ""}is older than ${d.minVersion}, the oldest HaryX supports.`;
+    return `${name} ${d.version ? `${d.version} ` : ""}is older than ${d.minVersion}, the oldest HaryX supports.`;
   }
   return null;
 }
@@ -130,18 +133,20 @@ export function addVertexArgs(project: string, location: string, hasKey: boolean
   ];
 }
 
-/** `alias N NAME`, or `alias N --unset` for an empty name. */
-export function aliasArgs(num: number, alias: string): string[] {
+/** `alias N NAME`, or `alias N --unset` for an empty name; `base` picks the provider. */
+export function aliasArgs(num: number, alias: string, base: readonly string[] = GEMINI): string[] {
   const name = alias.trim();
-  return [...GEMINI, "alias", String(num), ...(name ? [name] : ["--unset"]), "--json"];
+  return [...base, "alias", String(num), ...(name ? [name] : ["--unset"]), "--json"];
 }
 
-const PROVIDER_KEY = "haryx.aiProvider";
+/** Shared by the dashboard and the flyout, which follow each other through `storage` events. */
+export const PROVIDER_KEY = "haryx.aiProvider";
 
 /** The last provider picked on this PC; Claude when none was, or storage is unavailable. */
 export function loadProvider(): Provider {
   try {
-    return localStorage.getItem(PROVIDER_KEY) === "gemini" ? "gemini" : "claude";
+    const p = localStorage.getItem(PROVIDER_KEY);
+    return p === "gemini" || p === "antigravity" ? p : "claude";
   } catch {
     return "claude";
   }

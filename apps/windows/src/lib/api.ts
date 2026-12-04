@@ -3,7 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { DesktopRow } from "./desktop";
 import type { TeamAction } from "./team";
-import type { Job, LoginView, Mapping, Prefs, RunResult, Snapshot, SyncInfo, SyncResult, TerminalId, UpdateMode } from "./types";
+import type { Job, LoginView, Mapping, Prefs, RunResult, Snapshot, SyncInfo, SyncResult, TerminalCommand, TerminalId, UpdateMode } from "./types";
 
 export const api = {
   snapshot: () => invoke<Snapshot>("snapshot"),
@@ -23,6 +23,10 @@ export const api = {
   mappings: () => invoke<Mapping[]>("mappings"),
   /** Show haryx's data folder or its log file in Explorer. */
   reveal: (what: "store" | "log") => invoke<void>("reveal", { what }),
+  /** Which haryx a new terminal runs, and whether it is the bundled copy. */
+  terminalCommand: () => invoke<TerminalCommand>("terminal_command"),
+  /** Put the bundled haryx's folder first on the user PATH. */
+  addToPath: () => invoke<void>("add_to_path"),
   /** Post a test toast. */
   notifyTest: () => invoke<void>("notify_test"),
   hideFlyout: () => invoke<void>("hide_flyout"),

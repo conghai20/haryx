@@ -68,6 +68,14 @@ pub enum Job {
     /// Anthropic's Claude Code installer for Windows (what `haryx ai doctor` reports). Fixed here:
     /// the UI names the job, never the command.
     InstallClaude,
+    /// `haryx ai --provider gemini install`: npm's Gemini CLI package, which the CLI picks.
+    InstallGemini,
+    /// `haryx ai --provider antigravity login <slot>`: sign that account in with Google.
+    AntigravityLogin { slot: u32 },
+    /// `haryx ai --provider antigravity run <slot>`: Antigravity CLI as that account here only.
+    AntigravityRunAs { slot: u32 },
+    /// `haryx ai --provider antigravity install`: Antigravity CLI, the way the CLI picks.
+    InstallAntigravity,
 }
 
 /// `haryx ai doctor`'s Windows install command, run by PowerShell from whichever shell opens.
@@ -175,6 +183,19 @@ pub fn detect(
     }
 }
 
+/// `haryx ai --provider antigravity <command> [slot]`.
+fn antigravity(exe: String, command: &str, slot: Option<u32>) -> Vec<String> {
+    let mut words = vec![
+        exe,
+        "ai".into(),
+        "--provider".into(),
+        "antigravity".into(),
+        command.into(),
+    ];
+    words.extend(slot.map(|n| n.to_string()));
+    words
+}
+
 /// The argv words of the job (program first), or `None` for a plain shell.
 fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
     let exe = haryx.to_string_lossy().into_owned();
@@ -196,6 +217,16 @@ fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
             words.extend(slot.map(|n| n.to_string()));
             Some(words)
         }
+        Job::InstallGemini => Some(vec![
+            exe,
+            "ai".into(),
+            "--provider".into(),
+            "gemini".into(),
+            "install".into(),
+        ]),
+        Job::AntigravityLogin { slot } => Some(antigravity(exe, "login", Some(*slot))),
+        Job::AntigravityRunAs { slot } => Some(antigravity(exe, "run", Some(*slot))),
+        Job::InstallAntigravity => Some(antigravity(exe, "install", None)),
         Job::InstallClaude => Some(vec![
             "powershell.exe".into(),
             "-NoProfile".into(),
@@ -515,6 +546,46 @@ mod tests {
         assert_eq!(
             words.last().unwrap(),
             r"& 'C:\Users\o''neil\bin\haryx.exe' 'ai' 'login' '4'"
+        );
+    }
+
+    #[test]
+    fn install_gemini_runs_haryx_from_any_shell() {
+        let job: Job = serde_json::from_str(r#"{"kind":"install-gemini"}"#).unwrap();
+        assert_eq!(job, Job::InstallGemini);
+        assert!(
+            argv(Terminal::Powershell, Job::InstallGemini)
+                .last()
+                .unwrap()
+                .ends_with("'ai' '--provider' 'gemini' 'install'")
+        );
+    }
+
+    #[test]
+    fn antigravity_login_and_run_open_the_account_in_the_terminal() {
+        let job: Job = serde_json::from_str(r#"{"kind":"antigravity-login","slot":2}"#).unwrap();
+        assert_eq!(job, Job::AntigravityLogin { slot: 2 });
+        assert_eq!(
+            argv(Terminal::Powershell, job).last().unwrap(),
+            r"& 'C:\Users\o''neil\bin\haryx.exe' 'ai' '--provider' 'antigravity' 'login' '2'"
+        );
+        let job: Job = serde_json::from_str(r#"{"kind":"antigravity-run-as","slot":5}"#).unwrap();
+        assert_eq!(job, Job::AntigravityRunAs { slot: 5 });
+        assert_eq!(
+            argv(Terminal::Cmd, job).last().unwrap(),
+            r#""C:\Users\o'neil\bin\haryx.exe" "ai" "--provider" "antigravity" "run" "5""#
+        );
+    }
+
+    #[test]
+    fn install_antigravity_runs_haryx_from_any_shell() {
+        let job: Job = serde_json::from_str(r#"{"kind":"install-antigravity"}"#).unwrap();
+        assert_eq!(job, Job::InstallAntigravity);
+        assert!(
+            argv(Terminal::Powershell, Job::InstallAntigravity)
+                .last()
+                .unwrap()
+                .ends_with("'ai' '--provider' 'antigravity' 'install'")
         );
     }
 

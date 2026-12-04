@@ -33,6 +33,10 @@
     external: "M9.25 2.75h4v4M13.25 2.75 7.5 8.5M11.75 9.5v3.25c0 .55-.45 1-1 1h-7.5c-.55 0-1-.45-1-1v-7.5c0-.55.45-1 1-1H6.5",
     check: "M3.25 8.25 6.5 11.5l6.25-7",
     warning: "M8 2.25 14.25 13.25H1.75zM8 6.5v3M8 11.25h.01",
+    // The provider tabs' letter marks in a ring (macOS c.circle, g.circle, a.circle).
+    claude: "M8 14.25a6.25 6.25 0 1 0 0-12.5 6.25 6.25 0 0 0 0 12.5ZM9.85 6.15A2.6 2.6 0 1 0 9.85 9.85",
+    gemini: "M8 14.25a6.25 6.25 0 1 0 0-12.5 6.25 6.25 0 0 0 0 12.5ZM9.85 6.15A2.6 2.6 0 1 0 10.6 8H8.4",
+    antigravity: "M8 14.25a6.25 6.25 0 1 0 0-12.5 6.25 6.25 0 0 0 0 12.5ZM5.9 10.75 8 5.25l2.1 5.5M6.7 8.9h2.6",
   } as const;
 
   export type IconName = keyof typeof PATHS;

@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import { doctorProblem, geminiKind, geminiName, type GeminiAccount } from "../lib/gemini";
   import { gemini } from "../lib/gemini.svelte";
+  import { actions } from "../lib/actions";
   import { store } from "../lib/store.svelte";
   import Icon from "../components/Icon.svelte";
   import GeminiAddDialog from "../components/GeminiAddDialog.svelte";
@@ -12,7 +13,6 @@
   let adding = $state<"key" | "vertex" | null>(null);
   let renaming = $state<number | null>(null);
   let draft = $state("");
-  let copied = $state(false);
 
   let problem = $derived(gemini.doctor ? doctorProblem(gemini.doctor) : null);
 
@@ -31,16 +31,6 @@
     if (await gemini.rename(a, draft)) renaming = null;
   }
 
-  async function copyInstall() {
-    if (!gemini.doctor) return;
-    try {
-      await navigator.clipboard.writeText(gemini.doctor.install);
-      copied = true;
-      setTimeout(() => (copied = false), 1500);
-    } catch (e) {
-      store.fail(e, "Couldn't copy the command");
-    }
-  }
 </script>
 
 <div class="toolbar">
@@ -63,7 +53,7 @@
 {#if problem && gemini.doctor}
   <div class="banner" role="status">
     <span>{problem} <code>{gemini.doctor.install}</code></span>
-    <button class="mini" onclick={copyInstall}>{copied ? "Copied" : "Copy Command"}</button>
+    <button class="mini" onclick={() => actions.terminal({ kind: "install-gemini" })}>Install Gemini CLI</button>
     <button class="mini" onclick={() => gemini.checkDoctor()}>Check Again</button>
   </div>
 {/if}

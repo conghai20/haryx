@@ -19,6 +19,7 @@ mod settings;
 mod state;
 mod sync;
 mod team;
+mod terminal_path;
 mod terminals;
 mod tray;
 mod updater;
@@ -116,6 +117,8 @@ pub fn run() {
             commands::sync_info,
             commands::desktop_rows,
             team::team,
+            terminal_path::terminal_command,
+            terminal_path::add_to_path,
         ])
         .build(tauri::generate_context!())
         .expect("error while building HaryX")

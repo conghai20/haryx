@@ -186,6 +186,16 @@ export interface Snapshot {
   refreshing?: boolean;
 }
 
+/** Which haryx a new terminal runs (backend `terminal_path::terminal_command`). */
+export interface TerminalCommand {
+  /** The haryx.exe bundled with the app; null when this build has none. */
+  bundled: string | null;
+  /** The haryx a new terminal finds first on PATH; null when none. */
+  runs: string | null;
+  /** `runs` is the bundled copy. */
+  ours: boolean;
+}
+
 /** A folder whose plain `haryx run` uses an account (`haryx map`; backend `models::Mapping`). */
 export interface Mapping {
   path: string;
@@ -202,7 +212,15 @@ export type Job =
   | { kind: "run-mapped" }
   | { kind: "login"; slot: number | null }
   | { kind: "continue"; pid: number; to: number | null }
-  | { kind: "install-claude" };
+  | { kind: "install-claude" }
+  /** `haryx ai --provider gemini install`: Gemini CLI from npm. */
+  | { kind: "install-gemini" }
+  /** `haryx ai --provider antigravity login <slot>`: sign that account in with Google. */
+  | { kind: "antigravity-login"; slot: number }
+  /** `haryx ai --provider antigravity run <slot>`: Antigravity CLI as that account here only. */
+  | { kind: "antigravity-run-as"; slot: number }
+  /** `haryx ai --provider antigravity install`. */
+  | { kind: "install-antigravity" };
 
 /** `haryx ai doctor --json`: whether Claude Code is installed and signed in, and how to fix it. */
 export interface ClaudeSetup {

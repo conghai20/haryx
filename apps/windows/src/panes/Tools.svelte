@@ -1,10 +1,12 @@
 <script lang="ts">
-  // Backup & maintenance: export and import accounts, cswap and usage imports, unclaimed credentials,
-  // and (last, on its own) erasing everything. The CLI's version and upgrade live in About & updates.
+  // Backup & maintenance: the doctor report (`haryx ai doctor`, shown whether or not anything is
+  // wrong), export and import accounts, cswap and usage imports, unclaimed credentials, and (last,
+  // on its own) erasing everything. The CLI's version and upgrade live in About & updates.
   // Destructive actions ask first; purge also answers the CLI's own y/N prompt.
   import { onMount } from "svelte";
   import { ask, open, save } from "@tauri-apps/plugin-dialog";
   import { parseUnclaimed, type Unclaimed } from "../lib/account";
+  import { actions } from "../lib/actions";
   import { api } from "../lib/api";
   import { describeError } from "../lib/errors";
   import { store } from "../lib/store.svelte";
@@ -34,11 +36,21 @@
   let unclaimed = $state<Unclaimed[] | null>(null);
   let unclaimedError = $state<{ text: string; detail: string } | null>(null);
   let purgeText = $state("");
+  let checking = $state(false);
+
+  async function runDoctor() {
+    checking = true;
+    await store.checkClaudeSetup();
+    checking = false;
+  }
 
   const today = () => new Date().toISOString().slice(0, 10);
   const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+  let unclaimedLoading = $state(false);
+
   async function loadUnclaimed() {
+    unclaimedLoading = true;
     try {
       const r = await api.haryx(["unclaimed", "--json"]);
       if (!r.ok) throw r.message;
@@ -46,6 +58,8 @@
       unclaimedError = null;
     } catch (e) {
       unclaimedError = describeError(e, "Couldn't read unclaimed credentials");
+    } finally {
+      unclaimedLoading = false;
     }
   }
 
@@ -131,6 +145,50 @@
   onMount(loadUnclaimed);
 </script>
 
+<section aria-labelledby="t-doctor">
+  <h2 id="t-doctor">Doctor</h2>
+  {#if store.claudeSetup}
+    {@const setup = store.claudeSetup}
+    <dl class="facts">
+      <dt>Claude Code</dt>
+      <dd class="mono truncate" title={setup.claude ?? ""}>{setup.claude ?? "Not found"}</dd>
+      <dt>Signed in</dt>
+      <dd class="truncate">{setup.email ?? "No"}</dd>
+      {#if setup.configPath}
+        <dt>Config</dt>
+        <dd class="mono truncate" title={setup.configPath}>{setup.configPath}</dd>
+      {/if}
+      {#if setup.desktopDownload}
+        <dt>Claude Desktop</dt>
+        {#if setup.desktop}
+          <dd class="mono truncate" title={setup.desktop}>{setup.desktop}</dd>
+        {:else}
+          <dd>
+            Not found ·
+            <button class="link" onclick={() => actions.downloadDesktop()}>Download from Anthropic</button>
+          </dd>
+        {/if}
+      {/if}
+    </dl>
+    {#if setup.ready}
+      <p class="ok" role="status"><Icon name="check" size={14} />Ready</p>
+    {/if}
+    {#each setup.problems as p (p.code)}
+      <div class="problem">
+        <strong class="warn-line"><Icon name="warning" size={14} />{p.message}</strong>
+        <!-- The fix carries commands in backticks: odd segments are code. -->
+        <p class="caption">{#each p.fix.split("`") as part, i}{#if i % 2}<code>{part}</code>{:else}{part}{/if}{/each}</p>
+      </div>
+    {/each}
+  {:else}
+    <p class="secondary" role="status">Not checked yet</p>
+  {/if}
+  <div><button disabled={checking} onclick={runDoctor}>Run doctor again</button></div>
+  <p class="caption">
+    haryx ai doctor: whether Claude Code is installed and signed in, and how to fix it. Claude Desktop is optional.
+  </p>
+</section>
+
 <section aria-labelledby="t-export">
   <h2 id="t-export">Export</h2>
   <!-- Folded to one line: twenty accounts would push Export a screen down. -->
@@ -196,8 +254,8 @@
 <section aria-labelledby="t-unclaimed">
   <div class="line">
     <h2 id="t-unclaimed">Unclaimed credentials</h2>
-    <button class="plain icon-btn" aria-label="Refresh unclaimed credentials" title="Refresh" onclick={loadUnclaimed}>
-      <Icon name="refresh" size={14} />
+    <button class="plain icon-btn" aria-label="Refresh unclaimed credentials" title="Refresh" disabled={unclaimedLoading} onclick={loadUnclaimed}>
+      <Icon name="refresh" size={14} spinning={unclaimedLoading} />
     </button>
   </div>
   {#if unclaimedError}
@@ -320,6 +378,48 @@
   .grow {
     flex: 1;
     min-width: 0;
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 16px;
+    margin: 0;
+  }
+  .facts dt {
+    color: var(--label-2);
+  }
+  .facts dd {
+    margin: 0;
+    user-select: text;
+  }
+  .ok,
+  .warn-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ok {
+    color: var(--cyan-text);
+    font-weight: 600;
+  }
+  .warn-line {
+    color: var(--amber);
+  }
+  .problem {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .problem p {
+    user-select: text;
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--accent, #0067c0);
+    cursor: pointer;
+    text-decoration: underline;
   }
   .danger:not(:disabled),
   .mini.danger:not(:disabled) {

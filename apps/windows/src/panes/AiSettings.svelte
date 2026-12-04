@@ -33,6 +33,13 @@
   const cliSection = (id: string) => sections.find((s) => s.section === id);
   /** A newer CLI's groups this page doesn't place yet: after the known ones. Command line is in App preferences. */
   let otherGroups = $derived(sections.filter((s) => !SECTION_ORDER.includes(s.section)));
+  /** `haryx ai doctor` found no Claude Desktop (a CLI that does not check it says nothing). */
+  let desktopMissing = $derived(!!store.claudeSetup?.desktopDownload && !store.claudeSetup.desktop);
+
+  function setDesktopPerAccount(on: boolean) {
+    store.savePrefs({ desktopPerAccount: on });
+    if (on) void store.checkClaudeSetup();
+  }
   let shells = $derived(store.terminals.filter((t) => TAB_SHELLS.includes(t.id)));
 
   async function chooseFolder() {
@@ -205,6 +212,33 @@
     {/if}
   </section>
 
+  <section aria-labelledby="s-desktop">
+    <h2 id="s-desktop">Claude Desktop</h2>
+    <div class="row">
+      <div class="words">
+        <label for="desktop-per-account">Claude Desktop per account</label>
+        <span class="caption">
+          Each account card gets a Desktop button. Each account's Desktop opens on its own folder, next to the others, with
+          its own taskbar button.
+        </span>
+      </div>
+      <input
+        id="desktop-per-account"
+        type="checkbox"
+        role="switch"
+        class="switch"
+        checked={prefs.desktopPerAccount}
+        onchange={(e) => setDesktopPerAccount(e.currentTarget.checked)}
+      />
+    </div>
+    {#if prefs.desktopPerAccount && desktopMissing}
+      <p class="caption desktop-missing" role="status">
+        Claude Desktop is not installed.
+        <button class="link" onclick={() => actions.downloadDesktop()}>Download Claude Desktop from Anthropic</button>
+      </p>
+    {/if}
+  </section>
+
   {@render cliSectionBlock(cliSection("run"))}
   {#each otherGroups as s (s.section)}{@render cliSectionBlock(s)}{/each}
 {/if}
@@ -267,6 +301,9 @@
   }
   .status {
     margin-bottom: 12px;
+  }
+  .desktop-missing {
+    color: var(--amber);
   }
   .link {
     background: none;

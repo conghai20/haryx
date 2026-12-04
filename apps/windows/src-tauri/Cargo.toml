@@ -1,6 +1,6 @@
 [package]
 name = "haryx-windows"
-version = "0.3.7"
+version = "0.3.10"
 edition = "2024"
 license = "MIT"
 description = "HaryX for Windows: tray app over the haryx CLI"
@@ -26,7 +26,9 @@ log = "0.4"
 portable-pty = "0.9"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# Claude Desktop's taskbar buttons (desktop.rs): COM property stores need the `windows` bindings.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_EnhancedStorage", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile = "3"

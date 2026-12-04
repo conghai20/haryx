@@ -30,6 +30,119 @@ cannot be released without one. Sections, in this order, only when they have ent
   the session has answered since the switch (`sequence.json` records `switchedAt`).
 - Usage: a statusline reading kept the id of the machine that took the reading before it, so it was
   shared as that machine's and that machine ignored it as its own.
+- Windows: Sign In opened an empty sign-in window that could not be closed, and opening the
+  dashboard from the tray could freeze the same way. Both windows were built on the app's main
+  thread from a blocking command, which deadlocks on Windows. Windows only, because the macOS app
+  opens its windows natively and the CLI has no windows.
+
+## [0.3.10] - 2026-12-04
+
+### Added
+
+- The installers put the `haryx` command on PATH.
+  - macOS: `install.sh` links the bundled CLI into `~/.local/bin` and adds that folder to PATH in
+    the login shell's profile (`~/.zprofile`, `~/.bash_profile` or `~/.profile`) when it is missing.
+    A `haryx` already on PATH is left alone; `HARYX_NO_PATH=1` skips the step. (The DMG has no
+    installer step; the app's first-launch offer and the Homebrew cask's `binary` already cover it.)
+  - Windows: the setup adds `%LOCALAPPDATA%\HaryX\bin` to the user PATH (no admin rights), and the
+    uninstaller removes it; an update keeps it. Works for `install.ps1` and a downloaded setup alike.
+- The doctor report in the apps: Maintenance (macOS) and Tools (Windows) open with a Doctor section
+  showing what `haryx ai doctor` found (Claude Code's path, the signed-in email, the config read),
+  Ready or each problem with its fix, and Run Doctor Again. Before, the apps showed the report only as
+  a banner while something was wrong.
+- `haryx ai doctor --fix` installs a missing Claude Code (Anthropic's installer) and reports again;
+  it exits non-zero when Claude Code is still missing. With `--json` the installer's output goes to
+  stderr, so the report stays parseable.
+- `haryx ai doctor` checks Claude Desktop (`desktop` and `desktopDownload` in `--json`; a line in the
+  text report on macOS and Windows). A missing Desktop is never a problem on its own: only Claude
+  Desktop per account needs it. It looks where `haryx ai desktop open` does (on Windows the
+  direct download, then the Microsoft Store package), so the two never disagree. The apps' Doctor
+  section shows it, with Anthropic's download link.
+- With Claude Desktop per account on and no Claude Desktop installed, AI Settings says so with the
+  download link, and the cards' Desktop button offers the download page instead of an error (macOS
+  and Windows).
+
+### Changed
+
+- `haryx --version` prints `haryx <version>` alone, without the `(claude-swap …)` suffix. The macOS
+  app's Command line row in Preferences shows `haryx <version>` too, instead of repeating the name
+  and the suffix. The Windows app doesn't show the CLI version.
+
+### Fixed
+
+- Windows: without Claude Code, Sign in and Add/Replace Setup Token failed with nothing to act on
+  (Replace Token showed cmd's "'claude' is not recognized"). Sign in now checks first and offers
+  Install Claude Code; the setup-token run says what is missing, with Install Claude Code and Try
+  again. The setup-token run also finds `claude` where `haryx ai doctor` does (the installer's
+  folder), not only on HaryX's own PATH, which misses a folder added after HaryX started. macOS
+  offers the same install step when a sign-in or setup-token run finds no Claude Code.
+
+## [0.3.9] - 2026-12-03
+
+### Added
+
+- Windows, experimental: Claude Desktop per account (AI settings › Claude Desktop, off by default).
+  Account cards and their right-click menu get Set Up Desktop / Open Desktop / Show Desktop, which
+  open Claude Desktop on that account's own folder, next to any other account's Desktop; HaryX
+  never quits one on Windows (macOS still quits Desktop first, because macOS runs one copy of
+  Claude.app). Each account's Desktop gets its own taskbar button with the account's mascot as
+  icon, and a pinned button reopens Desktop as that account. Works with the Microsoft Store and the
+  direct-download installs. Not yet proven that each folder keeps its own sign-in on Windows: an
+  earlier test found one sign-in shared by all folders; this launches Desktop differently
+  (as `GiovanniTrevisan/claude-multi-account` does) and needs the hardware checklist in
+  `docs/desktop-windows-plan.md`.
+- `haryx ai desktop open` works on Windows (side by side; `--relaunch` is ignored there), and
+  `haryx ai desktop status --json` names each folder's running Desktop processes (`processIds`).
+
+### Changed
+
+- The user guide is now in English and up to date: `docs/user-guide.md`, and on the landing site at
+  `/docs/guide/` (sidebar: Use › User guide). `/docs/huong-dan/` redirects there. It now covers Set
+  Setup Token, `haryx ai desktop open`, the Live usage switch, Wake in the Windows account details,
+  and the Windows app's own pane names. Docs only; the CLI and both apps are unchanged.
+- The tray panel's (macOS: menu bar panel's) ＋ is a menu now, with the dashboard's three ways in:
+  add the current login, sign in a new account, or add a setup token. The token choice opens the
+  dashboard on Accounts with its token dialog, since that flow opens a browser and the panel closes
+  when it loses focus.
+
+### Fixed
+
+- Windows: installing or updating HaryX while its bundled `haryx.exe` runs (Claude Code's statusline
+  bridge, a "Claude as this account" terminal) no longer stops at "Can't write ...\bin\haryx.exe". The
+  installer moves the running copies aside instead of overwriting them.
+- Windows app: **Sign In New Account**, **Sign In Again** and **Add Setup Token** no longer hang
+  at "Starting…". The app's terminal now answers the cursor-position query (`ESC[6n`) that
+  Windows' pseudoconsole sends before it lets the run print anything (#20). macOS was not
+  affected; the CLI has no embedded terminal.
+- Cancelling or closing a sign-in or the Add Setup Token dialog now ends the whole run, including
+  the `claude` it started, instead of only its direct parent (#21). Windows: each run is held in a
+  job object that also ends it when HaryX exits or crashes. macOS: cancelling signals the run's
+  process group. The CLI starts no background runs, so it is unchanged.
+- Windows app: the account card's right-click menu works again. Every item that acts on the
+  account (**Replace with setup token…**, **Switch to**, **Sign in again…**, the group items,
+  **Copy email**) did nothing, because the menu closed before reading which account it was for.
+  The macOS menu and the CLI were not affected.
+- Windows app: the refresh buttons spin while they read, as on macOS: the dashboard's and the tray
+  panel's while the accounts list is read, and Profiles, Usage and Unclaimed credentials while
+  theirs load. A quick read still shows one whole turn; Reduce Motion pulses instead.
+- Windows app: starting or stopping auto-switch shows at once in the Auto-Switch pane, the sidebar
+  and the tray panel. Before, the window you clicked in could show the opposite of what was
+  running, and the other window could miss the stop.
+
+## [0.3.8] - 2026-12-03
+
+### Added
+
+- A user guide in Vietnamese: `docs/user-guide.vi.md`, and the same guide on the landing site at
+  `/docs/huong-dan/` (sidebar: Use › Hướng dẫn). It covers install, the macOS and Windows apps,
+  HaryX web, sync, profiles, teams, auto-switch, wake and troubleshooting. Docs only; the CLI and
+  both apps are unchanged.
+
+### Changed
+
+- Landing site brought up to date with 0.3.7: Teams is listed under what HaryX does and moves to
+  Shipped on the roadmap, with Homebrew/crates.io/PyPI/npm; Next is now signed apps and the first
+  sync notice (Apple sign-in is live). The Windows and Web cards mention teams.
 
 ## [0.3.7] - 2026-12-03
 
@@ -765,7 +878,10 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.7...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.10...HEAD
+[0.3.10]: https://github.com/conghai20/haryx/compare/v0.3.9...v0.3.10
+[0.3.9]: https://github.com/conghai20/haryx/compare/v0.3.8...v0.3.9
+[0.3.8]: https://github.com/conghai20/haryx/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/conghai20/haryx/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/conghai20/haryx/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/conghai20/haryx/compare/v0.3.4...v0.3.5

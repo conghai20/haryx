@@ -130,6 +130,9 @@ func parsesCswapDates(_ raw: String) {
     #expect(prio == [1: 0, 12: 250])
     let unclaimed = TextParsers.unclaimed("abc123  slot 4  orphaned (no manifest row)")
     #expect(unclaimed.first?.slot == "4" && unclaimed.first?.reason == "orphaned (no manifest row)")
+    #expect(TextParsers.version("haryx 0.3.7 (claude-swap 1.4.0)\n") == "0.3.7")
+    #expect(TextParsers.version("cswap 1.4.0") == "1.4.0")
+    #expect(TextParsers.version("") == "")
 }
 
 @Test func decodesUnclaimedContract() throws {

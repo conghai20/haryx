@@ -19,16 +19,12 @@ fn stderr(output: &Output) -> String {
 }
 
 #[test]
-fn version_names_haryx_and_the_upstream_release() {
+fn version_names_haryx_only() {
     let output = haryx(&["--version"]);
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         stdout(&output).trim(),
-        format!(
-            "haryx {} (claude-swap {})",
-            haryx_core::VERSION,
-            haryx_core::UPSTREAM_VERSION
-        )
+        format!("haryx {}", haryx_core::VERSION)
     );
 }
 

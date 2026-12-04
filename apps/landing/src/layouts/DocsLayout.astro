@@ -26,6 +26,7 @@ const NAV = [
       ["cli/", "Command line only"],
     ],
   },
+  { group: "Use", pages: [["guide/", "User guide"]] },
   { group: "Reference", pages: [["reference/", "CLI reference"]] },
 ] as const;
 const here = Astro.url.pathname.replace(/\/?$/, "/");

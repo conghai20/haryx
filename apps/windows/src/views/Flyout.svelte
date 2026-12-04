@@ -27,6 +27,21 @@
   } from "../lib/tide";
   import type { Account } from "../lib/types";
   import Icon from "../components/Icon.svelte";
+  import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
+  import { ADD_TOKEN_ROUTE } from "../lib/nav";
+
+  // The ＋ menu, the dashboard's three ways in. The token dialog opens on the dashboard: it runs a
+  // terminal and a browser, which would hide the flyout (it hides when it loses focus).
+  const addMenu: MenuSection[] = [
+    {
+      heading: null,
+      items: [
+        { label: "Add current login", onpick: () => actions.addCurrent() },
+        { label: "Sign in new account", onpick: () => actions.signIn(null) },
+        { label: "Add setup token…", onpick: () => api.openDashboard(ADD_TOKEN_ROUTE) },
+      ],
+    },
+  ];
   import Lockup from "../components/Lockup.svelte";
   import Mascot from "../components/Mascot.svelte";
   import TideStaff from "../components/TideStaff.svelte";
@@ -155,8 +170,8 @@
       onclick={() => store.toggleAuto()}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
     <span class="spacer"></span>
-    <button class="plain" title="Refresh" aria-label="Refresh" onclick={() => api.refresh()}>⟳</button>
-    <button class="plain" title="Add the current Claude Code login" aria-label="Add account" onclick={() => actions.addCurrent()}>＋</button>
+    <button class="plain" title={store.refreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={store.refreshing} onclick={() => api.refresh()}><Icon name="refresh" size={14} spinning={store.refreshing} /></button>
+    <MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add an account"><Icon name="plus" size={14} /></MenuButton>
   </header>
 
   <div class="hairline"></div>

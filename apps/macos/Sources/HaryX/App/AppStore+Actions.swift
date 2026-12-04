@@ -109,6 +109,23 @@ extension AppStore {
         guard cli.flavor == .haryx else {
             return flash("Signing in from the app needs the haryx backend.", error: true)
         }
+        // Signing in runs Claude Code. When the last check found none, check again (it may have
+        // been installed since) and offer the installer rather than a sign-in that fails.
+        if let setup = claudeSetup, setup.claude == nil {
+            Task {
+                await checkClaudeSetup()
+                if let missing = claudeSetup?.problems.first(where: { $0.kind == .claudeMissing }) {
+                    offerClaudeInstall(missing, title: title)
+                } else {
+                    launchLogin(cli, args, title: title, identityKey: identityKey)
+                }
+            }
+            return
+        }
+        launchLogin(cli, args, title: title, identityKey: identityKey)
+    }
+
+    private func launchLogin(_ cli: CSwapCLI, _ args: [String], title: String, identityKey: String?) {
         let session = LoginSession(title: title, identityKey: identityKey)
         do {
             try session.start(executable: cli.executable, arguments: args)
@@ -341,6 +358,18 @@ extension AppStore {
     func installClaude() {
         guard let command = claudeSetup?.installCommand else { return }
         openTerminal(command: command)
+    }
+
+    /// Claude Code is missing: say so with `haryx ai doctor`'s fix, and offer to run the installer.
+    func offerClaudeInstall(_ problem: ClaudeSetup.Problem, title: String) {
+        let alert = NSAlert()
+        alert.messageText = problem.message
+        alert.informativeText = problem.fix.replacingOccurrences(of: "`", with: "")
+        alert.addButton(withTitle: "Install Claude Code")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.title = title
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn { installClaude() }
     }
 
     /// Opens a terminal running `claude`, which asks to sign in the first time.

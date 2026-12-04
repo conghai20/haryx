@@ -161,6 +161,7 @@ pub fn snapshot(state: State<'_, Arc<AppState>>) -> Value {
         "storeRoot": state::store_root().map(|p| p.display().to_string()),
         "update": crate::updater::snapshot_json(&state, &state.update.lock().unwrap_or_else(|e| e.into_inner()).clone()),
         "platform": std::env::consts::OS,
+        "refreshing": state.refreshing.load(std::sync::atomic::Ordering::Relaxed),
     })
 }
 
@@ -210,12 +211,21 @@ pub fn auto_start(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<(),
         {
             crate::notify::show(&emitter, title, &event.summary);
         }
-    })
+        // A run ended (on its own or stopped). Report whether one runs now, not `false`: this can
+        // arrive late, after a new run has started.
+        if event.kind == "stopped" || event.kind == "error" {
+            let _ = emitter.emit("auto-running", state.runner.is_running());
+        }
+    })?;
+    let _ = app.emit("auto-running", true);
+    Ok(())
 }
 
 #[tauri::command]
-pub fn auto_stop(state: State<'_, Arc<AppState>>) {
+pub fn auto_stop(app: AppHandle, state: State<'_, Arc<AppState>>) {
     state.runner.stop();
+    // At once, not when the CLI's output pipe closes: on Windows that can lag the kill.
+    let _ = app.emit("auto-running", false);
 }
 
 /// Open a terminal in `folder` (else the preferred Claude folder, else the home folder) running `job`.
@@ -253,9 +263,10 @@ pub fn open_terminal(
     terminals::launch(&argv, &folder)
 }
 
-/// Open the dashboard on `pane`; `account` also selects that account on Accounts.
+/// Open the dashboard on `pane`; `account` also selects that account on Accounts. Async: it may
+/// build the dashboard window, which deadlocks on Windows from a sync command.
 #[tauri::command]
-pub fn open_dashboard(app: AppHandle, pane: Option<String>, account: Option<u32>) {
+pub async fn open_dashboard(app: AppHandle, pane: Option<String>, account: Option<u32>) {
     match account {
         Some(slot) => crate::tray::reveal_account(&app, slot),
         None => crate::tray::show_dashboard(&app, pane.as_deref()),
@@ -401,16 +412,23 @@ pub fn update_set(
     Ok(())
 }
 
-/// Sign in (again, into `slot`, or a new account) in the app's own sign-in window.
+/// Sign in (again, into `slot`, or a new account) in the app's own sign-in window. Async and off the
+/// main thread: building a window from a sync command deadlocks on Windows (an empty window that
+/// cannot be closed), and the run asks `haryx` for its path first.
 #[tauri::command]
-pub fn login_start(app: AppHandle, slot: Option<u32>, title: String) -> Result<u64, String> {
-    crate::login::start(&app, slot, title)
+pub async fn login_start(app: AppHandle, slot: Option<u32>, title: String) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::login::start(&app, slot, title))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
-/// `claude setup-token` for the Add Setup Token dialog; its updates arrive as `setup-token`.
+/// `claude setup-token` for the Add Setup Token dialog; its updates arrive as `setup-token`. Off
+/// the main thread: it asks `haryx ai doctor` where `claude` is first.
 #[tauri::command]
-pub fn setup_token_start(app: AppHandle) -> Result<u64, String> {
-    crate::login::start_setup_token(&app)
+pub async fn setup_token_start(app: AppHandle) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::login::start_setup_token(&app))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Press Return in a run (Claude Code's "Press Enter to retry").
@@ -504,6 +522,19 @@ pub async fn sync_after_change(app: AppHandle) -> Result<Value, String> {
 #[tauri::command]
 pub fn sync_info(syncer: State<'_, crate::sync::Syncer>) -> Value {
     syncer.info()
+}
+
+/// Each account's Claude Desktop folder and running processes, as last read; empty while
+/// "Claude Desktop per account" is off. Opening one goes through `haryx ai desktop open`.
+#[tauri::command]
+pub fn desktop_rows(
+    desktops: State<'_, crate::desktop::Desktops>,
+) -> Vec<crate::desktop::DesktopRow> {
+    desktops
+        .rows
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 #[cfg(test)]

@@ -5,7 +5,9 @@
 //! Claude Code's sign-in reads the pasted code in raw mode, so pipes do not work: it needs a terminal.
 
 use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -14,6 +16,7 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+use crate::job::Job;
 use crate::screen::clean;
 use crate::state::AppState;
 
@@ -128,6 +131,34 @@ impl Transcript {
     }
 }
 
+/// The cursor-position query (DSR 6). ConPTY sends it when the console starts and holds back the
+/// child's output until the terminal answers, so an unanswered query hangs the run.
+const CURSOR_QUERY: &[u8] = b"\x1b[6n";
+/// The answer: the cursor is at row 1, column 1.
+const CURSOR_REPLY: &[u8] = b"\x1b[1;1R";
+
+/// Finds cursor-position queries in the output, including one split across two reads.
+#[derive(Debug, Clone, Default)]
+struct CursorQueries {
+    /// The last bytes of the previous chunk, too short to hold a whole query.
+    tail: Vec<u8>,
+}
+
+impl CursorQueries {
+    /// How many queries `chunk` completes.
+    fn count(&mut self, chunk: &[u8]) -> usize {
+        let joined = [self.tail.as_slice(), chunk].concat();
+        let found = joined
+            .windows(CURSOR_QUERY.len())
+            .filter(|w| *w == CURSOR_QUERY)
+            .count();
+        // Too short to hold a whole query, so nothing counted here is counted again.
+        let keep = joined.len().min(CURSOR_QUERY.len() - 1);
+        self.tail = joined[joined.len() - keep..].to_vec();
+        found
+    }
+}
+
 // ------------------------------------------------------------------------------------- session
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,6 +177,7 @@ pub struct Session {
     pub slot: Option<u32>,
     pub transcript: Transcript,
     pub phase: Phase,
+    cursor_queries: CursorQueries,
 }
 
 /// What the sign-in window draws (`LoginView` in `src/lib/types.ts`).
@@ -172,11 +204,15 @@ impl Session {
             slot,
             transcript: Transcript::default(),
             phase: Phase::Running,
+            cursor_queries: CursorQueries::default(),
         }
     }
 
-    pub fn output(&mut self, chunk: &[u8]) {
+    /// Record `chunk`. Returns how many cursor-position queries it completes: each needs
+    /// [`CURSOR_REPLY`] written back to the terminal.
+    pub fn output(&mut self, chunk: &[u8]) -> usize {
         self.transcript.append(chunk);
+        self.cursor_queries.count(chunk)
     }
 
     /// The child exited. A run already cancelled stays cancelled.
@@ -270,6 +306,8 @@ struct Run {
     session: Session,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    /// Holds the child's whole process tree on Windows; dropping it ends the tree.
+    job: Option<Job>,
     /// Closed after the child exits: on Windows the reader sees EOF only once the pseudoconsole closes.
     master: Option<Box<dyn MasterPty + Send>>,
 }
@@ -319,6 +357,7 @@ impl Logins {
         if let Some(run) = self.runs().get_mut(&id)
             && run.session.cancel()
         {
+            run.job = None; // ends the child's own children too
             let _ = run.killer.kill();
         }
     }
@@ -391,10 +430,53 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
 /// and reads the token it prints. Its updates arrive as the `setup-token` event; the dialog
 /// disposes of it when it closes.
 pub fn start_setup_token(app: &AppHandle) -> Result<u64, String> {
+    let claude_dir = claude_dir(app)?;
     let argv = setup_token_argv();
     let mut command = CommandBuilder::new(&argv[0]);
     command.args(&argv[1..]);
+    let path = claude_dir.and_then(|dir| path_with(&dir, std::env::var_os("PATH").as_deref()));
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
     spawn(app, command, Kind::SetupToken, "Setup token".into(), None)
+}
+
+/// The folder `claude` is in, as `haryx ai doctor` finds it: on PATH or where Claude Code's
+/// installers put it. HaryX's own PATH often lacks that folder, and one added after HaryX started
+/// never reaches it. A missing Claude Code is an error naming the fix, rather than cmd's "'claude'
+/// is not recognized". `None` when doctor cannot answer (an older haryx): PATH alone, as before.
+fn claude_dir(app: &AppHandle) -> Result<Option<PathBuf>, String> {
+    let report = match app
+        .state::<Arc<AppState>>()
+        .cli()?
+        .json(&["ai", "doctor", "--json"])
+    {
+        Ok(report) => report,
+        Err(_) => return Ok(None),
+    };
+    claude_from_report(&report).map(|claude| claude.parent().map(Path::to_path_buf))
+}
+
+/// `claude` from a `haryx ai doctor --json` report, or its first problem with the fix.
+fn claude_from_report(report: &serde_json::Value) -> Result<PathBuf, String> {
+    if let Some(claude) = report["claude"].as_str() {
+        return Ok(PathBuf::from(claude));
+    }
+    let problem = &report["problems"][0];
+    let message = problem["message"]
+        .as_str()
+        .unwrap_or("Claude Code is not installed.");
+    Err(
+        format!("{message} {}", problem["fix"].as_str().unwrap_or(""))
+            .trim_end()
+            .to_string(),
+    )
+}
+
+/// `dir` ahead of the folders in `current` (a PATH value).
+fn path_with(dir: &Path, current: Option<&OsStr>) -> Option<OsString> {
+    let rest = current.map(std::env::split_paths).into_iter().flatten();
+    std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(rest)).ok()
 }
 
 /// `claude setup-token`. Through `cmd /c` on Windows, which finds `claude.exe` or npm's
@@ -439,6 +521,10 @@ fn spawn(
         .spawn_command(command)
         .map_err(|e| format!("Could not start {program}: {e}"))?;
     drop(pair.slave); // the child holds its own copy; EOF on the master then means it exited
+    let job = child.process_id().map(Job::holding).and_then(|job| {
+        job.map_err(|e| log::warn!("{program} will not end with its children: {e}"))
+            .ok()
+    });
     let io = pair
         .master
         .try_clone_reader()
@@ -463,6 +549,7 @@ fn spawn(
             session: Session::new(title, slot),
             writer,
             killer: child.clone_killer(),
+            job,
             master: Some(pair.master),
         },
     );
@@ -499,7 +586,17 @@ fn read_output(app: &AppHandle, id: u64, mut reader: Box<dyn Read + Send>) {
             Ok(0) | Err(_) => return, // EOF/EIO: the terminal closed
             Ok(n) => {
                 match app.state::<Logins>().runs().get_mut(&id) {
-                    Some(run) => run.session.output(&buffer[..n]),
+                    Some(run) => {
+                        for _ in 0..run.session.output(&buffer[..n]) {
+                            let answered = run
+                                .writer
+                                .write_all(CURSOR_REPLY)
+                                .and_then(|()| run.writer.flush());
+                            if let Err(e) = answered {
+                                log::warn!("could not answer the terminal's cursor query: {e}");
+                            }
+                        }
+                    }
                     None => return,
                 }
                 emit(app, id);
@@ -591,6 +688,29 @@ mod tests {
         t.append(&bytes[..9]); // inside the three bytes of "…"
         t.append(&bytes[9..]);
         assert_eq!(t.text(), "sign in…\n");
+    }
+
+    #[test]
+    fn counts_cursor_queries_even_split_across_reads() {
+        let mut q = CursorQueries::default();
+        assert_eq!(q.count(b"\x1b[?25l\x1b[6n"), 1);
+        assert_eq!(q.count(b"\x1b[6"), 0);
+        assert_eq!(q.count(b"n hello \x1b"), 1);
+        assert_eq!(q.count(b"["), 0);
+        assert_eq!(q.count(b"6n\x1b[6n"), 2);
+        assert_eq!(
+            q.count(b"\x1b[1;1R 6n [6n"),
+            0,
+            "nothing counted twice or without its ESC"
+        );
+    }
+
+    #[test]
+    fn session_output_reports_the_query_and_hides_it() {
+        let mut s = Session::new("t".into(), None);
+        assert_eq!(s.output(b"\x1b[6n"), 1);
+        assert_eq!(s.output(b"Opening browser\r\n"), 0);
+        assert_eq!(s.transcript.text(), "Opening browser\n");
     }
 
     #[test]
@@ -748,6 +868,42 @@ mod tests {
             t.append(&[b'x'; 4096]);
         }
         assert!(t.raw.len() <= MAX_RAW);
+    }
+
+    #[test]
+    fn setup_token_finds_claude_where_doctor_did() {
+        let report = serde_json::json!({"claude": "/h/.local/bin/claude", "problems": []});
+        assert_eq!(
+            claude_from_report(&report),
+            Ok(PathBuf::from("/h/.local/bin/claude"))
+        );
+        let dir = Path::new("/h/.local/bin");
+        let joined = path_with(
+            dir,
+            Some(OsStr::new(
+                &std::env::join_paths(["/usr/bin", "/bin"]).unwrap(),
+            )),
+        )
+        .unwrap();
+        let parts: Vec<PathBuf> = std::env::split_paths(&joined).collect();
+        assert_eq!(
+            parts,
+            ["/h/.local/bin", "/usr/bin", "/bin"].map(PathBuf::from)
+        );
+        assert_eq!(
+            std::env::split_paths(&path_with(dir, None).unwrap()).collect::<Vec<_>>(),
+            [PathBuf::from("/h/.local/bin")]
+        );
+    }
+
+    #[test]
+    fn setup_token_without_claude_names_the_fix() {
+        let report = serde_json::json!({"claude": null, "problems": [
+            {"code": "claude_missing", "message": "Claude Code is not installed, or haryx cannot find it.",
+             "fix": "Install it with `irm https://claude.ai/install.ps1 | iex`."}]});
+        let error = claude_from_report(&report).unwrap_err();
+        assert!(error.starts_with("Claude Code is not installed"));
+        assert!(error.contains("install.ps1"));
     }
 
     #[test]

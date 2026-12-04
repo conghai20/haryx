@@ -168,6 +168,16 @@ final class DashboardRouter {
         DashboardWindow.shared.show()
     }
 
+    /// The Accounts pane's add sheet, when it is up.
+    var addSheet: AddAccountSheet.Mode?
+
+    /// Opens the Accounts pane with the add sheet in this mode (the menu bar panel's ＋ menu).
+    func add(_ mode: AddAccountSheet.Mode) {
+        section = .accounts
+        addSheet = mode
+        DashboardWindow.shared.show()
+    }
+
     /// The account the "Replace with Setup Token" sheet is up for.
     var replacingWithToken: Int?
 
@@ -317,7 +327,6 @@ private struct GroupSection: View {
 struct AccountsPane: View {
     @Environment(AppStore.self) private var store
     @Bindable private var router = DashboardRouter.shared
-    @State private var addSheet: AddAccountSheet.Mode?
     @State private var filter = AccountFilter()
 
     var body: some View {
@@ -382,9 +391,9 @@ struct AccountsPane: View {
             ToolbarItemGroup {
                 Menu {
                     Section("Add") {
-                        Button("Sign In New Account…") { addSheet = .login }
-                        Button("Add Current Claude Login…") { addSheet = .current }
-                        Button("Add Setup Token / API Key…") { addSheet = .token }
+                        Button("Sign In New Account…") { router.addSheet = .login }
+                        Button("Add Current Claude Login…") { router.addSheet = .current }
+                        Button("Add Setup Token / API Key…") { router.addSheet = .token }
                     }
                     SignInMenuSection(showsNewAccount: false)
                 } label: { Label("Add or Sign In", systemImage: "plus") }
@@ -405,7 +414,7 @@ struct AccountsPane: View {
                 .disabled(store.isRefreshing)
             }
         }
-        .sheet(item: $addSheet) { AddAccountSheet(mode: $0) }
+        .sheet(item: $router.addSheet) { AddAccountSheet(mode: $0) }
         .sheet(isPresented: Binding(get: { router.replacingWithToken != nil },
                                     set: { if !$0 { router.replacingWithToken = nil } })) {
             if let slot = router.replacingWithToken, let account = store.account(slot: slot) {

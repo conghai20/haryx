@@ -83,10 +83,23 @@ extension AppStore {
             flash(setUp
                 ? "Sign in to Claude Desktop as \(account.email). This folder is for that account only."
                 : "Claude Desktop is now \(account.displayName)")
+        } catch .notInstalled {
+            offerDesktopDownload()
         } catch {
             flash(error.localizedDescription, error: true)
         }
         await reloadDesktop()
+    }
+
+    /// No Claude Desktop to open: offer Anthropic's download page.
+    private func offerDesktopDownload() {
+        let alert = NSAlert()
+        alert.messageText = "Claude Desktop is not installed."
+        alert.informativeText = "Download it from Anthropic, install it, then try again."
+        alert.addButton(withTitle: "Download Claude Desktop")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(ClaudeDesktop.downloadURL) }
     }
 
     /// "Claude Desktop will quit and reopen as …", unless the user ticked "Don't ask again".

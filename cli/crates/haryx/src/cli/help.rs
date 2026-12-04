@@ -33,13 +33,9 @@ pub fn sub_bin(sub: &str) -> String {
     format!("{AI_PROG} {sub}")
 }
 
-/// `--version` text: `haryx <ver> (claude-swap <upstream ver>)` (clap prefixes the name).
+/// `--version` text: `haryx <ver>` (clap prefixes the name).
 pub fn version() -> String {
-    format!(
-        "{} (claude-swap {})",
-        haryx_core::VERSION,
-        haryx_core::UPSTREAM_VERSION
-    )
+    haryx_core::VERSION.to_owned()
 }
 
 /// `haryx --help`: the sections, not their commands.
@@ -80,7 +76,7 @@ Commands:
   {ai} help                       show this help
   {ai} list                       list managed accounts
   {ai} status                     show current account
-  {ai} doctor [--json]            check Claude Code is installed and signed in
+  {ai} doctor [--fix] [--json]    check Claude Code and Desktop; --fix installs Claude Code
   {ai} switch                     rotate to the next account
   {ai} switch <num|email>         switch to a specific account
   {ai} add                        add the current account

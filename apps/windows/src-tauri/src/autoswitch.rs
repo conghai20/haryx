@@ -199,7 +199,7 @@ impl EventLog {
 /// The running child, if any, and its log.
 #[derive(Default)]
 pub struct Runner {
-    child: Mutex<Option<Child>>,
+    child: Arc<Mutex<Option<Child>>>,
     pub log: Arc<Mutex<EventLog>>,
 }
 
@@ -241,6 +241,7 @@ impl Runner {
             .map_err(|e| format!("could not start auto-switch: {e}"))?;
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
+        let pid = child.id();
         *self.child.lock().unwrap_or_else(|e| e.into_inner()) = Some(child);
         let started = AutoEvent::local(
             "started",
@@ -265,6 +266,7 @@ impl Runner {
             })
         });
         let log = Arc::clone(&self.log);
+        let slot = Arc::clone(&self.child);
         std::thread::spawn(move || {
             if let Some(out) = stdout {
                 for line in BufReader::new(out).lines().map_while(Result::ok) {
@@ -278,6 +280,16 @@ impl Runner {
             }
             if let Some(handle) = stderr_thread {
                 let _ = handle.join();
+            }
+            // Reap this run's process (unless stop() took it, or a newer run holds the slot), so
+            // `is_running` reads false when the stop is reported.
+            {
+                let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
+                if guard.as_ref().is_some_and(|c| c.id() == pid)
+                    && let Some(mut child) = guard.take()
+                {
+                    let _ = child.wait();
+                }
             }
             // The CLI's last words, when it had any, say why it stopped.
             let stopped = match last_error.lock().unwrap_or_else(|e| e.into_inner()).take() {

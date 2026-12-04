@@ -25,6 +25,11 @@ replaces a `haryx` installed another way. The cask's `binary` stanza links the s
 
 ## Steps
 
+0. Review what the release carries (`CHANGELOG.md` `[Unreleased]`, the PRs merged since the last
+   tag) and bring the landing site up to date in a PR before tagging: "What it does"
+   (`components/Features.astro`), the roadmap (`components/Roadmap.astro`, with `docs/roadmap.md`),
+   the platform cards (`pages/index.astro`), the docs pages, and the user guide
+   (`docs/user-guide.md` and `pages/docs/guide.astro`, kept in step).
 1. Move the `## [Unreleased]` entries of `CHANGELOG.md` under `## [<version>] - <date>` (Breaking
    changes first) and add its compare link. The release notes are that section
    (`scripts/release/notes.sh <version>`); the release fails without it.

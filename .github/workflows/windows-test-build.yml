@@ -1,0 +1,60 @@
+# Unsigned x64 and arm64 Windows installers from any branch, for testing on a PC before a release.
+# Same steps as release.yml's windows-app job, but it creates no release: the installers are this
+# run's artifacts. Runs by hand (Actions › Windows test build › Run workflow, pick the branch) and
+# when this file changes.
+name: Windows test build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/windows-test-build.yml
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-msvc, arch: x64 }
+          - { target: aarch64-pc-windows-msvc, arch: arm64 }
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/windows/package-lock.json
+      - name: Build the bundled haryx
+        working-directory: cli
+        run: cargo build --release --locked -p haryx --features windowless --target $TARGET
+      - name: Bundle haryx with the app
+        run: cp cli/target/$TARGET/release/haryx.exe cli/target/$TARGET/release/haryxw.exe apps/windows/src-tauri/bin/
+      - name: Build the installer
+        working-directory: apps/windows
+        run: |
+          npm ci
+          npx tauri build --target $TARGET
+      - name: Name the installer
+        run: |
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' cli/Cargo.toml | head -1)
+          mkdir -p dist
+          SRC=$(ls apps/windows/src-tauri/target/$TARGET/release/bundle/nsis/*-setup.exe | head -1)
+          cp "$SRC" "dist/HaryX-$VERSION-${GITHUB_SHA::7}-${{ matrix.arch }}-setup.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-test-build-${{ matrix.arch }}
+          path: dist/*
+          retention-days: 14

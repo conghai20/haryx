@@ -11,6 +11,13 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: Sign In opened an empty sign-in window that could not be closed, and opening the
+  dashboard from the tray could freeze the same way. Both windows were built on the app's main
+  thread from a blocking command, which deadlocks on Windows. Windows only, because the macOS app
+  opens its windows natively and the CLI has no windows.
+
 ## [0.3.10] - 2026-12-04
 
 ### Added

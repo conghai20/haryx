@@ -263,9 +263,10 @@ pub fn open_terminal(
     terminals::launch(&argv, &folder)
 }
 
-/// Open the dashboard on `pane`; `account` also selects that account on Accounts.
+/// Open the dashboard on `pane`; `account` also selects that account on Accounts. Async: it may
+/// build the dashboard window, which deadlocks on Windows from a sync command.
 #[tauri::command]
-pub fn open_dashboard(app: AppHandle, pane: Option<String>, account: Option<u32>) {
+pub async fn open_dashboard(app: AppHandle, pane: Option<String>, account: Option<u32>) {
     match account {
         Some(slot) => crate::tray::reveal_account(&app, slot),
         None => crate::tray::show_dashboard(&app, pane.as_deref()),
@@ -411,10 +412,14 @@ pub fn update_set(
     Ok(())
 }
 
-/// Sign in (again, into `slot`, or a new account) in the app's own sign-in window.
+/// Sign in (again, into `slot`, or a new account) in the app's own sign-in window. Async and off the
+/// main thread: building a window from a sync command deadlocks on Windows (an empty window that
+/// cannot be closed), and the run asks `haryx` for its path first.
 #[tauri::command]
-pub fn login_start(app: AppHandle, slot: Option<u32>, title: String) -> Result<u64, String> {
-    crate::login::start(&app, slot, title)
+pub async fn login_start(app: AppHandle, slot: Option<u32>, title: String) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::login::start(&app, slot, title))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// `claude setup-token` for the Add Setup Token dialog; its updates arrive as `setup-token`. Off

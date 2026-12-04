@@ -42,6 +42,7 @@ pub enum GeminiAction {
         project: Option<String>,
     },
     Doctor,
+    Install,
 }
 
 #[derive(Parser, Debug)]
@@ -137,6 +138,8 @@ enum Action {
     },
     /// Check that Gemini CLI is installed and new enough
     Doctor,
+    /// Install or update Gemini CLI (npm when Node.js is installed, else Homebrew on macOS)
+    Install,
 }
 
 pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
@@ -148,7 +151,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             ErrorKind::InvalidSubcommand,
             format!(
                 "'{first}' is not available for Gemini. Gemini accounts support: list, add-key, \
-                 add-vertex, switch, run, alias, remove, usage, doctor"
+                 add-vertex, switch, run, alias, remove, usage, doctor, install"
             ),
         ));
     }
@@ -197,6 +200,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             project,
         },
         Action::Doctor => GeminiAction::Doctor,
+        Action::Install => GeminiAction::Install,
     };
     Ok(Invocation {
         debug: args.debug,
@@ -226,6 +230,7 @@ mod tests {
 
     #[test]
     fn parses_each_action() {
+        assert_eq!(parsed(&["install"]).unwrap().0, GeminiAction::Install);
         assert_eq!(
             parsed(&["ls", "--json"]).unwrap(),
             (GeminiAction::List, true)

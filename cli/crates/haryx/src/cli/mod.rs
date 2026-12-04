@@ -28,6 +28,7 @@
 use haryx_core::provider::Provider;
 
 mod account_parser;
+mod antigravity_parser;
 mod desktop_parser;
 mod gemini_parser;
 pub mod help;
@@ -44,6 +45,7 @@ mod top;
 mod wake_parser;
 
 pub use account_parser::AccountAction;
+pub use antigravity_parser::AntigravityAction;
 pub use clap::Error;
 pub use desktop_parser::DesktopAction;
 pub use gemini_parser::GeminiAction;
@@ -178,6 +180,11 @@ pub enum Command {
     Team(TeamAction),
     /// `ai --provider gemini …`: Gemini CLI accounts.
     Gemini { action: GeminiAction, json: bool },
+    /// `ai --provider antigravity …`: Antigravity CLI accounts.
+    Antigravity {
+        action: AntigravityAction,
+        json: bool,
+    },
     /// `ai sessions continue SESSION [--to NUM|EMAIL|best] [--no-launch] [--json]`.
     SessionsContinue {
         session: String,
@@ -337,6 +344,7 @@ impl Command {
             Self::Sync(_) => "sync",
             Self::Team(_) => "team",
             Self::Gemini { .. } => "gemini",
+            Self::Antigravity { .. } => "antigravity",
         }
     }
 }
@@ -437,6 +445,7 @@ pub fn parse(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
 fn parse_ai(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
     match provider_flag(argv)? {
         Some((Provider::Gemini, rest)) => gemini_parser::parse(rest),
+        Some((Provider::Antigravity, rest)) => antigravity_parser::parse(rest),
         Some((Provider::Claude, rest)) => parse_claude(rest, interactive),
         None => parse_claude(argv, interactive),
     }
@@ -455,11 +464,8 @@ fn provider_flag(argv: &[String]) -> Result<Option<(Provider, &[String])>, Error
     };
     match Provider::parse(name) {
         Some(provider) => Ok(Some((provider, rest))),
-        None if name.eq_ignore_ascii_case("antigravity") => Err(top::usage_error(
-            "Antigravity accounts are not available yet; see docs/gemini-plan.md",
-        )),
         None => Err(top::usage_error(&format!(
-            "--provider takes claude or gemini, not '{name}'"
+            "--provider takes claude, gemini or antigravity, not '{name}'"
         ))),
     }
 }
@@ -537,7 +543,13 @@ mod provider_tests {
             parsed(&["ai", "list", "--json"]).unwrap()
         );
         assert!(parsed(&["ai", "--provider", "openai", "list"]).is_err());
-        assert!(parsed(&["ai", "--provider", "antigravity", "list"]).is_err());
+        assert!(matches!(
+            parsed(&["ai", "--provider", "antigravity", "list"]),
+            Ok(Command::Antigravity {
+                action: AntigravityAction::List,
+                ..
+            })
+        ));
         assert!(parsed(&["ai", "--provider"]).is_err());
     }
 }

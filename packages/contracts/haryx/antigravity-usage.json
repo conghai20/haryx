@@ -1,0 +1,28 @@
+{
+  "provider": "antigravity",
+  "accounts": [
+    {
+      "num": 1,
+      "quota": [
+        {
+          "group": "Gemini Models",
+          "window": "weekly",
+          "remainingFraction": 0.91,
+          "resetTime": "2026-12-08T06:15:37Z"
+        },
+        {
+          "group": "Gemini Models",
+          "window": "5h",
+          "remainingFraction": 1.0,
+          "resetTime": null
+        }
+      ],
+      "error": null
+    },
+    {
+      "num": 2,
+      "quota": null,
+      "error": "not signed in"
+    }
+  ]
+}

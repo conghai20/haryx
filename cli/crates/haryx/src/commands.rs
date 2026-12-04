@@ -2,6 +2,7 @@
 
 mod account;
 pub(crate) mod accounts;
+mod antigravity;
 mod auto;
 mod config;
 mod desktop;
@@ -122,6 +123,7 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
             download_app,
         } => upgrade::run(check, json, refresh, download_app.as_deref()),
         Command::Gemini { action, json } => gemini::run(&action, json),
+        Command::Antigravity { action, json } => antigravity::run(&action, json),
         Command::Tui => tui(false, debug),
         Command::Watch => tui(true, debug),
     }

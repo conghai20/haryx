@@ -2,7 +2,9 @@
 
 use std::io::BufRead;
 
-use haryx_core::provider::gemini::{self, Account, GeminiStore, NewAccount, Vertex, home, usage};
+use haryx_core::provider::gemini::{
+    self, Account, GeminiStore, NewAccount, Vertex, home, install, usage,
+};
 use haryx_core::switcher::prompt_secret;
 use haryx_core::usage_history::{pricing, report};
 use haryx_core::{AI_PROG, Error};
@@ -82,6 +84,7 @@ pub fn run(action: &GeminiAction, json: bool) -> Result<(), CommandError> {
             now,
         ),
         GeminiAction::Doctor => doctor(&store, json),
+        GeminiAction::Install => install(),
     }
 }
 
@@ -288,15 +291,15 @@ fn doctor(store: &GeminiStore, json: bool) -> Result<(), CommandError> {
             "version": version,
             "supported": supported,
             "minVersion": gemini::MIN_VERSION,
-            "install": gemini::INSTALL_HINT,
+            "install": install_line(),
             "accounts": accounts,
         }));
         return Ok(());
     }
     match (&bin, &version) {
         (None, _) => println!(
-            "Gemini CLI: not installed. Install it: {}",
-            gemini::INSTALL_HINT
+            "Gemini CLI: not installed. Install it: {CMD} install ({})",
+            install_line()
         ),
         (Some(path), None) => println!(
             "Gemini CLI: {} (its version could not be read)",
@@ -305,12 +308,45 @@ fn doctor(store: &GeminiStore, json: bool) -> Result<(), CommandError> {
         (Some(path), Some(v)) if supported => println!("Gemini CLI {v}: {}", path.display()),
         (Some(_), Some(v)) => println!(
             "Gemini CLI {v} is too old: {AI_PROG} --provider gemini run needs {} or newer. \
-             Update it: {}",
+             Update it: {CMD} install ({})",
             gemini::MIN_VERSION,
-            gemini::INSTALL_HINT
+            install_line()
         ),
     }
     println!("Gemini accounts: {accounts}");
+    Ok(())
+}
+
+/// The command `install` would run here, as a person would type it.
+fn install_line() -> String {
+    install::current().map_or_else(|| gemini::INSTALL_HINT.to_owned(), |i| i.command_line())
+}
+
+/// Install or update Gemini CLI in this terminal, then say where `gemini` is now.
+fn install() -> Result<(), CommandError> {
+    let installer =
+        install::current().ok_or_else(|| fail(Error::General(install::needs_node())))?;
+    println!("Running: {}", installer.command_line());
+    install::run(&installer).map_err(fail)?;
+    match home::gemini_bin() {
+        Ok(bin) => {
+            let version = home::gemini_version(&bin);
+            let shown = version.as_deref().unwrap_or("(version unknown)");
+            println!("Gemini CLI {shown} is installed: {}", bin.display());
+            if version.as_deref().is_some_and(|v| !home::is_supported(v)) {
+                println!(
+                    "That copy is older than {} and comes first on PATH; remove it so the new one \
+                     runs.",
+                    gemini::MIN_VERSION
+                );
+            }
+        }
+        Err(_) => println!(
+            "Installed, but `gemini` is not on this terminal's PATH yet. Open a new terminal; if it \
+             is still missing, add the folder `{}` installs into to your PATH.",
+            installer.command_line()
+        ),
+    }
     Ok(())
 }
 

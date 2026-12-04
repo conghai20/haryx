@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "provider": "antigravity",
+  "active": null,
+  "accounts": [
+    {
+      "num": 1,
+      "alias": "personal",
+      "provider": "antigravity",
+      "credential": "google",
+      "keyHint": null,
+      "vertex": null,
+      "active": false,
+      "email": "someone@gmail.com",
+      "signedIn": true,
+      "profile": "/Users/someone/.gemini/haryx-agy-1",
+      "quota": null
+    },
+    {
+      "num": 2,
+      "alias": null,
+      "provider": "antigravity",
+      "credential": "google",
+      "keyHint": null,
+      "vertex": null,
+      "active": false,
+      "email": null,
+      "signedIn": false,
+      "profile": "/Users/someone/.gemini/haryx-agy-2",
+      "quota": null
+    }
+  ]
+}

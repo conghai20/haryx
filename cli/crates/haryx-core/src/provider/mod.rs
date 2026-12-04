@@ -4,6 +4,7 @@
 //! cswap compatibility that the other tools do not need. Each other tool gets one small module here
 //! that reuses the generic parts (the credential store, the usage report, the process launcher).
 
+pub mod antigravity;
 pub mod gemini;
 
 /// A tool HaryX keeps accounts for. Claude is the default everywhere.
@@ -11,6 +12,7 @@ pub mod gemini;
 pub enum Provider {
     Claude,
     Gemini,
+    Antigravity,
 }
 
 impl Provider {
@@ -19,6 +21,7 @@ impl Provider {
         match name.trim().to_ascii_lowercase().as_str() {
             "claude" => Some(Provider::Claude),
             "gemini" => Some(Provider::Gemini),
+            "antigravity" | "agy" => Some(Provider::Antigravity),
             _ => None,
         }
     }
@@ -27,6 +30,7 @@ impl Provider {
         match self {
             Provider::Claude => "claude",
             Provider::Gemini => "gemini",
+            Provider::Antigravity => "antigravity",
         }
     }
 
@@ -35,6 +39,7 @@ impl Provider {
         match self {
             Provider::Claude => "Claude",
             Provider::Gemini => "Gemini",
+            Provider::Antigravity => "Antigravity",
         }
     }
 }
@@ -45,10 +50,11 @@ mod tests {
 
     #[test]
     fn names_round_trip_and_ignore_case() {
-        for p in [Provider::Claude, Provider::Gemini] {
+        for p in [Provider::Claude, Provider::Gemini, Provider::Antigravity] {
             assert_eq!(Provider::parse(p.name()), Some(p));
         }
         assert_eq!(Provider::parse(" Gemini "), Some(Provider::Gemini));
-        assert_eq!(Provider::parse("antigravity"), None);
+        assert_eq!(Provider::parse("agy"), Some(Provider::Antigravity));
+        assert_eq!(Provider::parse("codex"), None);
     }
 }

@@ -12,6 +12,7 @@
 
 pub mod files;
 pub mod home;
+pub mod install;
 pub mod usage;
 
 use std::path::{Path, PathBuf};
@@ -33,7 +34,7 @@ pub const SECRET_SERVICE: &str = "haryx-gemini";
 const SECRET_LABEL: &str = "gemini";
 /// Oldest Gemini CLI with `GEMINI_CLI_HOME`, which `run` needs.
 pub const MIN_VERSION: &str = "0.25.0";
-/// How Gemini CLI is installed when it is missing.
+/// How Gemini CLI is installed when neither npm nor Homebrew is found to say more ([`install`]).
 pub const INSTALL_HINT: &str = "npm install -g @google/gemini-cli";
 const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -458,7 +459,7 @@ fn ensure_alias_free(reg: &Registry, alias: &str, except: Option<i64>) -> Result
     Ok(())
 }
 
-fn validate_alias(alias: &str) -> Result<String> {
+pub(crate) fn validate_alias(alias: &str) -> Result<String> {
     let alias = alias.trim();
     if alias.is_empty() || alias.len() > 40 {
         return Err(Error::Validation("an alias is 1 to 40 characters".into()));
@@ -511,7 +512,7 @@ fn key_hint(key: &str) -> String {
     chars[chars.len().saturating_sub(4)..].iter().collect()
 }
 
-fn read_or_empty(path: &Path) -> Result<String> {
+pub(crate) fn read_or_empty(path: &Path) -> Result<String> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(text),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),

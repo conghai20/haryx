@@ -145,7 +145,7 @@ pub fn gemini_version(bin: &Path) -> Option<String> {
 const VERSION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 
 /// The first word that starts with a digit (`0.73.0`, from `0.73.0` or `gemini v0.73.0`).
-fn parse_version(stdout: &str) -> Option<String> {
+pub fn parse_version(stdout: &str) -> Option<String> {
     stdout
         .split_whitespace()
         .map(|w| w.trim_start_matches('v'))
@@ -155,6 +155,11 @@ fn parse_version(stdout: &str) -> Option<String> {
 
 /// Whether `version` (`0.73.0-nightly`, `0.25.0`) is at least [`super::MIN_VERSION`].
 pub fn is_supported(version: &str) -> bool {
+    at_least(version, super::MIN_VERSION)
+}
+
+/// Whether dotted `version` is at least `min`, numerically (`1.10.0` > `1.9.9`).
+pub fn at_least(version: &str, min: &str) -> bool {
     let parts = |v: &str| -> Vec<u64> {
         v.split(['-', '+'])
             .next()
@@ -163,7 +168,7 @@ pub fn is_supported(version: &str) -> bool {
             .map(|p| p.parse().unwrap_or(0))
             .collect()
     };
-    parts(version) >= parts(super::MIN_VERSION)
+    parts(version) >= parts(min)
 }
 
 #[cfg(test)]

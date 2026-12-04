@@ -171,6 +171,11 @@ impl Switcher {
             crate::credentials::Tunables::default(),
         );
         removed.extend(gemini.purge());
+        // Antigravity profiles live under `~/.gemini/`, outside the folder below.
+        removed.extend(
+            crate::provider::antigravity::AntigravityStore::at(&self.backup_dir, &self.env.home)
+                .purge(),
+        );
         if self.backup_dir.exists() {
             std::fs::remove_dir_all(&self.backup_dir)?;
             removed.push(format!("Directory: {}", self.backup_dir.display()));

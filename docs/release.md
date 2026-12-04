@@ -19,9 +19,10 @@ run when `postinstall` was skipped. The app finds the bundled CLI last, so a Hom
 install always wins and stays upgradable with `haryx upgrade`.
 
 The DMG installs the CLI too: on first launch the app offers to link the bundled `haryx` into
-`/usr/local/bin` (admin prompt) or `~/.local/bin` (no prompt); Preferences › Terminal command does
-the same later. It is a symlink into the app, so updating the app updates the command, and it never
-replaces a `haryx` installed another way. The cask's `binary` stanza links the same file.
+`~/.local/bin` and put that folder first on PATH in the shell's startup file (no prompt);
+Preferences › Terminal command does the same later. It is a symlink into the app, so updating the
+app updates the command, and it never replaces a `haryx` installed another way (it only goes in
+front of it). The cask's `binary` stanza links the same file.
 
 ## Steps
 

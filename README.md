@@ -85,9 +85,10 @@ brew trust conghai20/tap
 brew install --cask conghai20/tap/haryx
 ```
 
-On first launch it offers to install the `haryx` command in `/usr/local/bin` (asks for your
-password) or `~/.local/bin`; Preferences › Terminal command does the same later. The command is a
-link into the app, so updating the app updates the command.
+On first launch it offers to install the `haryx` command: a link in `~/.local/bin`, with that folder
+put first on your PATH in your shell's startup file when a new terminal would run another `haryx` or
+none (no password). Preferences › Terminal command shows which `haryx` a terminal runs and does the
+same later. The command is a link into the app, so updating the app updates the command.
 
 **Windows app (includes the CLI).** In PowerShell:
 

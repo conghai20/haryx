@@ -82,7 +82,7 @@ for (const [path, text, prefix] of sections) {
 
 // Other tools' accounts have a command set of their own behind `--provider`, which the listing
 // above skips (it is a flag, not a command name).
-for (const provider of ["gemini"]) {
+for (const provider of ["gemini", "antigravity"]) {
   const path = ["ai", "--provider", provider];
   const page = add(path, ai, `${provider} accounts`);
   if (page) for (const [child, desc] of listed(page, [])) add([...path, child], page, desc);

@@ -13,6 +13,31 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- Antigravity CLI accounts: `haryx ai --provider antigravity` (`add`, `login`, `run`, `list`,
+  `usage`, `alias`, `remove`, `doctor`, `install`) keeps several personal Google sign-ins side by
+  side, each in its own agy profile (`~/.gemini/haryx-agy-<n>/`), and shows each account's email
+  and quota left. Both apps gain an Antigravity choice next to Claude and Gemini. HaryX never opens
+  the Google sign-in: it launches the unmodified `agy`. Relies on two undocumented agy options
+  (tested with agy 1.5.23). Not synced between machines yet; Windows not hand-tested yet.
+- The menu bar panel (macOS) and the tray flyout (Windows) gain Claude / Gemini / Antigravity tabs,
+  one choice shared with the dashboard. Gemini and Antigravity show each account with Run (and Make
+  Default, or Sign In), Antigravity's tightest quota window with its reset, and a link to the
+  dashboard; auto-switch, adding accounts and the switch footer stay on the Claude tab. The
+  dashboard's provider picker became three tabs with a letter mark each, so "Antigravity" no longer
+  clips in the sidebar.
+- `haryx ai --provider gemini install` installs or updates Gemini CLI: `npm install -g
+  @google/gemini-cli@latest`, or `brew install gemini-cli` on a Mac without Node.js. The Gemini tab
+  of both apps has an **Install Gemini CLI** button that runs it in a terminal, as **Install Claude
+  Code** does for Claude.
+- The apps put their bundled `haryx` first on PATH, and say when a terminal runs another one.
+  - macOS: Install (first launch, or Preferences › Terminal command) links the command into
+    `~/.local/bin` and, when a new terminal would run another `haryx` (an older Homebrew one, say) or
+    none, adds a marked block to `~/.zshrc`, `~/.bash_profile` or fish's `conf.d/haryx.fish` that
+    puts that folder first. No password; the other `haryx` stays installed. Remove takes the link
+    and the block away. The `/usr/local/bin` install (admin prompt) is gone, because Homebrew's
+    folder comes before it on PATH; an existing link there is still recognised and removable.
+  - Windows: Preferences › Command line shows which `haryx` a new terminal runs, and Add to PATH
+    (or Put HaryX's first) puts the app's `bin` folder at the front of the user PATH.
 - Gemini CLI accounts: HaryX keeps Google Gemini CLI API keys and Vertex AI projects next to your
   Claude accounts (`haryx ai --provider gemini`: `add-key`, `add-vertex`, `list`, `switch`, `run`,
   `alias`, `remove`, `usage`, `doctor`). `switch` sets the account a plain `gemini` uses, keeping
@@ -20,8 +45,7 @@ cannot be released without one. Sections, in this order, only when they have ent
   CLI 0.25 or newer). Usage shows tokens and an estimated cost at Google's published API prices. Sync
   carries the accounts between your machines, end to end encrypted. The macOS and Windows dashboards
   gain a Claude / Gemini switch for the Accounts and Usage panes; the menu bar and the tray stay
-  Claude only. Personal Google sign-ins moved to Antigravity CLI in June 2026, which HaryX does not
-  manage yet. The HaryX API accepts two new sync row kinds (`provider-account`,
+  Claude only. Personal Google sign-ins moved to Antigravity CLI in June 2026; see the next entry. The HaryX API accepts two new sync row kinds (`provider-account`,
   `provider-credential`); older HaryX versions ignore them.
 
 ### Changed

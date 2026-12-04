@@ -1,8 +1,21 @@
 # Gemini CLI and Antigravity CLI accounts — plan
 
 Status: **Gemini CLI built** on `feat/gemini-providers` (2026-12-04): CLI, sync, HaryX API kinds,
-macOS and Windows tabs (tasks 1-3, 5-11 for Gemini). **Antigravity not started**: it waits on task 0,
-which needs the owner's two Google accounts. The API change is not deployed yet.
+macOS and Windows tabs (tasks 1-3, 5-11 for Gemini). The API change is deployed (0.3.11).
+**Antigravity**: task 0 passed on macOS (below); CLI built, both apps' tabs in progress. Not
+synced yet (task 7's metadata rows), and not hand-tested on Windows.
+
+Task 0 results (macOS, agy 1.5.23 from Homebrew, owner's two Google accounts, 2026-12-04):
+- `agy --app_data_dir=NAME` puts the whole profile in `~/.gemini/NAME/`; with
+  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` the sign-in is the file `antigravity-oauth-token` there.
+- Two profiles stayed signed in as two different accounts side by side; `agy usage --json` in each
+  gave that account's own quota. The global keyring item (`gemini` / `antigravity`) was not
+  modified (its date stayed 2026-05-26).
+- Signed out, `agy usage` prints "Please sign in" and creates nothing.
+- The usage JSON has no email; agy's own log in the profile does (`applyAuthResult: email=…`), so
+  HaryX reads it from there. The token file is never opened.
+- (b) transcript tokens and (c) were not checked: Antigravity shows quota only, as the outcome
+  rules allow.
 
 Changed from the plan while building:
 - `--provider gemini` hands the rest of the line to a parser of its own (`Command::Gemini`), rather

@@ -27,7 +27,7 @@ pub fn run(action: &GeminiAction, json: bool) -> Result<(), CommandError> {
             let added = store
                 .add(NewAccount::ApiKey { key }, alias.as_deref(), now)
                 .map_err(fail)?;
-            done(json, "Added", &added, &[])
+            done(&store, json, "Added", &added, &[])
         }
         GeminiAction::AddVertex {
             project,
@@ -46,11 +46,12 @@ pub fn run(action: &GeminiAction, json: bool) -> Result<(), CommandError> {
             let added = store
                 .add(NewAccount::Vertex { vertex, key }, alias.as_deref(), now)
                 .map_err(fail)?;
-            done(json, "Added", &added, &[])
+            done(&store, json, "Added", &added, &[])
         }
         GeminiAction::Switch { account } => {
             let switched = store.switch(account, now).map_err(fail)?;
             done(
+                &store,
                 json,
                 "Plain `gemini` now uses",
                 &switched,
@@ -60,11 +61,11 @@ pub fn run(action: &GeminiAction, json: bool) -> Result<(), CommandError> {
         GeminiAction::Run { account, args } => run_as(&store, account.as_deref(), args),
         GeminiAction::Alias { account, name } => {
             let renamed = store.set_alias(account, name.as_deref()).map_err(fail)?;
-            done(json, "Renamed", &renamed, &[])
+            done(&store, json, "Renamed", &renamed, &[])
         }
         GeminiAction::Remove { account } => {
             let removed = store.remove(account).map_err(fail)?;
-            done(json, "Removed", &removed, &[])
+            done(&store, json, "Removed", &removed, &[])
         }
         GeminiAction::Usage {
             by,
@@ -145,11 +146,20 @@ fn list(store: &GeminiStore, json: bool) -> Result<(), CommandError> {
     Ok(())
 }
 
-fn done(json: bool, verb: &str, a: &Account, warnings: &[String]) -> Result<(), CommandError> {
+/// Print what a change did. `account.active` is read back from the store, so it is true after a
+/// switch and false for a removed account.
+fn done(
+    store: &GeminiStore,
+    json: bool,
+    verb: &str,
+    a: &Account,
+    warnings: &[String],
+) -> Result<(), CommandError> {
     if json {
+        let active = store.list().ok().and_then(|(_, active)| active);
         print_json(&json!({
             "ok": true,
-            "account": account_json(a, None),
+            "account": account_json(a, active),
             "warnings": warnings,
         }));
     } else {

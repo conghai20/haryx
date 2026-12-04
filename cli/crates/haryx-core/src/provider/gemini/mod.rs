@@ -126,7 +126,19 @@ impl GeminiStore {
         keychain: Arc<dyn KeychainBackend>,
         tunables: Tunables,
     ) -> Result<Self> {
-        let root = paths::store_root_in(env)?.join("providers").join("gemini");
+        let store_root = paths::store_root_in(env)?;
+        Ok(Self::at(&store_root, env, default_home, keychain, tunables))
+    }
+
+    /// The store under a given HaryX store root (sync passes the root it works in).
+    pub fn at(
+        store_root: &Path,
+        env: &PathEnv,
+        default_home: PathBuf,
+        keychain: Arc<dyn KeychainBackend>,
+        tunables: Tunables,
+    ) -> Self {
+        let root = store_root.join("providers").join("gemini");
         let host = StoreHost {
             platform: env.os,
             credentials_dir: root.join("credentials"),
@@ -135,19 +147,24 @@ impl GeminiStore {
             keychain_account: keychain::keychain_account_name(),
             env: env.clone(),
         };
-        Ok(GeminiStore {
+        GeminiStore {
             root,
             default_home,
             secrets: CredentialStore::with_keychain(host, keychain, tunables),
-        })
+        }
+    }
+
+    /// The parent of the `.gemini` a plain `gemini` reads: `GEMINI_CLI_HOME`, else `home`.
+    pub fn default_home_for(home: &Path) -> PathBuf {
+        std::env::var_os("GEMINI_CLI_HOME")
+            .filter(|v| !v.is_empty())
+            .map_or_else(|| home.to_path_buf(), PathBuf::from)
     }
 
     /// The store for this process, honouring `GEMINI_CLI_HOME` as Gemini CLI does.
     pub fn from_process() -> Result<Self> {
         let env = PathEnv::from_process()?;
-        let default_home = std::env::var_os("GEMINI_CLI_HOME")
-            .filter(|v| !v.is_empty())
-            .map_or_else(|| env.home.clone(), PathBuf::from);
+        let default_home = Self::default_home_for(&env.home);
         Self::new(
             &env,
             default_home,
@@ -273,22 +290,28 @@ impl GeminiStore {
         Ok(account)
     }
 
-    /// The variables that sign Gemini CLI in as `account`: the key or the Vertex settings.
-    pub fn env_vars(&self, account: &Account) -> Result<Vec<(String, String)>> {
+    /// An account's stored key, `""` when it has none.
+    pub fn stored_key(&self, account: &Account) -> Result<String> {
         // `key_hint` is set exactly when a key was stored: a Vertex project on Application Default
         // Credentials has none, and must not fail on a Keychain it never needed.
-        let (key, unreadable) = if account.key_hint.is_some() {
+        if account.key_hint.is_none() {
+            return Ok(String::new());
+        }
+        let (key, unreadable) =
             self.secrets
-                .read_account_credentials_ex(&account.num.to_string(), SECRET_LABEL, false)
-        } else {
-            (String::new(), false)
-        };
+                .read_account_credentials_ex(&account.num.to_string(), SECRET_LABEL, false);
         if unreadable {
             return Err(Error::CredentialRead(format!(
                 "could not read the key of Gemini account {}",
                 account.display()
             )));
         }
+        Ok(key)
+    }
+
+    /// The variables that sign Gemini CLI in as `account`: the key or the Vertex settings.
+    pub fn env_vars(&self, account: &Account) -> Result<Vec<(String, String)>> {
+        let key = self.stored_key(account)?;
         let pair = |k: &str, v: &str| (k.to_owned(), v.to_owned());
         match (account.credential, &account.vertex) {
             (Kind::ApiKey, _) if key.is_empty() => Err(Error::CredentialRead(format!(

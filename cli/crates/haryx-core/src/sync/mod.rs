@@ -14,6 +14,7 @@
 pub mod crypto;
 pub mod merge;
 pub mod profiles;
+mod providers;
 pub mod remote;
 pub mod sources;
 pub mod state;
@@ -43,6 +44,10 @@ pub const KIND_APP_PREFS: &str = "app-prefs";
 pub const KIND_ACCOUNT: &str = "account";
 pub const KIND_CREDENTIAL: &str = "credential";
 pub const KIND_PROFILES: &str = "profiles";
+/// Settings of another tool's account that has no credential to carry (Antigravity, later).
+pub const KIND_PROVIDER_ACCOUNT: &str = "provider-account";
+/// Another tool's account and its key: a Gemini CLI API key or Vertex project ([`providers`]).
+pub const KIND_PROVIDER_CREDENTIAL: &str = "provider-credential";
 /// Per-account usage readings and poll state, shared outside the sync pass (`crate::usage_share`).
 pub const KIND_USAGE: &str = "usage";
 
@@ -485,6 +490,15 @@ fn pass(
         .filter(|a| !local_emails.contains(&a.email.to_lowercase()))
         .collect();
 
+    let gemini = providers::gemini_store(ctx);
+    let gemini_items =
+        providers::gemini_items(ctx, &gemini, key, state, &remote.docs, &mut report.skipped);
+    for item in gemini_items {
+        if !sync_item(ctx, key, state, &remote, item, &mut report)? {
+            return Ok(None);
+        }
+    }
+
     let (settings, settings_at) = sources::read_settings(ctx.root)?;
     let settings_item = Item {
         kind: KIND_SETTINGS,
@@ -819,3 +833,5 @@ pub fn status(root: &Path, vault: &Vault, signed_in_as: Option<(&str, &str)>) ->
 mod api_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_providers;

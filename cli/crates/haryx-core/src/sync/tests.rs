@@ -14,14 +14,14 @@ const PASS: &str = "correct horse battery";
 const USER: &str = "user-1";
 const PROJECT: &str = "https://sso.example.test/realms/t";
 
-struct Machine {
-    sw: TestSwitcher,
+pub(super) struct Machine {
+    pub(super) sw: TestSwitcher,
     vault: Vault,
     _dir: tempfile::TempDir,
 }
 
 impl Machine {
-    fn new(roster: Value) -> Self {
+    pub(super) fn new(roster: Value) -> Self {
         let dir = tempfile::tempdir().unwrap();
         Machine {
             sw: TestSwitcher::linux().with_roster(roster),
@@ -30,7 +30,11 @@ impl Machine {
         }
     }
 
-    fn ctx<'a>(&'a self, remote: &'a dyn Remote, objects: &'a MemoryObjects) -> Context<'a> {
+    pub(super) fn ctx<'a>(
+        &'a self,
+        remote: &'a dyn Remote,
+        objects: &'a MemoryObjects,
+    ) -> Context<'a> {
         Context {
             root: self.sw.backup_dir(),
             switcher: &self.sw,
@@ -48,24 +52,24 @@ impl Machine {
     }
 }
 
-struct World {
-    server: Memory,
-    objects: MemoryObjects,
+pub(super) struct World {
+    pub(super) server: Memory,
+    pub(super) objects: MemoryObjects,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         World {
             server: Memory::default(),
             objects: MemoryObjects::default(),
         }
     }
 
-    fn sync(&self, m: &Machine) -> Report {
+    pub(super) fn sync(&self, m: &Machine) -> Report {
         run(&m.ctx(&self.server, &self.objects)).unwrap()
     }
 
-    fn unlock(&self, m: &Machine) -> Unlocked {
+    pub(super) fn unlock(&self, m: &Machine) -> Unlocked {
         unlock(&m.ctx(&self.server, &self.objects), PASS).unwrap()
     }
 }

@@ -1,6 +1,6 @@
-# An unsigned x64 Windows installer from any branch, for testing on a PC before a release.
-# Same steps as release.yml's windows-app job, but it creates no release: the installer is this
-# run's artifact. Runs by hand (Actions › Windows test build › Run workflow, pick the branch) and
+# Unsigned x64 and arm64 Windows installers from any branch, for testing on a PC before a release.
+# Same steps as release.yml's windows-app job, but it creates no release: the installers are this
+# run's artifacts. Runs by hand (Actions › Windows test build › Run workflow, pick the branch) and
 # when this file changes.
 name: Windows test build
 
@@ -15,17 +15,23 @@ permissions:
 
 jobs:
   installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-msvc, arch: x64 }
+          - { target: aarch64-pc-windows-msvc, arch: arm64 }
     runs-on: windows-latest
     defaults:
       run:
         shell: bash
     env:
-      TARGET: x86_64-pc-windows-msvc
+      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: ${{ matrix.target }}
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -46,9 +52,9 @@ jobs:
           VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' cli/Cargo.toml | head -1)
           mkdir -p dist
           SRC=$(ls apps/windows/src-tauri/target/$TARGET/release/bundle/nsis/*-setup.exe | head -1)
-          cp "$SRC" "dist/HaryX-$VERSION-${GITHUB_SHA::7}-x64-setup.exe"
+          cp "$SRC" "dist/HaryX-$VERSION-${GITHUB_SHA::7}-${{ matrix.arch }}-setup.exe"
       - uses: actions/upload-artifact@v7
         with:
-          name: windows-test-build-x64
+          name: windows-test-build-${{ matrix.arch }}
           path: dist/*
           retention-days: 14

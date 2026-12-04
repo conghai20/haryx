@@ -291,6 +291,11 @@ Two web surfaces share `haryx.wecoap.com`:
   npm run check && npm test
   ```
 
+## Support HaryX
+
+HaryX is free. If it saves you time, you can support its development through
+[GitHub Sponsors](https://github.com/sponsors/conghai20).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). The CLI is ported from claude-swap (MIT, Onur Cetinkol).

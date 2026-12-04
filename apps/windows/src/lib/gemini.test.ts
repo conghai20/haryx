@@ -101,8 +101,12 @@ describe("gemini", () => {
       setItem: (k: string, v: string) => items.set(k, v),
     });
     expect(loadProvider()).toBe("claude");
-    saveProvider("gemini");
-    expect(loadProvider()).toBe("gemini");
+    saveProvider("google");
+    expect(loadProvider()).toBe("google");
+    items.set("haryx.aiProvider", "antigravity");
+    expect(loadProvider()).toBe("google");
+    items.set("haryx.aiProvider", "gemini");
+    expect(loadProvider()).toBe("google");
     vi.stubGlobal("localStorage", {
       getItem: () => {
         throw new Error("blocked");
@@ -112,6 +116,6 @@ describe("gemini", () => {
       },
     });
     expect(loadProvider()).toBe("claude");
-    expect(() => saveProvider("gemini")).not.toThrow();
+    expect(() => saveProvider("google")).not.toThrow();
   });
 });

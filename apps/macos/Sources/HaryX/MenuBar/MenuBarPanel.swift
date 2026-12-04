@@ -63,8 +63,7 @@ struct MenuBarPanel: View {
     private var refreshing: Bool {
         switch router.provider {
         case .claude: store.isRefreshing
-        case .gemini: store.gemini.busy
-        case .antigravity: store.antigravity.busy || store.antigravity.usageLoading
+        case .google: store.gemini.busy || store.antigravity.busy || store.antigravity.usageLoading
         }
     }
 
@@ -80,11 +79,12 @@ struct MenuBarPanel: View {
                 Text(busy).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            // Adding accounts is Claude's; Gemini and Antigravity add in the dashboard. Gemini has no
-            // auto-switch: its default is a choice, not a quota.
-            if router.provider == .antigravity {
+            // Adding accounts is Claude's; Google adds in the dashboard. agy has no active account to
+            // switch, so its toggle is named for what it does: a run with no account picks the most
+            // quota left. Gemini keys have none: their default is a choice, not a quota.
+            if router.provider == .google {
                 let agy = store.antigravity
-                Toggle("Auto-switch", isOn: Binding(get: { agy.autoSwitch }, set: { on in Task { await agy.setAutoSwitch(on) } }))
+                Toggle("Run picks most quota", isOn: Binding(get: { agy.autoSwitch }, set: { on in Task { await agy.setAutoSwitch(on) } }))
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .font(.caption.weight(.medium))
@@ -120,6 +120,24 @@ struct MenuBarPanel: View {
                         .help("Add an account")
                         .accessibilityLabel("Add an account")
                 }
+                // Beside refresh and add, so the footer's Switch has the room to name its account.
+                Menu {
+                    ForEach(DashboardGroup.allCases) { group in
+                        Section(group.title) {
+                            ForEach(group.sections) { section in
+                                Button(section.title, systemImage: section.icon) { DashboardRouter.shared.open(section) }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "gauge.with.dots.needle.50percent")
+                } primaryAction: {
+                    DashboardWindow.shared.show()
+                }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Click: open the dashboard (⌘D). Hold: jump to a section")
+                    .accessibilityLabel("Open the dashboard")
                 Menu {
                     Button("Open Dashboard") { DashboardWindow.shared.show() }.keyboardShortcut("d")
                     if router.provider == .claude {
@@ -156,6 +174,10 @@ private struct ActiveTide: View {
 
     var body: some View {
         let five = account.usage?.fiveHour?.withPace(windowSeconds: UsageWindow.fiveHourSeconds)
+        let week = account.usage?.sevenDay?.withPace(windowSeconds: UsageWindow.sevenDaySeconds)
+        // The tighter limit leads: a week at 99% under a 46% figure read as plenty left.
+        let weekLeads = account.usage?.weekIsTighter ?? false
+        let lead = weekLeads ? week : five
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 36,
@@ -178,26 +200,32 @@ private struct ActiveTide: View {
             }
             if account.usage != nil {
                 HStack(alignment: .lastTextBaseline) {
-                    Text(five?.pct.map { "\(Int($0))%" } ?? "—")
+                    Text(lead?.pct.map { "\(Int($0))%" } ?? "—")
                         .font(Brand.display(44, relativeTo: .largeTitle).monospacedDigit())
-                        .foregroundStyle(five?.pct == nil ? .tertiary : .primary)
-                    Text("of 5-hour window").font(.callout).foregroundStyle(.secondary)
+                        .foregroundStyle(lead?.pct == nil ? .tertiary : .primary)
+                    Text(weekLeads ? "of weekly limit" : "of 5-hour window").font(.callout).foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 0) {
-                        if let clock = five?.clock {
+                        if let clock = weekLeads ? week?.resetsAt.map(WeekSection.clock) : five?.clock {
                             Text(clock).font(Brand.display(18, weight: .medium, relativeTo: .title3).monospacedDigit())
                         } else {
                             // A window with no reset has not started; a bare dash read as a minus.
                             Text("starts on first use").font(.caption).foregroundStyle(.secondary)
                         }
-                        if let c = five?.countdown { Text("reset in \(c)").font(.caption).foregroundStyle(.secondary) }
+                        if let c = lead?.countdown { Text("reset in \(c)").font(.caption).foregroundStyle(.secondary) }
                     }
                 }
                 .accessibilityElement(children: .combine)
-                TideStaff(window: five)
-                paceLine(five).font(.caption)
-                WeekStaff(window: account.usage?.sevenDay, tighter: account.usage?.weekIsTighter ?? false)
-                    .padding(.top, 2)
+                TideStaff(window: lead)
+                paceLine(lead).font(.caption)
+                Group {
+                    if weekLeads {
+                        WeekStaff(window: account.usage?.fiveHour, title: "5-hour", windowSeconds: UsageWindow.fiveHourSeconds)
+                    } else {
+                        WeekStaff(window: account.usage?.sevenDay)
+                    }
+                }
+                .padding(.top, 8)
             } else if let note = account.statusNote {
                 Text(note).font(.callout).foregroundStyle(Brand.warn)
             }
@@ -263,24 +291,27 @@ private struct NextInLine: View {
                     Text("Resets").gridColumnAlignment(.trailing)
                     Color.clear.frame(width: 1, height: 1)
                 }
-                .font(.caption2.weight(.medium)).foregroundStyle(.tertiary)
+                .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                 .padding(.bottom, 2)
                 .accessibilityHidden(true)
                 let grouped = AccountGroups.inUse(store.accounts)
                 let showsPlan = AccountNames.plansVary(store.accounts)
                 let sections = AccountGroups.listSections(accounts.filter { !$0.isDisabled }, active: store.active)
                 ForEach(Array(sections.enumerated()), id: \.element.id) { i, section in
-                    if grouped {
+                    // "Ungrouped" right under "Next in line" was two labels before the first row.
+                    if grouped, !(i == 0 && section.name == nil) {
                         GridRow {
                             Text(section.name ?? "Ungrouped")
-                                .font(.caption2.weight(.medium)).foregroundStyle(.tertiary)
+                                .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                                 .gridCellColumns(5)
                                 .padding(.top, i == 0 ? 0 : 4)
                                 .accessibilityAddTraits(.isHeader)
                         }
                     }
                     ForEach(section.accounts) { a in
-                        AccountRow(account: a, showsPlan: showsPlan) { band in rowBands[a.number] = band }
+                        AccountRow(account: a, showsPlan: showsPlan, isHovered: hoveredSlot == a.number) { band in
+                            rowBands[a.number] = band
+                        }
                     }
                 }
                 heldOutRows(showsPlan: showsPlan)
@@ -324,7 +355,7 @@ private struct NextInLine: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .font(.caption2.weight(.medium)).foregroundStyle(.tertiary)
+                .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                 .padding(.top, 6).padding(.bottom, 2)
                 .gridCellColumns(5)
                 .help("Accounts held out of rotation: auto-switch and Switch never pick them")
@@ -332,7 +363,9 @@ private struct NextInLine: View {
             }
             if showsHeldOut {
                 ForEach(heldOut) { a in
-                    AccountRow(account: a, showsPlan: showsPlan) { band in rowBands[a.number] = band }
+                    AccountRow(account: a, showsPlan: showsPlan, isHovered: hoveredSlot == a.number) { band in
+                        rowBands[a.number] = band
+                    }
                 }
             }
         }
@@ -377,6 +410,9 @@ struct AccountRow: View {
     let account: Account
     /// Off when every account shares one plan: the label then says nothing and takes the name's room.
     var showsPlan = true
+    /// The pointer is over the row: its Use shows (the footer's Switch is the one prominent action).
+    var isHovered = false
+    @FocusState private var useFocused: Bool
     /// Reports the row's vertical band (from its tallest cell) in the grid's coordinate space.
     let onBand: (CGRect) -> Void
 
@@ -486,10 +522,13 @@ struct AccountRow: View {
 
     private var trailing: some View {
         // Not a glass style: glass draws outside the scroll view's clip, over the panel's buttons.
+        // Neutral and shown on hover or focus: four cyan pills competed with Switch, and cyan means live.
+        // Hidden by opacity, so the column keeps its width and the button stays in the key loop.
         Button("Use") { Task { await store.switchTo(account) } }
-            .buttonStyle(.borderedProminent)
-            .tint(account.isResting ? .gray : nil) // DESIGN.md: grey when it cannot be used
+            .buttonStyle(.bordered)
             .controlSize(.mini)
+            .focused($useFocused)
+            .opacity(isHovered || useFocused ? 1 : 0)
             .font(.caption.weight(.semibold))
             .disabled(store.busy != nil || account.isResting)
             .help(account.isExhausted ? "\(account.displayName) is at its limit" : "Switch to \(account.displayName)")
@@ -532,7 +571,7 @@ private struct ErrorCard: View {
     }
 }
 
-/// Switch / auto-switch / terminal shortcuts.
+/// The footer: Switch (the one prominent action, full width so it names its account) and Terminal.
 private struct QuickActions: View {
     @Environment(AppStore.self) private var store
 
@@ -551,25 +590,6 @@ private struct QuickActions: View {
             .buttonStyle(.glassProminent)
             .disabled(store.busy != nil)
             .help(best.map { "Switch to \($0.email), the account with most headroom" } ?? "Switch to the account with most headroom")
-
-            Menu {
-                ForEach(DashboardGroup.allCases) { group in
-                    Section(group.title) {
-                        ForEach(group.sections) { section in
-                            Button(section.title, systemImage: section.icon) { DashboardRouter.shared.open(section) }
-                        }
-                    }
-                }
-            } label: {
-                Label("Dashboard", systemImage: "gauge.with.dots.needle.50percent")
-            } primaryAction: {
-                DashboardWindow.shared.show()
-            }
-            .buttonStyle(.glass)
-            .labelStyle(.iconOnly)
-            .fixedSize()
-            .help("Click: open the dashboard (⌘D). Arrow: jump to a section")
-            .accessibilityLabel("Open the dashboard")
 
             Menu {
                 Section("New shell") {
@@ -610,7 +630,10 @@ private struct QuickActions: View {
                 store.openTerminal()
             }
             .buttonStyle(.glass)
-            .help("Click: new \(TerminalApp.preferred.title) window")
+            .labelStyle(.iconOnly)
+            .fixedSize()
+            .help("Click: new \(TerminalApp.preferred.title) window. Arrow: Claude, folders and sign-in")
+            .accessibilityLabel("Terminal")
         }
         .menuStyle(.button)
         .labelStyle(.titleAndIcon)

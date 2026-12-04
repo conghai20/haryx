@@ -212,15 +212,8 @@ export type Job =
   | { kind: "run-mapped" }
   | { kind: "login"; slot: number | null }
   | { kind: "continue"; pid: number; to: number | null }
-  | { kind: "install-claude" }
-  /** `haryx ai --provider gemini install`: Gemini CLI from npm. */
-  | { kind: "install-gemini" }
-  /** `haryx ai --provider antigravity login <slot>`: sign that account in with Google. */
-  | { kind: "antigravity-login"; slot: number }
   /** `haryx ai --provider antigravity run <slot>`: Antigravity CLI as that account here only. */
-  | { kind: "antigravity-run-as"; slot: number }
-  /** `haryx ai --provider antigravity install`. */
-  | { kind: "install-antigravity" };
+  | { kind: "antigravity-run-as"; slot: number };
 
 /** `haryx ai doctor --json`: whether Claude Code is installed and signed in, and how to fix it. */
 export interface ClaudeSetup {
@@ -251,7 +244,14 @@ export interface LoginView {
   awaitingAnswer: boolean;
   /** The setup token a `claude setup-token` run printed, read from its raw output. */
   token: string | null;
+  /** The tool an install run installs (the install window); null for a sign-in. */
+  install: InstallTool | null;
+  /** An Antigravity sign-in: the window speaks of Antigravity CLI and its authorization code. */
+  antigravity: boolean;
 }
+
+/** A tool the install window installs (`install::Tool` in the backend). */
+export type InstallTool = "claude" | "gemini" | "antigravity";
 
 export interface RunResult {
   ok: boolean;

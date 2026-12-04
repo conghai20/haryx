@@ -12,7 +12,7 @@ enum AntigravitySheet: Identifiable {
     }
 }
 
-/// Add Account (an optional name; sign-in happens in a terminal after) and Rename. A CLI error stays
+/// Add Account (an optional name; sign-in happens in the sign-in window after) and Rename. A CLI error stays
 /// in the sheet, under the form.
 struct AntigravitySheetView: View {
     @Environment(AppStore.self) private var store
@@ -41,7 +41,7 @@ struct AntigravitySheetView: View {
 
     private var blurb: String {
         isAdd
-            ? "HaryX creates a separate Antigravity profile, then opens a terminal where you sign in with Google."
+            ? "HaryX creates a separate Antigravity profile, then opens a window where you sign in with Google."
             : "Leave the name empty to remove the alias."
     }
 

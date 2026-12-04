@@ -3,7 +3,7 @@ import Foundation
 import HaryXCore
 import Observation
 
-/// One `haryx ai login` run in the background on a pseudo-terminal the app owns.
+/// One `haryx ai login` run, or a tool install, in the background on a pseudo-terminal the app owns.
 ///
 /// Claude Code's sign-in expects a terminal (it reads a pasted code from it), so the CLI gets a
 /// pty instead of pipes: its output is shown in the sign-in window, and whatever the person types
@@ -19,6 +19,14 @@ final class LoginSession: Identifiable {
         var isRunning: Bool { self == .running }
     }
 
+    /// What the run is for: a sign-in, or installing a tool (its window then says so).
+    enum Kind: Equatable {
+        case signIn
+        case install(ToolInstall)
+        /// `haryx ai --provider antigravity login N --until-signed-in`: agy's own Google sign-in.
+        case antigravitySignIn
+    }
+
     /// The pause between a typed line and its Return. Claude Code reads a long burst of input (a
     /// pasted sign-in code is ~90 characters) as a paste, and a Return inside a paste does not
     /// submit; sent on its own after the text, it is a key press and does.
@@ -29,6 +37,11 @@ final class LoginSession: Identifiable {
 
     let id = UUID()
     let title: String
+    let kind: Kind
+    /// The tool this run installs; `nil` for a sign-in.
+    var install: ToolInstall? {
+        if case .install(let tool) = kind { tool } else { nil }
+    }
     /// The account being signed in again (`Account.identityKey`); `nil` for a new account.
     let identityKey: String?
     private(set) var transcript = LoginTranscript()
@@ -38,17 +51,19 @@ final class LoginSession: Identifiable {
     @ObservationIgnored private var process: Process?
     @ObservationIgnored private var masterFD: Int32 = -1
     @ObservationIgnored private var reader: DispatchSourceRead?
+    @ObservationIgnored private var pickedGoogleSignIn = false
 
-    init(title: String, identityKey: String?) {
+    init(title: String, identityKey: String?, kind: Kind = .signIn) {
         self.title = title
         self.identityKey = identityKey
+        self.kind = kind
     }
 
     func start(executable: URL, arguments: [String]) throws {
         var master: Int32 = -1, slave: Int32 = -1
         var size = winsize(ws_row: Self.rows, ws_col: Self.columns, ws_xpixel: 0, ws_ypixel: 0)
         guard openpty(&master, &slave, nil, nil, &size) == 0 else {
-            throw CLIError.failed(command: "login", message: "Could not open a terminal for the sign-in: \(String(cString: strerror(errno)))")
+            throw CLIError.failed(command: "login", message: "Could not open a terminal for the run: \(String(cString: strerror(errno)))")
         }
         let slaveHandle = FileHandle(fileDescriptor: slave, closeOnDealloc: true)
         let process = Process()
@@ -112,6 +127,15 @@ final class LoginSession: Identifiable {
         }
     }
 
+    private func received(_ chunk: String) {
+        transcript.append(chunk)
+        // agy first asks how to sign in; Google sign-in is its first choice, so press Return once.
+        if kind == .antigravitySignIn, !pickedGoogleSignIn, transcript.text.contains("Select login method") {
+            pickedGoogleSignIn = true
+            send("")
+        }
+    }
+
     private func startReading(_ fd: Int32) {
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: .main)
         source.setEventHandler { [weak self] in
@@ -119,7 +143,7 @@ final class LoginSession: Identifiable {
             let n = read(fd, &buffer, buffer.count)
             guard n > 0 else { source.cancel(); return } // EOF/EIO: the child closed the terminal
             let chunk = String(decoding: buffer[..<n], as: UTF8.self)
-            MainActor.assumeIsolated { self?.transcript.append(chunk) }
+            MainActor.assumeIsolated { self?.received(chunk) }
         }
         source.setCancelHandler { close(fd) }
         source.resume()
@@ -138,9 +162,14 @@ final class LoginSession: Identifiable {
         reader = nil
         masterFD = -1
         if state.isRunning {
-            state = status == 0
-                ? .succeeded(transcript.successMessage ?? "Nothing was changed.")
-                : .failed(transcript.failureMessage)
+            switch kind {
+            case .signIn, .antigravitySignIn:
+                state = status == 0
+                    ? .succeeded(transcript.successMessage ?? "Nothing was changed.")
+                    : .failed(transcript.failureMessage)
+            case .install(let tool):
+                state = status == 0 ? .succeeded(tool.succeeded) : .failed(tool.failed(exitCode: status))
+            }
         }
         onFinish?(self)
     }

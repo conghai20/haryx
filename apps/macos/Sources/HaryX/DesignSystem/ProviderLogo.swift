@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Each provider's mark, drawn in one colour like the text beside it: Claude's starburst, Gemini's
-/// four-point sparkle, Antigravity's arch. Geometry in a 24-unit square, the same paths Windows draws
+/// Each provider's mark, drawn in one colour like the text beside it: Claude's starburst, Google's
+/// four-point sparkle (Gemini's). Geometry in a 24-unit square, the same paths Windows draws
 /// (`Icon.svelte`).
 struct ProviderLogo: View {
     let provider: AIProvider
@@ -12,10 +12,8 @@ struct ProviderLogo: View {
             switch provider {
             case .claude:
                 Starburst().stroke(style: stroke(2.4))
-            case .gemini:
+            case .google:
                 Sparkle().fill()
-            case .antigravity:
-                Arch().stroke(style: stroke(2.6))
             }
         }
         .frame(width: size, height: size)
@@ -55,19 +53,6 @@ private struct Sparkle: Shape {
         path.addCurve(to: p(2, 12), control1: p(12, 16.5), control2: p(7.5, 12))
         path.addCurve(to: p(12, 2), control1: p(7.5, 12), control2: p(12, 7.5))
         path.closeSubpath()
-        return path
-    }
-}
-
-/// An arch on flared feet.
-private struct Arch: Shape {
-    func path(in rect: CGRect) -> Path {
-        let u = rect.width / 24
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * u, y: rect.minY + y * u) }
-        var path = Path()
-        path.move(to: p(4, 21))
-        path.addCurve(to: p(12, 4), control1: p(7, 21), control2: p(8.5, 4))
-        path.addCurve(to: p(20, 21), control1: p(15.5, 4), control2: p(17, 21))
         return path
     }
 }

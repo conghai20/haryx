@@ -4,6 +4,7 @@ import usageJson from "../../../../packages/contracts/haryx/antigravity-usage.js
 import {
   addArgs,
   antigravityName,
+  antigravitySignInTitle,
   leadAccount,
   parseAntigravityList,
   parseAntigravityUsage,
@@ -87,6 +88,8 @@ describe("antigravity", () => {
     const [one, two] = parseAntigravityList(listJson).accounts;
     expect(antigravityName(one!)).toBe("personal");
     expect(antigravityName(two!)).toBe("Account 2");
+    expect(antigravitySignInTitle(one!)).toBe("Sign In to Antigravity (personal)");
+    expect(antigravitySignInTitle(two!)).toBe("Sign In to Antigravity (Account 2)");
   });
 
   it("labels quota left and the local reset time", () => {

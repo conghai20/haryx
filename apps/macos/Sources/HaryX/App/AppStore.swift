@@ -56,6 +56,8 @@ final class AppStore {
     var banner: Banner?
     /// Background `haryx ai login` runs still going (each has a sign-in window).
     private(set) var loginSessions: [LoginSession] = []
+    /// Installs and Antigravity sign-ins running in their own windows, one per title.
+    var windowSessions: [LoginSession] = []
     /// slot → live Claude processes using it
     private(set) var sessions: [Int: [ClaudeProcess]] = [:]
     /// Live Claude processes on no known account (no active account, or a foreign CLAUDE_CONFIG_DIR).

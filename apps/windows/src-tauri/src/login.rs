@@ -3,6 +3,9 @@
 //! page shows. The macOS app does the same (`LoginSession.swift`, `LoginTranscript.swift`).
 //!
 //! Claude Code's sign-in reads the pasted code in raw mode, so pipes do not work: it needs a terminal.
+//!
+//! The same runs back the install window (`install.rs`): a tool's installer on its own terminal,
+//! its output live, a field for an answer it asks for, and Cancel.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -16,6 +19,7 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+use crate::install::{self, Tool};
 use crate::job::Job;
 use crate::screen::clean;
 use crate::state::AppState;
@@ -83,9 +87,11 @@ impl Transcript {
         shaped.then_some(token)
     }
 
-    /// Claude Code asks for the code the sign-in page shows when it cannot receive it by itself.
+    /// Claude Code asks for the code the sign-in page shows when it cannot receive it by itself;
+    /// Antigravity CLI asks for "the authorization code".
     pub fn awaiting_code(&self) -> bool {
-        self.last_line().to_lowercase().contains("paste code")
+        let line = self.last_line().to_lowercase();
+        line.contains("paste code") || line.contains("authorization code")
     }
 
     /// A yes/no question (haryx asks before replacing an occupied slot).
@@ -169,6 +175,18 @@ pub enum Phase {
     Cancelled,
 }
 
+impl Phase {
+    /// The name the windows read (`LoginView.state`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Phase::Running => "running",
+            Phase::Succeeded => "succeeded",
+            Phase::Failed => "failed",
+            Phase::Cancelled => "cancelled",
+        }
+    }
+}
+
 /// One run's state, driven by its output and its exit. The outcome's message is read from the
 /// transcript each time, so output that drains after the exit still reaches it.
 #[derive(Debug, Clone)]
@@ -177,10 +195,18 @@ pub struct Session {
     pub slot: Option<u32>,
     pub transcript: Transcript,
     pub phase: Phase,
+    /// The tool an install run installs; `None` for sign-in and setup-token runs.
+    pub install: Option<Tool>,
+    /// The child's exit code, once it exited and it could be read.
+    pub exit_code: Option<u32>,
+    /// An Antigravity sign-in (`haryx ai --provider antigravity login N --until-signed-in`).
+    pub antigravity: bool,
+    /// Antigravity CLI's login-method menu was answered (Return, for Google OAuth).
+    menu_answered: bool,
     cursor_queries: CursorQueries,
 }
 
-/// What the sign-in window draws (`LoginView` in `src/lib/types.ts`).
+/// What the sign-in and install windows draw (`LoginView` in `src/lib/types.ts`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
@@ -195,6 +221,10 @@ pub struct View {
     pub awaiting_answer: bool,
     /// The setup token the run printed (`claude setup-token` runs only).
     pub token: Option<String>,
+    /// The tool an install run installs; `None` for a sign-in or setup-token run.
+    pub install: Option<Tool>,
+    /// An Antigravity sign-in, whose window speaks of Antigravity CLI, not Claude Code.
+    pub antigravity: bool,
 }
 
 impl Session {
@@ -204,7 +234,38 @@ impl Session {
             slot,
             transcript: Transcript::default(),
             phase: Phase::Running,
+            install: None,
+            exit_code: None,
+            antigravity: false,
+            menu_answered: false,
             cursor_queries: CursorQueries::default(),
+        }
+    }
+
+    /// An Antigravity sign-in of account `num`.
+    pub fn antigravity_sign_in(title: String, num: u32) -> Self {
+        Session {
+            antigravity: true,
+            ..Session::new(title, Some(num))
+        }
+    }
+
+    /// True once, when an Antigravity sign-in first shows Antigravity CLI's login-method menu:
+    /// the run then needs Return, which picks the first method, Google OAuth.
+    pub fn take_menu_return(&mut self) -> bool {
+        let due = self.antigravity
+            && !self.menu_answered
+            && self.phase == Phase::Running
+            && self.transcript.text().contains(LOGIN_METHOD_MENU);
+        self.menu_answered |= due;
+        due
+    }
+
+    /// An install run of `tool`.
+    pub fn installing(tool: Tool) -> Self {
+        Session {
+            install: Some(tool),
+            ..Session::new(tool.title(), None)
         }
     }
 
@@ -213,6 +274,13 @@ impl Session {
     pub fn output(&mut self, chunk: &[u8]) -> usize {
         self.transcript.append(chunk);
         self.cursor_queries.count(chunk)
+    }
+
+    /// The child exited with `code` (when it could be read). A run already cancelled stays
+    /// cancelled.
+    pub fn exited_with(&mut self, success: bool, code: Option<u32>) {
+        self.exit_code = code;
+        self.exited(success);
     }
 
     /// The child exited. A run already cancelled stays cancelled.
@@ -248,33 +316,55 @@ impl Session {
     }
 
     pub fn view(&self, id: u64) -> View {
+        if let Some(tool) = self.install {
+            return self.install_view(id, tool);
+        }
         let t = &self.transcript;
-        let (state, message) = match self.phase {
-            Phase::Running => ("running", None),
-            Phase::Succeeded => (
-                "succeeded",
-                Some(
-                    t.success_message()
-                        .unwrap_or("Nothing was changed.")
-                        .to_string(),
-                ),
+        let message = match self.phase {
+            Phase::Running => None,
+            Phase::Succeeded => Some(
+                t.success_message()
+                    .unwrap_or("Nothing was changed.")
+                    .to_string(),
             ),
-            Phase::Failed => ("failed", Some(t.failure_message())),
-            Phase::Cancelled => (
-                "cancelled",
-                Some("Sign-in cancelled. Nothing was changed.".to_string()),
-            ),
+            Phase::Failed => Some(t.failure_message()),
+            Phase::Cancelled => Some("Sign-in cancelled. Nothing was changed.".to_string()),
         };
         View {
             id,
             title: self.title.clone(),
-            state,
+            state: self.phase.name(),
             message,
             text: t.text().to_string(),
             url: t.url().map(str::to_string),
             awaiting_code: self.phase == Phase::Running && t.awaiting_code(),
             awaiting_answer: self.phase == Phase::Running && t.awaiting_answer(),
             token: t.setup_token(),
+            install: None,
+            antigravity: self.antigravity,
+        }
+    }
+
+    /// An install run's view: its output and outcome, nothing sign-in specific.
+    fn install_view(&self, id: u64, tool: Tool) -> View {
+        let message = match self.phase {
+            Phase::Running => None,
+            Phase::Succeeded => Some(tool.succeeded_message()),
+            Phase::Failed => Some(install::failed_message(self.exit_code)),
+            Phase::Cancelled => Some(install::CANCELLED_MESSAGE.to_string()),
+        };
+        View {
+            id,
+            title: self.title.clone(),
+            state: self.phase.name(),
+            message,
+            text: self.transcript.text().to_string(),
+            url: None,
+            awaiting_code: false,
+            awaiting_answer: false,
+            token: None,
+            install: Some(tool),
+            antigravity: false,
         }
     }
 }
@@ -286,6 +376,19 @@ pub fn login_args(slot: Option<u32>) -> Vec<String> {
     args
 }
 
+/// Antigravity CLI's first screen when signed out: "Select login method: > 1. Google OAuth …".
+const LOGIN_METHOD_MENU: &str = "Select login method";
+
+/// `haryx ai --provider antigravity login N --until-signed-in`: Antigravity CLI in account `num`'s
+/// profile, ended by haryx once the Google sign-in is saved.
+pub fn antigravity_login_args(num: u32) -> Vec<String> {
+    ["ai", "--provider", "antigravity", "login"]
+        .into_iter()
+        .map(String::from)
+        .chain([num.to_string(), "--until-signed-in".to_string()])
+        .collect()
+}
+
 // -------------------------------------------------------------------------------------- runtime
 
 /// What a run is for, which decides where its updates go.
@@ -295,7 +398,19 @@ enum Kind {
     Login,
     /// `claude setup-token`, shown inside the dashboard's Add Setup Token dialog.
     SetupToken,
+    /// A tool's installer (`install.rs`), in an install window of its own.
+    Install,
+    /// `haryx ai --provider antigravity login N --until-signed-in`, in a sign-in window.
+    AntigravityLogin,
 }
+
+/// The event every window hears when an Antigravity sign-in succeeded, with haryx's success line,
+/// so the dashboard reloads the Antigravity accounts and says so.
+const ANTIGRAVITY_SIGNED_IN_EVENT: &str = "antigravity-signed-in";
+
+/// The event every window hears when an install succeeded, with the tool's name (`claude`,
+/// `gemini` or `antigravity`), so the dashboard re-checks it.
+const INSTALLED_EVENT: &str = "installed";
 
 /// The event the dashboard's Add Setup Token dialog listens on.
 const SETUP_TOKEN_EVENT: &str = "setup-token";
@@ -312,7 +427,7 @@ struct Run {
     master: Option<Box<dyn MasterPty + Send>>,
 }
 
-/// Every sign-in run with an open window, by id.
+/// Every sign-in, setup-token and install run, by id.
 #[derive(Default)]
 pub struct Logins {
     runs: Mutex<HashMap<u64, Run>>,
@@ -331,15 +446,18 @@ impl Logins {
     /// Type `line` into the run; its Return follows from [`send_line`], after [`ENTER_DELAY`].
     fn type_text(&self, id: u64, line: &str) -> Result<(), String> {
         let mut runs = self.runs();
-        let run = runs.get_mut(&id).ok_or("this sign-in has ended")?;
-        let text = run
-            .session
-            .input_line(line)
-            .ok_or("this sign-in is not waiting for input")?;
+        let run = runs.get_mut(&id).ok_or("this run has ended")?;
+        let (ended, sent) = match run.kind {
+            Kind::Install => ("this install is not running", "the answer"),
+            Kind::Login | Kind::SetupToken | Kind::AntigravityLogin => {
+                ("this sign-in is not waiting for input", "the code")
+            }
+        };
+        let text = run.session.input_line(line).ok_or(ended)?;
         run.writer
             .write_all(text.as_bytes())
             .and_then(|()| run.writer.flush())
-            .map_err(|e| format!("could not send the code: {e}"))
+            .map_err(|e| format!("could not send {sent}: {e}"))
     }
 
     /// Press Return in the run.
@@ -382,13 +500,7 @@ impl Logins {
 /// waiting, as a terminal would.
 pub fn send_line(app: &AppHandle, id: u64, line: &str) -> Result<(), String> {
     app.state::<Logins>().type_text(id, line)?;
-    let handle = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(ENTER_DELAY);
-        if let Err(e) = handle.state::<Logins>().enter(id) {
-            log::warn!("Return after a typed line was not sent: {e}");
-        }
-    });
+    press_return_soon(app, id);
     Ok(())
 }
 
@@ -408,18 +520,45 @@ pub fn start(app: &AppHandle, slot: Option<u32>, title: String) -> Result<u64, S
         })
         .map(|(id, _)| *id);
     if let Some(id) = existing {
-        if let Some(w) = app.get_webview_window(&window_label(id)) {
-            let _ = w.unminimize();
-            let _ = w.set_focus();
-        }
+        bring_forward(app, id);
         return Ok(id);
     }
 
     let exe = app.state::<Arc<AppState>>().cli()?.exe;
     let mut command = CommandBuilder::new(&exe);
     command.args(login_args(slot));
-    let id = spawn(app, command, Kind::Login, title.clone(), slot)?;
-    if let Err(e) = open_window(app, id, &title) {
+    let id = spawn(app, command, Kind::Login, Session::new(title.clone(), slot))?;
+    if let Err(e) = open_window(app, id, &title, "login") {
+        logins.dispose(id);
+        return Err(format!("Could not open the sign-in window: {e}"));
+    }
+    Ok(id)
+}
+
+/// Start an Antigravity sign-in of account `num` on a pseudo-terminal and open its window. One
+/// still running under the same title is brought forward instead.
+pub fn start_antigravity(app: &AppHandle, num: u32, title: String) -> Result<u64, String> {
+    let logins = app.state::<Logins>();
+    let existing = logins
+        .runs()
+        .iter()
+        .find(|(_, r)| {
+            r.kind == Kind::AntigravityLogin
+                && r.session.title == title
+                && r.session.phase == Phase::Running
+        })
+        .map(|(id, _)| *id);
+    if let Some(id) = existing {
+        bring_forward(app, id);
+        return Ok(id);
+    }
+
+    let exe = app.state::<Arc<AppState>>().cli()?.exe;
+    let mut command = CommandBuilder::new(&exe);
+    command.args(antigravity_login_args(num));
+    let session = Session::antigravity_sign_in(title.clone(), num);
+    let id = spawn(app, command, Kind::AntigravityLogin, session)?;
+    if let Err(e) = open_window(app, id, &title, "login") {
         logins.dispose(id);
         return Err(format!("Could not open the sign-in window: {e}"));
     }
@@ -438,7 +577,46 @@ pub fn start_setup_token(app: &AppHandle) -> Result<u64, String> {
     if let Some(path) = path {
         command.env("PATH", path);
     }
-    spawn(app, command, Kind::SetupToken, "Setup token".into(), None)
+    spawn(
+        app,
+        command,
+        Kind::SetupToken,
+        Session::new("Setup token".into(), None),
+    )
+}
+
+/// Start `tool`'s installer on a pseudo-terminal and open its install window. An install of the
+/// same tool still running is brought forward instead.
+pub fn start_install(app: &AppHandle, tool: Tool) -> Result<u64, String> {
+    let logins = app.state::<Logins>();
+    let existing = logins
+        .runs()
+        .iter()
+        .find(|(_, r)| r.session.install == Some(tool) && r.session.phase == Phase::Running)
+        .map(|(id, _)| *id);
+    if let Some(id) = existing {
+        bring_forward(app, id);
+        return Ok(id);
+    }
+
+    let exe = app.state::<Arc<AppState>>().cli()?.exe;
+    let argv = tool.argv(&exe);
+    let mut command = CommandBuilder::new(&argv[0]);
+    command.args(&argv[1..]);
+    let title = tool.title();
+    let id = spawn(app, command, Kind::Install, Session::installing(tool))?;
+    if let Err(e) = open_window(app, id, &title, "install") {
+        logins.dispose(id);
+        return Err(format!("Could not open the install window: {e}"));
+    }
+    Ok(id)
+}
+
+fn bring_forward(app: &AppHandle, id: u64) {
+    if let Some(w) = app.get_webview_window(&window_label(id)) {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
 }
 
 /// The folder `claude` is in, as `haryx ai doctor` finds it: on PATH or where Claude Code's
@@ -499,8 +677,7 @@ fn spawn(
     app: &AppHandle,
     mut command: CommandBuilder,
     kind: Kind,
-    title: String,
-    slot: Option<u32>,
+    session: Session,
 ) -> Result<u64, String> {
     let logins = app.state::<Logins>();
     let pair = native_pty_system()
@@ -515,6 +692,8 @@ fn spawn(
     let program = match kind {
         Kind::Login => "haryx",
         Kind::SetupToken => "claude setup-token",
+        Kind::Install => "the installer",
+        Kind::AntigravityLogin => "haryx ai --provider antigravity login",
     };
     let mut child = pair
         .slave
@@ -546,7 +725,7 @@ fn spawn(
         id,
         Run {
             kind,
-            session: Session::new(title, slot),
+            session,
             writer,
             killer: child.clone_killer(),
             job,
@@ -558,17 +737,39 @@ fn spawn(
     std::thread::spawn(move || read_output(&handle, id, reader));
     let handle = app.clone();
     std::thread::spawn(move || {
-        let success = child.wait().map(|s| s.success()).unwrap_or(false);
+        let status = child.wait().ok();
+        let success = status.as_ref().is_some_and(|s| s.success());
         std::thread::sleep(DRAIN);
         let logins = handle.state::<Logins>();
-        let master = logins.runs().get_mut(&id).and_then(|run| {
-            run.session.exited(success);
-            run.master.take()
-        });
+        let (master, installed, signed_in) = logins
+            .runs()
+            .get_mut(&id)
+            .map(|run| {
+                run.session
+                    .exited_with(success, status.as_ref().map(|s| s.exit_code()));
+                let succeeded = run.session.phase == Phase::Succeeded;
+                let installed = run.session.install.filter(|_| succeeded);
+                let signed_in = succeeded.then(|| run.session.view(id).message).flatten();
+                (run.master.take(), installed, signed_in)
+            })
+            .unwrap_or((None, None, None));
         drop(master); // outside the lock: closing a pseudoconsole waits for its output to drain
         emit(&handle, id);
-        if kind == Kind::SetupToken {
-            return; // nothing in the store changed
+        match kind {
+            Kind::SetupToken => return, // nothing in the store changed
+            Kind::Install => {
+                if let Some(tool) = installed {
+                    let _ = handle.emit(INSTALLED_EVENT, tool);
+                }
+                return;
+            }
+            Kind::AntigravityLogin => {
+                if let Some(message) = signed_in {
+                    let _ = handle.emit(ANTIGRAVITY_SIGNED_IN_EVENT, message);
+                }
+                return;
+            }
+            Kind::Login => {}
         }
         handle.state::<Arc<AppState>>().refresh_soon();
         if success {
@@ -587,7 +788,11 @@ fn read_output(app: &AppHandle, id: u64, mut reader: Box<dyn Read + Send>) {
             Ok(n) => {
                 match app.state::<Logins>().runs().get_mut(&id) {
                     Some(run) => {
-                        for _ in 0..run.session.output(&buffer[..n]) {
+                        let queries = run.session.output(&buffer[..n]);
+                        if run.session.take_menu_return() {
+                            press_return_soon(app, id);
+                        }
+                        for _ in 0..queries {
                             let answered = run
                                 .writer
                                 .write_all(CURSOR_REPLY)
@@ -605,23 +810,38 @@ fn read_output(app: &AppHandle, id: u64, mut reader: Box<dyn Read + Send>) {
     }
 }
 
+/// Press Return in run `id` after [`ENTER_DELAY`], off the caller's thread: after a typed line,
+/// and for Antigravity's login menu, which may not be reading keys the moment it is drawn.
+fn press_return_soon(app: &AppHandle, id: u64) {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(ENTER_DELAY);
+        if let Err(e) = handle.state::<Logins>().enter(id) {
+            log::warn!("Return was not sent: {e}");
+        }
+    });
+}
+
 fn emit(app: &AppHandle, id: u64) {
     let logins = app.state::<Logins>();
     let Some((kind, view)) = logins.runs().get(&id).map(|r| (r.kind, r.session.view(id))) else {
         return;
     };
     let _ = match kind {
-        Kind::Login => app.emit_to(window_label(id), "login", view),
+        Kind::Login | Kind::Install | Kind::AntigravityLogin => {
+            app.emit_to(window_label(id), "login", view)
+        }
         Kind::SetupToken => app.emit(SETUP_TOKEN_EVENT, view),
     };
 }
 
-fn open_window(app: &AppHandle, id: u64, title: &str) -> tauri::Result<()> {
+/// Open run `id`'s window, drawing `view` (`login` or `install`, `src/main.ts`).
+fn open_window(app: &AppHandle, id: u64, title: &str, view: &str) -> tauri::Result<()> {
     crate::tray::hide_flyout(app);
     let window = WebviewWindowBuilder::new(
         app,
         window_label(id),
-        WebviewUrl::App(format!("index.html?view=login&id={id}").into()),
+        WebviewUrl::App(format!("index.html?view={view}&id={id}").into()),
     )
     .title(title)
     .inner_size(520.0, 460.0)
@@ -630,7 +850,7 @@ fn open_window(app: &AppHandle, id: u64, title: &str) -> tauri::Result<()> {
     .build()?;
     let handle = app.clone();
     window.on_window_event(move |event| {
-        // Closing the window abandons a sign-in still waiting.
+        // Closing the window abandons a sign-in still waiting, or cancels an install running.
         if let WindowEvent::Destroyed = event {
             handle.state::<Logins>().dispose(id);
         }
@@ -859,6 +1079,129 @@ mod tests {
         assert_eq!(s.view(1).state, "cancelled");
         assert_eq!(s.input_line("abc"), None);
         assert_eq!(s.enter_key(), None);
+    }
+
+    #[test]
+    fn install_runs_report_the_installers_outcome_without_sign_in_parts() {
+        let mut s = Session::installing(Tool::Gemini);
+        s.output(b"Open https://example.com to sign in\r\nInstalling @google/gemini-cli\r\n");
+        let v = s.view(7);
+        assert_eq!(v.title, "Install Gemini CLI");
+        assert_eq!(
+            (v.state, v.message, v.install),
+            ("running", None, Some(Tool::Gemini))
+        );
+        assert!(v.text.contains("Installing @google/gemini-cli"));
+        assert_eq!(
+            (v.url, v.awaiting_code, v.awaiting_answer),
+            (None, false, false)
+        );
+        assert_eq!(
+            s.input_line("y").as_deref(),
+            Some("y"),
+            "answers go in while running"
+        );
+
+        s.exited_with(true, Some(0));
+        let v = s.view(7);
+        assert_eq!(v.state, "succeeded");
+        assert_eq!(v.message.as_deref(), Some("Gemini CLI is installed."));
+
+        let mut s = Session::installing(Tool::Claude);
+        s.output(b"Error: something went wrong\r\n");
+        s.exited_with(false, Some(3));
+        let v = s.view(1);
+        assert_eq!(v.state, "failed");
+        assert_eq!(
+            v.message.as_deref(),
+            Some("The installer stopped (exit code 3). Its output above says why.")
+        );
+
+        let mut s = Session::installing(Tool::Antigravity);
+        assert!(s.cancel());
+        s.exited_with(false, Some(1));
+        let v = s.view(1);
+        assert_eq!(v.state, "cancelled");
+        assert_eq!(v.message.as_deref(), Some(install::CANCELLED_MESSAGE));
+    }
+
+    /// Antigravity CLI's first screens when signed out (captured on macOS, URL shortened).
+    const AGY_MENU: &str = "You are currently not signed in.\r\nSelect login method:\r\n> 1. Google OAuth\r\n  2. Use a Google Cloud project\r\n";
+    const AGY_LINK: &str = "Your browser should open automatically. If not: Copy and paste the URL\r\nhttps://accounts.google.com/o/oauth2/auth?client_id=x\r\nIf you aren't automatically redirected, paste the authorization code below:\r\n";
+
+    #[test]
+    fn antigravity_login_runs_haryx_until_signed_in() {
+        assert_eq!(
+            antigravity_login_args(4),
+            [
+                "ai",
+                "--provider",
+                "antigravity",
+                "login",
+                "4",
+                "--until-signed-in"
+            ]
+        );
+    }
+
+    #[test]
+    fn antigravity_menu_gets_one_return_and_only_for_antigravity() {
+        let mut s = Session::antigravity_sign_in("Sign In to Antigravity (work)".into(), 2);
+        s.output(b"You are currently not signed in.\r\n");
+        assert!(!s.take_menu_return(), "not before the menu");
+        s.output(AGY_MENU.as_bytes());
+        assert!(s.take_menu_return());
+        assert!(!s.take_menu_return(), "only once");
+        s.output(AGY_MENU.as_bytes());
+        assert!(!s.take_menu_return(), "not for a repaint");
+
+        let mut claude = Session::new("Sign in new account".into(), None);
+        claude.output(AGY_MENU.as_bytes());
+        assert!(!claude.take_menu_return());
+    }
+
+    #[test]
+    fn antigravity_sign_in_shows_the_link_code_field_and_outcome() {
+        let mut s = Session::antigravity_sign_in("t".into(), 2);
+        s.output(AGY_MENU.as_bytes());
+        s.output(AGY_LINK.as_bytes());
+        let v = s.view(1);
+        assert!(v.antigravity);
+        assert_eq!(
+            v.url.as_deref(),
+            Some("https://accounts.google.com/o/oauth2/auth?client_id=x")
+        );
+        assert!(v.awaiting_code);
+
+        s.output(b"Signed in Antigravity account work as a@x.com.\r\n");
+        s.exited_with(true, Some(0));
+        let v = s.view(1);
+        assert_eq!(v.state, "succeeded");
+        assert_eq!(
+            v.message.as_deref(),
+            Some("Signed in Antigravity account work as a@x.com.")
+        );
+
+        let mut s = Session::antigravity_sign_in("t".into(), 2);
+        s.output(b"Error: Antigravity CLI ended before the sign-in was saved.\r\n");
+        s.exited_with(false, Some(1));
+        assert_eq!(
+            s.view(1).message.as_deref(),
+            Some("Antigravity CLI ended before the sign-in was saved.")
+        );
+
+        let mut s = Session::antigravity_sign_in("t".into(), 2);
+        s.cancel();
+        s.exited_with(false, None);
+        assert_eq!(
+            s.view(1).message.as_deref(),
+            Some("Sign-in cancelled. Nothing was changed.")
+        );
+    }
+
+    #[test]
+    fn sign_in_views_are_not_install_views() {
+        assert_eq!(Session::new("t".into(), None).view(1).install, None);
     }
 
     #[test]

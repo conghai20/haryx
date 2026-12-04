@@ -2,36 +2,33 @@ import AppKit
 import HaryXCore
 import SwiftUI
 
-/// AI › Accounts with Gemini picked: the Gemini CLI's API keys and Vertex AI projects. The default
-/// is what a plain `gemini` uses; Run in Terminal… opens one account without changing it.
-struct GeminiAccountsPane: View {
+/// The Google tab's API keys and Vertex AI projects (AI › Accounts), run in Gemini CLI: Antigravity
+/// CLI signs in with Google only, so keys stay with Gemini CLI. The default is what a plain `gemini`
+/// uses; Run in Terminal… opens one account without changing it.
+struct GeminiAccountsSection: View {
     @Environment(AppStore.self) private var store
     @State private var sheet: GeminiSheet?
     @State private var removing: Gemini.Account?
 
     var body: some View {
         let gemini = store.gemini
-        Group {
+        VStack(alignment: .leading, spacing: 16) {
+            GoogleSectionTitle(title: "API keys and Vertex projects",
+                               detail: "They run in Gemini CLI. The default is the one a plain gemini uses.")
             if let accounts = gemini.accounts {
                 if accounts.isEmpty { empty } else { list(accounts) }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView().frame(maxWidth: .infinity)
             }
         }
         .toolbar {
             ToolbarItemGroup {
                 Button { sheet = .addKey } label: { Label("Add API Key", systemImage: "key") }
-                    .help("Add a Gemini API key")
+                    .help("Add a Gemini API key, run in Gemini CLI")
                 Button { sheet = .addVertex } label: { Label("Add Vertex Project", systemImage: "cloud") }
-                    .help("Add a Vertex AI project")
-                Button { Task { await gemini.load() } } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise").spinning(gemini.busy)
-                }
-                .help("Refresh")
-                .disabled(gemini.busy)
+                    .help("Add a Vertex AI project, run in Gemini CLI")
             }
         }
-        .task { await gemini.load() }
         .sheet(item: $sheet) { GeminiSheetView(sheet: $0) }
         .confirmationDialog("Remove \(removing?.displayName ?? "")?",
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
@@ -44,35 +41,28 @@ struct GeminiAccountsPane: View {
     }
 
     private var empty: some View {
-        ScrollView {
-            GeminiNotices().padding([.horizontal, .top], 20)
-            ContentUnavailableView {
-                Label("No Gemini accounts yet", systemImage: "person.crop.circle.badge.plus")
-            } description: {
-                Text("HaryX keeps Gemini API keys and Vertex AI projects. Personal Google sign-ins moved to Antigravity CLI.")
-            } actions: {
-                Button("Add API Key") { sheet = .addKey }.buttonStyle(.glassProminent)
+        VStack(alignment: .leading, spacing: 10) {
+            GeminiNotices()
+            Text("No API keys or Vertex projects yet.").foregroundStyle(.secondary)
+            HStack {
+                Button("Add API Key") { sheet = .addKey }.buttonStyle(.glass)
                 Button("Add Vertex Project") { sheet = .addVertex }.buttonStyle(.glass)
             }
-            .padding(.top, 80)
         }
     }
 
     /// Claude's layout: the default in the wide card, the rest in the card grid.
     private func list(_ accounts: [Gemini.Account]) -> some View {
         let lead = accounts.first(where: \.active) ?? accounts[0]
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                GeminiNotices()
-                card(lead, hero: true)
-                let others = accounts.filter { $0.num != lead.num }
-                if !others.isEmpty {
-                    CardFlow { ForEach(others) { card($0, hero: false) } }
-                }
-                Text("The default is the account a plain `gemini` uses. Run in Terminal… opens an account in a folder without changing the default.")
-                    .font(.caption).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 16) {
+            GeminiNotices()
+            card(lead, hero: true)
+            let others = accounts.filter { $0.num != lead.num }
+            if !others.isEmpty {
+                CardFlow { ForEach(others) { card($0, hero: false) } }
             }
-            .padding(20)
+            Text("Run in Terminal… opens an account in a folder without changing the default.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -141,7 +131,7 @@ private struct GeminiNotices: View {
     }
 }
 
-/// Gemini CLI is missing or too old: say so, and install or update it in a terminal.
+/// Gemini CLI is missing or too old: say so, and install or update it in the install window.
 private struct GeminiInstallBanner: View {
     @Environment(AppStore.self) private var store
     let problem: String

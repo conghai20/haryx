@@ -33,6 +33,7 @@ pub const MIN_VERSION: &str = "1.5.22";
 const PROFILE_PREFIX: &str = "haryx-agy-";
 /// The file agy keeps a profile's sign-in in. HaryX checks that it exists and never reads it.
 const TOKEN_FILE: &str = "antigravity-oauth-token";
+const PREVIOUS_TOKEN_FILE: &str = "antigravity-oauth-token.haryx-previous";
 const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// One Antigravity account: a profile HaryX made, and what agy said about it.
@@ -192,7 +193,32 @@ impl AntigravityStore {
 
     /// Whether agy has a sign-in in the profile. Only the file's existence is checked.
     pub fn signed_in(&self, account: &Account) -> bool {
-        self.profile_dir(account).join(TOKEN_FILE).is_file()
+        self.token_path(account).is_file()
+    }
+
+    /// agy's saved sign-in in the profile (file token storage).
+    pub(super) fn token_path(&self, account: &Account) -> PathBuf {
+        self.profile_dir(account).join(TOKEN_FILE)
+    }
+
+    /// Where [`agy::sign_in`] keeps the old sign-in while a new one runs.
+    pub(super) fn previous_token_path(&self, account: &Account) -> PathBuf {
+        self.profile_dir(account).join(PREVIOUS_TOKEN_FILE)
+    }
+
+    /// Put back a sign-in set aside by a sign-in run that ended without a new one (it was
+    /// cancelled or killed). A new sign-in, when there is one, wins and the old one is dropped.
+    pub fn restore_sign_in(&self, account: &Account) -> Result<()> {
+        let previous = self.previous_token_path(account);
+        if !previous.is_file() {
+            return Ok(());
+        }
+        if self.signed_in(account) {
+            std::fs::remove_file(previous)?;
+        } else {
+            std::fs::rename(previous, self.token_path(account))?;
+        }
+        Ok(())
     }
 
     /// The Google account the profile last signed in as, from agy's own log.
@@ -302,6 +328,32 @@ mod tests {
         assert_eq!(store.resolve("2").unwrap().num, 2);
         assert!(store.add(Some("personal"), 12).is_err());
         assert!(store.resolve("nope").is_err());
+    }
+
+    #[test]
+    fn restore_puts_back_a_set_aside_sign_in_unless_a_new_one_was_saved() {
+        let (_tmp, store) = store();
+        let a = store.add(None, 1).unwrap();
+        std::fs::create_dir_all(store.profile_dir(&a)).unwrap();
+        store.restore_sign_in(&a).unwrap(); // nothing set aside: nothing to do
+        assert!(!store.signed_in(&a));
+
+        std::fs::write(store.previous_token_path(&a), "old").unwrap();
+        store.restore_sign_in(&a).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(store.token_path(&a)).unwrap(),
+            "old"
+        );
+        assert!(!store.previous_token_path(&a).exists());
+
+        std::fs::write(store.token_path(&a), "new").unwrap();
+        std::fs::write(store.previous_token_path(&a), "old").unwrap();
+        store.restore_sign_in(&a).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(store.token_path(&a)).unwrap(),
+            "new"
+        );
+        assert!(!store.previous_token_path(&a).exists());
     }
 
     #[test]

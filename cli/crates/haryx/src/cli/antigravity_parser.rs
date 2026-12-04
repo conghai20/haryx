@@ -13,16 +13,18 @@ pub enum AntigravityAction {
     Add {
         alias: Option<String>,
     },
-    /// Open agy in the account's profile to sign in (again).
+    /// Open agy in the account's profile to sign in (again); with `until_signed_in`, end agy once
+    /// the sign-in is saved.
     Login {
         account: String,
+        until_signed_in: bool,
     },
-    /// No account: the one with the most quota left, when auto-switch is on.
+    /// No account: the one with the most quota left, when `auto` is on.
     Run {
         account: Option<String>,
         args: Vec<String>,
     },
-    /// Turn auto-switch on or off; none prints whether it is on.
+    /// Turn "Run picks most quota" on or off; none prints whether it is on.
     Auto {
         on: Option<bool>,
     },
@@ -79,9 +81,12 @@ enum Action {
     Login {
         #[arg(value_name = "NUM|ALIAS")]
         account: String,
+        /// Start signed out and end agy once the Google sign-in is saved (the apps' sign-in window)
+        #[arg(long)]
+        until_signed_in: bool,
     },
     /// Start Antigravity CLI as an account, in this folder (no account: the one with the most quota
-    /// left, when auto-switch is on)
+    /// left, when `auto` is on)
     Run {
         #[arg(value_name = "NUM|ALIAS")]
         account: Option<String>,
@@ -89,8 +94,8 @@ enum Action {
         #[arg(last = true)]
         args: Vec<String>,
     },
-    /// Auto-switch: a run without an account uses the signed-in one with the most quota left. A
-    /// session already running keeps its account
+    /// Run picks most quota: a run without an account uses the signed-in one with the most quota
+    /// left. agy has no active account, so nothing is switched; a session already running keeps its account
     Auto {
         #[arg(value_parser = ["on", "off"])]
         state: Option<String>,
@@ -139,7 +144,13 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
     let action = match args.action {
         Action::List => AntigravityAction::List,
         Action::Add { alias } => AntigravityAction::Add { alias },
-        Action::Login { account } => AntigravityAction::Login { account },
+        Action::Login {
+            account,
+            until_signed_in,
+        } => AntigravityAction::Login {
+            account,
+            until_signed_in,
+        },
         Action::Run { account, args } => AntigravityAction::Run { account, args },
         Action::Auto { state } => AntigravityAction::Auto {
             on: state.map(|s| s == "on"),
@@ -205,6 +216,20 @@ mod tests {
             AntigravityAction::Run {
                 account: Some("me".into()),
                 args: vec!["-c".into()]
+            }
+        );
+        assert_eq!(
+            parsed(&["login", "2"]).unwrap().0,
+            AntigravityAction::Login {
+                account: "2".into(),
+                until_signed_in: false
+            }
+        );
+        assert_eq!(
+            parsed(&["login", "2", "--until-signed-in"]).unwrap().0,
+            AntigravityAction::Login {
+                account: "2".into(),
+                until_signed_in: true
             }
         );
         assert_eq!(

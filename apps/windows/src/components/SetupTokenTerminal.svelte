@@ -183,7 +183,7 @@
   {#if startFailed}
     <div class="row">
       {#if claudeMissing}
-        <button type="button" class="primary" onclick={() => actions.terminal({ kind: "install-claude" })}>Install Claude Code</button>
+        <button type="button" class="primary" onclick={() => actions.install("claude")}>Install Claude Code</button>
       {/if}
       <button type="button" onclick={start}>Try again</button>
     </div>

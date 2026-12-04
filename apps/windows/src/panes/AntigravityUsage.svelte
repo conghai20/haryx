@@ -34,7 +34,7 @@
 {/if}
 
 {#if antigravity.accounts && antigravity.accounts.length === 0}
-  <p class="secondary">No Antigravity accounts yet. Add one under Accounts.</p>
+  <p class="secondary">No Google accounts yet. Add one under Accounts.</p>
 {:else if antigravity.accounts}
   <table>
     <thead>

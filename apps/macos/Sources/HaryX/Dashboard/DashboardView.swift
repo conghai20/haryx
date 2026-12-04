@@ -99,17 +99,25 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which AI tool's accounts the AI section and the menu bar panel show (one choice for both). Gemini and
-/// Antigravity have Accounts and Usage only; the menu bar icon and its % stay Claude's.
+/// Which AI tool's accounts the AI section and the menu bar panel show (one choice for both). Google
+/// (sign-ins in Antigravity CLI, keys in Gemini CLI) has Accounts and Usage only; the menu bar icon
+/// and its % stay Claude's.
 enum AIProvider: String, CaseIterable, Identifiable {
-    case claude, gemini, antigravity
+    case claude, google
     var id: String { rawValue }
+
+    /// The remembered pick; the separate Gemini and Antigravity tabs of 0.3.11 are now Google.
+    init?(saved: String) {
+        switch saved {
+        case "gemini", "antigravity": self = .google
+        default: self.init(rawValue: saved)
+        }
+    }
 
     var title: String {
         switch self {
         case .claude: "Claude"
-        case .gemini: "Gemini"
-        case .antigravity: "Antigravity"
+        case .google: "Google"
         }
     }
 
@@ -139,7 +147,7 @@ final class DashboardRouter {
     static let shared = DashboardRouter()
     var section: DashboardSection? = .accounts
     /// Remembered on this machine; Claude until the user picks Gemini or Antigravity.
-    var provider = AIProvider(rawValue: Prefs.d.string(forKey: Prefs.aiProvider) ?? "") ?? .claude {
+    var provider = AIProvider(saved: Prefs.d.string(forKey: Prefs.aiProvider) ?? "") ?? .claude {
         didSet {
             Prefs.d.set(provider.rawValue, forKey: Prefs.aiProvider)
             if let section, !provider.shows(section) { self.section = .accounts }
@@ -269,14 +277,12 @@ struct DashboardView: View {
                 case .accounts:
                     switch router.provider {
                     case .claude: AccountsPane()
-                    case .gemini: GeminiAccountsPane()
-                    case .antigravity: AntigravityAccountsPane()
+                    case .google: GoogleAccountsPane()
                     }
                 case .usage:
                     switch router.provider {
                     case .claude: UsagePane()
-                    case .gemini: GeminiUsagePane()
-                    case .antigravity: AntigravityUsagePane()
+                    case .google: GoogleUsagePane()
                     }
                 case .sessions: SessionsPane()
                 case .autoSwitch: AutoSwitchPane()
@@ -495,8 +501,8 @@ struct AccountsPane: View {
 }
 
 
-/// Whose accounts the AI section and the menu bar panel show: three equal tabs. In the 190 pt sidebar
-/// a letter mark sits over each name, so "Antigravity" fits; the panel's `compact` row is text only, so
+/// Whose accounts the AI section and the menu bar panel show: two equal tabs, Claude and Google. In the
+/// 190 pt sidebar a mark sits over each name; the panel's `compact` row is text only, so
 /// it stays below the active account in weight. The pick is a neutral raised fill: cyan is for live state.
 struct ProviderTabs: View {
     @Binding var selection: AIProvider

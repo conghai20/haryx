@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Add Account for Antigravity CLI: an optional name, then `add` and a sign-in terminal.
+  // Add Account for Antigravity CLI: an optional name, then `add` and the sign-in window.
   import { onMount } from "svelte";
   import { antigravity } from "../lib/antigravity.svelte";
   import { store } from "../lib/store.svelte";
@@ -25,7 +25,7 @@
   <form onsubmit={add}>
     <h2 id="antigravity-add-title">Add Account</h2>
     <p class="caption secondary">
-      HaryX makes the account's own Antigravity profile, then opens a terminal for you to sign in with Google.
+      HaryX makes the account's own Antigravity profile, then opens a window for you to sign in with Google.
     </p>
     <label class="field">
       <span>Name</span>

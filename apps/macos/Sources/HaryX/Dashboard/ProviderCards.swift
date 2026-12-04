@@ -91,6 +91,7 @@ struct AntigravityFigure: View {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     Text("\(tight.percentLeft)%")
                         .font(Brand.display(figureSize, relativeTo: .title).monospacedDigit())
+                        .lineLimit(1).fixedSize()
                     Text("left of \(tight.windowTitle.lowercased()) window").font(.callout).foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 8)

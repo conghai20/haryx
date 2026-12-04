@@ -28,10 +28,8 @@
   import Team from "../panes/Team.svelte";
   import ShareDialog from "../components/ShareDialog.svelte";
   import About from "../panes/About.svelte";
-  import GeminiAccounts from "../panes/GeminiAccounts.svelte";
-  import GeminiUsage from "../panes/GeminiUsage.svelte";
-  import AntigravityAccounts from "../panes/AntigravityAccounts.svelte";
-  import AntigravityUsage from "../panes/AntigravityUsage.svelte";
+  import GoogleAccounts from "../panes/GoogleAccounts.svelte";
+  import GoogleUsage from "../panes/GoogleUsage.svelte";
   import { gemini } from "../lib/gemini.svelte";
   import { antigravity } from "../lib/antigravity.svelte";
   import { PROVIDER_KEY, loadProvider, saveProvider, type Provider } from "../lib/gemini";
@@ -59,9 +57,8 @@
   ] as const satisfies readonly { id: PaneId; icon: IconName; [k: string]: unknown }[];
 
   /** With another provider picked, the AI section holds only these, drawn by that provider's panes. */
-  const PROVIDER_PANES: Record<Exclude<Provider, "claude">, Partial<Record<PaneId, typeof GeminiAccounts>>> = {
-    gemini: { accounts: GeminiAccounts, usage: GeminiUsage },
-    antigravity: { accounts: AntigravityAccounts, usage: AntigravityUsage },
+  const PROVIDER_PANES: Record<Exclude<Provider, "claude">, Partial<Record<PaneId, typeof GoogleAccounts>>> = {
+    google: { accounts: GoogleAccounts, usage: GoogleUsage },
   };
   const AI_GROUPS: readonly string[] = ["Monitor", "Automate", "Set up"];
 
@@ -97,8 +94,7 @@
   ];
 
   async function refresh() {
-    if (provider === "gemini") return gemini.load();
-    if (provider === "antigravity") return antigravity.refresh();
+    if (provider === "google") return Promise.all([antigravity.refresh(), gemini.load()]);
     try {
       await api.refresh();
     } catch (e) {

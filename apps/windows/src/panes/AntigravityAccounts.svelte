@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Antigravity CLI accounts (the AI section with Antigravity picked), laid out as Claude's: the lead
-  // account (the one with the most quota left, the one a run without an account starts as) on a wide
-  // card, the others in a grid of cards. Each runs in a folder, signs in (again), renames or goes.
+  // Antigravity CLI accounts (the Google tab's sign-ins). agy has no active account, so every sign-in
+  // is an equal card in the grid; "Next run" marks the one a run without an account starts as. A
+  // card's quota opens on click to every model's window. Each runs in a folder, signs in (again), renames or goes.
   import { onMount } from "svelte";
   import { antigravityName, percentLeft, tightest, type AntigravityAccount } from "../lib/antigravity";
   import { antigravity } from "../lib/antigravity.svelte";
@@ -32,7 +32,15 @@
   }
 
   let lead = $derived(antigravity.lead);
-  let others = $derived((antigravity.accounts ?? []).filter((a) => a !== lead));
+  /** Cards opened to their quota by model. */
+  let opened = $state(new Set<number>());
+
+  function toggle(a: AntigravityAccount) {
+    const next = new Set(opened);
+    if (next.has(a.num)) next.delete(a.num);
+    else next.add(a.num);
+    opened = next;
+  }
 
   function mood(a: AntigravityAccount) {
     const q = tightest(antigravity.usage?.get(a.num)?.quota);
@@ -64,14 +72,14 @@
       checked={antigravity.autoSwitch}
       onchange={(e) => antigravity.setAutoSwitch(e.currentTarget.checked)}
     />
-    <span>Auto-switch</span>
-    <span class="caption tertiary">Run starts as the account with the most quota left</span>
+    <span>Run picks most quota</span>
+    <span class="caption secondary">A run without an account starts as the one with the most quota left; agy has no active account to switch</span>
   </label>
   <span class="spacer"></span>
-  <button disabled={!!store.busy} onclick={() => (adding = true)}>Add Account</button>
+  <button disabled={!!store.busy} onclick={() => (adding = true)}>Add Google Account</button>
   <button
     class="plain icon-btn"
-    aria-label="Refresh Antigravity accounts"
+    aria-label="Refresh Google sign-ins"
     title="Refresh"
     disabled={antigravity.loading || antigravity.usageLoading}
     onclick={() => antigravity.refresh()}
@@ -82,7 +90,7 @@
 {#if antigravity.problem && antigravity.doctor}
   <div class="banner" role="status">
     <span>{antigravity.problem} <code>{antigravity.doctor.install}</code></span>
-    <button class="mini" onclick={() => actions.terminal({ kind: "install-antigravity" })}>Install Antigravity CLI</button>
+    <button class="mini" onclick={() => actions.install("antigravity")}>Install Antigravity CLI</button>
     <button class="mini" onclick={() => antigravity.checkDoctor()}>Check Again</button>
   </div>
 {/if}
@@ -96,44 +104,34 @@
   </div>
 {/if}
 
-{#if antigravity.hint}
-  <div class="banner" role="status">
-    <span>{antigravity.hint}</span>
-    <button class="plain dismiss" aria-label="Dismiss" title="Dismiss" onclick={() => (antigravity.hint = null)}>
-      <Icon name="close" size={12} />
-    </button>
-  </div>
-{/if}
-
 {#if !antigravity.accounts}
   {#if antigravity.loading}<p class="secondary" role="status">Reading your Antigravity accounts…</p>{/if}
 {:else if antigravity.accounts.length === 0}
   <div class="empty">
-    <p>No Antigravity accounts yet</p>
+    <p>No Google accounts yet</p>
     <p class="secondary">
-      Personal Google sign-ins (Free, Google One AI Pro and Ultra). Each account gets its own Antigravity profile;
-      HaryX never reads your Google sign-in.
+      Each one gets its own Antigravity profile; HaryX never reads your Google sign-in.
     </p>
     <div class="actions">
-      <button class="primary" disabled={!!store.busy} onclick={() => (adding = true)}>Add Account</button>
+      <button class="primary" disabled={!!store.busy} onclick={() => (adding = true)}>Add Google Account</button>
     </div>
   </div>
 {:else}
   <div class="cards">
-    {#if lead}{@render card(lead, true)}{/if}
-    {#each others as a (a.num)}{@render card(a, false)}{/each}
+    {#each antigravity.accounts as a (a.num)}{@render card(a)}{/each}
   </div>
   <p class="caption tertiary footer">
-    Each account runs in its own Antigravity profile. Quota is read from Google when this pane opens and on Refresh.
+    agy has no active account, so every sign-in is an equal card. Click a card's quota to see it by model. Each account
+    runs in its own Antigravity profile; quota is read from Google when this pane opens and on Refresh.
   </p>
 {/if}
 
-{#snippet card(a: AntigravityAccount, wide: boolean)}
+{#snippet card(a: AntigravityAccount)}
+  {@const open = opened.has(a.num)}
   <ProviderCard
     seed="antigravity|{a.email ?? a.num}"
     mood={mood(a)}
-    {wide}
-    tag={wide ? (antigravity.autoSwitch ? { text: "Next run", live: true } : { text: "Most quota left", live: false }) : null}
+    tag={antigravity.autoSwitch && a === lead ? { text: "Next run", live: true } : null}
     menu={menu(a)}
   >
     {#snippet name()}
@@ -151,7 +149,7 @@
           <button type="button" class="mini" onclick={() => (renaming = null)}>Cancel</button>
         </form>
       {:else}
-        <strong class="truncate" title={antigravityName(a)}>{middleEllipsis(antigravityName(a), wide ? 40 : 24)}</strong>
+        <strong class="truncate" title={antigravityName(a)}>{middleEllipsis(antigravityName(a), 24)}</strong>
       {/if}
     {/snippet}
     {#snippet lines()}
@@ -163,7 +161,15 @@
     {/snippet}
     {#snippet reading()}
       {#if a.signedIn}
-        <QuotaReading usage={antigravity.usage?.get(a.num)} loading={antigravity.usageLoading} size={wide ? 44 : 28} all={wide} />
+        <button
+          class="reading-toggle"
+          aria-expanded={open}
+          title={open ? "Show the least quota left" : "Show its quota by model"}
+          onclick={() => toggle(a)}
+        >
+          <QuotaReading usage={antigravity.usage?.get(a.num)} loading={antigravity.usageLoading} size={28} all={open} compact={!open} />
+          <span class="caption secondary more-line">{open ? "Hide models" : "All models"} <span class="chevron" class:open aria-hidden="true">›</span></span>
+        </button>
       {/if}
     {/snippet}
     {#snippet actions()}
@@ -266,5 +272,43 @@
   }
   .footer {
     margin: 12px 0 0;
+  }
+  .reading-toggle {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin: -6px;
+    padding: 6px;
+    width: calc(100% + 12px);
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    border-radius: var(--radius-control);
+    transition: background-color 120ms ease-out;
+  }
+  .reading-toggle:hover {
+    background: color-mix(in srgb, var(--fill-strong) 50%, transparent);
+  }
+  .more-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .chevron {
+    display: inline-block;
+    transition: transform 150ms ease-out;
+  }
+  .chevron.open {
+    transform: rotate(90deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reading-toggle,
+    .chevron {
+      transition: none;
+    }
   }
 </style>

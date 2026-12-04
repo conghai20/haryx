@@ -60,7 +60,7 @@
   <button disabled={!!store.busy} onclick={() => (adding = "vertex")}>Add Vertex Project</button>
   <button
     class="plain icon-btn"
-    aria-label="Refresh Gemini accounts"
+    aria-label="Refresh API keys"
     title="Refresh"
     disabled={gemini.loading}
     onclick={() => {
@@ -73,7 +73,7 @@
 {#if problem && gemini.doctor}
   <div class="banner" role="status">
     <span>{problem} <code>{gemini.doctor.install}</code></span>
-    <button class="mini" onclick={() => actions.terminal({ kind: "install-gemini" })}>Install Gemini CLI</button>
+    <button class="mini" onclick={() => actions.install("gemini")}>Install Gemini CLI</button>
     <button class="mini" onclick={() => gemini.checkDoctor()}>Check Again</button>
   </div>
 {/if}
@@ -100,12 +100,9 @@
   {#if gemini.loading}<p class="secondary" role="status">Reading your Gemini accounts…</p>{/if}
 {:else if gemini.accounts.length === 0}
   <div class="empty">
-    <p>No Gemini accounts yet</p>
-    <p class="secondary">
-      HaryX keeps Gemini API keys and Vertex AI projects. Personal Google sign-ins moved to Antigravity CLI.
-    </p>
+    <p>No API keys or Vertex projects yet</p>
     <div class="actions">
-      <button class="primary" onclick={() => (adding = "key")}>Add API Key</button>
+      <button onclick={() => (adding = "key")}>Add API Key</button>
       <button onclick={() => (adding = "vertex")}>Add Vertex Project</button>
     </div>
   </div>

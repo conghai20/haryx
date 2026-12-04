@@ -183,8 +183,11 @@ struct TideStaff: View {
 
 /// The weekly window under a 5-hour reading: "Week 79%", its reset, and under them either a thin
 /// staff with the pace tick (the menu bar panel) or, given the week's readings, its Week Tide.
+/// The menu bar panel also draws the 5-hour window with it ("5-hour 46%") when the week leads.
 struct WeekStaff: View {
     let window: UsageWindow?
+    var title = "Week"
+    var windowSeconds = UsageWindow.sevenDaySeconds
     var off = false
     /// The week is the tighter limit right now: its label turns amber below the 85% step too, so
     /// the 5-hour figure above it does not hide it (the menu bar panel).
@@ -193,11 +196,11 @@ struct WeekStaff: View {
     var readings: [(at: Date, pct: Double)]?
 
     var body: some View {
-        let week = window?.withPace(windowSeconds: UsageWindow.sevenDaySeconds)
+        let week = window?.withPace(windowSeconds: windowSeconds)
         let high = (week?.pct ?? 0) >= 85
         VStack(alignment: .leading, spacing: 1) {
             HStack {
-                Text("Week \(week?.pct.map { "\(Int($0))%" } ?? "—")")
+                Text("\(title) \(week?.pct.map { "\(Int($0))%" } ?? "—")")
                     .foregroundStyle(high ? AnyShapeStyle(Brand.usageFill(week, off: off))
                                      : tighter ? AnyShapeStyle(Brand.warn) : AnyShapeStyle(.secondary))
                 Spacer()
@@ -211,7 +214,7 @@ struct WeekStaff: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Weekly usage \(week?.pct.map { "\(Int($0)) percent" } ?? "unknown")\(week?.countdown.map { ", resets in \($0)" } ?? "")")
+        .accessibilityLabel("\(title == "Week" ? "Weekly" : title) usage \(week?.pct.map { "\(Int($0)) percent" } ?? "unknown")\(week?.countdown.map { ", resets in \($0)" } ?? "")")
     }
 }
 

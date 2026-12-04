@@ -55,6 +55,11 @@ export interface AccountQuota {
 /** The row's title: its alias, else "Account N". */
 export const antigravityName = geminiName;
 
+/** The Antigravity sign-in window's title: "Sign In to Antigravity (work)". */
+export function antigravitySignInTitle(a: Pick<AntigravityAccount, "num" | "alias">): string {
+  return `Sign In to Antigravity (${antigravityName(a)})`;
+}
+
 /** `list --json`: the accounts, and whether a run without an account picks the one with most left. */
 export interface AntigravityList {
   accounts: AntigravityAccount[];

@@ -31,9 +31,21 @@ pub fn run(action: &AntigravityAction, json: bool) -> Result<(), CommandError> {
             );
             agy::exec(&added, &[]).map_err(fail)
         }
-        AntigravityAction::Login { account } => {
+        AntigravityAction::Login {
+            account,
+            until_signed_in,
+        } => {
             let account = store.resolve(account).map_err(fail)?;
-            agy::exec(&account, &[]).map_err(fail)
+            if !until_signed_in {
+                return agy::exec(&account, &[]).map_err(fail);
+            }
+            agy::sign_in(&store, &account).map_err(fail)?;
+            let who = store.email(&account).unwrap_or_else(|| "Google".into());
+            println!(
+                "Signed in Antigravity account {} as {who}.",
+                account.display()
+            );
+            Ok(())
         }
         AntigravityAction::Run { account, args } => {
             let account = match account {
@@ -51,11 +63,11 @@ pub fn run(action: &AntigravityAction, json: bool) -> Result<(), CommandError> {
                 print_json(&json!({ "provider": "antigravity", "autoSwitch": on }));
             } else if on {
                 println!(
-                    "Antigravity auto-switch is on: {CMD} run, with no account, starts as the \
+                    "Run picks most quota is on: {CMD} run, with no account, starts as the \
                      signed-in account with the most quota left."
                 );
             } else {
-                println!("Antigravity auto-switch is off: {CMD} run needs an account.");
+                println!("Run picks most quota is off: {CMD} run needs an account.");
             }
             Ok(())
         }
@@ -95,6 +107,10 @@ fn account_json(store: &AntigravityStore, a: &Account) -> Value {
 
 fn list(store: &AntigravityStore, json: bool) -> Result<(), CommandError> {
     let accounts = store.list().map_err(fail)?;
+    for a in &accounts {
+        // A sign-in run that was killed leaves the old sign-in set aside; put it back.
+        let _ = store.restore_sign_in(a);
+    }
     if json {
         print_json(&json!({
             "schemaVersion": 1,
@@ -134,12 +150,12 @@ fn done(store: &AntigravityStore, json: bool, verb: &str, a: &Account) -> Result
     Ok(())
 }
 
-/// The account a `run` without one starts as: with auto-switch on, the signed-in account with the
+/// The account a `run` without one starts as: with "Run picks most quota" (`auto`) on, the signed-in account with the
 /// most quota left, else the first signed-in one when no quota could be read.
 fn auto_pick(store: &AntigravityStore) -> Result<Account, CommandError> {
     if !store.auto_switch().map_err(fail)? {
         return Err(fail(Error::Validation(format!(
-            "name an account to run, or turn on auto-switch: {CMD} auto on"
+            "name an account to run, or let a run pick the most quota left: {CMD} auto on"
         ))));
     }
     let signed_in: Vec<Account> = store
@@ -166,7 +182,7 @@ fn auto_pick(store: &AntigravityStore) -> Result<Account, CommandError> {
         }
     };
     eprintln!(
-        "Auto-switch: starting Antigravity CLI as {}",
+        "Most quota left: starting Antigravity CLI as {}",
         picked.display()
     );
     Ok(picked)

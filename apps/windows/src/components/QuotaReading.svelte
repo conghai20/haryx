@@ -1,7 +1,8 @@
 <script lang="ts">
   // An Antigravity account's quota read like Claude's tide (macOS AntigravityReading): the window with
   // the least left as the large figure, its reset clock and a bar of what is left; then every other
-  // window on a quieter line. `all` (the dashboard's lead card) names each window's model group.
+  // window on a quieter line. `all` names each window's model group; `compact` shows the least-left
+  // window alone (a closed sign-in card).
   import { percentLeft, quotaTier, resetLabel, resetsIn, tightest, windowLabel, type AccountQuota } from "../lib/antigravity";
   import { store } from "../lib/store.svelte";
 
@@ -10,10 +11,11 @@
     loading,
     size = 28,
     all = false,
-  }: { usage: AccountQuota | undefined; loading: boolean; size?: number; all?: boolean } = $props();
+    compact = false,
+  }: { usage: AccountQuota | undefined; loading: boolean; size?: number; all?: boolean; compact?: boolean } = $props();
 
   let lead = $derived(tightest(usage?.quota));
-  let rest = $derived((usage?.quota ?? []).filter((q) => q !== lead));
+  let rest = $derived(compact ? [] : (usage?.quota ?? []).filter((q) => q !== lead));
   let tierOf = $derived(quotaTier(lead));
 </script>
 

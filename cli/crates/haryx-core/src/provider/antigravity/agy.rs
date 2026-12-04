@@ -91,6 +91,48 @@ fn profile_args(account: &Account) -> (String, (&'static str, OsString)) {
     )
 }
 
+/// How often a sign-in run looks for the saved sign-in, and how long agy then has to finish writing
+/// its profile before it is ended.
+const SIGN_IN_POLL: Duration = Duration::from_millis(300);
+const SIGN_IN_SETTLE: Duration = Duration::from_millis(1500);
+
+/// Sign an account in with agy, and end agy as soon as the sign-in is saved instead of leaving its
+/// chat open: the apps' sign-in window. A profile already signed in starts signed out (its sign-in
+/// is set aside, and put back if this run ends without a new one).
+pub fn sign_in(store: &AntigravityStore, account: &Account) -> Result<()> {
+    store.restore_sign_in(account)?;
+    let token = store.token_path(account);
+    if token.is_file() {
+        std::fs::rename(&token, store.previous_token_path(account))?;
+    }
+    let (flag, (name, value)) = profile_args(account);
+    let mut child = std::process::Command::new(bin()?)
+        .arg(flag)
+        .env(name, value)
+        .spawn()
+        .map_err(|e| Error::Session(format!("Could not start Antigravity CLI: {e}")))?;
+    let signed_in = loop {
+        if token.is_file() {
+            std::thread::sleep(SIGN_IN_SETTLE);
+            break true;
+        }
+        if child.try_wait()?.is_some() {
+            break token.is_file();
+        }
+        std::thread::sleep(SIGN_IN_POLL);
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    store.restore_sign_in(account)?;
+    if signed_in {
+        Ok(())
+    } else {
+        Err(Error::Session(
+            "Antigravity CLI closed before the Google sign-in finished.".into(),
+        ))
+    }
+}
+
 /// Replace this process with agy in the account's profile, in the current folder. The first run
 /// in a new profile is agy's own Google sign-in.
 pub fn exec(account: &Account, args: &[String]) -> Result<()> {

@@ -11,6 +11,7 @@ import {
   ANTIGRAVITY,
   addArgs,
   antigravityName,
+  antigravitySignInTitle,
   leadAccount,
   parseAntigravityList,
   parseAntigravityUsage,
@@ -31,8 +32,6 @@ class AntigravityStore {
   usageLoading = $state(false);
   /** The last failed command, shown inline in the pane. */
   error = $state<Described | null>(null);
-  /** Shown after Add Account opens the sign-in terminal. */
-  hint = $state<string | null>(null);
   /** A run without an account starts as `next`, the account with the most quota left. */
   autoSwitch = $state(false);
   /** From the last usage read; null until then or when no quota could be read. */
@@ -79,7 +78,6 @@ class AntigravityStore {
 
   /** The list, then its quota, plus the doctor. */
   async refresh() {
-    this.hint = null;
     void this.checkDoctor();
     await this.load();
     if (this.accounts?.length) await this.loadUsage();
@@ -93,7 +91,7 @@ class AntigravityStore {
     }
   }
 
-  /** Turns auto-switch on or off; shown at once, put back if the CLI refuses. */
+  /** Turns "Run picks most quota" (the CLI's `auto`) on or off; shown at once, put back if the CLI refuses. */
   async setAutoSwitch(on: boolean) {
     this.autoSwitch = on;
     try {
@@ -102,7 +100,7 @@ class AntigravityStore {
       this.error = null;
     } catch (e) {
       this.autoSwitch = !on;
-      this.error = describeError(e, "Couldn't change Antigravity auto-switch");
+      this.error = describeError(e, "Couldn't change Run picks most quota");
     }
   }
 
@@ -127,7 +125,7 @@ class AntigravityStore {
     }
   }
 
-  /** `add`, then `login N` in a terminal; the user signs in there and comes back to Refresh. */
+  /** `add`, then sign the new account in with Google in HaryX's sign-in window. */
   async add(alias: string): Promise<AntigravityAccount | null> {
     const r = await this.#mutate("Adding account", addArgs(alias));
     if (!r) return null;
@@ -136,9 +134,17 @@ class AntigravityStore {
     return r.account;
   }
 
+  /**
+   * `login N --until-signed-in` in HaryX's sign-in window, which ends once the Google sign-in is
+   * saved. Its success arrives as `antigravity-signed-in` (`runs.svelte.ts`), which reloads the list.
+   */
   async signIn(a: AntigravityAccount) {
-    await actions.terminal({ kind: "antigravity-login", slot: a.num });
-    this.hint = "Sign in with Google in the terminal, type /exit, then Refresh.";
+    try {
+      await api.antigravityLoginStart(a.num, antigravitySignInTitle(a));
+      await api.hideFlyout().catch(() => {});
+    } catch (e) {
+      store.fail(e, "Couldn't open the Antigravity sign-in window");
+    }
   }
 
   rename(a: AntigravityAccount, alias: string): Promise<boolean> {

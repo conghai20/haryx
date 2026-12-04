@@ -1,45 +1,44 @@
 import HaryXCore
 import SwiftUI
 
-/// AI › Usage with Gemini picked: `haryx ai --provider gemini usage`, tokens and an estimated cost
-/// at Google's API prices, by account, model, project or day. Read from Gemini CLI's session files.
-struct GeminiUsagePane: View {
+/// The Google tab's API keys and Vertex projects in AI › Usage: `haryx ai --provider gemini usage`,
+/// tokens and an estimated cost at Google's API prices, by account, model, project or day. Read from
+/// Gemini CLI's session files.
+struct GeminiUsageSection: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
         @Bindable var gemini = store.gemini
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Picker("Group by", selection: $gemini.grouping) {
-                        ForEach(GeminiStore.Grouping.allCases) { Text($0.title).tag($0) }
-                    }
-                    .fixedSize()
-                    Picker("Range", selection: $gemini.range) {
-                        ForEach(GeminiStore.Range.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented).fixedSize()
-                    Spacer()
-                    if gemini.usageLoading { ProgressView().controlSize(.small) }
-                    Button { Task { await gemini.reloadUsage() } } label: { Image(systemName: "arrow.clockwise") }
-                        .help("Read new session lines and refresh")
+        VStack(alignment: .leading, spacing: 20) {
+            GoogleSectionTitle(title: "API keys and Vertex projects",
+                               detail: "Tokens and an estimated cost at Google's API prices, from Gemini CLI's sessions.")
+            HStack {
+                Picker("Group by", selection: $gemini.grouping) {
+                    ForEach(GeminiStore.Grouping.allCases) { Text($0.title).tag($0) }
                 }
-                if let error = gemini.usageError {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        .textSelection(.enabled)
+                .fixedSize()
+                Picker("Range", selection: $gemini.range) {
+                    ForEach(GeminiStore.Range.allCases) { Text($0.title).tag($0) }
                 }
-                if let report = gemini.report {
-                    if report.rows.isEmpty {
-                        ContentUnavailableView("No Gemini usage in this range.", systemImage: "chart.bar.xaxis")
-                            .padding(.top, 40)
-                    } else {
-                        GeminiUsageContent(report: report)
-                    }
-                } else if gemini.usageLoading {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-                }
+                .pickerStyle(.segmented).fixedSize()
+                Spacer()
+                if gemini.usageLoading { ProgressView().controlSize(.small) }
+                Button { Task { await gemini.reloadUsage() } } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Read new session lines and refresh")
             }
-            .padding(20)
+            if let error = gemini.usageError {
+                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    .textSelection(.enabled)
+            }
+            if let report = gemini.report {
+                if report.rows.isEmpty {
+                    Text("No API key or Vertex usage in this range.").foregroundStyle(.secondary)
+                } else {
+                    GeminiUsageContent(report: report)
+                }
+            } else if gemini.usageLoading {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+            }
         }
         // Re-read when either picker changes; the newer load cancels the older one.
         .task(id: "\(gemini.grouping.rawValue)-\(gemini.range.rawValue)") {

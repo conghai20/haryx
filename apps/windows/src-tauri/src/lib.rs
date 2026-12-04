@@ -7,6 +7,7 @@ mod autoswitch;
 mod cli;
 mod commands;
 mod desktop;
+mod install;
 mod job;
 mod login;
 mod mascot;
@@ -102,6 +103,8 @@ pub fn run() {
             commands::update_set,
             commands::open_link,
             commands::login_start,
+            commands::install_start,
+            commands::antigravity_login_start,
             commands::login_get,
             commands::login_send,
             commands::login_cancel,

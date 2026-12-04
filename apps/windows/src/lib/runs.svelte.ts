@@ -1,0 +1,36 @@
+// What the dashboard and flyout do when a run in its own window finished well: an install
+// re-checks its tool the way the Check Again buttons do, so the "not installed" banner goes without
+// a click; an Antigravity sign-in says so and reloads the Antigravity accounts.
+
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { antigravity } from "./antigravity.svelte";
+import { gemini } from "./gemini.svelte";
+import { isInstallTool } from "./install";
+import { store } from "./store.svelte";
+import type { InstallTool } from "./types";
+
+/** The check each tool's Check Again button runs. */
+export function recheck(tool: InstallTool): Promise<void> {
+  switch (tool) {
+    case "claude":
+      return store.checkClaudeSetup();
+    case "gemini":
+      return gemini.checkDoctor();
+    case "antigravity":
+      return antigravity.checkDoctor();
+  }
+}
+
+/** Follow `installed` and `antigravity-signed-in`. Resolves to the unlisten. */
+export async function watchRuns(): Promise<UnlistenFn> {
+  const offs = await Promise.all([
+    listen<unknown>("installed", (e) => {
+      if (isInstallTool(e.payload)) void recheck(e.payload);
+    }),
+    listen<string>("antigravity-signed-in", (e) => {
+      store.flash(e.payload);
+      void antigravity.load();
+    }),
+  ]);
+  return () => offs.forEach((off) => off());
+}

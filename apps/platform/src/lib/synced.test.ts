@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/sync-fixture.json";
 import { importSyncKey, rowKey, type SyncRow } from "./rowcrypto";
-import { decodeSynced, parseAccount, parseMascotStyles, parseProfileIndex, parseUsage, usageLabel } from "./synced";
+import { type SyncedAccount, decodeSynced, mergeSameAccount, parseAccount, parseMascotStyles, parseProfileIndex, parseUsage, usageLabel } from "./synced";
 import { aggregate, machinesByAccount } from "./usagestats";
 import { fileName, joinProfiles, openDownloaded, size } from "./profiles";
 import contract from "../../../../packages/contracts/haryx/usage-sync.json";
@@ -71,6 +71,29 @@ describe("parseUsage", () => {
     const u = parseUsage({ ...contract, days: [day], quota: [{ at: 5 }] })!;
     expect(u.days[0]!.account).toBeNull();
     expect(u.quota[0]).toEqual({ at: 5, account: null, fiveHourPct: null, sevenDayPct: null });
+  });
+});
+
+describe("mergeSameAccount", () => {
+  const account = (email: string, organizationUuid: string, more: Partial<SyncedAccount> = {}): SyncedAccount => ({
+    email, organizationUuid, organizationName: organizationUuid ? "Org" : "", alias: null, priority: null, disabled: false, threshold: null, ...more,
+  });
+
+  it("counts a token account and the same email signed in elsewhere once, keeping the org row", () => {
+    const merged = mergeSameAccount([
+      account("You@example.com", "", { alias: "Work", priority: 2 }),
+      account("you@example.com", "org-1", { priority: 1 }),
+      account("other@example.com", ""),
+    ]);
+    expect(merged).toEqual([
+      account("you@example.com", "org-1", { alias: "Work", priority: 1 }),
+      account("other@example.com", ""),
+    ]);
+  });
+
+  it("keeps one email in two organizations as two accounts", () => {
+    const both = [account("you@example.com", "org-1"), account("you@example.com", "org-2")];
+    expect(mergeSameAccount(both)).toEqual(both);
   });
 });
 

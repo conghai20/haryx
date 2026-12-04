@@ -22,6 +22,10 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Fixed
 
+- The web's Accounts page counted a setup-token or API-key account twice when the same email was
+  signed in through the browser on another machine (12 accounts shown for 8). It now counts them
+  as one, as the CLI and apps already do. Web only: the CLI and the macOS and Windows apps list
+  this machine's accounts and already match by email.
 - Usage: the Claude Code statusline bridge could store another account's usage for the active one.
   An idle session keeps showing the limits of the account it last ran on; after a switch (often
   auto-switch) the bridge credited them to the new account, and sync spread the wrong figure to

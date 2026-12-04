@@ -141,6 +141,27 @@ function byPriority(a: SyncedAccount, b: SyncedAccount): number {
 }
 
 /**
+ * One entry per Claude account, as the CLI counts them (`sync::run`'s other-machine filter): a
+ * setup-token or API-key account has no organization, so its row (`email|`) and the same email's
+ * row from a machine signed in through the browser (`email|org`) are one account. The org row
+ * stays; settings it leaves unset come from the org-less one. One email in two organizations
+ * stays two accounts.
+ */
+export function mergeSameAccount(accounts: readonly SyncedAccount[]): SyncedAccount[] {
+  const withOrg = new Map<string, SyncedAccount>();
+  for (const a of accounts) if (a.organizationUuid) withOrg.set(a.email.toLowerCase(), a);
+  const tokenOnly = new Map<string, SyncedAccount>();
+  for (const a of accounts) if (!a.organizationUuid) tokenOnly.set(a.email.toLowerCase(), a);
+  return accounts.flatMap((a): SyncedAccount[] => {
+    const email = a.email.toLowerCase();
+    if (!a.organizationUuid) return withOrg.has(email) ? [] : [a];
+    const token = tokenOnly.get(email);
+    if (!token) return [a];
+    return [{ ...a, alias: a.alias ?? token.alias, priority: a.priority ?? token.priority, threshold: a.threshold ?? token.threshold }];
+  });
+}
+
+/**
  * Opens the rows the sections need and keeps only what the CLI would trust: a document that names
  * its own row, and a usage body whose key is the one derived from its own machine and month
  * (Rust `usage::read_all`), so the server cannot pass one machine's usage off as another's.
@@ -169,7 +190,7 @@ export async function decodeSynced(key: SyncKey, rows: readonly SyncRow[]): Prom
       else out.skipped++;
     }
   }
-  out.accounts.sort(byPriority);
+  out.accounts = mergeSameAccount(out.accounts).sort(byPriority);
   out.usage.sort((a, b) => a.month.localeCompare(b.month) || a.machineId.localeCompare(b.machineId));
   return out;
 }

@@ -36,6 +36,11 @@ const LINES = [
     caption: "Sign in with a WeCoAp ID. Accounts, usage and profiles sync end-to-end encrypted with your passphrase; HaryX web opens them only in your tab.",
     cmd: ["haryx login", "haryx sync"],
   },
+  {
+    say: "Share token accounts with your team.",
+    caption: "An admin shares setup-token and API-key accounts, encrypted end to end to each member. Browser logins are never shared.",
+    cmd: ["haryx team create Studio --label Hai", "haryx team share work@example.com"],
+  },
 ] as const;
 ---
 

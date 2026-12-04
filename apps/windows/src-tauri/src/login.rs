@@ -16,6 +16,7 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
+use crate::job::Job;
 use crate::screen::clean;
 use crate::state::AppState;
 
@@ -130,6 +131,34 @@ impl Transcript {
     }
 }
 
+/// The cursor-position query (DSR 6). ConPTY sends it when the console starts and holds back the
+/// child's output until the terminal answers, so an unanswered query hangs the run.
+const CURSOR_QUERY: &[u8] = b"\x1b[6n";
+/// The answer: the cursor is at row 1, column 1.
+const CURSOR_REPLY: &[u8] = b"\x1b[1;1R";
+
+/// Finds cursor-position queries in the output, including one split across two reads.
+#[derive(Debug, Clone, Default)]
+struct CursorQueries {
+    /// The last bytes of the previous chunk, too short to hold a whole query.
+    tail: Vec<u8>,
+}
+
+impl CursorQueries {
+    /// How many queries `chunk` completes.
+    fn count(&mut self, chunk: &[u8]) -> usize {
+        let joined = [self.tail.as_slice(), chunk].concat();
+        let found = joined
+            .windows(CURSOR_QUERY.len())
+            .filter(|w| *w == CURSOR_QUERY)
+            .count();
+        // Too short to hold a whole query, so nothing counted here is counted again.
+        let keep = joined.len().min(CURSOR_QUERY.len() - 1);
+        self.tail = joined[joined.len() - keep..].to_vec();
+        found
+    }
+}
+
 // ------------------------------------------------------------------------------------- session
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +177,7 @@ pub struct Session {
     pub slot: Option<u32>,
     pub transcript: Transcript,
     pub phase: Phase,
+    cursor_queries: CursorQueries,
 }
 
 /// What the sign-in window draws (`LoginView` in `src/lib/types.ts`).
@@ -174,11 +204,15 @@ impl Session {
             slot,
             transcript: Transcript::default(),
             phase: Phase::Running,
+            cursor_queries: CursorQueries::default(),
         }
     }
 
-    pub fn output(&mut self, chunk: &[u8]) {
+    /// Record `chunk`. Returns how many cursor-position queries it completes: each needs
+    /// [`CURSOR_REPLY`] written back to the terminal.
+    pub fn output(&mut self, chunk: &[u8]) -> usize {
         self.transcript.append(chunk);
+        self.cursor_queries.count(chunk)
     }
 
     /// The child exited. A run already cancelled stays cancelled.
@@ -272,6 +306,8 @@ struct Run {
     session: Session,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    /// Holds the child's whole process tree on Windows; dropping it ends the tree.
+    job: Option<Job>,
     /// Closed after the child exits: on Windows the reader sees EOF only once the pseudoconsole closes.
     master: Option<Box<dyn MasterPty + Send>>,
 }
@@ -321,6 +357,7 @@ impl Logins {
         if let Some(run) = self.runs().get_mut(&id)
             && run.session.cancel()
         {
+            run.job = None; // ends the child's own children too
             let _ = run.killer.kill();
         }
     }
@@ -484,6 +521,10 @@ fn spawn(
         .spawn_command(command)
         .map_err(|e| format!("Could not start {program}: {e}"))?;
     drop(pair.slave); // the child holds its own copy; EOF on the master then means it exited
+    let job = child.process_id().map(Job::holding).and_then(|job| {
+        job.map_err(|e| log::warn!("{program} will not end with its children: {e}"))
+            .ok()
+    });
     let io = pair
         .master
         .try_clone_reader()
@@ -508,6 +549,7 @@ fn spawn(
             session: Session::new(title, slot),
             writer,
             killer: child.clone_killer(),
+            job,
             master: Some(pair.master),
         },
     );
@@ -544,7 +586,17 @@ fn read_output(app: &AppHandle, id: u64, mut reader: Box<dyn Read + Send>) {
             Ok(0) | Err(_) => return, // EOF/EIO: the terminal closed
             Ok(n) => {
                 match app.state::<Logins>().runs().get_mut(&id) {
-                    Some(run) => run.session.output(&buffer[..n]),
+                    Some(run) => {
+                        for _ in 0..run.session.output(&buffer[..n]) {
+                            let answered = run
+                                .writer
+                                .write_all(CURSOR_REPLY)
+                                .and_then(|()| run.writer.flush());
+                            if let Err(e) = answered {
+                                log::warn!("could not answer the terminal's cursor query: {e}");
+                            }
+                        }
+                    }
                     None => return,
                 }
                 emit(app, id);
@@ -636,6 +688,29 @@ mod tests {
         t.append(&bytes[..9]); // inside the three bytes of "…"
         t.append(&bytes[9..]);
         assert_eq!(t.text(), "sign in…\n");
+    }
+
+    #[test]
+    fn counts_cursor_queries_even_split_across_reads() {
+        let mut q = CursorQueries::default();
+        assert_eq!(q.count(b"\x1b[?25l\x1b[6n"), 1);
+        assert_eq!(q.count(b"\x1b[6"), 0);
+        assert_eq!(q.count(b"n hello \x1b"), 1);
+        assert_eq!(q.count(b"["), 0);
+        assert_eq!(q.count(b"6n\x1b[6n"), 2);
+        assert_eq!(
+            q.count(b"\x1b[1;1R 6n [6n"),
+            0,
+            "nothing counted twice or without its ESC"
+        );
+    }
+
+    #[test]
+    fn session_output_reports_the_query_and_hides_it() {
+        let mut s = Session::new("t".into(), None);
+        assert_eq!(s.output(b"\x1b[6n"), 1);
+        assert_eq!(s.output(b"Opening browser\r\n"), 0);
+        assert_eq!(s.transcript.text(), "Opening browser\n");
     }
 
     #[test]

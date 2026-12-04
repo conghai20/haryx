@@ -3,6 +3,7 @@
 //! Each result goes to the UI as an event and through the notification rules.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime};
@@ -34,6 +35,8 @@ pub struct AppState {
     pub sessions: Mutex<SessionList>,
     /// In-app update progress (`updater`).
     pub update: Mutex<crate::updater::UpdateState>,
+    /// True while an accounts fetch runs; drives the spinning refresh icons (macOS `isRefreshing`).
+    pub refreshing: AtomicBool,
     dedupe: Mutex<Dedupe>,
     nudge: Mutex<Option<Sender<()>>>,
 }
@@ -57,6 +60,7 @@ impl AppState {
                 unreadable: 0,
             }),
             update: Mutex::new(crate::updater::UpdateState::new(env!("CARGO_PKG_VERSION"))),
+            refreshing: AtomicBool::new(false),
             dedupe: Mutex::new(Dedupe::default()),
             nudge: Mutex::new(None),
         }
@@ -173,8 +177,15 @@ fn accounts_loop(
     nudged: &Receiver<()>,
     on_change: &(dyn Fn(&AppHandle) + Send + Sync),
 ) {
+    let state = app.state::<Arc<AppState>>();
+    let set_refreshing = |on: bool| {
+        state.refreshing.store(on, Ordering::Relaxed);
+        let _ = app.emit("refreshing", on);
+    };
     loop {
+        set_refreshing(true);
         refresh_accounts(app);
+        set_refreshing(false);
         on_change(app);
         let interval = app.state::<Arc<AppState>>().prefs().refresh_interval();
         match nudged.recv_timeout(interval) {

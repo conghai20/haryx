@@ -35,16 +35,28 @@ pub fn run(action: &DesktopAction, debug: bool) -> Result<(), CommandError> {
     }
 }
 
-#[cfg(target_os = "macos")]
+/// Each row's running Desktop PIDs; `None` when they cannot be read or this system has no Desktop.
+#[cfg(any(target_os = "macos", windows))]
+fn running_ids(rows: &[AccountFolder]) -> Option<Vec<Vec<u32>>> {
+    let folders: Vec<_> = rows.iter().map(|r| r.folder.as_deref()).collect();
+    super::desktop_open::process_ids(&folders)
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn running_ids(_rows: &[AccountFolder]) -> Option<Vec<Vec<u32>>> {
+    None
+}
+
+#[cfg(any(target_os = "macos", windows))]
 fn open(row: &AccountFolder, relaunch: bool) -> Result<(), CommandError> {
     super::desktop_open::open(row, relaunch)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 fn open(_row: &AccountFolder, _relaunch: bool) -> Result<(), CommandError> {
     Err(fail(Error::General(
-        "Opening Claude Desktop per account is macOS only: Claude Desktop for Windows keeps its \
-         sign-in outside the account folder"
+        "Opening Claude Desktop per account works on macOS and Windows only: there is no Claude \
+         Desktop for this system"
             .into(),
     )))
 }
@@ -82,7 +94,16 @@ fn state(row: &AccountFolder) -> String {
 
 fn status(rows: &[AccountFolder], json: bool) {
     if json {
-        let accounts: Vec<Value> = rows.iter().map(row_json).collect();
+        let pids = running_ids(rows);
+        let accounts: Vec<Value> = rows
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                let mut value = row_json(row);
+                value["processIds"] = json!(pids.as_ref().map(|all| &all[i]));
+                value
+            })
+            .collect();
         print_json(&json!({ "accounts": accounts }));
         return;
     }

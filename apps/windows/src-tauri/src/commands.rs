@@ -161,6 +161,7 @@ pub fn snapshot(state: State<'_, Arc<AppState>>) -> Value {
         "storeRoot": state::store_root().map(|p| p.display().to_string()),
         "update": crate::updater::snapshot_json(&state, &state.update.lock().unwrap_or_else(|e| e.into_inner()).clone()),
         "platform": std::env::consts::OS,
+        "refreshing": state.refreshing.load(std::sync::atomic::Ordering::Relaxed),
     })
 }
 
@@ -210,12 +211,21 @@ pub fn auto_start(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<(),
         {
             crate::notify::show(&emitter, title, &event.summary);
         }
-    })
+        // A run ended (on its own or stopped). Report whether one runs now, not `false`: this can
+        // arrive late, after a new run has started.
+        if event.kind == "stopped" || event.kind == "error" {
+            let _ = emitter.emit("auto-running", state.runner.is_running());
+        }
+    })?;
+    let _ = app.emit("auto-running", true);
+    Ok(())
 }
 
 #[tauri::command]
-pub fn auto_stop(state: State<'_, Arc<AppState>>) {
+pub fn auto_stop(app: AppHandle, state: State<'_, Arc<AppState>>) {
     state.runner.stop();
+    // At once, not when the CLI's output pipe closes: on Windows that can lag the kill.
+    let _ = app.emit("auto-running", false);
 }
 
 /// Open a terminal in `folder` (else the preferred Claude folder, else the home folder) running `job`.
@@ -507,6 +517,19 @@ pub async fn sync_after_change(app: AppHandle) -> Result<Value, String> {
 #[tauri::command]
 pub fn sync_info(syncer: State<'_, crate::sync::Syncer>) -> Value {
     syncer.info()
+}
+
+/// Each account's Claude Desktop folder and running processes, as last read; empty while
+/// "Claude Desktop per account" is off. Opening one goes through `haryx ai desktop open`.
+#[tauri::command]
+pub fn desktop_rows(
+    desktops: State<'_, crate::desktop::Desktops>,
+) -> Vec<crate::desktop::DesktopRow> {
+    desktops
+        .rows
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
 }
 
 #[cfg(test)]

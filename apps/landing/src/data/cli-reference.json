@@ -391,8 +391,8 @@
   },
   {
     "command": "haryx ai desktop",
-    "about": "Show each account's Claude Desktop data folder: whether it exists and which account it is signed into, and open Claude Desktop on one (macOS only).",
-    "help": "Usage: haryx ai desktop [OPTIONS] [{status,path,open}]\n\nShow each account's Claude Desktop data folder: whether it exists and which account it is signed\ninto, and open Claude Desktop on one (macOS only).\n\nActions:\n  status  Show each account's folder and sign-in (the default)\n  path    Print the folder Claude Desktop should open with for one account\n  open    Open Claude Desktop as one account, on its own folder (macOS only)\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nFolders are never moved, copied or deleted. 'open' creates the account's folder the first time;\nsign in there once, with that account.\n\nExamples:\n  haryx ai desktop status --json\n  haryx ai desktop path work\n  haryx ai desktop open work --relaunch"
+    "about": "Show each account's Claude Desktop data folder: whether it exists and which account it is signed into, and open Claude Desktop on one (macOS and Windows).",
+    "help": "Usage: haryx ai desktop [OPTIONS] [{status,path,open}]\n\nShow each account's Claude Desktop data folder: whether it exists and which account it is signed\ninto, and open Claude Desktop on one (macOS and Windows).\n\nActions:\n  status  Show each account's folder and sign-in (the default)\n  path    Print the folder Claude Desktop should open with for one account\n  open    Open Claude Desktop as one account, on its own folder (macOS and Windows)\n\nOptions:\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nFolders are never moved, copied or deleted. 'open' creates the account's folder the first time;\nsign in there once, with that account. On Windows each account's Desktop opens next to\nthe others; on macOS one runs at a time.\n\nExamples:\n  haryx ai desktop status --json\n  haryx ai desktop path work\n  haryx ai desktop open work --relaunch"
   },
   {
     "command": "haryx ai desktop status",
@@ -406,8 +406,8 @@
   },
   {
     "command": "haryx ai desktop open",
-    "about": "Open Claude Desktop as one account, on its own folder (macOS only)",
-    "help": "Open Claude Desktop as one account, on its own folder (macOS only)\n\nUsage: haryx ai desktop open [OPTIONS] <NUM|EMAIL|ALIAS>\n\nArguments:\n  <NUM|EMAIL|ALIAS>  \n\nOptions:\n      --debug     Enable debug logging\n      --relaunch  Quit a Desktop running on another folder first (as with ⌘Q), then reopen it\n  -h, --help      Print help"
+    "about": "Open Claude Desktop as one account, on its own folder (macOS and Windows)",
+    "help": "Open Claude Desktop as one account, on its own folder (macOS and Windows)\n\nUsage: haryx ai desktop open [OPTIONS] <NUM|EMAIL|ALIAS>\n\nArguments:\n  <NUM|EMAIL|ALIAS>  \n\nOptions:\n      --debug     Enable debug logging\n      --relaunch  macOS: quit a Desktop running on another folder first (as with ⌘Q), then reopen\n                  it. Windows opens each account next to the others and ignores it\n  -h, --help      Print help"
   },
   {
     "command": "haryx ai sessions",

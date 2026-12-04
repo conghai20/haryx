@@ -7,6 +7,7 @@ import { describeError } from "./errors";
 import { store } from "./store.svelte";
 import { isInGroup } from "./groups";
 import { haryxAccount } from "./haryx.svelte";
+import { desktopTarget } from "./desktop";
 import { displayName } from "./tide";
 import { cleanToken } from "./token";
 import type { Account, Job } from "./types";
@@ -193,6 +194,12 @@ export const actions = {
       });
       if (fallback) await actions.terminal({ kind: "login", slot });
     }
+  },
+  /** Claude Desktop as this account, on its own folder, next to any other account's Desktop. */
+  openDesktop: (a: Account) => {
+    const target = desktopTarget(a.number, store.desktops);
+    const label = target === "setUp" ? "Setting up Claude Desktop" : "Opening Claude Desktop";
+    return store.run(label, ["ai", "desktop", "open", ref(a)]);
   },
   runAs: (a: Account, folder?: string | null) => actions.terminal({ kind: "run-as", slot: a.number }, folder),
   /** End a session and resume its conversation on `to` (null = best), in a terminal in its folder. */

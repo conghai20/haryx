@@ -112,6 +112,14 @@
     void haryxAccount.init();
   });
 
+  // The flyout's Add Setup Token: open the token dialog here, where it stays up while the browser
+  // and terminal it opens take focus (the flyout hides when it loses focus).
+  $effect(() => {
+    if (!store.addTokenRequested) return;
+    addingToken = true;
+    store.addTokenRequested = false;
+  });
+
   // The flyout's Info: select the account it named.
   $effect(() => {
     if (store.revealSlot == null) return;

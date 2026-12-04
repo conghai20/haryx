@@ -205,6 +205,27 @@
     {/if}
   </section>
 
+  <section aria-labelledby="s-desktop">
+    <h2 id="s-desktop">Claude Desktop</h2>
+    <div class="row">
+      <div class="words">
+        <label for="desktop-per-account">Claude Desktop per account</label>
+        <span class="caption">
+          Each account card gets a Desktop button. Each account's Desktop opens on its own folder, next to the others, with
+          its own taskbar button.
+        </span>
+      </div>
+      <input
+        id="desktop-per-account"
+        type="checkbox"
+        role="switch"
+        class="switch"
+        checked={prefs.desktopPerAccount}
+        onchange={(e) => store.savePrefs({ desktopPerAccount: e.currentTarget.checked })}
+      />
+    </div>
+  </section>
+
   {@render cliSectionBlock(cliSection("run"))}
   {#each otherGroups as s (s.section)}{@render cliSectionBlock(s)}{/each}
 {/if}

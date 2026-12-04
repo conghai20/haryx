@@ -225,7 +225,7 @@
   {#if summary}<span class="caption truncate">{bytes(summary.total_bytes)} · from {summary.source_os} · secrets {summary.secrets}{summary.has_credentials ? " · credentials" : ""}</span>{/if}
   <span class="spacer"></span>
   <button class="plain icon-btn" aria-label="Refresh profiles" title="Refresh" disabled={loading} onclick={reload}>
-    <Icon name="refresh" />
+    <Icon name="refresh" spinning={loading} />
   </button>
   <button onclick={() => start("save")}>Save snapshot…</button>
   <button onclick={() => start("export")}>Export…</button>

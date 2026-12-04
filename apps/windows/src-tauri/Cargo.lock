@@ -1520,7 +1520,7 @@ dependencies = [
 
 [[package]]
 name = "haryx-windows"
-version = "0.3.7"
+version = "0.3.9"
 dependencies = [
  "jiff 0.2.46",
  "log",
@@ -1534,6 +1534,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "tempfile",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

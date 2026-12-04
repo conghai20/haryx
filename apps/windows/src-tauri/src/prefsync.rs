@@ -16,6 +16,7 @@ pub const WEEKLY_SUMMARY: &str = "weeklySummary";
 pub const MASCOT_STYLES: &str = "mascotStyles";
 pub const UPDATE_MODE: &str = "updateMode";
 pub const TRAY_MASCOT: &str = "windows.trayMascot";
+pub const DESKTOP_PER_ACCOUNT: &str = "windows.desktopPerAccount";
 
 type Toggle = fn(&mut Prefs) -> &mut bool;
 
@@ -39,6 +40,7 @@ pub fn to_synced(prefs: &Prefs) -> Synced {
     out.insert(MASCOT_STYLES.into(), json!(prefs.mascot_styles));
     out.insert(UPDATE_MODE.into(), json!(prefs.update_mode));
     out.insert(TRAY_MASCOT.into(), json!(prefs.tray_mascot));
+    out.insert(DESKTOP_PER_ACCOUNT.into(), json!(prefs.desktop_per_account));
     for (key, field) in NOTIFICATIONS {
         out.insert((*key).into(), json!(*field(&mut copy)));
     }
@@ -80,6 +82,9 @@ pub fn apply(prefs: &Prefs, remote: &Synced) -> Prefs {
     }
     if let Some(on) = flag(TRAY_MASCOT) {
         next.tray_mascot = on;
+    }
+    if let Some(on) = flag(DESKTOP_PER_ACCOUNT) {
+        next.desktop_per_account = on;
     }
     if let Some(styles) = remote.get(MASCOT_STYLES).and_then(Value::as_object) {
         // An entry that does not decode is dropped; the rest still apply.

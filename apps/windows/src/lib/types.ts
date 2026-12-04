@@ -112,6 +112,8 @@ export interface Prefs {
   notifySession: boolean;
   notifyAutoSwitch: boolean;
   trayMascot: boolean;
+  /** Claude Desktop per account: card buttons, each account's Desktop with its own taskbar button. */
+  desktopPerAccount: boolean;
   /** Mascot choices by identity key (`email|org`); unlisted accounts get a hashed species. */
   mascotStyles: Record<string, MascotStyle>;
   launchAtLogin: boolean;
@@ -176,6 +178,8 @@ export interface Snapshot {
   storeRoot: string | null;
   platform: string;
   update: UpdateInfo;
+  /** An accounts fetch is running (older backends leave it out). */
+  refreshing?: boolean;
 }
 
 /** A folder whose plain `haryx run` uses an account (`haryx map`; backend `models::Mapping`). */

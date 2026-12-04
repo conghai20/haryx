@@ -9,5 +9,6 @@
     "you@example.com|": { "species": "cat", "hue": 0.55 }
   },
   "macos.menuBarPercent": true,
-  "windows.trayMascot": false
+  "windows.trayMascot": false,
+  "windows.desktopPerAccount": true
 }

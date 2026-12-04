@@ -37,6 +37,8 @@ final class AppStore {
     /// Why the unclaimed list could not be read, when the last read failed.
     private(set) var unclaimedError: String?
     private(set) var version = ""
+    /// Your terminal's PATH, read again after HaryX puts its `haryx` on it.
+    var shellPath: String? = CSwapCLI.loginShellPath
     /// `haryx ai wake status`; nil with a cswap backend or before the first load.
     private(set) var wake: WakeStatus?
     /// Why wake status could not be read (an older haryx without `ai wake`), when it could not.
@@ -70,6 +72,8 @@ final class AppStore {
     let usage = UsageModel()
     /// AI › Accounts and Usage when the sidebar's provider is Gemini.
     let gemini = GeminiStore()
+    /// AI › Accounts and Usage when the sidebar's provider is Antigravity.
+    let antigravity = AntigravityStore()
     let styles = MascotStyles()
     let notifier = Notifier()
     let accountSync = AccountSync()
@@ -92,6 +96,7 @@ final class AppStore {
         updates.cliProvider = { [weak self] in self?.cli }
         usage.cliProvider = { [weak self] in self?.cli }
         gemini.cliProvider = { [weak self] in self?.cli }
+        antigravity.cliProvider = { [weak self] in self?.cli }
         updates.onError = { [weak self] message in self?.flash(message, error: true) }
         wireAccountSync()
     }

@@ -20,7 +20,8 @@ extension CSwapCLI {
         return path.isEmpty ? nil : path
     }
 
-    private static func readLoginShellPath() -> String? {
+    /// Ask the shell again (after HaryX edits its profile); slow, so off the main thread.
+    public static func readLoginShellPath() -> String? {
         let shell = ProcessInfo.processInfo.environment["SHELL"].flatMap { $0.isEmpty ? nil : $0 } ?? "/bin/zsh"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: shell)

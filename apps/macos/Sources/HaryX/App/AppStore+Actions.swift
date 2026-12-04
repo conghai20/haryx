@@ -360,6 +360,21 @@ extension AppStore {
         openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider gemini run \(account.num)", folder: folder)
     }
 
+    /// Opens a terminal running `haryx ai --provider gemini install` (npm, else Homebrew); Check Again
+    /// in the Gemini banner reads the result.
+    func installGemini() {
+        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
+        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider gemini install")
+    }
+
+    /// `haryx ai --provider antigravity <action> [N]` in a terminal: `run` (in `folder`), `login`
+    /// (sign in with Google inside agy) or `install` (no account).
+    func runAntigravity(_ action: String, account: Antigravity.Account? = nil, folder: String? = nil) {
+        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
+        let num = account.map { " \($0.num)" } ?? ""
+        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider antigravity \(action)\(num)", folder: folder)
+    }
+
     /// Opens a terminal running Anthropic's Claude Code installer (the command the CLI reports).
     func installClaude() {
         guard let command = claudeSetup?.installCommand else { return }

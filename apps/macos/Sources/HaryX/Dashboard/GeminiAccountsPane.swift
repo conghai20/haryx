@@ -134,7 +134,7 @@ private struct GeminiNotices: View {
     }
 }
 
-/// Gemini CLI is missing or too old: say so with the install command, copyable.
+/// Gemini CLI is missing or too old: say so, and install or update it in a terminal.
 private struct GeminiInstallBanner: View {
     @Environment(AppStore.self) private var store
     let problem: String
@@ -147,11 +147,9 @@ private struct GeminiInstallBanner: View {
                 .font(.headline).foregroundStyle(Brand.warn)
             Text(command).font(.callout.monospaced()).textSelection(.enabled)
             HStack {
-                Button("Copy Command") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(command, forType: .string)
-                }
-                .buttonStyle(.glassProminent)
+                Button("Install Gemini CLI") { store.installGemini() }
+                    .buttonStyle(.glassProminent)
+                    .disabled(store.cli == nil)
                 Button("Check Again") {
                     checking = true
                     Task { await store.gemini.checkInstall(); checking = false }

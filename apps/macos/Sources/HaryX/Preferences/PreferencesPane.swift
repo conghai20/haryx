@@ -67,7 +67,6 @@ private struct MenuBarSection: View {
 private struct CommandLineSection: View {
     @Environment(AppStore.self) private var store
     @AppStorage(Prefs.cswapPath) private var cswapPath = ""
-    @State private var install = CLIInstaller.current.state
     @State private var showOverride = false
     @Binding var unsaved: Set<String>
 
@@ -101,28 +100,28 @@ private struct CommandLineSection: View {
                        unsaved: $unsaved)
         } header: { Text("Command line") }
         .onAppear {
-            install = CLIInstaller.current.state
             showOverride = !cswapPath.isEmpty
         }
     }
 
-    /// Whether `haryx` in a terminal runs the copy inside HaryX.app; the path itself is shown above.
+    /// Whether `haryx` in a new terminal runs the copy inside HaryX.app; the path itself is shown above.
     @ViewBuilder private var installRow: some View {
-        switch install {
-        case .linked(let path):
+        switch store.cliState {
+        case .active(let path):
             LabeledContent("Terminal command") {
                 HStack {
-                    Text("Linked").foregroundStyle(.secondary).help(path)
-                    Button("Remove") { store.removeCLI(at: path); install = CLIInstaller.current.state }
+                    Text("On PATH").foregroundStyle(.secondary).help(path)
+                    Button("Remove") { store.removeCLI(at: path) }
                 }
             }
-        case .otherInstall:
-            LabeledContent("Terminal command", value: "Your own install")
-        case .notInstalled:
+        case .inactive(let runs):
             LabeledContent("Terminal command") {
                 HStack {
-                    Button("Install in /usr/local/bin…") { store.installCLI(systemWide: true); install = CLIInstaller.current.state }
-                    Button("Install for Me Only") { store.installCLI(systemWide: false); install = CLIInstaller.current.state }
+                    Text(runs.map { "Runs \(($0 as NSString).abbreviatingWithTildeInPath)" } ?? "Not on PATH")
+                        .foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                        .help(runs.map { "A new terminal runs \($0), not the haryx inside HaryX." } ?? "")
+                    Button(runs == nil ? "Install" : "Use HaryX's") { store.installCLI() }
+                        .help("Links it into ~/.local/bin and puts that folder first on your PATH. No password needed.")
                 }
             }
         case .notBundled:

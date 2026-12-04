@@ -99,16 +99,27 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which AI tool's accounts the AI section shows. Gemini has Accounts and Usage only; the menu bar
-/// and its panel stay Claude-only.
+/// Which AI tool's accounts the AI section and the menu bar panel show (one choice for both). Gemini and
+/// Antigravity have Accounts and Usage only; the menu bar icon and its % stay Claude's.
 enum AIProvider: String, CaseIterable, Identifiable {
-    case claude, gemini
+    case claude, gemini, antigravity
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .claude: "Claude"
         case .gemini: "Gemini"
+        case .antigravity: "Antigravity"
+        }
+    }
+
+    /// The sidebar tab's symbol: a neutral letter mark (the tools' own marks are not ours to use, and
+    /// stand-ins like an asterisk read as something else). Windows draws the same letters.
+    var icon: String {
+        switch self {
+        case .claude: "c.circle"
+        case .gemini: "g.circle"
+        case .antigravity: "a.circle"
         }
     }
 
@@ -137,7 +148,7 @@ extension View {
 final class DashboardRouter {
     static let shared = DashboardRouter()
     var section: DashboardSection? = .accounts
-    /// Remembered on this machine; Claude until the user picks Gemini.
+    /// Remembered on this machine; Claude until the user picks Gemini or Antigravity.
     var provider = AIProvider(rawValue: Prefs.d.string(forKey: Prefs.aiProvider) ?? "") ?? .claude {
         didSet {
             Prefs.d.set(provider.rawValue, forKey: Prefs.aiProvider)
@@ -162,7 +173,7 @@ final class DashboardRouter {
         }
     }
 
-    /// Every deep link to an account is to a Claude account (the menu bar is Claude-only).
+    /// Every deep link to an account is to a Claude account (the panel's other providers open Accounts instead).
     func select(_ slot: Int) {
         provider = .claude
         section = .accounts
@@ -242,11 +253,6 @@ struct DashboardView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $router.section) {
-                Picker("Provider", selection: $router.provider) {
-                    ForEach(AIProvider.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                .help("Whose accounts the AI section shows")
                 ForEach(DashboardHeading.allCases) { heading in
                     let sections = heading.sections.filter(router.provider.shows)
                     if !sections.isEmpty {
@@ -259,15 +265,29 @@ struct DashboardView: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                BrandLockup(size: 20).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 6)
+                VStack(alignment: .leading, spacing: 10) {
+                    BrandLockup(size: 20)
+                    ProviderTabs(selection: $router.provider)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 6)
             }
             .safeAreaInset(edge: .bottom) { AccountFooter() }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
             Group {
                 switch router.section ?? .accounts {
-                case .accounts: if router.provider == .gemini { GeminiAccountsPane() } else { AccountsPane() }
-                case .usage: if router.provider == .gemini { GeminiUsagePane() } else { UsagePane() }
+                case .accounts:
+                    switch router.provider {
+                    case .claude: AccountsPane()
+                    case .gemini: GeminiAccountsPane()
+                    case .antigravity: AntigravityAccountsPane()
+                    }
+                case .usage:
+                    switch router.provider {
+                    case .claude: UsagePane()
+                    case .gemini: GeminiUsagePane()
+                    case .antigravity: AntigravityUsagePane()
+                    }
                 case .sessions: SessionsPane()
                 case .autoSwitch: AutoSwitchPane()
                 case .wake: WakePane()
@@ -484,3 +504,48 @@ struct AccountsPane: View {
     }
 }
 
+
+/// Whose accounts the AI section and the menu bar panel show: three equal tabs. In the 190 pt sidebar
+/// a letter mark sits over each name, so "Antigravity" fits; the panel's `compact` row is text only, so
+/// it stays below the active account in weight. The pick is a neutral raised fill: cyan is for live state.
+struct ProviderTabs: View {
+    @Binding var selection: AIProvider
+    var compact = false
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(AIProvider.allCases) { provider in
+                tab(provider, on: provider == selection)
+            }
+        }
+        .padding(2)
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: compact ? 7 : 9))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("AI provider")
+    }
+
+    private func tab(_ provider: AIProvider, on: Bool) -> some View {
+        Button { selection = provider } label: {
+            Group {
+                if compact {
+                    Text(provider.title).font(.system(size: 12, weight: on ? .semibold : .medium))
+                } else {
+                    VStack(spacing: 3) {
+                        Image(systemName: provider.icon).font(.system(size: 13, weight: on ? .semibold : .regular))
+                            .frame(height: 16)
+                        Text(provider.title).font(.system(size: 10.5, weight: on ? .semibold : .medium))
+                    }
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, compact ? 3 : 6)
+            .foregroundStyle(on ? .primary : .secondary)
+            .background(on ? Color.primary.opacity(0.13) : .clear, in: .rect(cornerRadius: compact ? 5 : 7))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .help("Show \(provider.title) accounts")
+    }
+}

@@ -3,34 +3,16 @@ import SwiftUI
 
 struct MenuBarPanel: View {
     @Environment(AppStore.self) private var store
+    @Bindable private var router = DashboardRouter.shared
     static let width: CGFloat = 380
 
     var body: some View {
         GlassEffectContainer(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 header
+                ProviderTabs(selection: $router.provider, compact: true).padding(.top, 10)
                 Hairline().padding(.vertical, 10)
-                if store.claudeSetup?.ready == false { ClaudeSetupBanner(compact: true).padding(.bottom, 8) }
-                if let active = store.active {
-                    ActiveTide(account: active)
-                } else if let error = store.refreshError {
-                    ErrorCard(message: error)
-                }
-                if let line = store.desktopLine { DesktopStatusLine(line: line).padding(.top, 8) }
-                StuckSessionsLine()
-                UpdateLine(updates: store.updates)
-                let queue = store.nextInLine
-                if !queue.isEmpty {
-                    Hairline().padding(.vertical, 10)
-                    NextInLine(accounts: queue)
-                }
-                if let event = store.auto.events.last(where: { $0.severity != .info }) {
-                    Text("\(event.date.formatted(date: .omitted, time: .shortened))  \(event.summary)")
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        .padding(.top, 8)
-                }
-                if let banner = store.banner { BannerView(banner: banner).padding(.top, 8) }
-                QuickActions().padding(.top, 12)
+                if router.provider == .claude { claude } else { ProviderPanelBody(provider: router.provider) }
             }
             .padding(14)
         }
@@ -39,10 +21,55 @@ struct MenuBarPanel: View {
         .animation(.snappy, value: store.banner)
         .onChange(of: store.panelVisible) { _, shown in
             guard shown else { return }
+            if router.provider != .claude { return loadProvider() }
             Task { await store.reloadWake() }
             Task { await store.reloadDesktop() }
             if (store.lastRefresh?.timeIntervalSinceNow ?? -999) < -15 { Task { await store.refresh() } }
         }
+        .onChange(of: router.provider) { _, provider in
+            if provider == .claude { Task { await store.refresh() } } else { loadProvider() }
+        }
+    }
+
+    private func loadProvider() {
+        Task { await ProviderPanelBody.load(router.provider, store: store) }
+    }
+
+    /// Claude's body: the active account's tide, who is next, and the switch.
+    @ViewBuilder private var claude: some View {
+        if store.claudeSetup?.ready == false { ClaudeSetupBanner(compact: true).padding(.bottom, 8) }
+        if let active = store.active {
+            ActiveTide(account: active)
+        } else if let error = store.refreshError {
+            ErrorCard(message: error)
+        }
+        if let line = store.desktopLine { DesktopStatusLine(line: line).padding(.top, 8) }
+        StuckSessionsLine()
+        UpdateLine(updates: store.updates)
+        let queue = store.nextInLine
+        if !queue.isEmpty {
+            Hairline().padding(.vertical, 10)
+            NextInLine(accounts: queue)
+        }
+        if let event = store.auto.events.last(where: { $0.severity != .info }) {
+            Text("\(event.date.formatted(date: .omitted, time: .shortened))  \(event.summary)")
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                .padding(.top, 8)
+        }
+        if let banner = store.banner { BannerView(banner: banner).padding(.top, 8) }
+        QuickActions().padding(.top, 12)
+    }
+
+    private var refreshing: Bool {
+        switch router.provider {
+        case .claude: store.isRefreshing
+        case .gemini: store.gemini.busy
+        case .antigravity: store.antigravity.busy || store.antigravity.usageLoading
+        }
+    }
+
+    private func refresh() {
+        if router.provider == .claude { Task { await store.refresh() } } else { loadProvider() }
     }
 
     private var header: some View {
@@ -53,36 +80,43 @@ struct MenuBarPanel: View {
                 Text(busy).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            // A switch, so it reads as a control and its state at once (a text button read as a label).
-            Toggle("Auto-switch", isOn: Binding(get: { store.auto.isRunning }, set: { _ in store.toggleAuto() }))
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(store.auto.isRunning ? Brand.cyanText : .secondary)
-                .help(store.auto.isRunning ? "Stop auto-switch" : "Start auto-switch")
+            // Auto-switch and adding accounts are Claude's; Gemini and Antigravity add in the dashboard.
+            if router.provider == .claude {
+                // A switch, so it reads as a control and its state at once (a text button read as a label).
+                Toggle("Auto-switch", isOn: Binding(get: { store.auto.isRunning }, set: { _ in store.toggleAuto() }))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(store.auto.isRunning ? Brand.cyanText : .secondary)
+                    .help(store.auto.isRunning ? "Stop auto-switch" : "Start auto-switch")
+            }
             Group {
-                Button { Task { await store.refresh() } } label: {
-                    Image(systemName: "arrow.clockwise").spinning(store.isRefreshing)
+                Button { refresh() } label: {
+                    Image(systemName: "arrow.clockwise").spinning(refreshing)
                 }
-                    .disabled(store.isRefreshing)
-                    .help(store.isRefreshing ? "Refreshing…" : "Refresh")
+                    .disabled(refreshing)
+                    .help(refreshing ? "Refreshing…" : "Refresh")
                     .keyboardShortcut("r")
                     .accessibilityLabel("Refresh")
-                Menu {
-                    Button("Sign In New Account…") { store.signInNew() }
-                        .disabled(store.addLoginPending)
-                    Button("Add Current Claude Login…") { DashboardRouter.shared.add(.current) }
-                    Button("Add Setup Token / API Key…") { DashboardRouter.shared.add(.token) }
-                } label: { Image(systemName: "plus") }
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("Add an account")
-                    .accessibilityLabel("Add an account")
+                if router.provider == .claude {
+                    Menu {
+                        Button("Sign In New Account…") { store.signInNew() }
+                            .disabled(store.addLoginPending)
+                        Button("Add Current Claude Login…") { DashboardRouter.shared.add(.current) }
+                        Button("Add Setup Token / API Key…") { DashboardRouter.shared.add(.token) }
+                    } label: { Image(systemName: "plus") }
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help("Add an account")
+                        .accessibilityLabel("Add an account")
+                }
                 Menu {
                     Button("Open Dashboard") { DashboardWindow.shared.show() }.keyboardShortcut("d")
-                    Section("Switch") {
-                        ForEach(AppStore.SwitchMode.allCases) { mode in
-                            Button(mode.title) { Task { await store.switchNext(mode) } }
+                    if router.provider == .claude {
+                        Section("Switch") {
+                            ForEach(AppStore.SwitchMode.allCases) { mode in
+                                Button(mode.title) { Task { await store.switchNext(mode) } }
+                            }
                         }
                     }
                     Divider()

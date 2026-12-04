@@ -28,6 +28,12 @@
   import Team from "../panes/Team.svelte";
   import ShareDialog from "../components/ShareDialog.svelte";
   import About from "../panes/About.svelte";
+  import GoogleAccounts from "../panes/GoogleAccounts.svelte";
+  import GoogleUsage from "../panes/GoogleUsage.svelte";
+  import { gemini } from "../lib/gemini.svelte";
+  import { antigravity } from "../lib/antigravity.svelte";
+  import { PROVIDER_KEY, loadProvider, saveProvider, type Provider } from "../lib/gemini";
+  import ProviderTabs from "../components/ProviderTabs.svelte";
 
   // Sidebar sections, in the macOS app's order and words. Monitor, Automate and Set up hold the AI
   // panes (the `haryx ai` commands); later domains become siblings of them. `wide` panes (cards,
@@ -50,6 +56,31 @@
     { id: "about", group: "HaryX", title: "About & updates", icon: "about", wide: false, component: About },
   ] as const satisfies readonly { id: PaneId; icon: IconName; [k: string]: unknown }[];
 
+  /** With another provider picked, the AI section holds only these, drawn by that provider's panes. */
+  const PROVIDER_PANES: Record<Exclude<Provider, "claude">, Partial<Record<PaneId, typeof GoogleAccounts>>> = {
+    google: { accounts: GoogleAccounts, usage: GoogleUsage },
+  };
+  const AI_GROUPS: readonly string[] = ["Monitor", "Automate", "Set up"];
+
+  let provider = $state<Provider>(loadProvider());
+
+  function pick(p: Provider) {
+    saveProvider(p);
+    follow(p);
+  }
+
+  /** Show `p`'s panes, leaving a pane it does not have for Accounts. */
+  function follow(p: Provider) {
+    provider = p;
+    if (p !== "claude" && AI_GROUPS.includes(current.group) && !PROVIDER_PANES[p][current.id]) selected = "accounts";
+  }
+
+  /** The panes the sidebar shows for the picked provider; app-level panes are always there. */
+  let providerPanes = $derived(provider === "claude" ? null : PROVIDER_PANES[provider]);
+  let visible = $derived(
+    providerPanes ? panes.filter((p) => !AI_GROUPS.includes(p.group) || providerPanes?.[p.id]) : panes,
+  );
+
   /** The Accounts toolbar's Switch menu: the same three ways macOS offers. */
   const switchMenu: MenuSection[] = [
     {
@@ -63,6 +94,7 @@
   ];
 
   async function refresh() {
+    if (provider === "google") return Promise.all([antigravity.refresh(), gemini.load()]);
     try {
       await api.refresh();
     } catch (e) {
@@ -71,7 +103,7 @@
   }
 
   /** The panes the sidebar lists, in order: Ctrl+1..9 opens the first nine (Accounts to Backup). */
-  const listed = panes.filter((p) => p.group !== "");
+  let listed = $derived(visible.filter((p) => p.group !== ""));
 
   let navList = $state<HTMLElement>();
 
@@ -93,7 +125,7 @@
       const pane = listed[shortcut.index];
       if (pane) selected = pane.id;
     } else if (shortcut.kind === "switch") {
-      if (!store.busy && store.accounts.length > 1) void actions.next(shortcut.strategy);
+      if (provider === "claude" && !store.busy && store.accounts.length > 1) void actions.next(shortcut.strategy);
     } else {
       void refresh();
     }
@@ -106,8 +138,11 @@
     if (haryxAccount.signedIn) void teams.reload();
   });
   let current = $derived(panes.find((p) => p.id === selected) ?? panes[0]);
+  let Component = $derived(providerPanes?.[current.id] ?? current.component);
 
+  // Panes and accounts opened from the tray, the flyout or another pane are Claude's.
   function openPane(id: string | null) {
+    if (id === ADD_TOKEN_ROUTE || panes.some((p) => p.id === id && AI_GROUPS.includes(p.group))) pick("claude");
     if (id === ADD_TOKEN_ROUTE) {
       selected = "accounts";
       store.addTokenRequested = true;
@@ -115,6 +150,7 @@
   }
 
   function reveal(slot: number) {
+    pick("claude");
     selected = "accounts";
     store.revealSlot = slot;
   }
@@ -141,17 +177,19 @@
   });
 </script>
 
-<svelte:window onkeydown={onWindowKey} />
+<!-- The flyout shares the pick: follow it when it changes there. -->
+<svelte:window onkeydown={onWindowKey} onstorage={(e) => e.key === PROVIDER_KEY && follow(loadProvider())} />
 
 <div class="dashboard">
   <nav aria-label="Sections">
     <div class="brand"><Lockup size={20} /></div>
+    <div class="tabs"><ProviderTabs {provider} onpick={pick} /></div>
     <!-- One focus stop: Tab lands on the open pane, the arrows move between panes. -->
     <div class="sections" bind:this={navList} role="presentation" onkeydown={onNavKey}>
-      {#each groups as group (group)}
+      {#each groups.filter((g) => visible.some((p) => p.group === g)) as group (group)}
         <h2 class="group caption tertiary" id="nav-{slug(group)}">{group}</h2>
         <ul aria-labelledby="nav-{slug(group)}">
-          {#each panes.filter((p) => p.group === group) as pane (pane.id)}
+          {#each visible.filter((p) => p.group === group) as pane (pane.id)}
             {@const n = listed.findIndex((p) => p.id === pane.id) + 1}
             <li>
               <button
@@ -187,7 +225,7 @@
       <header>
         <h1>{current.title}</h1>
         {#if store.busy}<span class="caption secondary" role="status">{store.busy}…</span>{/if}
-        {#if selected === "accounts" && store.accounts.length > 0}
+        {#if provider === "claude" && selected === "accounts" && store.accounts.length > 0}
           <div class="tools">
             <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another account (Ctrl+])" disabled={!!store.busy}>
               <Icon name="switch" />Switch
@@ -211,7 +249,7 @@
           {/if}
         </div>
       {/if}
-      {#if store.error && !store.list}
+      {#if provider === "claude" && store.error && !store.list}
         <div class="banner error" role="alert" title={store.error}>
           HaryX couldn't read your accounts. Check that the haryx command-line tool is installed, then refresh.
         </div>
@@ -219,7 +257,7 @@
     </div>
     <div class="pane">
       <div class="frame" class:wide={current.wide}>
-        <current.component />
+        <Component />
       </div>
     </div>
   </main>
@@ -248,6 +286,9 @@
   }
   .brand {
     padding: 0 8px 12px;
+  }
+  .tabs {
+    margin: 0 4px 8px;
   }
   .sections {
     display: flex;

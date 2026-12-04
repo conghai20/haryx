@@ -56,6 +56,8 @@ pub enum Job {
     Claude,
     /// `haryx run <slot>`: Claude as that account in this terminal only.
     RunAs { slot: u32 },
+    /// `haryx ai --provider gemini run <slot>`: Gemini CLI as that account in this terminal only.
+    GeminiRunAs { slot: u32 },
     /// `haryx run`: the account a mapped folder points at.
     RunMapped,
     /// `haryx ai login [slot]`: sign in (again) in the browser Claude Code opens.
@@ -63,13 +65,9 @@ pub enum Job {
     /// `haryx ai sessions continue <pid> --to <slot|best>`: end a session that ran out and resume
     /// its conversation on another account.
     Continue { pid: u32, to: Option<u32> },
-    /// Anthropic's Claude Code installer for Windows (what `haryx ai doctor` reports). Fixed here:
-    /// the UI names the job, never the command.
-    InstallClaude,
+    /// `haryx ai --provider antigravity run <slot>`: Antigravity CLI as that account here only.
+    AntigravityRunAs { slot: u32 },
 }
-
-/// `haryx ai doctor`'s Windows install command, run by PowerShell from whichever shell opens.
-const INSTALL_CLAUDE: &str = "irm https://claude.ai/install.ps1 | iex";
 
 /// The program files each terminal is started through.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -173,6 +171,19 @@ pub fn detect(
     }
 }
 
+/// `haryx ai --provider antigravity <command> [slot]`.
+fn antigravity(exe: String, command: &str, slot: Option<u32>) -> Vec<String> {
+    let mut words = vec![
+        exe,
+        "ai".into(),
+        "--provider".into(),
+        "antigravity".into(),
+        command.into(),
+    ];
+    words.extend(slot.map(|n| n.to_string()));
+    words
+}
+
 /// The argv words of the job (program first), or `None` for a plain shell.
 fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
     let exe = haryx.to_string_lossy().into_owned();
@@ -180,18 +191,21 @@ fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
         Job::Shell => None,
         Job::Claude => Some(vec!["claude".into()]),
         Job::RunAs { slot } => Some(vec![exe, "run".into(), slot.to_string()]),
+        Job::GeminiRunAs { slot } => Some(vec![
+            exe,
+            "ai".into(),
+            "--provider".into(),
+            "gemini".into(),
+            "run".into(),
+            slot.to_string(),
+        ]),
         Job::RunMapped => Some(vec![exe, "run".into()]),
         Job::Login { slot } => {
             let mut words = vec![exe, "ai".into(), "login".into()];
             words.extend(slot.map(|n| n.to_string()));
             Some(words)
         }
-        Job::InstallClaude => Some(vec![
-            "powershell.exe".into(),
-            "-NoProfile".into(),
-            "-Command".into(),
-            INSTALL_CLAUDE.into(),
-        ]),
+        Job::AntigravityRunAs { slot } => Some(antigravity(exe, "run", Some(*slot))),
         Job::Continue { pid, to } => Some(vec![
             exe,
             "ai".into(),
@@ -482,6 +496,24 @@ mod tests {
     }
 
     #[test]
+    fn gemini_run_as_runs_the_gemini_account_in_the_terminal() {
+        assert_eq!(
+            argv(Terminal::Powershell, Job::GeminiRunAs { slot: 2 })
+                .last()
+                .unwrap(),
+            r"& 'C:\Users\o''neil\bin\haryx.exe' 'ai' '--provider' 'gemini' 'run' '2'"
+        );
+        assert_eq!(
+            argv(Terminal::Cmd, Job::GeminiRunAs { slot: 5 })
+                .last()
+                .unwrap(),
+            r#""C:\Users\o'neil\bin\haryx.exe" "ai" "--provider" "gemini" "run" "5""#
+        );
+        let job: Job = serde_json::from_str(r#"{"kind":"gemini-run-as","slot":3}"#).unwrap();
+        assert_eq!(job, Job::GeminiRunAs { slot: 3 });
+    }
+
+    #[test]
     fn login_runs_in_the_terminal() {
         let words = argv(Terminal::Powershell, Job::Login { slot: Some(4) });
         assert_eq!(
@@ -491,16 +523,22 @@ mod tests {
     }
 
     #[test]
-    fn install_claude_runs_the_powershell_installer_from_any_shell() {
+    fn installs_run_in_the_install_window_not_a_terminal() {
+        for kind in ["install-claude", "install-gemini", "install-antigravity"] {
+            let json = format!(r#"{{"kind":"{kind}"}}"#);
+            assert!(serde_json::from_str::<Job>(&json).is_err(), "{kind}");
+        }
+    }
+
+    #[test]
+    fn antigravity_run_opens_the_account_in_the_terminal() {
+        let login = serde_json::from_str::<Job>(r#"{"kind":"antigravity-login","slot":2}"#);
+        assert!(login.is_err(), "Antigravity sign-in has its own window");
+        let job: Job = serde_json::from_str(r#"{"kind":"antigravity-run-as","slot":5}"#).unwrap();
+        assert_eq!(job, Job::AntigravityRunAs { slot: 5 });
         assert_eq!(
-            argv(Terminal::Cmd, Job::InstallClaude).last().unwrap(),
-            r#""powershell.exe" "-NoProfile" "-Command" "irm https://claude.ai/install.ps1 | iex""#
-        );
-        assert_eq!(
-            argv(Terminal::Powershell, Job::InstallClaude)
-                .last()
-                .unwrap(),
-            "& 'powershell.exe' '-NoProfile' '-Command' 'irm https://claude.ai/install.ps1 | iex'"
+            argv(Terminal::Cmd, job).last().unwrap(),
+            r#""C:\Users\o'neil\bin\haryx.exe" "ai" "--provider" "antigravity" "run" "5""#
         );
     }
 

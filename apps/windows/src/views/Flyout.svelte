@@ -19,6 +19,7 @@
     pctLabel,
     plansVary,
     rowName,
+    runOutLabel,
     shortName,
     statusNote,
     tier,
@@ -29,6 +30,26 @@
   import Icon from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
   import { ADD_TOKEN_ROUTE } from "../lib/nav";
+  import ProviderTabs from "../components/ProviderTabs.svelte";
+  import ProviderFlyout, { loadProvider as loadProviderData } from "../components/ProviderFlyout.svelte";
+  import { PROVIDER_KEY, loadProvider, saveProvider, type Provider } from "../lib/gemini";
+  import { antigravity } from "../lib/antigravity.svelte";
+  import { gemini } from "../lib/gemini.svelte";
+
+  // Shared with the dashboard's tabs: picking here moves the dashboard too, and back.
+  let provider = $state<Provider>(loadProvider());
+  function pick(p: Provider) {
+    saveProvider(p);
+    provider = p;
+    void loadProviderData(p);
+  }
+  let providerRefreshing = $derived(
+    provider === "google" ? gemini.loading || antigravity.loading || antigravity.usageLoading : store.refreshing,
+  );
+  function refresh() {
+    if (provider === "claude") void api.refresh();
+    else void loadProviderData(provider);
+  }
 
   // The ＋ menu, the dashboard's three ways in. The token dialog opens on the dashboard: it runs a
   // terminal and a browser, which would hide the flyout (it hides when it loses focus).
@@ -47,12 +68,19 @@
   import TideStaff from "../components/TideStaff.svelte";
 
   let active = $derived(store.active);
-  // The 5-hour window leads; the week sits under it and turns amber when it is the tighter limit.
+  // The tighter limit leads (macOS ActiveTide): the 5-hour window, or the week once it is tighter,
+  // so a week at 99% never sits under a 46% figure. The other window is the small line under it.
   let five = $derived(active?.usage?.fiveHour ?? null);
   let week = $derived(active?.usage?.sevenDay ?? null);
-  let fiveTier = $derived(tier(five, FIVE_HOUR_S, store.now));
-  let weekWarn = $derived((week?.pct ?? 0) >= HIGH_PCT || weekIsTighter(active?.usage));
-  let pace = $derived(paceLine(five, store.now));
+  let weekLeads = $derived(weekIsTighter(active?.usage));
+  let lead = $derived(weekLeads ? week : five);
+  let leadS = $derived(weekLeads ? SEVEN_DAY_S : FIVE_HOUR_S);
+  let small = $derived(weekLeads ? five : week);
+  let smallS = $derived(weekLeads ? FIVE_HOUR_S : SEVEN_DAY_S);
+  let leadTier = $derived(tier(lead, leadS, store.now));
+  let leadClock = $derived(weekLeads ? (week?.resetsAt ? runOutLabel(week.resetsAt) : null) : (five?.clock ?? null));
+  let smallWarn = $derived((small?.pct ?? 0) >= HIGH_PCT);
+  let pace = $derived(paceLine(lead, store.now, leadS));
   // Each group once with switch order inside it; accounts held out of rotation are never next, so
   // they fold into one line at the bottom (macOS NextInLine).
   let sections = $derived(listSections(store.others.filter((a) => !a.disabled), active ?? null));
@@ -88,7 +116,14 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<!-- Reload the picked provider each time the flyout opens (it takes focus), and follow the dashboard's pick. -->
+<svelte:window
+  onkeydown={onKey}
+  onfocus={() => provider !== "claude" && void loadProviderData(provider)}
+  onstorage={(e) => {
+    if (e.key === PROVIDER_KEY) provider = loadProvider();
+  }}
+/>
 
 {#snippet accountRow(a: Account)}
   {@const f = a.usage?.fiveHour}
@@ -111,8 +146,9 @@
     <span class="num" class:warn-text={(f?.pct ?? 0) >= HIGH_PCT}>{pctLabel(f?.pct)}</span>
     <span class="num" class:warn-text={(w?.pct ?? 0) >= HIGH_PCT}>{pctLabel(w?.pct)}</span>
     <span class="num tertiary">{f?.clock ?? f?.countdown ?? ""}</span>
+    <!-- Neutral and shown on row hover or focus: the footer's Switch is the one prominent action. -->
     <button
-      class="mini"
+      class="mini use"
       disabled={!!store.busy || resting(a)}
       title={exhausted(a) ? `${displayName(a)} is at its limit` : undefined}
       onclick={() => actions.use(a)}
@@ -160,7 +196,9 @@
 <main class="flyout">
   <header>
     <Lockup size={18} />
-    <!-- A switch, as on macOS: it reads as a control and shows its state. -->
+    <!-- A switch, as on macOS: it reads as a control and shows its state. Claude's moves the active
+         account; Antigravity's picks the account a run starts as. Gemini has none. -->
+    {#if provider === "claude"}
     <button
       class="plain caption auto"
       class:on={store.autoRunning}
@@ -169,12 +207,28 @@
       title={store.autoRunning ? "Stop auto-switch" : "Start auto-switch"}
       onclick={() => store.toggleAuto()}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
+    {:else if provider === "google"}
+    <button
+      class="plain caption auto"
+      class:on={antigravity.autoSwitch}
+      role="switch"
+      aria-checked={antigravity.autoSwitch}
+      title="Run without an account starts as the one with the most quota left"
+      onclick={() => antigravity.setAutoSwitch(!antigravity.autoSwitch)}
+    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Run picks most quota</button>
+    {/if}
     <span class="spacer"></span>
-    <button class="plain" title={store.refreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={store.refreshing} onclick={() => api.refresh()}><Icon name="refresh" size={14} spinning={store.refreshing} /></button>
-    <MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add an account"><Icon name="plus" size={14} /></MenuButton>
+    <button class="plain" title={providerRefreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={providerRefreshing} onclick={refresh}><Icon name="refresh" size={14} spinning={providerRefreshing} /></button>
+    {#if provider === "claude"}<MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add an account"><Icon name="plus" size={14} /></MenuButton>{/if}
+    <!-- Beside refresh and add, so the footer's Switch has the room to name its account. -->
+    <button class="plain" title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}><Icon name="dashboard" size={14} /></button>
   </header>
 
+  <div class="tabs"><ProviderTabs {provider} onpick={pick} compact /></div>
   <div class="hairline"></div>
+  {#if provider !== "claude"}
+    <ProviderFlyout />
+  {:else}
   <ClaudeSetupBanner compact />
 
   {#if active}
@@ -190,28 +244,28 @@
         {/if}
       </div>
       <div class="reading">
-        <span class="display big" class:warn={fiveTier === "warn"} class:limit={fiveTier === "limit"}>
-          {pctLabel(five?.pct)}
+        <span class="display big" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>
+          {pctLabel(lead?.pct)}
         </span>
-        <span class="secondary figure">of 5-hour window</span>
+        <span class="secondary figure">{weekLeads ? "of weekly limit" : "of 5-hour window"}</span>
         <span class="spacer"></span>
-        {#if five?.clock ?? five?.countdown}
-          <span class="clock display">{five?.clock ?? five?.countdown}</span>
+        {#if leadClock ?? lead?.countdown}
+          <span class="clock display">{leadClock ?? lead?.countdown}</span>
         {:else}
           <!-- A window with no reset has not started. -->
           <span class="caption secondary">starts on first use</span>
         {/if}
       </div>
-      <TideStaff window={five} windowS={FIVE_HOUR_S} now={store.now} height={6} label="5-hour usage" />
+      <TideStaff window={lead} windowS={leadS} now={store.now} height={6} label={weekLeads ? "Weekly usage" : "5-hour usage"} />
       <div class="caption pace">
         {#if pace}<span class:warn-text={pace.warn}>{pace.text}</span>{/if}
-        {#if five?.countdown}<span class="tertiary"> · resets in {five.countdown}</span>{/if}
+        {#if lead?.countdown}<span class="secondary"> · resets in {lead.countdown}</span>{/if}
       </div>
       <div class="caption week-line">
-        <span class:warn-text={weekWarn}>Week {pctLabel(week?.pct)}</span>
-        {#if week?.countdown}<span class="tertiary"> · resets in {week.countdown}</span>{/if}
+        <span class:warn-text={smallWarn}>{weekLeads ? "5-hour" : "Week"} {pctLabel(small?.pct)}</span>
+        {#if small?.countdown}<span class="secondary"> · resets in {small.countdown}</span>{/if}
       </div>
-      <TideStaff window={week} windowS={SEVEN_DAY_S} now={store.now} height={3} label="Weekly usage" />
+      <TideStaff window={small} windowS={smallS} now={store.now} height={3} label={weekLeads ? "5-hour usage" : "Weekly usage"} />
       {#if statusNote(active)}
         <div class="caption note">{statusNote(active)}</div>
       {/if}
@@ -228,19 +282,20 @@
   <div class="hairline"></div>
 
   <section class="almanac" aria-label="Next in line">
-    <div class="grid head caption tertiary">
+    <div class="grid head caption secondary">
       <span>Next in line</span><span class="num">5h</span><span class="num">7d</span><span class="num">Resets</span><span></span>
     </div>
     <div class="rows">
-      {#each sections as section (section.key)}
-        {#if groupsInUse(store.accounts)}
-          <p class="caption tertiary group-row" role="heading" aria-level="3">{section.name ?? "Ungrouped"}</p>
+      {#each sections as section, i (section.key)}
+        <!-- "Ungrouped" right under "Next in line" was two labels before the first row. -->
+        {#if groupsInUse(store.accounts) && !(i === 0 && section.name == null)}
+          <p class="caption secondary group-row" role="heading" aria-level="3">{section.name ?? "Ungrouped"}</p>
         {/if}
         {#each section.accounts as a (a.number)}{@render accountRow(a)}{/each}
       {/each}
       {#if heldOut.length > 0}
         <button
-          class="plain caption tertiary held-toggle"
+          class="plain caption secondary held-toggle"
           aria-expanded={showHeldOut}
           title="Accounts held out of rotation: auto-switch and Switch never pick them"
           onclick={() => (showHeldOut = !showHeldOut)}
@@ -258,7 +313,8 @@
     </div>
   </section>
 
-  {#if store.stuck.length > 0}
+  {/if}
+  {#if provider === "claude" && store.stuck.length > 0}
     {@const target = bestTarget(store.accounts, store.stuck[0]?.account ?? null)}
     {#if target}
       <div class="update caption stuck-row">
@@ -283,7 +339,7 @@
       <button onclick={() => api.openDashboard("about")}>Details</button>
     </div>
   {/if}
-  {#if store.lastAutoEvent}
+  {#if provider === "claude" && store.lastAutoEvent}
     <p class="caption event truncate" title={store.lastAutoEvent.summary}>{store.lastAutoEvent.summary}</p>
   {/if}
   {#if store.message}
@@ -292,6 +348,7 @@
     <div class="banner" role="status">{store.busy}…</div>
   {/if}
 
+  {#if provider === "claude"}
   <footer>
     <button
       class="primary switch"
@@ -301,9 +358,8 @@
     >
       {best ? `Switch to ${shortName(best)}` : "Switch"}
     </button>
-    <button title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}>▦</button>
     <div class="split">
-      <button onclick={() => (active ? actions.runAs(active) : actions.terminal({ kind: "claude" }))}>Terminal</button>
+      <button title="Terminal" aria-label="Terminal" onclick={() => (active ? actions.runAs(active) : actions.terminal({ kind: "claude" }))}><Icon name="terminal" size={14} /></button>
       <button aria-label="More terminal actions" aria-expanded={terminalOpen} onclick={() => (terminalOpen = !terminalOpen)}>▾</button>
       {#if terminalOpen}
         <div class="menu" role="menu">
@@ -335,9 +391,13 @@
       {/if}
     </div>
   </footer>
+  {/if}
 </main>
 
 <style>
+  .tabs {
+    margin-top: 10px;
+  }
   .flyout {
     height: 100%;
     padding: 14px;
@@ -420,6 +480,18 @@
   .week-line {
     margin-top: 6px;
     margin-bottom: 4px;
+  }
+  /* Room between the pace line and the other window's line, so they don't crowd. */
+  .week-line {
+    margin-top: 14px;
+  }
+  /* Hidden by opacity, so the column keeps its width and the button stays in the tab order. */
+  .row-item .use {
+    opacity: 0;
+  }
+  .row-item:hover .use,
+  .row-item:focus-within .use {
+    opacity: 1;
   }
   .note {
     margin-top: 8px;

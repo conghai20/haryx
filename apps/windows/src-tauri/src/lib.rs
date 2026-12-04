@@ -7,6 +7,7 @@ mod autoswitch;
 mod cli;
 mod commands;
 mod desktop;
+mod install;
 mod job;
 mod login;
 mod mascot;
@@ -19,6 +20,7 @@ mod settings;
 mod state;
 mod sync;
 mod team;
+mod terminal_path;
 mod terminals;
 mod tray;
 mod updater;
@@ -101,6 +103,8 @@ pub fn run() {
             commands::update_set,
             commands::open_link,
             commands::login_start,
+            commands::install_start,
+            commands::antigravity_login_start,
             commands::login_get,
             commands::login_send,
             commands::login_cancel,
@@ -116,6 +120,8 @@ pub fn run() {
             commands::sync_info,
             commands::desktop_rows,
             team::team,
+            terminal_path::terminal_command,
+            terminal_path::add_to_path,
         ])
         .build(tauri::generate_context!())
         .expect("error while building HaryX")

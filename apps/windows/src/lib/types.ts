@@ -14,6 +14,8 @@ export interface UsageWindow {
 
 export interface Account {
   number: number;
+  /** `claude` from CLIs that know other providers; absent from older ones. */
+  provider?: "claude" | null;
   email: string;
   organizationName?: string | null;
   organizationUuid?: string | null;
@@ -184,6 +186,16 @@ export interface Snapshot {
   refreshing?: boolean;
 }
 
+/** Which haryx a new terminal runs (backend `terminal_path::terminal_command`). */
+export interface TerminalCommand {
+  /** The haryx.exe bundled with the app; null when this build has none. */
+  bundled: string | null;
+  /** The haryx a new terminal finds first on PATH; null when none. */
+  runs: string | null;
+  /** `runs` is the bundled copy. */
+  ours: boolean;
+}
+
 /** A folder whose plain `haryx run` uses an account (`haryx map`; backend `models::Mapping`). */
 export interface Mapping {
   path: string;
@@ -195,10 +207,13 @@ export type Job =
   | { kind: "shell" }
   | { kind: "claude" }
   | { kind: "run-as"; slot: number }
+  /** `haryx ai --provider gemini run <slot>`: Gemini CLI as that account in this terminal only. */
+  | { kind: "gemini-run-as"; slot: number }
   | { kind: "run-mapped" }
   | { kind: "login"; slot: number | null }
   | { kind: "continue"; pid: number; to: number | null }
-  | { kind: "install-claude" };
+  /** `haryx ai --provider antigravity run <slot>`: Antigravity CLI as that account here only. */
+  | { kind: "antigravity-run-as"; slot: number };
 
 /** `haryx ai doctor --json`: whether Claude Code is installed and signed in, and how to fix it. */
 export interface ClaudeSetup {
@@ -229,7 +244,14 @@ export interface LoginView {
   awaitingAnswer: boolean;
   /** The setup token a `claude setup-token` run printed, read from its raw output. */
   token: string | null;
+  /** The tool an install run installs (the install window); null for a sign-in. */
+  install: InstallTool | null;
+  /** An Antigravity sign-in: the window speaks of Antigravity CLI and its authorization code. */
+  antigravity: boolean;
 }
+
+/** A tool the install window installs (`install::Tool` in the backend). */
+export type InstallTool = "claude" | "gemini" | "antigravity";
 
 export interface RunResult {
   ok: boolean;

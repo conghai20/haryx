@@ -8,7 +8,7 @@
   import { config } from "../lib/config.svelte";
   import { otherSections } from "../lib/settings";
   import { store } from "../lib/store.svelte";
-  import type { Theme } from "../lib/types";
+  import type { TerminalCommand, Theme } from "../lib/types";
   import ConfigRow from "../components/ConfigRow.svelte";
 
   const themes: { value: Theme; label: string }[] = [
@@ -45,8 +45,35 @@
   const reveal = (what: "store" | "log") =>
     api.reveal(what).catch((e) => store.fail(e, what === "log" ? "Couldn't show the log" : "Couldn't open the data folder"));
 
+  /** Which haryx a new terminal runs: undefined while reading, null when the read failed. */
+  let terminal = $state<TerminalCommand | null | undefined>(undefined);
+  let addingToPath = $state(false);
+
+  async function loadTerminal() {
+    try {
+      terminal = await api.terminalCommand();
+    } catch (e) {
+      terminal = null;
+      store.fail(e, "Couldn't check which haryx a terminal runs");
+    }
+  }
+
+  async function addToPath() {
+    addingToPath = true;
+    try {
+      await api.addToPath();
+      await loadTerminal();
+      store.flash("haryx is on your PATH. Open a new terminal to use it.");
+    } catch (e) {
+      store.fail(e, "Couldn't add haryx to PATH");
+    } finally {
+      addingToPath = false;
+    }
+  }
+
   onMount(() => {
     if (!config.entries) void config.load();
+    void loadTerminal();
   });
 </script>
 
@@ -95,6 +122,24 @@
       <span class="truncate value" title={store.cliPath ?? ""}>{store.cliPath ?? "not found"}</span>
       <button onclick={chooseHaryx}>Choose…</button>
       {#if prefs.haryxPath}<button class="plain" onclick={() => store.savePrefs({ haryxPath: null })}>Use PATH</button>{/if}
+    </div>
+    <div class="field">
+      <span class="label">Terminal command</span>
+      {#if terminal === undefined}
+        <span class="value">Checking…</span>
+      {:else if terminal === null}
+        <span class="value">Unknown</span>
+      {:else if terminal.ours}
+        <span class="truncate value" title={terminal.runs ?? ""}>On PATH</span>
+      {:else if !terminal.bundled}
+        <span class="value" title="Install haryx with winget, npm or cargo">Not in this build</span>
+      {:else if terminal.runs}
+        <span class="truncate value" title={terminal.runs}>A new terminal runs {terminal.runs}</span>
+        <button disabled={addingToPath} onclick={addToPath}>Put HaryX's first</button>
+      {:else}
+        <span class="value">Not on PATH</span>
+        <button disabled={addingToPath} onclick={addToPath}>Add to PATH</button>
+      {/if}
     </div>
     <div class="buttons">
       <button disabled={!!store.busy || !store.cliPath} onclick={upgrade}>Upgrade haryx</button>

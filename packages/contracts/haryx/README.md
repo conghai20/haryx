@@ -5,6 +5,16 @@ keeps decoding haryx output as well as cswap's (`../cswap`).
 
 - `list-unavailable.json` — `haryx list --json` in a sandbox with two accounts and the usage
   endpoint unreachable (`usage: null`, `usageError`, `usageRetryAt`).
+- `gemini-list.json` — `haryx ai --provider gemini list --json`: Gemini CLI accounts (`credential`
+  `api_key` or `vertex`, `keyHint`, `vertex {project, location}`, `active` for the default).
+- `antigravity-list.json` — `haryx ai --provider antigravity list --json`: the same envelope, with
+  `credential: "google"`, `email` (from agy's own log, `null` until signed in), `signedIn` (the
+  profile has a sign-in; HaryX never reads it) and `profile` (the agy profile folder); top-level
+  `autoSwitch` (absent from older CLIs: off).
+- `antigravity-usage.json` — `haryx ai --provider antigravity usage --json`: per account, `quota`
+  (`group`, `window` `weekly`|`5h`, `remainingFraction` 0..1, `resetTime` or `null`) or `error`;
+  top-level `next`, the account with the most quota left (what a `run` without an account starts as
+  with auto-switch on), or `null`.
 - `profile-list.json` — `haryx ai profile list --json`: saved profiles (the live `default` is implicit).
 - `profile-show.json` — `haryx ai profile show --json`: inventory items with `category`, `id`, `kind`
   (`file`, `folder`, `key`, `mcp`, `plugin`, `accounts`), `size`, `files`, `status` (`ok`, `broken`,

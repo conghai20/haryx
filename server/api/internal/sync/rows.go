@@ -23,7 +23,12 @@ const (
 )
 
 var (
-	kinds  = map[string]bool{"keyring": true, "settings": true, "app-prefs": true, "account": true, "credential": true, "profiles": true, "usage": true}
+	kinds = map[string]bool{
+		"keyring": true, "settings": true, "app-prefs": true, "account": true, "credential": true,
+		"profiles": true, "usage": true,
+		// Accounts of the tools besides Claude Code; the tool is named inside the encrypted body.
+		"provider-account": true, "provider-credential": true,
+	}
 	rowKey = regexp.MustCompile(`^[0-9a-f]{0,64}$`)
 )
 

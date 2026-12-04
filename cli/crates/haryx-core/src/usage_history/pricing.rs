@@ -1,5 +1,6 @@
-//! API prices per model (`data/anthropic-pricing.json`, embedded at build), to show what usage
-//! would cost at Anthropic's published API rates. Plans are flat-priced: this is a value, not a bill.
+//! API prices per model (`data/anthropic-pricing.json` and `data/gemini-pricing.json`, embedded at
+//! build), to show what usage would cost at the published API rates. Claude plans are flat-priced, so
+//! there this is a value, not a bill; Gemini API keys are billed per token, so there it is an estimate.
 
 use std::sync::OnceLock;
 
@@ -8,6 +9,7 @@ use serde_json::Value;
 use super::Tokens;
 
 const TABLE: &str = include_str!("../../data/anthropic-pricing.json");
+const GEMINI_TABLE: &str = include_str!("../../data/gemini-pricing.json");
 
 /// USD per million tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,18 +23,31 @@ pub struct Price {
 
 struct Table {
     as_of: String,
+    gemini_as_of: String,
     models: Vec<(String, Price)>,
 }
 
 fn table() -> &'static Table {
     static TABLE_CELL: OnceLock<Table> = OnceLock::new();
-    TABLE_CELL.get_or_init(|| parse(TABLE))
+    TABLE_CELL.get_or_init(|| {
+        let (as_of, mut models) = parse(TABLE);
+        let (gemini_as_of, gemini) = parse(GEMINI_TABLE);
+        models.extend(gemini);
+        // Longest prefix first, so `claude-opus-5-5` wins over `claude-opus-5`.
+        models.sort_by_key(|m| std::cmp::Reverse(m.0.len()));
+        Table {
+            as_of,
+            gemini_as_of,
+            models,
+        }
+    })
 }
 
-fn parse(text: &str) -> Table {
+/// One embedded table: its date and its models.
+fn parse(text: &str) -> (String, Vec<(String, Price)>) {
     let data: Value = serde_json::from_str(text).unwrap_or(Value::Null);
     let num = |v: &Value, k: &str| v.get(k).and_then(Value::as_f64).unwrap_or(0.0);
-    let mut models: Vec<(String, Price)> = data
+    let models: Vec<(String, Price)> = data
         .get("models")
         .and_then(Value::as_object)
         .map(|m| {
@@ -50,21 +65,22 @@ fn parse(text: &str) -> Table {
                 .collect()
         })
         .unwrap_or_default();
-    // Longest prefix first, so `claude-opus-5-5` wins over `claude-opus-5`.
-    models.sort_by_key(|m| std::cmp::Reverse(m.0.len()));
-    Table {
-        as_of: data
-            .get("asOf")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_owned(),
-        models,
-    }
+    let as_of = data
+        .get("asOf")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    (as_of, models)
 }
 
-/// The date the embedded prices were taken.
+/// The date the embedded Anthropic prices were taken.
 pub fn as_of() -> &'static str {
     &table().as_of
+}
+
+/// The date the embedded Gemini prices were taken.
+pub fn gemini_as_of() -> &'static str {
+    &table().gemini_as_of
 }
 
 /// The price for a model id (`claude-opus-5-5`, `claude-opus-5-5[1m]`, ...); `None` when unknown.
@@ -124,6 +140,25 @@ mod tests {
         let c = cost("claude-opus-5-5", &t).unwrap();
         assert!((c - (4.0 + 20.0 + 0.20 + 5.0 + 8.0)).abs() < 1e-9);
         assert_eq!(cost("unknown", &t), None);
+    }
+
+    #[test]
+    fn gemini_models_are_priced_alongside_claude() {
+        assert!(!gemini_as_of().is_empty());
+        assert_eq!(
+            price("gemini-3.1-pro-preview-customtools").unwrap().output,
+            12.0
+        );
+        assert_eq!(price("gemini-3.5-flash-lite").unwrap().input, 0.30);
+        assert_eq!(price("gemini-2.5-pro"), None);
+        let t = Tokens {
+            input: 1_000_000,
+            output: 1_000_000,
+            cache_read: 1_000_000,
+            ..Tokens::default()
+        };
+        let c = cost("gemini-4-neon", &t).unwrap();
+        assert!((c - (3.0 + 15.0 + 0.15)).abs() < 1e-9);
     }
 
     #[test]

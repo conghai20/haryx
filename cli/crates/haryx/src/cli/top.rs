@@ -41,6 +41,11 @@ pub(super) fn moved_to_ai(sub: &str) -> Error {
     )
 }
 
+/// A usage error with its own message (exit code 2).
+pub(super) fn usage_error(message: &str) -> Error {
+    command().error(ErrorKind::InvalidValue, message.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

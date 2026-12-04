@@ -3,7 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { DesktopRow } from "./desktop";
 import type { TeamAction } from "./team";
-import type { Job, LoginView, Mapping, Prefs, RunResult, Snapshot, SyncInfo, SyncResult, TerminalId, UpdateMode } from "./types";
+import type { InstallTool, Job, LoginView, Mapping, Prefs, RunResult, Snapshot, SyncInfo, SyncResult, TerminalCommand, TerminalId, UpdateMode } from "./types";
 
 export const api = {
   snapshot: () => invoke<Snapshot>("snapshot"),
@@ -23,6 +23,10 @@ export const api = {
   mappings: () => invoke<Mapping[]>("mappings"),
   /** Show haryx's data folder or its log file in Explorer. */
   reveal: (what: "store" | "log") => invoke<void>("reveal", { what }),
+  /** Which haryx a new terminal runs, and whether it is the bundled copy. */
+  terminalCommand: () => invoke<TerminalCommand>("terminal_command"),
+  /** Put the bundled haryx's folder first on the user PATH. */
+  addToPath: () => invoke<void>("add_to_path"),
   /** Post a test toast. */
   notifyTest: () => invoke<void>("notify_test"),
   hideFlyout: () => invoke<void>("hide_flyout"),
@@ -32,6 +36,10 @@ export const api = {
   updateRestart: () => invoke<void>("update_restart"),
   openLink: (url: string) => invoke<void>("open_link", { url }),
   loginStart: (slot: number | null, title: string) => invoke<number>("login_start", { slot, title }),
+  /** Sign Antigravity account `num` in with Google in HaryX's sign-in window. */
+  antigravityLoginStart: (num: number, title: string) => invoke<number>("antigravity_login_start", { num, title }),
+  /** Install a tool in HaryX's install window; a success arrives everywhere as `installed`. */
+  installStart: (tool: InstallTool) => invoke<number>("install_start", { tool }),
   loginGet: (id: number) => invoke<LoginView | null>("login_get", { id }),
   loginSend: (id: number, line: string) => invoke<void>("login_send", { id, line }),
   loginCancel: (id: number) => invoke<void>("login_cancel", { id }),

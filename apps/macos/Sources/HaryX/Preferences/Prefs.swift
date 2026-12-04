@@ -36,6 +36,8 @@ enum Prefs {
     static let lastWeeklySummary = "lastWeeklySummary"
     /// Whether this Mac syncs with the HaryX account (on by default). App-local, never synced.
     static let syncEnabled = "syncEnabled"
+    /// The dashboard sidebar's AI provider (`AIProvider` raw value). This machine only.
+    static let aiProvider = "aiProvider"
     static let sessionMinSeconds = 60.0
 
     static func notifyKey(_ c: Notice.Category) -> String { "notify.\(c.rawValue)" }

@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The sign-in window: one `haryx ai login` run on the backend's pseudo-terminal, its sign-in link,
+  // The sign-in window: one `haryx ai login` run (or an Antigravity one, `haryx ai --provider
+  // antigravity login N --until-signed-in`) on the backend's pseudo-terminal, its sign-in link,
   // and a field for the code the sign-in page shows. Closing the window cancels the run.
   import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
@@ -24,7 +25,7 @@
     if (run.awaitingAnswer) return "haryx is asking a question below.";
     if (run.awaitingCode) return "Waiting for the code the sign-in page shows.";
     if (run.url) return "Waiting for you to sign in in the browser.";
-    return "Starting Claude Code…";
+    return run.antigravity ? "Starting Antigravity CLI…" : "Starting Claude Code…";
   });
   let lastLines = $derived(
     (run?.text ?? "")
@@ -87,7 +88,12 @@
     <div>
       <h1>{run?.title ?? "Sign In"}</h1>
       <p class="secondary">
-        Claude Code is signing you in. Your browser should open; sign in there with your own account.
+        {#if run?.antigravity}
+          Antigravity CLI is signing you in with Google. Your browser should open; sign in there with
+          the Google account for this profile.
+        {:else}
+          Claude Code is signing you in. Your browser should open; sign in there with your own account.
+        {/if}
       </p>
     </div>
   </header>
@@ -114,7 +120,11 @@
 
     <form class="box" onsubmit={submit}>
       <label for="code" class="caption secondary">
-        {run?.awaitingAnswer ? "Answer (y or n)" : "If the sign-in page shows a code, paste it here"}
+        {run?.awaitingAnswer
+          ? "Answer (y or n)"
+          : run?.antigravity
+            ? "Paste the authorization code the Google page shows"
+            : "If the sign-in page shows a code, paste it here"}
       </label>
       <div class="row">
         <!-- svelte-ignore a11y_autofocus -->
@@ -124,7 +134,7 @@
           autocomplete="off"
           spellcheck="false"
           autofocus
-          placeholder={run?.awaitingAnswer ? "y / n" : "Code"}
+          placeholder={run?.awaitingAnswer ? "y / n" : run?.antigravity ? "Authorization code" : "Code"}
           bind:value={input}
           disabled={!run}
         />

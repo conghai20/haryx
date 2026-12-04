@@ -29,7 +29,7 @@
     {/if}
     <div class="buttons">
       {#if problem.code === "claude_missing"}
-        <button class="primary" onclick={() => actions.terminal({ kind: "install-claude" })}>Install Claude Code</button>
+        <button class="primary" onclick={() => actions.install("claude")}>Install Claude Code</button>
       {:else if problem.code === "not_signed_in"}
         <button class="primary" onclick={() => actions.terminal({ kind: "claude" })}>Open Claude to sign in</button>
       {/if}

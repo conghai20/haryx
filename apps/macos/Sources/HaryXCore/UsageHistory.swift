@@ -34,6 +34,8 @@ public enum UsageHistory {
         public let rows: [Row]
         public let total: Row
         public let history: Status?
+        /// "gemini" on `ai --provider gemini usage`; absent on Claude's report.
+        public let provider: String?
     }
 
     public struct Reading: Decodable, Equatable, Sendable, Identifiable {

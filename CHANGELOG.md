@@ -11,6 +11,82 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity CLI accounts: `haryx ai --provider antigravity` (`add`, `login`, `run`, `list`,
+  `usage`, `alias`, `remove`, `doctor`, `install`) keeps several personal Google sign-ins side by
+  side, each in its own agy profile (`~/.gemini/haryx-agy-<n>/`), and shows each account's email
+  and quota left. Both apps gain an Antigravity choice next to Claude and Gemini. HaryX never opens
+  the Google sign-in: it launches the unmodified `agy`. Relies on two undocumented agy options
+  (tested with agy 1.5.23). Not synced between machines yet; Windows not hand-tested yet.
+- The menu bar panel (macOS) and the tray flyout (Windows) gain Claude / Gemini / Antigravity tabs,
+  one choice shared with the dashboard. Gemini and Antigravity show each account with Run (and Make
+  Default, or Sign In), Antigravity's tightest quota window with its reset, and a link to the
+  dashboard; auto-switch, adding accounts and the switch footer stay on the Claude tab. The
+  dashboard's provider picker became three tabs, so "Antigravity" no longer clips in the sidebar.
+- Antigravity auto-switch: `haryx ai --provider antigravity auto on`, or the Auto-switch switch on
+  the Antigravity tab of the panel, flyout and dashboard. A `run` without an account then starts as
+  the signed-in account with the most quota left (`usage --json` names it as `next`). It picks at
+  launch: a running session keeps its account, and a plain `agy` keeps Google's own login.
+- The provider tabs show each tool's mark (Claude's starburst, Gemini's sparkle, Antigravity's
+  arch), in the dashboard sidebar and in the panel and flyout tabs.
+- Gemini and Antigravity look like Claude's accounts: in the panel and flyout, the lead account
+  (Gemini's default, or Antigravity's account with the most quota left, with its quota as a large
+  figure, bar and reset) above an "Others" table and a Run button; in the dashboard, a wide card for
+  the lead account and a card grid with mascots for the rest.
+- `haryx ai --provider gemini install` installs or updates Gemini CLI: `npm install -g
+  @google/gemini-cli@latest`, or `brew install gemini-cli` on a Mac without Node.js. The Gemini tab
+  of both apps has an **Install Gemini CLI** button.
+- **Install Claude Code**, **Install Gemini CLI** and **Install Antigravity CLI** in both apps run
+  the installer in HaryX's own install window instead of opening a terminal: live output, a field
+  to answer the installer, Cancel, and the result. When it succeeds the app checks the tool again,
+  so its banner clears without Check Again.
+- Antigravity **Add Account**, **Sign In** and **Sign In Again** in both apps sign in through
+  HaryX's sign-in window instead of a terminal: it picks Google sign-in, shows the Google link, has
+  a field for the authorization code the Google page shows, and closes agy once the sign-in is
+  saved. The CLI's `haryx ai --provider antigravity login N --until-signed-in` does the same; if
+  that run is cancelled, the account keeps its earlier sign-in.
+- The apps put their bundled `haryx` first on PATH, and say when a terminal runs another one.
+  - macOS: Install (first launch, or Preferences › Terminal command) links the command into
+    `~/.local/bin` and, when a new terminal would run another `haryx` (an older Homebrew one, say) or
+    none, adds a marked block to `~/.zshrc`, `~/.bash_profile` or fish's `conf.d/haryx.fish` that
+    puts that folder first. No password; the other `haryx` stays installed. Remove takes the link
+    and the block away. The `/usr/local/bin` install (admin prompt) is gone, because Homebrew's
+    folder comes before it on PATH; an existing link there is still recognised and removable.
+  - Windows: Preferences › Command line shows which `haryx` a new terminal runs, and Add to PATH
+    (or Put HaryX's first) puts the app's `bin` folder at the front of the user PATH.
+- Gemini CLI accounts: HaryX keeps Google Gemini CLI API keys and Vertex AI projects next to your
+  Claude accounts (`haryx ai --provider gemini`: `add-key`, `add-vertex`, `list`, `switch`, `run`,
+  `alias`, `remove`, `usage`, `doctor`). `switch` sets the account a plain `gemini` uses, keeping
+  your own lines in `~/.gemini/.env`; `run` starts Gemini CLI as an account in its own folder (Gemini
+  CLI 0.25 or newer). Usage shows tokens and an estimated cost at Google's published API prices. Sync
+  carries the accounts between your machines, end to end encrypted. The macOS and Windows dashboards
+  gain a Claude / Gemini switch for the Accounts and Usage panes; the menu bar and the tray stay
+  Claude only. Personal Google sign-ins moved to Antigravity CLI in June 2026; see the next entry. The HaryX API accepts two new sync row kinds (`provider-account`,
+  `provider-credential`); older HaryX versions ignore them.
+
+### Changed
+
+- One **Google** tab replaces the separate Gemini and Antigravity tabs, in the dashboard and in the
+  menu bar panel (macOS) and tray flyout (Windows). It lists Google sign-ins, which run in
+  Antigravity CLI, and API keys and Vertex AI projects, which still run in Gemini CLI. A saved pick
+  of Gemini or Antigravity opens Google.
+- Antigravity's **Auto-switch** is now **Run picks most quota**, in both apps and in the CLI's
+  `haryx ai --provider antigravity auto` messages: agy has no active account, so nothing is
+  switched; a run with no account starts as the signed-in one with the most quota left. The
+  command and the `autoSwitch` JSON key are unchanged.
+- Google sign-ins are equal cards, with none drawn as the lead, since agy has no active account.
+  In the menu bar panel and the tray flyout each sign-in is a card with its least quota left and
+  reset time; click it for its quota by model and Run… or Sign In. On the dashboard every sign-in
+  is a same-size card, and clicking a card's quota shows every model's window. "Next run" still
+  marks the account a run without one starts as. The CLI has no cards; nothing changes there.
+- The menu bar panel (macOS) and the tray flyout (Windows) lead with the tighter limit: once the
+  week is tighter than the 5-hour window, the big figure is the week ("of weekly limit") and the
+  5-hour window is the small line under it. Dashboard moved to the header beside refresh and add,
+  and Terminal is an icon, so Switch shows the whole account name. A row's Use is neutral and
+  shows on hover or focus; the first "Ungrouped" header is gone, the list's labels are easier to
+  read, and the pace and week lines have more room.
+
 ## [0.3.11] - 2026-12-04
 
 ### Changed

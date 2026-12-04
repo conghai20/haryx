@@ -161,6 +161,21 @@ impl Switcher {
             let names: Vec<String> = session_dirs.iter().map(|d| name(d)).collect();
             removed.push(format!("Session profiles: {}", names.join(", ")));
         }
+        // Gemini keys live in the Keychain on macOS and in `~/.gemini/.env` while one is the default:
+        // neither goes with the folder below.
+        let gemini = crate::provider::gemini::GeminiStore::at(
+            &self.backup_dir,
+            &self.env,
+            crate::provider::gemini::GeminiStore::default_home_for(&self.env.home),
+            self.keychain.clone(),
+            crate::credentials::Tunables::default(),
+        );
+        removed.extend(gemini.purge());
+        // Antigravity profiles live under `~/.gemini/`, outside the folder below.
+        removed.extend(
+            crate::provider::antigravity::AntigravityStore::at(&self.backup_dir, &self.env.home)
+                .purge(),
+        );
         if self.backup_dir.exists() {
             std::fs::remove_dir_all(&self.backup_dir)?;
             removed.push(format!("Directory: {}", self.backup_dir.display()));

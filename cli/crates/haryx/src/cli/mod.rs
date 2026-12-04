@@ -17,13 +17,20 @@
 //!
 //! Added: `import --from-cswap`, which copies accounts from an existing cswap store.
 //!
+//! Providers: a leading `--provider gemini` after `ai` hands the rest to [`gemini_parser`]; Claude
+//! is the default, so nothing else changes.
+//!
 //! Sections: every command above lives under `haryx ai` (`haryx ai list`, `haryx ai login 3`). The
 //! upstream spellings without `ai` stay as undocumented aliases, except `login`: top-level `haryx
 //! login` (with `logout` and `whoami`) is the HaryX account itself ([`account_parser`]). `haryx
 //! --help` lists the sections.
 
+use haryx_core::provider::Provider;
+
 mod account_parser;
+mod antigravity_parser;
 mod desktop_parser;
+mod gemini_parser;
 pub mod help;
 mod main_parser;
 mod profile_parser;
@@ -38,8 +45,10 @@ mod top;
 mod wake_parser;
 
 pub use account_parser::AccountAction;
+pub use antigravity_parser::AntigravityAction;
 pub use clap::Error;
 pub use desktop_parser::DesktopAction;
+pub use gemini_parser::GeminiAction;
 pub use profile_parser::{PartFlags, PluginsChoice, ProfileAction, SecretsChoice};
 pub use statusline_parser::StatuslineAction;
 pub use sync_parser::SyncAction;
@@ -169,6 +178,13 @@ pub enum Command {
     Sync(SyncAction),
     /// `team [...]` (top level): share token accounts with the members of a team.
     Team(TeamAction),
+    /// `ai --provider gemini …`: Gemini CLI accounts.
+    Gemini { action: GeminiAction, json: bool },
+    /// `ai --provider antigravity …`: Antigravity CLI accounts.
+    Antigravity {
+        action: AntigravityAction,
+        json: bool,
+    },
     /// `ai sessions continue SESSION [--to NUM|EMAIL|best] [--no-launch] [--json]`.
     SessionsContinue {
         session: String,
@@ -327,6 +343,8 @@ impl Command {
             Self::Account(AccountAction::RenameMachine { .. }) => "account machine rename",
             Self::Sync(_) => "sync",
             Self::Team(_) => "team",
+            Self::Gemini { .. } => "gemini",
+            Self::Antigravity { .. } => "antigravity",
         }
     }
 }
@@ -425,6 +443,35 @@ pub fn parse(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
 /// Parse the arguments of the `ai` section (after `haryx ai`, or after a bare `haryx` for the
 /// commands that predate the sections).
 fn parse_ai(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
+    match provider_flag(argv)? {
+        Some((Provider::Gemini, rest)) => gemini_parser::parse(rest),
+        Some((Provider::Antigravity, rest)) => antigravity_parser::parse(rest),
+        Some((Provider::Claude, rest)) => parse_claude(rest, interactive),
+        None => parse_claude(argv, interactive),
+    }
+}
+
+/// A leading `--provider NAME` (or `--provider=NAME`) and the arguments after it. Claude is the
+/// default, so without the flag every command parses as it always has.
+fn provider_flag(argv: &[String]) -> Result<Option<(Provider, &[String])>, Error> {
+    let (name, rest) = match argv {
+        [flag, value, rest @ ..] if flag == "--provider" => (value.as_str(), rest),
+        [flag, rest @ ..] if flag.starts_with("--provider=") => {
+            (&flag["--provider=".len()..], rest)
+        }
+        [flag] if flag == "--provider" => ("", &argv[1..]),
+        _ => return Ok(None),
+    };
+    match Provider::parse(name) {
+        Some(provider) => Ok(Some((provider, rest))),
+        None => Err(top::usage_error(&format!(
+            "--provider takes claude, gemini or antigravity, not '{name}'"
+        ))),
+    }
+}
+
+/// The Claude commands of the `ai` section.
+fn parse_claude(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
     if let Some((first, rest)) = argv.split_first()
         && first == "profile"
     {
@@ -467,4 +514,42 @@ fn parse_ai(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
         });
     }
     main_parser::parse(&translate_subcommand(argv))
+}
+
+#[cfg(test)]
+mod provider_tests {
+    use super::*;
+
+    fn parsed(argv: &[&str]) -> Result<Command, Error> {
+        let args: Vec<String> = argv.iter().map(|s| (*s).to_owned()).collect();
+        parse(&args, false).map(|i| i.command)
+    }
+
+    #[test]
+    fn provider_flag_routes_to_gemini_and_defaults_to_claude() {
+        assert!(matches!(
+            parsed(&["ai", "--provider", "gemini", "list"]),
+            Ok(Command::Gemini {
+                action: GeminiAction::List,
+                ..
+            })
+        ));
+        assert!(matches!(
+            parsed(&["ai", "--provider=gemini", "ls", "--json"]),
+            Ok(Command::Gemini { json: true, .. })
+        ));
+        assert_eq!(
+            parsed(&["ai", "--provider", "claude", "list", "--json"]).unwrap(),
+            parsed(&["ai", "list", "--json"]).unwrap()
+        );
+        assert!(parsed(&["ai", "--provider", "openai", "list"]).is_err());
+        assert!(matches!(
+            parsed(&["ai", "--provider", "antigravity", "list"]),
+            Ok(Command::Antigravity {
+                action: AntigravityAction::List,
+                ..
+            })
+        ));
+        assert!(parsed(&["ai", "--provider"]).is_err());
+    }
 }

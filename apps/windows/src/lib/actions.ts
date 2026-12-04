@@ -10,7 +10,8 @@ import { haryxAccount } from "./haryx.svelte";
 import { desktopTarget } from "./desktop";
 import { displayName } from "./tide";
 import { cleanToken } from "./token";
-import type { Account, Job } from "./types";
+import { TOOL_NAMES } from "./install";
+import type { Account, InstallTool, Job } from "./types";
 
 /** Group changes sync to the other machines at once, not on the 15-minute loop. */
 /**
@@ -27,7 +28,7 @@ async function ensureClaude(title: string): Promise<boolean> {
     okLabel: "Install Claude Code",
     cancelLabel: "Cancel",
   });
-  if (install) await actions.terminal({ kind: "install-claude" });
+  if (install) await actions.install("claude");
   return false;
 }
 
@@ -195,6 +196,16 @@ export const actions = {
       await api.hideFlyout().catch(() => {});
     } catch (e) {
       store.fail(e, "Couldn't open a terminal");
+    }
+  },
+
+  /** Install a coding tool in HaryX's own install window, which shows the installer's output. */
+  install: async (tool: InstallTool) => {
+    try {
+      await api.installStart(tool);
+      await api.hideFlyout().catch(() => {});
+    } catch (e) {
+      store.fail(e, `Couldn't start the ${TOOL_NAMES[tool]} installer`);
     }
   },
 

@@ -200,23 +200,25 @@ pub fn auto_start(app: AppHandle, state: State<'_, Arc<AppState>>) -> Result<(),
     let cli = state.cli()?;
     let dry_run = state.prefs().auto_switch_dry_run;
     let emitter = app.clone();
-    state.runner.start(&cli, dry_run, move |event: &AutoEvent| {
-        let _ = emitter.emit("auto-event", event);
-        let state = emitter.state::<Arc<AppState>>();
-        if event.kind == "switch" {
-            state.refresh_soon();
-        }
-        if let Some(title) = &event.notification_title
-            && state.prefs().notify_auto_switch
-        {
-            crate::notify::show(&emitter, title, &event.summary);
-        }
-        // A run ended (on its own or stopped). Report whether one runs now, not `false`: this can
-        // arrive late, after a new run has started.
-        if event.kind == "stopped" || event.kind == "error" {
-            let _ = emitter.emit("auto-running", state.runner.is_running());
-        }
-    })?;
+    state
+        .runner
+        .start(&cli, dry_run, move |event: &AutoEvent| {
+            let _ = emitter.emit("auto-event", event);
+            let state = emitter.state::<Arc<AppState>>();
+            if event.kind == "switch" {
+                state.refresh_soon();
+            }
+            if let Some(title) = &event.notification_title
+                && state.prefs().notify_auto_switch
+            {
+                crate::notify::show(&emitter, title, &event.summary);
+            }
+            // A run ended (on its own or stopped). Report whether one runs now, not `false`: this can
+            // arrive late, after a new run has started.
+            if event.kind == "stopped" || event.kind == "error" {
+                let _ = emitter.emit("auto-running", state.runner.is_running());
+            }
+        })?;
     let _ = app.emit("auto-running", true);
     Ok(())
 }
@@ -418,6 +420,28 @@ pub fn update_set(
 #[tauri::command]
 pub async fn login_start(app: AppHandle, slot: Option<u32>, title: String) -> Result<u64, String> {
     tauri::async_runtime::spawn_blocking(move || crate::login::start(&app, slot, title))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Sign Antigravity account `num` in with Google in HaryX's sign-in window. Off the main thread
+/// for the same reasons as [`login_start`].
+#[tauri::command]
+pub async fn antigravity_login_start(
+    app: AppHandle,
+    num: u32,
+    title: String,
+) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::login::start_antigravity(&app, num, title))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Install `tool` (`claude`, `gemini` or `antigravity`) in HaryX's install window. Off the main
+/// thread for the same reasons as [`login_start`].
+#[tauri::command]
+pub async fn install_start(app: AppHandle, tool: crate::install::Tool) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::login::start_install(&app, tool))
         .await
         .map_err(|e| e.to_string())?
 }

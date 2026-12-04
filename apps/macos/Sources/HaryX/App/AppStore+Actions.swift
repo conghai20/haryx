@@ -354,11 +354,77 @@ extension AppStore {
         openTerminal(app, command: command, folder: folder)
     }
 
-    /// Opens a terminal running Anthropic's Claude Code installer (the command the CLI reports).
-    func installClaude() {
-        guard let command = claudeSetup?.installCommand else { return }
-        openTerminal(command: command)
+    /// `haryx ai --provider gemini run N`: Gemini CLI as that account in `folder`; the default stays.
+    func runGemini(_ account: Gemini.Account, folder: String) {
+        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
+        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider gemini run \(account.num)", folder: folder)
     }
+
+    /// Installs a tool in the app's own install window (live output, an answer field, Cancel), then
+    /// re-reads that tool's setup so its banner clears without Check Again. One run per tool.
+    func install(_ tool: ToolInstall) {
+        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
+        guard let run = tool.invocation(haryx: cli.executable, claudeInstallCommand: claudeSetup?.installCommand) else {
+            return flash("HaryX could not find the \(tool.tool) installer. Check Again, then retry.", error: true)
+        }
+        let session = LoginSession(title: tool.title, identityKey: nil, kind: .install(tool))
+        startInWindow(session, run.executable, run.arguments) { [weak self] finished in
+            guard let self, case .succeeded = finished.state else { return }
+            switch tool {
+            case .claude: await self.checkClaudeSetup()
+            case .gemini: await self.gemini.checkInstall()
+            case .antigravity: await self.antigravity.checkInstall()
+            }
+        }
+    }
+
+    func installGemini() { install(.gemini) }
+
+    /// Signs an Antigravity account in with Google in the sign-in window: agy runs there, HaryX
+    /// picks Google sign-in, and agy is ended once the sign-in is saved
+    /// (`login --until-signed-in`). Add Account ends here too, after `add`.
+    func signInAntigravity(_ account: Antigravity.Account) {
+        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
+        let session = LoginSession(title: "Sign In to Antigravity (\(account.displayName))",
+                                   identityKey: nil, kind: .antigravitySignIn)
+        let args = ["ai", "--provider", "antigravity", "login", "\(account.num)", "--until-signed-in"]
+        startInWindow(session, cli.executable, args) { [weak self] finished in
+            if case .succeeded(let message) = finished.state { self?.flash(message) }
+            await self?.antigravity.load() // also puts back the old sign-in of a cancelled run
+        }
+    }
+
+    /// Runs `session` in its own window (one window per title: a second click brings it forward),
+    /// and calls `ended` when the run ends, however it ends.
+    private func startInWindow(_ session: LoginSession, _ executable: URL, _ arguments: [String],
+                               ended: @escaping @MainActor (LoginSession) async -> Void) {
+        if let running = windowSessions.first(where: { $0.title == session.title }) {
+            return LoginWindow.show(running, store: self)
+        }
+        do {
+            try session.start(executable: executable, arguments: arguments)
+        } catch {
+            return flash(error.localizedDescription, error: true)
+        }
+        windowSessions.append(session)
+        session.onFinish = { [weak self] finished in
+            guard let self else { return }
+            self.windowSessions.removeAll { $0.id == finished.id }
+            Task { await ended(finished) }
+        }
+        LoginWindow.show(session, store: self)
+    }
+
+    /// `haryx ai --provider antigravity run [N]` in a terminal, in `folder`. Signing in goes through
+    /// `signInAntigravity(_:)`, installing through `install(.antigravity)`.
+    func runAntigravity(_ action: String, account: Antigravity.Account? = nil, folder: String? = nil) {
+        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
+        let num = account.map { " \($0.num)" } ?? ""
+        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider antigravity \(action)\(num)", folder: folder)
+    }
+
+    /// Anthropic's Claude Code installer (the command the CLI reports), in the install window.
+    func installClaude() { install(.claude) }
 
     /// Claude Code is missing: say so with `haryx ai doctor`'s fix, and offer to run the installer.
     func offerClaudeInstall(_ problem: ClaudeSetup.Problem, title: String) {

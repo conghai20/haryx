@@ -68,8 +68,12 @@ The app is not notarized yet, so macOS blocks the first launch after a DMG or Ho
 **System Settings › Privacy & Security** and click **Open Anyway**, or run
 `xattr -dr com.apple.quarantine /Applications/HaryX.app`.
 
-On first launch the app offers to install the `haryx` command into `/usr/local/bin` (asks for your
-password) or `~/.local/bin`. You can do it later in **Preferences › Terminal command**. The command
+On first launch the app offers to install the `haryx` command. It links it into `~/.local/bin` and,
+when a new terminal would run another `haryx` (say an older Homebrew one) or none, adds a marked block
+to your shell's startup file (`~/.zshrc`, `~/.bash_profile`, or fish's `conf.d/haryx.fish`) that puts
+that folder first on PATH. No password is needed, and the other `haryx` stays installed.
+**Preferences › Terminal command** shows which `haryx` a new terminal runs, installs it later
+(**Install** or **Use HaryX's**), and **Remove** takes the link and the block away again. The command
 points inside the app, so updating the app updates the command too.
 
 ### Windows (app and CLI)
@@ -387,6 +391,86 @@ History is read from Claude Code's own transcripts and stays on this machine.
 
 `haryx ai add-token` registers a setup token or an API key (paste the token, or `-` to read it from
 stdin).
+
+### Gemini CLI accounts
+
+HaryX also keeps accounts for Google's Gemini CLI: **API keys** and **Vertex AI projects**. Since
+2026-06-18, personal Google sign-ins (free, Google One AI Pro and Ultra) use Antigravity CLI
+instead: see [Antigravity CLI accounts](#antigravity-cli-accounts). HaryX never stores or reads a
+Google login.
+
+```sh
+haryx ai --provider gemini add-key --alias work        # asks for the key (or '-' reads stdin)
+haryx ai --provider gemini add-vertex --project my-proj --location us-central1 --alias gcp
+haryx ai --provider gemini list
+haryx ai --provider gemini switch work                 # the account a plain `gemini` uses
+haryx ai --provider gemini run gcp -- -m gemini-4-neon # this folder, as that account
+haryx ai --provider gemini usage --by model --since 7d # tokens and estimated API cost
+haryx ai --provider gemini doctor                      # Gemini CLI installed and new enough
+haryx ai --provider gemini install                     # install or update Gemini CLI
+```
+
+- No Gemini CLI yet? `install` runs `npm install -g @google/gemini-cli@latest` (Node.js 20 or newer),
+  or `brew install gemini-cli` on a Mac with Homebrew and no Node.js. Both put `gemini` in a folder
+  that is already on your PATH. In the apps, the Gemini tab's **Install Gemini CLI** button opens a
+  terminal running it; **Check Again** reads the result.
+
+- Let `add-key` ask for the key, or pipe it in with `-`: a key typed on the command line stays in
+  your shell history. Keys shorter than 16 characters are refused.
+- Keys are stored like Claude API keys: in the Keychain on macOS, in protected files elsewhere.
+  A Vertex project without `--key` signs in with your Application Default Credentials
+  (`gcloud auth application-default login`).
+- `switch` writes HaryX's own lines at the end of `~/.gemini/.env` and sets the auth type in
+  `~/.gemini/settings.json`; your other lines and settings are kept. A project's own `.env`, or
+  `GEMINI_API_KEY` exported in your shell, still wins over it, because that is how Gemini CLI
+  reads them. `run` always uses the account you name.
+- `run` gives each account its own Gemini CLI folder (it needs Gemini CLI 0.25 or newer), shares
+  your extensions, commands, skills, agents, `GEMINI.md` and trusted folders with it, and passes
+  the key only to that session.
+- `usage` reads Gemini CLI's own session files. The cost is an estimate at Google's published API
+  prices; your Google bill is the real figure.
+- With sync on, Gemini accounts travel to your other machines end to end encrypted, like Claude
+  token accounts.
+- In the apps, switch the Dashboard's AI section from **Claude** to **Gemini** for the Accounts and
+  Usage panes. The menu bar and the tray show Claude only.
+- Auto-switch, wake, sessions and profiles are Claude only.
+
+
+### Antigravity CLI accounts
+
+Personal Google sign-ins (free, Google One AI Pro and Ultra) work in Google's Antigravity CLI
+(`agy`). HaryX gives each account its own Antigravity profile, so several Google accounts stay
+signed in side by side, and runs the unmodified `agy` in the one you pick.
+
+```sh
+haryx ai --provider antigravity install             # Homebrew on a Mac that has it, else Google's installer
+haryx ai --provider antigravity add --alias personal # opens agy: sign in with Google, then /exit
+haryx ai --provider antigravity list                 # each account's email, or "not signed in"
+haryx ai --provider antigravity usage                # quota left per account (weekly and 5-hour)
+haryx ai --provider antigravity run personal         # agy as that account, in this folder
+haryx ai --provider antigravity auto on              # a run without an account picks the one with most quota left
+haryx ai --provider antigravity run                  # with auto-switch on: the account with most quota left
+haryx ai --provider antigravity login personal       # sign in to it again
+haryx ai --provider antigravity remove personal      # the account and its profile
+```
+
+- In the apps, pick **Antigravity** in the AI section: **Add Account** opens a terminal where you
+  sign in with Google; **Run in Terminal…**, **Sign In Again**, **Rename** and **Remove** are on each
+  account, with its quota beside it. The account with the most quota left leads, in the wide card
+  and at the top of the menu bar panel (tray flyout on Windows), the others in cards below.
+- **Auto-switch** (the switch on the Antigravity tab, or `auto on`) makes a run without an account
+  start as the signed-in account with the most quota left: the lowest window of each account is
+  compared, and the highest wins. It picks when agy starts; a session already running keeps its
+  account, and a plain `agy` is never switched.
+- Each profile is a folder `~/.gemini/haryx-agy-<number>/` with that account's sign-in,
+  conversations and settings. Remove deletes the folder. A plain `agy` keeps its own login and is
+  not switched.
+- HaryX never opens the sign-in: Google's terms do not allow other software to use it. It only
+  checks that a profile is signed in, reads the account's email from agy's own log, and asks
+  `agy usage` for quota.
+- This rests on two agy options Google does not document (`--app_data_dir` and file token
+  storage), tested with agy 1.5.23; `doctor` names the oldest version known to work. Antigravity
+  accounts do not sync between machines yet.
 
 ### Teams: share token accounts
 

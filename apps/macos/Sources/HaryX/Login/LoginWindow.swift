@@ -3,7 +3,8 @@ import HaryXCore
 import SwiftUI
 
 /// The sign-in window: shows a background `haryx ai login` run, its sign-in link, and a field to
-/// paste the code the sign-in page shows. One window per run.
+/// paste the code the sign-in page shows. The same window shows a tool install (`ToolInstall`),
+/// with its output open and no sign-in link. One window per run.
 @MainActor
 final class LoginWindow: NSObject, NSWindowDelegate {
     private static var open: [UUID: LoginWindow] = [:]
@@ -43,14 +44,20 @@ private struct LoginView: View {
     let session: LoginSession
     let close: () -> Void
     @State private var input = ""
-    @State private var showOutput = false
+    @State private var showOutput: Bool
     @State private var copied = false
+
+    init(session: LoginSession, close: @escaping () -> Void) {
+        self.session = session
+        self.close = close
+        _showOutput = State(initialValue: session.install != nil)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
             if session.state.isRunning {
-                if let url = session.transcript.url { linkBox(url) }
+                if session.install == nil, let url = session.transcript.url { linkBox(url) }
                 inputBox
             } else {
                 outcome
@@ -69,10 +76,20 @@ private struct LoginView: View {
             if session.state.isRunning { ProgressView().controlSize(.small) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.title).font(.title3.bold())
-                Text("Claude Code is signing you in. Your browser should open; sign in there with your own account.")
+                Text(subtitle)
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private var subtitle: String {
+        if session.kind == .antigravitySignIn {
+            return "Antigravity CLI is signing you in with Google. Your browser should open; sign in there with the Google account for this profile."
+        }
+        guard let tool = session.install else {
+            return "Claude Code is signing you in. Your browser should open; sign in there with your own account."
+        }
+        return session.state.isRunning ? "Installing \(tool.tool)…" : "The installer has finished."
     }
 
     private func linkBox(_ url: URL) -> some View {
@@ -101,10 +118,13 @@ private struct LoginView: View {
     private var inputBox: some View {
         let transcript = session.transcript
         let label = transcript.awaitingAnswer ? "Answer (y or n)"
+            : session.install != nil ? "If the installer asks something, answer here"
+            : session.kind == .antigravitySignIn ? "Paste the authorization code the Google page shows"
             : "If the sign-in page shows a code, paste it here"
         return GroupBox(label) {
             HStack {
-                TextField(transcript.awaitingAnswer ? "y / n" : "Code", text: $input)
+                TextField(transcript.awaitingAnswer ? "y / n" : session.install != nil ? "Answer"
+                          : session.kind == .antigravitySignIn ? "Authorization code" : "Code", text: $input)
                     .textFieldStyle(.roundedBorder)
                     .font(.body.monospaced())
                     .onSubmit(submit)
@@ -112,7 +132,7 @@ private struct LoginView: View {
                     input = NSPasteboard.general.string(forType: .string)?
                         .trimmingCharacters(in: .whitespacesAndNewlines) ?? input
                 }
-                Button("Submit", action: submit)
+                Button(session.install != nil ? "Send" : "Submit", action: submit)
                     .buttonStyle(.glassProminent)
                     .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -128,7 +148,8 @@ private struct LoginView: View {
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             case .cancelled:
-                Label("Sign-in cancelled. Nothing was changed.", systemImage: "xmark.circle").foregroundStyle(.secondary)
+                Label(session.install?.cancelled ?? "Sign-in cancelled. Nothing was changed.", systemImage: "xmark.circle")
+                    .foregroundStyle(.secondary)
             case .running:
                 EmptyView()
             }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./mascot.fixture.json";
-import { CANVAS, SPECIES, identityKey, mood, phase, pixels, poseAt, resolve, stableHash, stillPose, type Mood } from "./mascot";
+import { CANVAS, SPECIES, identityKey, mood, phase, pixels, poseAt, quotaMood, resolve, seededStyle, stableHash, stillPose, type Mood } from "./mascot";
 import { resting } from "./handoff";
 import type { Account, MascotStyle } from "./types";
 
@@ -88,6 +88,22 @@ describe("mood", () => {
     expect(resting(account(full))).toBe(true);
     expect(resting(account({ disabled: true }))).toBe(true);
     expect(resting(account(tired))).toBe(false);
+  });
+});
+
+describe("provider accounts", () => {
+  it("keep one hashed species per seed", () => {
+    expect(seededStyle("antigravity|a@x.com")).toEqual(seededStyle("antigravity|a@x.com"));
+    expect(SPECIES).toContain(seededStyle("gemini|1").species);
+  });
+
+  it("take their mood from the quota left", () => {
+    expect(quotaMood(false, 90)).toBe("error");
+    expect(quotaMood(true, null)).toBe("idle");
+    expect(quotaMood(true, 0)).toBe("sleeping");
+    expect(quotaMood(true, 10)).toBe("tired");
+    expect(quotaMood(true, 25)).toBe("angry");
+    expect(quotaMood(true, 26)).toBe("idle");
   });
 });
 

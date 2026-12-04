@@ -99,6 +99,33 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     }
 }
 
+/// Which AI tool's accounts the AI section and the menu bar panel show (one choice for both). Google
+/// (sign-ins in Antigravity CLI, keys in Gemini CLI) has Accounts and Usage only; the menu bar icon
+/// and its % stay Claude's.
+enum AIProvider: String, CaseIterable, Identifiable {
+    case claude, google
+    var id: String { rawValue }
+
+    /// The remembered pick; the separate Gemini and Antigravity tabs of 0.3.11 are now Google.
+    init?(saved: String) {
+        switch saved {
+        case "gemini", "antigravity": self = .google
+        default: self.init(rawValue: saved)
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .claude: "Claude"
+        case .google: "Google"
+        }
+    }
+
+    func shows(_ section: DashboardSection) -> Bool {
+        self == .claude || section.group == .app || section == .accounts || section == .usage
+    }
+}
+
 extension View {
     /// The frame every form-style pane uses: the form at most `maxWidth` wide and centred, inside a
     /// scroll area that fills the window. A grouped Form caps its own content at
@@ -119,6 +146,13 @@ extension View {
 final class DashboardRouter {
     static let shared = DashboardRouter()
     var section: DashboardSection? = .accounts
+    /// Remembered on this machine; Claude until the user picks Gemini or Antigravity.
+    var provider = AIProvider(saved: Prefs.d.string(forKey: Prefs.aiProvider) ?? "") ?? .claude {
+        didSet {
+            Prefs.d.set(provider.rawValue, forKey: Prefs.aiProvider)
+            if let section, !provider.shows(section) { self.section = .accounts }
+        }
+    }
     var selectedSlot: Int?
     /// Accounts the next export starts with ticked, set by a card's "Export…".
     var exportSelection: Set<Int>?
@@ -137,13 +171,16 @@ final class DashboardRouter {
         }
     }
 
+    /// Every deep link to an account is to a Claude account (the panel's other providers open Accounts instead).
     func select(_ slot: Int) {
+        provider = .claude
         section = .accounts
         selectedSlot = slot
     }
 
     /// Opens the dashboard on a section.
     func open(_ section: DashboardSection) {
+        if !provider.shows(section) { provider = .claude }
         self.section = section
         DashboardWindow.shared.show()
     }
@@ -163,6 +200,7 @@ final class DashboardRouter {
 
     /// Opens the Accounts pane with the New Group sheet, these accounts ticked.
     func newGroup(_ slots: Set<Int> = []) {
+        provider = .claude
         section = .accounts
         newGroupSelection = slots
         DashboardWindow.shared.show()
@@ -173,6 +211,7 @@ final class DashboardRouter {
 
     /// Opens the Accounts pane with the add sheet in this mode (the menu bar panel's ＋ menu).
     func add(_ mode: AddAccountSheet.Mode) {
+        provider = .claude
         section = .accounts
         addSheet = mode
         DashboardWindow.shared.show()
@@ -213,23 +252,38 @@ struct DashboardView: View {
         NavigationSplitView {
             List(selection: $router.section) {
                 ForEach(DashboardHeading.allCases) { heading in
-                    Section(heading.title) {
-                        ForEach(heading.sections) { section in
-                            Label(section.title, systemImage: section.icon).tag(section)
+                    let sections = heading.sections.filter(router.provider.shows)
+                    if !sections.isEmpty {
+                        Section(heading.title) {
+                            ForEach(sections) { section in
+                                Label(section.title, systemImage: section.icon).tag(section)
+                            }
                         }
                     }
                 }
             }
             .safeAreaInset(edge: .top) {
-                BrandLockup(size: 20).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 6)
+                VStack(alignment: .leading, spacing: 10) {
+                    BrandLockup(size: 20)
+                    ProviderTabs(selection: $router.provider)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 6)
             }
             .safeAreaInset(edge: .bottom) { AccountFooter() }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
             Group {
                 switch router.section ?? .accounts {
-                case .accounts: AccountsPane()
-                case .usage: UsagePane()
+                case .accounts:
+                    switch router.provider {
+                    case .claude: AccountsPane()
+                    case .google: GoogleAccountsPane()
+                    }
+                case .usage:
+                    switch router.provider {
+                    case .claude: UsagePane()
+                    case .google: GoogleUsagePane()
+                    }
                 case .sessions: SessionsPane()
                 case .autoSwitch: AutoSwitchPane()
                 case .wake: WakePane()
@@ -446,3 +500,50 @@ struct AccountsPane: View {
     }
 }
 
+
+/// Whose accounts the AI section and the menu bar panel show: two equal tabs, Claude and Google. In the
+/// 190 pt sidebar a mark sits over each name; the panel's `compact` row is text only, so
+/// it stays below the active account in weight. The pick is a neutral raised fill: cyan is for live state.
+struct ProviderTabs: View {
+    @Binding var selection: AIProvider
+    var compact = false
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(AIProvider.allCases) { provider in
+                tab(provider, on: provider == selection)
+            }
+        }
+        .padding(2)
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: compact ? 7 : 9))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("AI provider")
+    }
+
+    private func tab(_ provider: AIProvider, on: Bool) -> some View {
+        Button { selection = provider } label: {
+            Group {
+                if compact {
+                    HStack(spacing: 6) {
+                        ProviderLogo(provider: provider, size: 12)
+                        Text(provider.title).font(.system(size: 12, weight: on ? .semibold : .medium))
+                    }
+                } else {
+                    VStack(spacing: 4) {
+                        ProviderLogo(provider: provider, size: 14).frame(height: 16)
+                        Text(provider.title).font(.system(size: 10.5, weight: on ? .semibold : .medium))
+                    }
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, compact ? 3 : 6)
+            .foregroundStyle(on ? .primary : .secondary)
+            .background(on ? Color.primary.opacity(0.13) : .clear, in: .rect(cornerRadius: compact ? 5 : 7))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .help("Show \(provider.title) accounts")
+    }
+}

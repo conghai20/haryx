@@ -10,23 +10,33 @@
     phase,
     pixels,
     poseAt,
+    seededStyle,
     speciesTitle,
     stillPose,
+    type Mood,
     type Style,
   } from "../lib/mascot";
   import type { Account } from "../lib/types";
 
-  // `style` previews a choice before it is saved (the inspector's colour slider).
-  let { account, size, style }: { account: Account; size: number; style?: Style } = $props();
+  // `style` previews a choice before it is saved (the inspector's colour slider). A Gemini or
+  // Antigravity account has no Claude `account`: it passes a `seed` (its hashed species) and a `mood`.
+  let {
+    account,
+    size,
+    style,
+    seed,
+    mood: given,
+  }: { account?: Account; size: number; style?: Style; seed?: string; mood?: Mood } = $props();
 
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let reduced = $state(motion.matches);
   let seconds = $state(Date.now() / 1000);
   let canvas = $state<HTMLCanvasElement>();
 
-  let shown = $derived(style ?? store.styleFor(account));
-  let mood = $derived(store.moodFor(account));
-  let pose = $derived(reduced ? stillPose(mood) : poseAt(seconds, mood, phase(identityKey(account))));
+  let key = $derived(account ? identityKey(account) : (seed ?? ""));
+  let shown = $derived(style ?? (account ? store.styleFor(account) : seededStyle(key)));
+  let mood = $derived(given ?? (account ? store.moodFor(account) : "idle"));
+  let pose = $derived(reduced ? stillPose(mood) : poseAt(seconds, mood, phase(key)));
   let grid = $derived(pixels(shown, pose));
 
   $effect(() => {

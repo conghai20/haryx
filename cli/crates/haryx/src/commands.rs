@@ -2,12 +2,14 @@
 
 mod account;
 pub(crate) mod accounts;
+mod antigravity;
 mod auto;
 mod config;
 mod desktop;
 #[cfg(any(target_os = "macos", windows))]
 mod desktop_open;
 mod doctor;
+mod gemini;
 mod guard;
 mod listing;
 mod privacy;
@@ -120,6 +122,8 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
             refresh,
             download_app,
         } => upgrade::run(check, json, refresh, download_app.as_deref()),
+        Command::Gemini { action, json } => gemini::run(&action, json),
+        Command::Antigravity { action, json } => antigravity::run(&action, json),
         Command::Tui => tui(false, debug),
         Command::Watch => tui(true, debug),
     }

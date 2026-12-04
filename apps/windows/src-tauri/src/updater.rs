@@ -131,7 +131,7 @@ pub fn install_env(
 }
 
 /// Windows PowerShell from the system folder, not whatever `powershell.exe` is first on PATH.
-fn powershell() -> PathBuf {
+pub(crate) fn powershell() -> PathBuf {
     std::env::var_os("SystemRoot")
         .map(PathBuf::from)
         .map(|root| {

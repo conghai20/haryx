@@ -79,7 +79,7 @@ struct SessionsPane: View {
 }
 
 /// A small grey capsule label, like the Windows app's badge.
-private struct BadgeText: View {
+struct BadgeText: View {
     let text: String
     init(_ text: String) { self.text = text }
 

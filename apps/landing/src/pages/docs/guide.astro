@@ -442,6 +442,24 @@ haryx ai usage quota     # 5-hour and weekly readings over time
 haryx ai usage summary   # this week per account: tokens, cost, times out of quota`} />
   <p>History is read from Claude Code's own transcripts and stays on this machine.</p>
 
+  <h3 id="google">Google: Gemini CLI and Antigravity CLI</h3>
+  <p>
+    Pick <strong>Google</strong> in either app. Personal Google sign-ins (free, Google One AI Pro and Ultra) run in
+    Antigravity CLI (<code>agy</code>), each in its own profile; API keys and Vertex AI projects run in Gemini CLI.
+    HaryX never reads a Google login.
+  </p>
+  <Cmd code={`haryx ai --provider antigravity add --alias personal   # sign in with Google in agy
+haryx ai --provider antigravity usage                  # quota left per account and model
+haryx ai --provider antigravity run personal           # agy as that account, in this folder
+haryx ai --provider gemini add-key --alias work        # asks for the key
+haryx ai --provider gemini switch work                 # the account a plain \`gemini\` uses`} />
+  <p>
+    agy has no active account, so every Google sign-in is an equal card: click one for its quota by model, with
+    <strong>Run…</strong> and <strong>Sign In Again</strong>. <strong>Run picks most quota</strong> (or
+    <code>haryx ai --provider antigravity auto on</code>) makes a run without an account start as the one with the most
+    quota left; a session already running keeps its account.
+  </p>
+
   <h3>Token accounts</h3>
   <p>
     <code>haryx ai add-token</code> registers a setup token or an API key (paste the token, or <code>-</code> to read it

@@ -21,9 +21,9 @@ summary, from Claude Code's own transcripts, kept locally. Plan: [usage-history-
 
 ## Gemini CLI and Antigravity CLI accounts
 Gemini CLI accounts (API keys and Vertex AI projects): `haryx ai --provider gemini` with switch, run,
-usage and sync, and a Gemini tab in both apps. Antigravity CLI accounts (personal Google sign-ins):
-`haryx ai --provider antigravity`, one agy profile per account, with quota and an Antigravity tab.
-Still to do: syncing Antigravity account names, and a hand test on Windows. Plan:
+usage and sync. Antigravity CLI accounts (personal Google sign-ins): `haryx ai --provider
+antigravity`, one agy profile per account, with quota. Both share one Google tab in the apps.
+Shipped in 0.3.12. Still to do: syncing Antigravity account names, and a hand test on Windows. Plan:
 [gemini-plan.md](gemini-plan.md).
 
 ## HaryX account and sync

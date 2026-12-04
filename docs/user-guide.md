@@ -412,8 +412,8 @@ haryx ai --provider gemini install                     # install or update Gemin
 
 - No Gemini CLI yet? `install` runs `npm install -g @google/gemini-cli@latest` (Node.js 20 or newer),
   or `brew install gemini-cli` on a Mac with Homebrew and no Node.js. Both put `gemini` in a folder
-  that is already on your PATH. In the apps, the Gemini tab's **Install Gemini CLI** button opens a
-  terminal running it; **Check Again** reads the result.
+  that is already on your PATH. In the apps, **Install Gemini CLI** on the Google tab runs it in
+  HaryX's install window; **Check Again** reads the result.
 
 - Let `add-key` ask for the key, or pipe it in with `-`: a key typed on the command line stays in
   your shell history. Keys shorter than 16 characters are refused.
@@ -449,16 +449,18 @@ haryx ai --provider antigravity list                 # each account's email, or 
 haryx ai --provider antigravity usage                # quota left per account (weekly and 5-hour)
 haryx ai --provider antigravity run personal         # agy as that account, in this folder
 haryx ai --provider antigravity auto on              # a run without an account picks the one with most quota left
-haryx ai --provider antigravity run                  # with auto-switch on: the account with most quota left
+haryx ai --provider antigravity run                  # with auto on: the account with most quota left
 haryx ai --provider antigravity login personal       # sign in to it again
 haryx ai --provider antigravity remove personal      # the account and its profile
 ```
 
-- In the apps, pick **Antigravity** in the AI section: **Add Account** opens a terminal where you
-  sign in with Google; **Run in Terminal…**, **Sign In Again**, **Rename** and **Remove** are on each
-  account, with its quota beside it. The account with the most quota left leads, in the wide card
-  and at the top of the menu bar panel (tray flyout on Windows), the others in cards below.
-- **Auto-switch** (the switch on the Antigravity tab, or `auto on`) makes a run without an account
+- In the apps, pick **Google**: Google sign-ins (Antigravity CLI) and API keys and Vertex projects
+  (Gemini CLI) share one tab. **Add Google Account** opens HaryX's sign-in window, where agy asks
+  you to sign in with Google; paste the authorization code there if it asks for one. agy has no
+  active account, so every sign-in is an equal card: click one for its quota by model, with
+  **Run…** and **Sign In Again**; **Rename** and **Remove** are in its **⋯** menu. The menu bar
+  panel (tray flyout on Windows) lists the same cards.
+- **Run picks most quota** (the switch on the Google tab, or `auto on`) makes a run without an account
   start as the signed-in account with the most quota left: the lowest window of each account is
   compared, and the highest wins. It picks when agy starts; a session already running keeps its
   account, and a plain `agy` is never switched.

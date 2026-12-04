@@ -1,7 +1,7 @@
 //! macOS side of `haryx ai desktop open`: one Claude.app runs at a time, so another account's
 //! Desktop is asked to quit (as ⌘Q does, never force-killed) before it reopens on this folder.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use haryx_core::spawn::{self, RunOptions};
@@ -17,6 +17,22 @@ const BUNDLE_ID: &str = "com.anthropic.claudefordesktop";
 const MAIN_EXECUTABLE: &str = "Claude.app/Contents/MacOS/Claude";
 const QUIT_TIMEOUT: Duration = Duration::from_secs(10);
 const PS_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Where Claude.app is installed: the system Applications folder, then the user's. `open -b` would
+/// also find a copy elsewhere, but these are where Anthropic's download goes.
+pub fn installed() -> Option<PathBuf> {
+    let home = haryx_core::paths::home_dir().ok()?;
+    pick_app(&home, Path::is_dir)
+}
+
+fn pick_app(home: &Path, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    [
+        PathBuf::from("/Applications/Claude.app"),
+        home.join("Applications").join("Claude.app"),
+    ]
+    .into_iter()
+    .find(|p| exists(p))
+}
 
 /// Every running main Desktop process: its PID and argument line. An error when they cannot be
 /// read: not knowing must never be taken for "not running".
@@ -124,6 +140,18 @@ pub fn quit() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_claude_app_in_either_applications_folder() {
+        let home = Path::new("/Users/a");
+        let mine = home.join("Applications/Claude.app");
+        assert_eq!(
+            pick_app(home, |_| true),
+            Some(PathBuf::from("/Applications/Claude.app"))
+        );
+        assert_eq!(pick_app(home, |p| p == mine), Some(mine.clone()));
+        assert_eq!(pick_app(home, |_| false), None);
+    }
 
     #[test]
     fn main_pids_skip_helpers_and_other_apps() {

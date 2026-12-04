@@ -23,7 +23,7 @@ pub fn run(json: bool, fix: bool, debug: bool) -> Result<(), CommandError> {
     let report = Report {
         readiness: &readiness,
         config_path: switcher.claude_config_path().display().to_string(),
-        desktop: claude_setup::desktop_app().map(|p| p.display().to_string()),
+        desktop: desktop_app(),
     };
     if json {
         print_json(&report_json(&report));
@@ -37,6 +37,18 @@ pub fn run(json: bool, fix: bool, debug: bool) -> Result<(), CommandError> {
         ))),
         None => Ok(()),
     }
+}
+
+/// Claude Desktop, found as `haryx ai desktop open` finds it.
+#[cfg(any(target_os = "macos", windows))]
+fn desktop_app() -> Option<String> {
+    super::desktop_open::installed_app().map(|p| p.display().to_string())
+}
+
+/// No Claude Desktop exists for this system.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn desktop_app() -> Option<String> {
+    None
 }
 
 /// What `doctor` found: the two readiness checks, plus Claude Desktop, which only Claude Desktop

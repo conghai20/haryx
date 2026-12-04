@@ -146,45 +146,6 @@ pub fn install_claude(quiet_stdout: bool) -> crate::Result<()> {
     }
 }
 
-/// Where Claude Desktop is installed. Optional for haryx: only Claude Desktop per account (macOS
-/// app) needs it. Always `None` on Linux.
-pub fn find_desktop(home: &Path, local_app_data: Option<&Path>) -> Option<PathBuf> {
-    // `symlink_metadata`: Windows launch aliases are reparse points that do not resolve as files.
-    desktop_candidates(home, local_app_data)
-        .into_iter()
-        .find(|p| std::fs::symlink_metadata(p).is_ok())
-}
-
-/// Claude Desktop for this process's home and, on Windows, `%LOCALAPPDATA%`.
-pub fn desktop_app() -> Option<PathBuf> {
-    let home = crate::paths::home_dir().ok()?;
-    let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    find_desktop(&home, local_app_data.as_deref())
-}
-
-fn desktop_candidates(home: &Path, local_app_data: Option<&Path>) -> Vec<PathBuf> {
-    if cfg!(target_os = "macos") {
-        vec![
-            PathBuf::from("/Applications/Claude.app"),
-            home.join("Applications").join("Claude.app"),
-        ]
-    } else if cfg!(windows) {
-        let local =
-            local_app_data.map_or_else(|| home.join("AppData").join("Local"), Path::to_path_buf);
-        vec![
-            // The MSIX build's launch alias (`docs/windows-app-plan.md`).
-            local
-                .join("Microsoft")
-                .join("WindowsApps")
-                .join("claude-desktop.exe"),
-            // The older per-user installer.
-            local.join("AnthropicClaude").join("claude.exe"),
-        ]
-    } else {
-        Vec::new()
-    }
-}
-
 /// Where Claude Code's installers put `claude`, beyond `PATH`.
 fn install_dirs(home: &Path, app_data: Option<&Path>) -> Vec<PathBuf> {
     // The native installer (every platform), and the older per-user "local" install.
@@ -299,27 +260,6 @@ mod tests {
             signed_in_email: Some("a@x.com".into()),
         };
         assert!(ready.is_ready());
-    }
-
-    #[test]
-    fn finds_claude_desktop_in_the_users_own_folders() {
-        let tmp = tempfile::tempdir().unwrap();
-        let home = tmp.path().join("home");
-        let local = tmp.path().join("local");
-        assert!(find_desktop(&home, Some(&local)).is_none() || cfg!(target_os = "macos"));
-        let app = if cfg!(target_os = "macos") {
-            home.join("Applications/Claude.app")
-        } else {
-            local.join("AnthropicClaude").join("claude.exe")
-        };
-        executable(&app);
-        let found = find_desktop(&home, Some(&local));
-        if cfg!(any(target_os = "macos", windows)) {
-            // A system-wide /Applications/Claude.app comes first on a Mac that has one.
-            assert!(found.is_some());
-        } else {
-            assert_eq!(found, None, "there is no Claude Desktop for Linux");
-        }
     }
 
     #[test]

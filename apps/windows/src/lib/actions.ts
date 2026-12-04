@@ -31,6 +31,25 @@ async function ensureClaude(title: string): Promise<boolean> {
   return false;
 }
 
+/**
+ * Opening Desktop needs Claude Desktop. When the last `haryx ai doctor` found none, check again (it
+ * may have been installed since) and offer Anthropic's download page rather than a failed open.
+ */
+async function ensureDesktop(): Promise<boolean> {
+  const missing = () => !!store.claudeSetup?.desktopDownload && !store.claudeSetup.desktop;
+  if (!missing()) return true;
+  await store.checkClaudeSetup();
+  if (!missing()) return true;
+  const download = await ask("Download it from Anthropic, install it, then try again.", {
+    title: "Claude Desktop is not installed",
+    kind: "warning",
+    okLabel: "Download Claude Desktop",
+    cancelLabel: "Cancel",
+  });
+  if (download) await actions.downloadDesktop();
+  return false;
+}
+
 async function groupChange(run: Promise<boolean>): Promise<boolean> {
   const ok = await run;
   if (ok) haryxAccount.syncSoon();
@@ -196,10 +215,21 @@ export const actions = {
     }
   },
   /** Claude Desktop as this account, on its own folder, next to any other account's Desktop. */
-  openDesktop: (a: Account) => {
+  async openDesktop(a: Account) {
+    if (!(await ensureDesktop())) return false;
     const target = desktopTarget(a.number, store.desktops);
     const label = target === "setUp" ? "Setting up Claude Desktop" : "Opening Claude Desktop";
     return store.run(label, ["ai", "desktop", "open", ref(a)]);
+  },
+  /** Anthropic's Claude Desktop download page, as `haryx ai doctor` names it. */
+  async downloadDesktop() {
+    const url = store.claudeSetup?.desktopDownload;
+    if (!url) return;
+    try {
+      await api.openLink(url);
+    } catch (e) {
+      store.fail(e, "Couldn't open the download page");
+    }
   },
   runAs: (a: Account, folder?: string | null) => actions.terminal({ kind: "run-as", slot: a.number }, folder),
   /** End a session and resume its conversation on `to` (null = best), in a terminal in its folder. */

@@ -6,6 +6,7 @@
   import { onMount } from "svelte";
   import { ask, open, save } from "@tauri-apps/plugin-dialog";
   import { parseUnclaimed, type Unclaimed } from "../lib/account";
+  import { actions } from "../lib/actions";
   import { api } from "../lib/api";
   import { describeError } from "../lib/errors";
   import { store } from "../lib/store.svelte";
@@ -36,14 +37,6 @@
   let unclaimedError = $state<{ text: string; detail: string } | null>(null);
   let purgeText = $state("");
   let checking = $state(false);
-
-  async function openDesktopDownload(url: string) {
-    try {
-      await api.openLink(url);
-    } catch (e) {
-      store.fail(e, "Couldn't open the download page");
-    }
-  }
 
   async function runDoctor() {
     checking = true;
@@ -172,7 +165,7 @@
         {:else}
           <dd>
             Not found ·
-            <button class="link" onclick={() => openDesktopDownload(setup.desktopDownload!)}>Download from Anthropic</button>
+            <button class="link" onclick={() => actions.downloadDesktop()}>Download from Anthropic</button>
           </dd>
         {/if}
       {/if}

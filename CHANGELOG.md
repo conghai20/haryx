@@ -29,9 +29,12 @@ cannot be released without one. Sections, in this order, only when they have ent
   stderr, so the report stays parseable.
 - `haryx ai doctor` checks Claude Desktop (`desktop` and `desktopDownload` in `--json`; a line in the
   text report on macOS and Windows). A missing Desktop is never a problem on its own: only Claude
-  Desktop per account needs it. The apps' Doctor section shows it, with Anthropic's download link.
-- macOS: with Claude Desktop per account on and no Claude Desktop installed, AI Settings says so with
-  the download link, and Open/Set Up Desktop offers the download page instead of an error.
+  Desktop per account needs it. It looks where `haryx ai desktop open` does (on Windows the
+  direct download, then the Microsoft Store package), so the two never disagree. The apps' Doctor
+  section shows it, with Anthropic's download link.
+- With Claude Desktop per account on and no Claude Desktop installed, AI Settings says so with the
+  download link, and the cards' Desktop button offers the download page instead of an error (macOS
+  and Windows).
 
 ### Changed
 

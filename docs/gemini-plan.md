@@ -1,6 +1,18 @@
 # Gemini CLI and Antigravity CLI accounts — plan
 
-Status: **proposed** (2026-12-04), awaiting approval. Nothing built.
+Status: **Gemini CLI built** on `feat/gemini-providers` (2026-12-04): CLI, sync, HaryX API kinds,
+macOS and Windows tabs (tasks 1-3, 5-11 for Gemini). **Antigravity not started**: it waits on task 0,
+which needs the owner's two Google accounts. The API change is not deployed yet.
+
+Changed from the plan while building:
+- `--provider gemini` hands the rest of the line to a parser of its own (`Command::Gemini`), rather
+  than a `provider` field on every command: Gemini has its own short command set, and the Claude
+  commands are untouched. No `HARYX_PROVIDER` variable; nothing needed it.
+- The list contract has no `usage` field for Gemini (it is Claude's quota shape); `email` and
+  `quota` stay, null, for Antigravity later. Fixture: `packages/contracts/haryx/gemini-list.json`.
+- One sync row per Gemini account (`provider-credential`, alias included). `provider-account` is
+  allowed by the server now so Antigravity needs no second migration.
+- `remove` deletes the stored key first, so a refused delete changes nothing.
 
 ## Problem
 

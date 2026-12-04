@@ -19,6 +19,11 @@ none: it picks up a switched account by itself. Plan: [session-handoff-plan.md](
 Tokens and API-price cost by account, project, session and model, quota % over time, and a weekly
 summary, from Claude Code's own transcripts, kept locally. Plan: [usage-history-plan.md](usage-history-plan.md).
 
+## Gemini CLI and Antigravity CLI accounts
+Gemini CLI accounts (API keys and Vertex AI projects): `haryx ai --provider gemini` with switch, run,
+usage and sync, and a Gemini tab in both apps. Antigravity CLI (personal Google sign-ins) waits on a
+hand test of keeping two sign-ins side by side (task 0). Plan: [gemini-plan.md](gemini-plan.md).
+
 ## HaryX account and sync
 Sign in with a WeCoAp ID (GitHub, Google, Apple, or email and password; `haryx login`) and sync
 settings, app preferences, account metadata, setup profiles and a monthly usage summary between your

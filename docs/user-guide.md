@@ -388,6 +388,40 @@ History is read from Claude Code's own transcripts and stays on this machine.
 `haryx ai add-token` registers a setup token or an API key (paste the token, or `-` to read it from
 stdin).
 
+### Gemini CLI accounts
+
+HaryX also keeps accounts for Google's Gemini CLI: **API keys** and **Vertex AI projects**. Since
+2026-06-18, personal Google sign-ins (free, Google One AI Pro and Ultra) use Antigravity CLI
+instead, which HaryX does not manage yet. HaryX never stores or reads a Google login.
+
+```sh
+haryx ai --provider gemini add-key --alias work        # paste the key (or '-' reads stdin)
+haryx ai --provider gemini add-vertex --project my-proj --location us-central1 --alias gcp
+haryx ai --provider gemini list
+haryx ai --provider gemini switch work                 # the account a plain `gemini` uses
+haryx ai --provider gemini run gcp -- -m gemini-4-neon # this folder, as that account
+haryx ai --provider gemini usage --by model --since 7d # tokens and estimated API cost
+haryx ai --provider gemini doctor                      # Gemini CLI installed and new enough
+```
+
+- Keys are stored like Claude API keys: in the Keychain on macOS, in protected files elsewhere.
+  A Vertex project without `--key` signs in with your Application Default Credentials
+  (`gcloud auth application-default login`).
+- `switch` writes HaryX's own lines at the end of `~/.gemini/.env` and sets the auth type in
+  `~/.gemini/settings.json`; your other lines and settings are kept. A project's own `.env`, or
+  `GEMINI_API_KEY` exported in your shell, still wins over it, because that is how Gemini CLI
+  reads them. `run` always uses the account you name.
+- `run` gives each account its own Gemini CLI folder (it needs Gemini CLI 0.25 or newer), shares
+  your extensions, commands, skills, agents, `GEMINI.md` and trusted folders with it, and passes
+  the key only to that session.
+- `usage` reads Gemini CLI's own session files. The cost is an estimate at Google's published API
+  prices; your Google bill is the real figure.
+- With sync on, Gemini accounts travel to your other machines end to end encrypted, like Claude
+  token accounts.
+- In the apps, switch the Dashboard's AI section from **Claude** to **Gemini** for the Accounts and
+  Usage panes. The menu bar and the tray show Claude only.
+- Auto-switch, wake, sessions and profiles are Claude only.
+
 ### Teams: share token accounts
 
 A team admin shares **setup-token** or **API-key** accounts with members. Browser logins are never

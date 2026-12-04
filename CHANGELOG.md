@@ -11,6 +11,19 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Gemini CLI accounts: HaryX keeps Google Gemini CLI API keys and Vertex AI projects next to your
+  Claude accounts (`haryx ai --provider gemini`: `add-key`, `add-vertex`, `list`, `switch`, `run`,
+  `alias`, `remove`, `usage`, `doctor`). `switch` sets the account a plain `gemini` uses, keeping
+  your own lines in `~/.gemini/.env`; `run` starts Gemini CLI as an account in its own folder (Gemini
+  CLI 0.25 or newer). Usage shows tokens and an estimated cost at Google's published API prices. Sync
+  carries the accounts between your machines, end to end encrypted. The macOS and Windows dashboards
+  gain a Claude / Gemini switch for the Accounts and Usage panes; the menu bar and the tray stay
+  Claude only. Personal Google sign-ins moved to Antigravity CLI in June 2026, which HaryX does not
+  manage yet. The HaryX API accepts two new sync row kinds (`provider-account`,
+  `provider-credential`); older HaryX versions ignore them.
+
 ### Changed
 
 - An account's usage read on another of your machines now names that machine ("Usage fetched

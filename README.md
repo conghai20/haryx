@@ -27,6 +27,10 @@ setup (skills, hooks, MCP servers, plugins, history) from one machine to another
   sign in with your WeCoAp ID to see your machines and consents, and, once unlocked with your sync
   passphrase, every account's readings, usage and setup profiles. Optional; it needs sync.
 
+It also keeps Google Gemini CLI accounts (API keys and Vertex AI projects) under
+`haryx ai --provider gemini` and in the apps' Gemini tab; see the
+[user guide](docs/user-guide.md#gemini-cli-accounts).
+
 A team view and native mobile apps are on the [roadmap](docs/roadmap.md).
 
 ## Use within Anthropic's terms
@@ -45,6 +49,10 @@ HaryX is an independent project. It is not made, endorsed or supported by Anthro
   to get more out of a plan than the plan allows.
 - **Sync stays between your machines.** Signing in to HaryX (optional) syncs your settings and account setup
   between your own machines. Each machine signs in to Claude itself; a Claude browser login is never copied.
+- **Gemini: keys and projects only.** For Google's Gemini CLI, HaryX keeps API keys and Vertex AI
+  projects that you pay for, and launches the unmodified `gemini`. It never reads or copies a Google
+  sign-in, and has no auto-switch for Gemini. Google's [Gemini API terms](https://ai.google.dev/gemini-api/terms)
+  and [Gemini CLI terms](https://geminicli.com/docs/resources/tos-privacy) apply to that use.
 - **Anthropic decides.** Anthropic may warn, throttle, suspend or close accounts it believes break its
   terms. Read the [Consumer Terms](https://www.anthropic.com/legal/consumer-terms), the
   [Usage Policy](https://www.anthropic.com/legal/aup) and Claude Code's

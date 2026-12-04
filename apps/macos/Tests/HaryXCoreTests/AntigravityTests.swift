@@ -10,6 +10,9 @@ private func contract(_ name: String) throws -> Data {
 @Test func decodesTheAntigravityList() throws {
     let list = try Antigravity.decode(Antigravity.List.self, contract("antigravity-list.json"))
     #expect(list.accounts.count == 2)
+    #expect(list.autoSwitch)
+    // Before auto-switch, the CLI printed no autoSwitch: off.
+    #expect(try !Antigravity.decode(Antigravity.List.self, Data(#"{"accounts":[]}"#.utf8)).autoSwitch)
     let signedIn = list.accounts[0], fresh = list.accounts[1]
     #expect(signedIn.displayName == "personal")
     #expect(signedIn.email == "someone@gmail.com")
@@ -22,6 +25,7 @@ private func contract(_ name: String) throws -> Data {
 @Test func decodesTheAntigravityUsage() throws {
     let usage = try Antigravity.decode(Antigravity.Usage.self, contract("antigravity-usage.json"))
     #expect(usage.accounts.count == 2)
+    #expect(usage.next == 1)
     let quota = try #require(usage.accounts[0].quota)
     #expect(quota.count == 2)
     #expect(quota[0].windowTitle == "Weekly" && quota[0].percentLeft == 91)
@@ -39,6 +43,12 @@ private func contract(_ name: String) throws -> Data {
     let groups = Antigravity.grouped([q("B", "weekly"), q("A", "weekly"), q("B", "5h")])
     #expect(groups.map(\.group) == ["B", "A"])
     #expect(groups[0].windows.map(\.window) == ["weekly", "5h"])
+}
+
+@Test func tightestIsTheWindowWithLeastLeft() {
+    let q = { (w: String, f: Double) in Antigravity.Quota(group: "G", window: w, remainingFraction: f, resetTime: nil) }
+    #expect(Antigravity.tightest([q("weekly", 0.9), q("5h", 0.3)])?.window == "5h")
+    #expect(Antigravity.tightest([]) == nil)
 }
 
 @Test func decodesTheAntigravityOutcomeAndDoctor() throws {

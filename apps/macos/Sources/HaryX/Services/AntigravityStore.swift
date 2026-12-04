@@ -12,6 +12,10 @@ final class AntigravityStore {
     /// The last failed command's message (the CLI's stderr), shown inline.
     private(set) var error: String?
     private(set) var busy = false
+    /// A run without an account starts as `next`, the account with the most quota left.
+    private(set) var autoSwitch = false
+    /// From the last usage read; nil until then or when no quota could be read.
+    private(set) var next: Int?
 
     /// Quota by account number; an account in `quotaErrors` instead failed its read.
     private(set) var quota: [Int: [Antigravity.Quota]] = [:]
@@ -55,7 +59,9 @@ final class AntigravityStore {
 
     func reloadList() async {
         do {
-            accounts = try await call(Antigravity.List.self, ["list"]).accounts
+            let list = try await call(Antigravity.List.self, ["list"])
+            accounts = list.accounts
+            autoSwitch = list.autoSwitch
             error = nil
         } catch {
             if accounts == nil { accounts = [] }
@@ -73,6 +79,21 @@ final class AntigravityStore {
         let trimmed = alias.trimmingCharacters(in: .whitespaces)
         let outcome = await mutate(["add"] + (trimmed.isEmpty ? [] : ["--alias", trimmed]))
         return outcome?.account
+    }
+
+    func setAutoSwitch(_ on: Bool) async {
+        autoSwitch = on
+        do {
+            autoSwitch = try await call(Antigravity.AutoSwitch.self, ["auto", on ? "on" : "off"]).autoSwitch
+        } catch {
+            autoSwitch = !on
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// The account to lead with: the one with the most quota left, else the first signed in.
+    var lead: Antigravity.Account? {
+        accounts?.first { $0.num == next } ?? accounts?.first(where: \.signedIn) ?? accounts?.first
     }
 
     /// An empty name clears the alias.
@@ -110,6 +131,7 @@ final class AntigravityStore {
             guard !Task.isCancelled else { return }
             quota = Dictionary(usage.accounts.compactMap { a in a.quota.map { (a.num, $0) } }, uniquingKeysWith: { $1 })
             quotaErrors = Dictionary(usage.accounts.compactMap { a in a.error.map { (a.num, $0) } }, uniquingKeysWith: { $1 })
+            next = usage.next
             usageError = nil
         } catch is CancellationError {
         } catch {

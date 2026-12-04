@@ -63,44 +63,56 @@ struct AntigravityAccountsPane: View {
         }
     }
 
+    /// Claude's layout: the account a run starts as in the wide card, the rest in the card grid.
     private func list(_ accounts: [Antigravity.Account]) -> some View {
-        List {
-            notices.listRowSeparator(.hidden)
-            Section {
-                ForEach(accounts) { row($0) }
-            } footer: {
+        let agy = store.antigravity
+        let lead = agy.lead ?? accounts[0]
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                notices
+                autoSwitch
+                card(lead, hero: true)
+                let others = accounts.filter { $0.num != lead.num }
+                if !others.isEmpty {
+                    CardFlow { ForEach(others) { card($0, hero: false) } }
+                }
                 Text("Run in Terminal… opens Antigravity CLI as that account in a folder. Quota is read from Google each time you open this pane or refresh.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
+            .padding(20)
         }
-        .listStyle(.inset(alternatesRowBackgrounds: false))
     }
 
-    private func row(_ account: Antigravity.Account) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text("\(account.num)").font(.headline).monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 20)
-            VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(account.displayName).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                    if let email = account.email {
-                        Text(email).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    } else if !account.signedIn {
-                        Text("Not signed in").font(.caption).foregroundStyle(Brand.warn)
-                    }
-                }
-                AntigravityQuotaView(num: account.num).frame(maxWidth: 360, alignment: .leading)
-            }
-            Spacer()
-            if !account.signedIn {
+    private var autoSwitch: some View {
+        let agy = store.antigravity
+        return HStack(spacing: 10) {
+            Toggle("Auto-switch", isOn: Binding(get: { agy.autoSwitch }, set: { on in Task { await agy.setAutoSwitch(on) } }))
+                .toggleStyle(.switch).controlSize(.small)
+                .fontWeight(.medium)
+            Text("A run without an account starts as the signed-in one with the most quota left. A session already running keeps its account.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func card(_ account: Antigravity.Account, hero: Bool) -> some View {
+        let agy = store.antigravity
+        let isNext = agy.autoSwitch && account.num == agy.next
+        return ProviderAccountCard(
+            key: account.mascotKey, mood: account.mood(agy.quota[account.num]), name: account.displayName,
+            label: hero && isNext ? "Next run" : nil,
+            detail: account.email ?? (account.signedIn ? nil : "Not signed in"), hero: hero
+        ) {
+            AntigravityFigure(account: account, figureSize: hero ? 44 : 28, showsOthers: hero)
+        } actions: {
+            if account.signedIn {
+                Button(hero ? "Run in Terminal…" : "Run…") { run(account) }.buttonStyle(.glassProminent)
+                    .help("Open Antigravity CLI as \(account.displayName) in a terminal, in a folder you pick")
+            } else {
                 Button("Sign In") { signIn(account) }.buttonStyle(.glassProminent)
             }
-            Button("Run in Terminal…") { run(account) }.buttonStyle(.glass)
-            Menu {
-                actions(account)
-            } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel("\(account.displayName) actions")
+            if !hero { Spacer() }
+            CardMenu(name: account.displayName) { actions(account) }
         }
-        .padding(.vertical, 4)
         .contextMenu { actions(account) }
     }
 

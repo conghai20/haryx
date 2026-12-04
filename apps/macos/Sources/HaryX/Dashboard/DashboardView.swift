@@ -113,16 +113,6 @@ enum AIProvider: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The sidebar tab's symbol: a neutral letter mark (the tools' own marks are not ours to use, and
-    /// stand-ins like an asterisk read as something else). Windows draws the same letters.
-    var icon: String {
-        switch self {
-        case .claude: "c.circle"
-        case .gemini: "g.circle"
-        case .antigravity: "a.circle"
-        }
-    }
-
     func shows(_ section: DashboardSection) -> Bool {
         self == .claude || section.group == .app || section == .accounts || section == .usage
     }
@@ -528,11 +518,13 @@ struct ProviderTabs: View {
         Button { selection = provider } label: {
             Group {
                 if compact {
-                    Text(provider.title).font(.system(size: 12, weight: on ? .semibold : .medium))
+                    HStack(spacing: 6) {
+                        ProviderLogo(provider: provider, size: 12)
+                        Text(provider.title).font(.system(size: 12, weight: on ? .semibold : .medium))
+                    }
                 } else {
-                    VStack(spacing: 3) {
-                        Image(systemName: provider.icon).font(.system(size: 13, weight: on ? .semibold : .regular))
-                            .frame(height: 16)
+                    VStack(spacing: 4) {
+                        ProviderLogo(provider: provider, size: 14).frame(height: 16)
                         Text(provider.title).font(.system(size: 10.5, weight: on ? .semibold : .medium))
                     }
                 }

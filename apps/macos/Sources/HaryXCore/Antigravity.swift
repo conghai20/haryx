@@ -18,6 +18,21 @@ public enum Antigravity {
 
     public struct List: Decodable, Equatable, Sendable {
         public let accounts: [Account]
+        /// A run without an account picks the one with the most quota left (`auto on`).
+        public let autoSwitch: Bool
+
+        enum CodingKeys: String, CodingKey { case accounts, autoSwitch }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            accounts = try c.decode([Account].self, forKey: .accounts)
+            autoSwitch = try c.decodeIfPresent(Bool.self, forKey: .autoSwitch) ?? false
+        }
+    }
+
+    /// `auto [on|off] --json`.
+    public struct AutoSwitch: Decodable, Equatable, Sendable {
+        public let autoSwitch: Bool
     }
 
     /// The envelope every mutating command prints.
@@ -46,7 +61,14 @@ public enum Antigravity {
     }
 
     public struct Usage: Decodable, Equatable, Sendable {
+        /// The account with the most quota left: the one a run without an account starts as.
+        public let next: Int?
         public let accounts: [AccountUsage]
+    }
+
+    /// The window with the least left: the one that stops the account first.
+    public static func tightest(_ quota: [Quota]) -> Quota? {
+        quota.min { $0.remainingFraction < $1.remainingFraction }
     }
 
     public struct Doctor: Decodable, Equatable, Sendable {

@@ -1,9 +1,9 @@
 import HaryXCore
 import SwiftUI
 
-/// The menu bar panel with Gemini or Antigravity picked (the same tabs as the dashboard sidebar):
-/// each account with its quota where the tool reports one, Run, and the way into that provider's
-/// Accounts pane. Switching, auto-switch and the tide stay Claude's.
+/// The menu bar panel with Gemini or Antigravity picked, laid out like Claude's: the lead account on
+/// top (Antigravity: the one a run starts as; Gemini: the default), the others in a table, then Run
+/// and the way into the dashboard. Switching and the tide stay Claude's.
 struct ProviderPanelBody: View {
     let provider: AIProvider
 
@@ -34,18 +34,33 @@ private struct GeminiPanelList: View {
             provider: .gemini, accounts: gemini.accounts, error: gemini.error,
             problem: gemini.doctor?.problem, install: store.installGemini,
             empty: "No Gemini accounts yet. Add an API key or a Vertex AI project in the dashboard."
-        ) { (account: Gemini.Account) in
-            PanelAccountRow(name: account.displayName, detail: account.kind, badge: account.active ? "Default" : nil) {
-                if !account.active {
-                    Button("Make Default") { Task { await gemini.makeDefault(account) } }
+        ) { accounts in
+            let lead = accounts.first(where: \.active) ?? accounts[0]
+            PanelHero(key: lead.mascotKey, mood: .idle, name: lead.displayName,
+                      label: lead.active ? "Default" : nil, detail: lead.kind) {
+                Text(lead.active ? "A plain gemini command uses this account." : "No default yet: Make Default picks one.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            OthersTable(accounts: accounts.filter { $0.num != lead.num }, columns: ["Kind"]) { a in
+                OtherName(key: a.mascotKey, mood: .idle, name: a.displayName)
+                Text(a.kind).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 4) {
+                    Button("Default") { Task { await gemini.makeDefault(a) } }
                         .disabled(gemini.busy)
-                        .help("Make \(account.displayName) the account a plain `gemini` uses")
-                }
-                RunButton(help: "Open Gemini CLI as \(account.displayName) in a terminal, in a folder you pick") {
-                    if let dir = AppStore.chooseFolder(prompt: "Run Gemini Here") { store.runGemini(account, folder: dir) }
+                        .help("Make \(a.displayName) the account a plain `gemini` uses")
+                    RunButton(help: "Open Gemini CLI as \(a.displayName) in a terminal, in a folder you pick") { run(a) }
                 }
             }
+        } run: { accounts in
+            let lead = accounts.first(where: \.active) ?? accounts[0]
+            RunLead(name: lead.displayName, help: "Open Gemini CLI as \(lead.displayName) in a terminal, in a folder you pick") {
+                run(lead)
+            }
         }
+    }
+
+    private func run(_ account: Gemini.Account) {
+        if let dir = AppStore.chooseFolder(prompt: "Run Gemini Here") { store.runGemini(account, folder: dir) }
     }
 }
 
@@ -58,37 +73,126 @@ private struct AntigravityPanelList: View {
             provider: .antigravity, accounts: agy.accounts, error: agy.error,
             problem: agy.doctor?.problem, install: { store.runAntigravity("install") },
             empty: "No Antigravity accounts yet. Add a Google sign-in in the dashboard."
-        ) { (account: Antigravity.Account) in
-            PanelAccountRow(
-                name: account.displayName, detail: account.email ?? (account.signedIn ? nil : "Not signed in"),
-                warn: !account.signedIn
-            ) {
-                if account.signedIn {
-                    RunButton(help: "Open Antigravity CLI as \(account.displayName) in a terminal, in a folder you pick") {
-                        if let dir = AppStore.chooseFolder(prompt: "Run Antigravity Here") {
-                            store.runAntigravity("run", account: account, folder: dir)
-                        }
-                    }
+        ) { accounts in
+            let lead = agy.lead ?? accounts[0]
+            PanelHero(key: lead.mascotKey, mood: lead.mood(agy.quota[lead.num]), name: lead.displayName,
+                      label: agy.autoSwitch && lead.num == agy.next ? "Next run" : nil,
+                      detail: lead.email) {
+                AntigravityFigure(account: lead, figureSize: 44)
+                if !lead.signedIn {
+                    Button("Sign In") { store.runAntigravity("login", account: lead) }
+                        .buttonStyle(.glass).controlSize(.small)
+                }
+            }
+            OthersTable(accounts: accounts.filter { $0.num != lead.num }, columns: ["Left", "Resets"]) { a in
+                let tight = agy.quota[a.num].flatMap(Antigravity.tightest)
+                OtherName(key: a.mascotKey, mood: a.mood(agy.quota[a.num]), name: a.displayName)
+                Text(tight.map { "\($0.percentLeft)%" } ?? "—")
+                    // Like Claude's rows: plain until low, then amber, red when spent.
+                    .foregroundStyle(tight.map { $0.percentLeft <= 15 ? Color.usage(Double(100 - $0.percentLeft)) : .primary } ?? .secondary)
+                Text(tight?.resetClock ?? (a.signedIn ? "" : "signed out"))
+                    .foregroundStyle(a.signedIn ? .secondary : Brand.warn)
+                if a.signedIn {
+                    RunButton(help: "Open Antigravity CLI as \(a.displayName) in a terminal, in a folder you pick") { run(a) }
                 } else {
-                    Button("Sign In") { store.runAntigravity("login", account: account) }
+                    Button("Sign In") { store.runAntigravity("login", account: a) }
                         .help("Sign in with Google in Antigravity CLI, in a terminal")
                 }
-            } below: {
-                if account.signedIn { quota(account.num) }
             }
+        } run: { accounts in
+            let lead = agy.lead ?? accounts[0]
+            RunLead(name: lead.displayName,
+                    help: "Open Antigravity CLI as \(lead.displayName), the account with the most quota left, in a folder you pick") {
+                run(lead)
+            }
+            .disabled(!lead.signedIn)
         }
     }
 
-    /// The window with least left, the one that stops the account first, as the dashboard draws it.
-    @ViewBuilder private func quota(_ num: Int) -> some View {
-        let agy = store.antigravity
-        if let tightest = agy.quota[num]?.min(by: { $0.remainingFraction < $1.remainingFraction }) {
-            QuotaBar(quota: tightest).help("\(tightest.group), the window with least left")
-        } else if let error = agy.quotaErrors[num] {
-            Text(error).font(.caption).foregroundStyle(.tertiary).lineLimit(1).help(error)
-        } else if agy.usageLoading {
-            Text("Reading quota…").font(.caption).foregroundStyle(.tertiary)
+    private func run(_ account: Antigravity.Account) {
+        if let dir = AppStore.chooseFolder(prompt: "Run Antigravity Here") {
+            store.runAntigravity("run", account: account, folder: dir)
         }
+    }
+}
+
+/// The lead account like Claude's active one: mascot, name with its cyan label, a detail line, then
+/// what `content` reads out (the quota figure).
+private struct PanelHero<Content: View>: View {
+    let key: String
+    let mood: Mood
+    let name: String
+    let label: String?
+    let detail: String?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                ProviderMascot(key: key, mood: mood, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(name).font(.headline).lineLimit(1).truncationMode(.middle)
+                        if let label { LeadLabel(text: label).font(.caption) }
+                    }
+                    if let detail {
+                        Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            content()
+        }
+    }
+}
+
+/// "Others": the remaining accounts in Claude's next-in-line columns, each row's buttons last.
+private struct OthersTable<Item: Identifiable, Cells: View>: View {
+    let accounts: [Item]
+    let columns: [String]
+    @ViewBuilder let cells: (Item) -> Cells
+
+    var body: some View {
+        if !accounts.isEmpty {
+            Rectangle().fill(.separator).frame(height: 1).padding(.vertical, 10)
+            ScrollView {
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 0) {
+                    GridRow {
+                        Text("Others")
+                        ForEach(columns, id: \.self) { Text($0).gridColumnAlignment(.trailing) }
+                        Color.clear.frame(width: 1, height: 1)
+                    }
+                    .font(.caption2.weight(.medium)).foregroundStyle(.tertiary)
+                    .padding(.bottom, 2)
+                    .accessibilityHidden(true)
+                    ForEach(accounts) { a in
+                        GridRow { cells(a) }
+                            .font(.callout.monospacedDigit())
+                            .buttonStyle(.glass).controlSize(.mini)
+                            .padding(.vertical, 4)
+                    }
+                }
+                .padding(.horizontal, 8)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: 300)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// A table row's mascot and name.
+private struct OtherName: View {
+    let key: String
+    let mood: Mood
+    let name: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ProviderMascot(key: key, mood: mood, size: 18)
+            Text(name).lineLimit(1).truncationMode(.middle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -102,18 +206,35 @@ private struct RunButton: View {
     }
 }
 
-/// Loading, not installed, empty and error states around a provider's rows, then the dashboard link.
-private struct ProviderPanelShell<Item: Identifiable, Row: View>: View {
+/// The panel's prominent action, like Claude's Switch: run the lead account.
+private struct RunLead: View {
+    let name: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Run \(name)…").lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassProminent)
+        .help(help)
+    }
+}
+
+/// Loading, not installed, empty and error states around a provider's accounts, then Run and the
+/// dashboard link in one row, like Claude's quick actions.
+private struct ProviderPanelShell<Item: Identifiable, Content: View, Run: View>: View {
     let provider: AIProvider
     let accounts: [Item]?
     let error: String?
     let problem: String?
     let install: () -> Void
     let empty: String
-    @ViewBuilder let row: (Item) -> Row
+    @ViewBuilder let content: ([Item]) -> Content
+    @ViewBuilder let run: ([Item]) -> Run
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             if let problem {
                 VStack(alignment: .leading, spacing: 6) {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
@@ -121,17 +242,13 @@ private struct ProviderPanelShell<Item: Identifiable, Row: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Install \(provider.title) CLI", action: install).buttonStyle(.glass).controlSize(.small)
                 }
+                .padding(.bottom, 10)
             }
             if let accounts {
                 if accounts.isEmpty {
                     Text(empty).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else {
-                    ScrollView {
-                        VStack(spacing: 2) { ForEach(accounts) { row($0) } }
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(maxHeight: 300)
-                    .fixedSize(horizontal: false, vertical: true)
+                    content(accounts)
                 }
             } else {
                 HStack(spacing: 6) {
@@ -141,57 +258,22 @@ private struct ProviderPanelShell<Item: Identifiable, Row: View>: View {
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Brand.warn)
-                    .lineLimit(3)
+                    .lineLimit(3).padding(.top, 8)
             }
-            Button {
-                DashboardRouter.shared.provider = provider
-                DashboardRouter.shared.open(.accounts)
-            } label: {
-                Label(accounts?.isEmpty == true ? "Add an Account in the Dashboard" : "Manage \(provider.title) Accounts",
-                      systemImage: "gauge.with.dots.needle.50percent")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glass)
-            .padding(.top, 2)
-        }
-    }
-}
-
-/// One account: name over its detail with the row's buttons, then what `below` adds (the quota).
-private struct PanelAccountRow<Actions: View, Below: View>: View {
-    let name: String
-    var detail: String?
-    var badge: String?
-    var warn = false
-    @ViewBuilder let actions: () -> Actions
-    @ViewBuilder var below: () -> Below
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                        if let badge { BadgeText(badge) }
-                    }
-                    if let detail {
-                        Text(detail).font(.caption)
-                            .foregroundStyle(warn ? AnyShapeStyle(Brand.warn) : AnyShapeStyle(.secondary))
-                            .lineLimit(1).truncationMode(.middle)
-                    }
+            HStack(spacing: 8) {
+                if let accounts, !accounts.isEmpty { run(accounts) }
+                Button {
+                    DashboardRouter.shared.provider = provider
+                    DashboardRouter.shared.open(.accounts)
+                } label: {
+                    Label(accounts?.isEmpty == true ? "Add an Account in the Dashboard" : "Manage",
+                          systemImage: "gauge.with.dots.needle.50percent")
+                        .frame(maxWidth: accounts?.isEmpty == true ? .infinity : nil)
                 }
-                Spacer(minLength: 4)
-                HStack(spacing: 6) { actions() }.buttonStyle(.glass).controlSize(.small)
+                .buttonStyle(.glass)
+                .help("Open \(provider.title) accounts in the dashboard")
             }
-            below()
+            .padding(.top, 12)
         }
-        .padding(.vertical, 5)
-    }
-}
-
-extension PanelAccountRow where Below == EmptyView {
-    init(name: String, detail: String?, badge: String? = nil, warn: Bool = false,
-         @ViewBuilder actions: @escaping () -> Actions) {
-        self.init(name: name, detail: detail, badge: badge, warn: warn, actions: actions, below: { EmptyView() })
     }
 }

@@ -80,7 +80,17 @@ struct MenuBarPanel: View {
                 Text(busy).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            // Auto-switch and adding accounts are Claude's; Gemini and Antigravity add in the dashboard.
+            // Adding accounts is Claude's; Gemini and Antigravity add in the dashboard. Gemini has no
+            // auto-switch: its default is a choice, not a quota.
+            if router.provider == .antigravity {
+                let agy = store.antigravity
+                Toggle("Auto-switch", isOn: Binding(get: { agy.autoSwitch }, set: { on in Task { await agy.setAutoSwitch(on) } }))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(agy.autoSwitch ? Brand.cyanText : .secondary)
+                    .help("Run without an account starts as the one with the most quota left")
+            }
             if router.provider == .claude {
                 // A switch, so it reads as a control and its state at once (a text button read as a label).
                 Toggle("Auto-switch", isOn: Binding(get: { store.auto.isRunning }, set: { _ in store.toggleAuto() }))

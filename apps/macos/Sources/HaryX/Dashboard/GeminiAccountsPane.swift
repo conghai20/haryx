@@ -58,40 +58,47 @@ struct GeminiAccountsPane: View {
         }
     }
 
+    /// Claude's layout: the default in the wide card, the rest in the card grid.
     private func list(_ accounts: [Gemini.Account]) -> some View {
-        List {
-            GeminiNotices().listRowSeparator(.hidden)
-            Section {
-                ForEach(accounts) { row($0) }
-            } footer: {
+        let lead = accounts.first(where: \.active) ?? accounts[0]
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                GeminiNotices()
+                card(lead, hero: true)
+                let others = accounts.filter { $0.num != lead.num }
+                if !others.isEmpty {
+                    CardFlow { ForEach(others) { card($0, hero: false) } }
+                }
                 Text("The default is the account a plain `gemini` uses. Run in Terminal… opens an account in a folder without changing the default.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
+            .padding(20)
         }
-        .listStyle(.inset(alternatesRowBackgrounds: false))
     }
 
-    private func row(_ account: Gemini.Account) -> some View {
+    private func card(_ account: Gemini.Account, hero: Bool) -> some View {
         let gemini = store.gemini
-        return HStack(spacing: 10) {
-            Text("\(account.num)").font(.headline).monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 20)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(account.displayName).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                    if account.active { BadgeText("Default") }
-                }
-                Text(account.kind).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            }
-            Spacer()
+        return ProviderAccountCard(
+            key: account.mascotKey, name: account.displayName,
+            label: account.active ? "Default" : nil, detail: account.kind, hero: hero
+        ) {
+            Text(account.active ? "A plain gemini command uses this account." : "Run it in a folder, or make it the default.")
+                .font(hero ? .body : .callout).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } actions: {
             if !account.active {
                 Button("Make Default") { Task { await gemini.makeDefault(account) } }
-                    .buttonStyle(.glass).disabled(gemini.busy)
+                    .buttonStyle(.glassProminent).disabled(gemini.busy)
             }
-            Button("Run in Terminal…") { run(account) }.buttonStyle(.glass)
-            Menu {
-                actions(account)
-            } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel("\(account.displayName) actions")
+            if account.active {
+                Button(hero ? "Run in Terminal…" : "Run…") { run(account) }.buttonStyle(.glassProminent)
+                    .help("Open Gemini CLI as \(account.displayName) in a terminal, in a folder you pick")
+            } else {
+                Button(hero ? "Run in Terminal…" : "Run…") { run(account) }.buttonStyle(.glass)
+                    .help("Open Gemini CLI as \(account.displayName) in a terminal, in a folder you pick")
+            }
+            if !hero { Spacer() }
+            CardMenu(name: account.displayName) { actions(account) }
         }
         .contextMenu { actions(account) }
     }

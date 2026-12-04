@@ -42,6 +42,12 @@ cannot be released without one. Sections, in this order, only when they have ent
   folder), not only on HaryX's own PATH, which misses a folder added after HaryX started. macOS
   offers the same install step when a sign-in or setup-token run finds no Claude Code.
 
+### Changed
+
+- `haryx --version` prints `haryx <version>` alone, without the `(claude-swap …)` suffix. The macOS
+  app's Command line row in Preferences shows `haryx <version>` too, instead of repeating the name
+  and the suffix. The Windows app doesn't show the CLI version.
+
 ## [0.3.7] - 2026-12-03
 
 ### Added

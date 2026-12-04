@@ -33,13 +33,9 @@ pub fn sub_bin(sub: &str) -> String {
     format!("{AI_PROG} {sub}")
 }
 
-/// `--version` text: `haryx <ver> (claude-swap <upstream ver>)` (clap prefixes the name).
+/// `--version` text: `haryx <ver>` (clap prefixes the name).
 pub fn version() -> String {
-    format!(
-        "{} (claude-swap {})",
-        haryx_core::VERSION,
-        haryx_core::UPSTREAM_VERSION
-    )
+    haryx_core::VERSION.to_owned()
 }
 
 /// `haryx --help`: the sections, not their commands.

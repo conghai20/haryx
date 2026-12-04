@@ -135,7 +135,7 @@ fn cost(v: &Value) -> String {
     v.as_f64().map_or("—".into(), |c| format!("${c:.2}"))
 }
 
-fn print_report(r: &Value) {
+pub(super) fn print_report(r: &Value) {
     let rows = r["rows"].as_array().cloned().unwrap_or_default();
     if rows.is_empty() {
         println!("No usage recorded in this range.");
@@ -182,11 +182,16 @@ fn print_report(r: &Value) {
         tokens(t["tokens"].as_u64().unwrap_or(0)),
         cost(&t["cost"])
     );
+    let as_of = r["pricesAsOf"].as_str().unwrap_or(pricing::as_of());
+    let note = if r["provider"].as_str() == Some("gemini") {
+        "estimated from token counts; Google's bill is the real figure"
+    } else {
+        "plans are flat-priced"
+    };
     println!(
         "{}",
         dimmed(&format!(
-            "Cost at API prices as of {} (plans are flat-priced). ~ = account inferred from the switch log.",
-            pricing::as_of()
+            "Cost at API prices as of {as_of} ({note}). ~ = account inferred from the switch log."
         ))
     );
 }

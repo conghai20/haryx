@@ -1,0 +1,19 @@
+{
+  "asOf": "2026-12-04",
+  "source": "https://aistudio.google.com/docs/pricing",
+  "unit": "USD per million tokens, Gemini Developer API paid tier, standard",
+  "notes": "Output includes thinking tokens. cacheRead is the context-caching rate; cache storage per hour is not counted. Prompts over 200K tokens cost more on some models and are priced here at the base rate. Gemini 3.8 Flash and 3.6 Flash rise to 1.50 / 7.50 / 0.15 on 2027-01-01. Longest model id prefix wins.",
+  "models": {
+    "gemini-4-carbon":        {"input": 4.00, "output": 20.00, "cacheRead": 0.20},
+    "gemini-4-argon":         {"input": 4.00, "output": 20.00, "cacheRead": 0.20},
+    "gemini-4-neon":          {"input": 3.00, "output": 15.00, "cacheRead": 0.15},
+    "gemini-4-hydrogen":      {"input": 1.50, "output": 7.50,  "cacheRead": 0.075},
+    "gemini-3.8-flash":       {"input": 0.75, "output": 3.75,  "cacheRead": 0.075},
+    "gemini-3.6-flash":       {"input": 0.75, "output": 3.75,  "cacheRead": 0.075},
+    "gemini-3.5-flash-lite":  {"input": 0.30, "output": 2.50,  "cacheRead": 0.03},
+    "gemini-3.1-pro-preview": {"input": 2.00, "output": 12.00, "cacheRead": 0.20},
+    "gemini-3.1-flash-lite":  {"input": 0.25, "output": 1.50,  "cacheRead": 0.025},
+    "gemini-3-flash-preview": {"input": 0.50, "output": 3.00,  "cacheRead": 0.05},
+    "gemini-2.5-flash-lite":  {"input": 0.10, "output": 0.40,  "cacheRead": 0.01}
+  }
+}

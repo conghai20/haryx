@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "provider": "gemini",
+  "active": 1,
+  "accounts": [
+    {
+      "num": 1,
+      "alias": "work",
+      "provider": "gemini",
+      "credential": "api_key",
+      "keyHint": "1234",
+      "vertex": null,
+      "active": true,
+      "email": null,
+      "quota": null
+    },
+    {
+      "num": 2,
+      "alias": null,
+      "provider": "gemini",
+      "credential": "vertex",
+      "keyHint": null,
+      "vertex": {
+        "project": "my-proj",
+        "location": "us-central1"
+      },
+      "active": false,
+      "email": null,
+      "quota": null
+    }
+  ]
+}

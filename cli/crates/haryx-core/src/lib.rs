@@ -35,6 +35,7 @@ pub mod mappings;
 pub mod models;
 pub mod oauth;
 pub mod profile;
+pub mod provider;
 pub mod release;
 pub mod rotation;
 pub mod running;

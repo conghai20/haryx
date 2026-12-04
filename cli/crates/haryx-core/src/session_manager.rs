@@ -1239,7 +1239,13 @@ pub fn redirect_stdout_until_exec() {
 }
 
 /// Replace this process with `claude` (`set` added to and `remove` taken from the environment).
-fn exec(claude: &Path, args: &[String], set: &[(&str, OsString)], remove: &[&str]) -> Result<()> {
+/// Also starts the other tools' CLIs (`provider::gemini::home::exec_gemini`).
+pub(crate) fn exec(
+    claude: &Path,
+    args: &[String],
+    set: &[(&str, OsString)],
+    remove: &[&str],
+) -> Result<()> {
     REDIRECT.with(|r| {
         if let Some(guard) = r.borrow_mut().take() {
             drop(guard);

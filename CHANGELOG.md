@@ -23,8 +23,17 @@ cannot be released without one. Sections, in this order, only when they have ent
   one choice shared with the dashboard. Gemini and Antigravity show each account with Run (and Make
   Default, or Sign In), Antigravity's tightest quota window with its reset, and a link to the
   dashboard; auto-switch, adding accounts and the switch footer stay on the Claude tab. The
-  dashboard's provider picker became three tabs with a letter mark each, so "Antigravity" no longer
-  clips in the sidebar.
+  dashboard's provider picker became three tabs, so "Antigravity" no longer clips in the sidebar.
+- Antigravity auto-switch: `haryx ai --provider antigravity auto on`, or the Auto-switch switch on
+  the Antigravity tab of the panel, flyout and dashboard. A `run` without an account then starts as
+  the signed-in account with the most quota left (`usage --json` names it as `next`). It picks at
+  launch: a running session keeps its account, and a plain `agy` keeps Google's own login.
+- The provider tabs show each tool's mark (Claude's starburst, Gemini's sparkle, Antigravity's
+  arch), in the dashboard sidebar and in the panel and flyout tabs.
+- Gemini and Antigravity look like Claude's accounts: in the panel and flyout, the lead account
+  (Gemini's default, or Antigravity's account with the most quota left, with its quota as a large
+  figure, bar and reset) above an "Others" table and a Run button; in the dashboard, a wide card for
+  the lead account and a card grid with mascots for the rest.
 - `haryx ai --provider gemini install` installs or updates Gemini CLI: `npm install -g
   @google/gemini-cli@latest`, or `brew install gemini-cli` on a Mac without Node.js. The Gemini tab
   of both apps has an **Install Gemini CLI** button that runs it in a terminal, as **Install Claude

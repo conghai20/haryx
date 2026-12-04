@@ -502,7 +502,7 @@
   {
     "command": "haryx ai --provider antigravity",
     "about": "Antigravity CLI accounts: personal Google sign-ins (Free, Google One AI Pro and Ultra), each in its own agy profile. HaryX never reads or copies the Google sign-in.",
-    "help": "Usage: haryx ai --provider antigravity [OPTIONS] <COMMAND>\n\nAntigravity CLI accounts: personal Google sign-ins (Free, Google One AI Pro and Ultra), each in its\nown agy profile. HaryX never reads or copies the Google sign-in.\n\nCommands:\n  list     List the Antigravity accounts [alias: ls]\n  add      Add an account: opens agy in a new profile, where you sign in with Google\n  login    Sign in to an account again (opens agy in its profile)\n  run      Start Antigravity CLI as an account, in this folder\n  alias    Name an account, or clear its name with --unset\n  remove   Remove an account and its profile (sign-in, conversations, settings) [alias: rm]\n  usage    Quota left per account, from `agy usage`\n  doctor   Check that Antigravity CLI is installed and new enough\n  install  Install Antigravity CLI (Homebrew on a Mac that has it, else Google's installer)\n  help     Print this message or the help of the given subcommand(s)\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai --provider antigravity add --alias personal\n  haryx ai --provider antigravity run personal\n  haryx ai --provider antigravity usage"
+    "help": "Usage: haryx ai --provider antigravity [OPTIONS] <COMMAND>\n\nAntigravity CLI accounts: personal Google sign-ins (Free, Google One AI Pro and Ultra), each in its\nown agy profile. HaryX never reads or copies the Google sign-in.\n\nCommands:\n  list     List the Antigravity accounts [alias: ls]\n  add      Add an account: opens agy in a new profile, where you sign in with Google\n  login    Sign in to an account again (opens agy in its profile)\n  run      Start Antigravity CLI as an account, in this folder (no account: the one with the most\n           quota left, when auto-switch is on)\n  auto     Auto-switch: a run without an account uses the signed-in one with the most quota left. A\n           session already running keeps its account\n  alias    Name an account, or clear its name with --unset\n  remove   Remove an account and its profile (sign-in, conversations, settings) [alias: rm]\n  usage    Quota left per account, from `agy usage`\n  doctor   Check that Antigravity CLI is installed and new enough\n  install  Install Antigravity CLI (Homebrew on a Mac that has it, else Google's installer)\n  help     Print this message or the help of the given subcommand(s)\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai --provider antigravity add --alias personal\n  haryx ai --provider antigravity run personal\n  haryx ai --provider antigravity auto on\n  haryx ai --provider antigravity usage"
   },
   {
     "command": "haryx ai --provider antigravity list",
@@ -521,8 +521,13 @@
   },
   {
     "command": "haryx ai --provider antigravity run",
-    "about": "Start Antigravity CLI as an account, in this folder",
-    "help": "Start Antigravity CLI as an account, in this folder\n\nUsage: haryx ai --provider antigravity run [OPTIONS] <NUM|ALIAS> [-- <ARGS>...]\n\nArguments:\n  <NUM|ALIAS>  \n  [ARGS]...    Arguments passed to agy, after --\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+    "about": "Start Antigravity CLI as an account, in this folder (no account: the one with the most quota left, when auto-switch is on)",
+    "help": "Start Antigravity CLI as an account, in this folder (no account: the one with the most quota left,\nwhen auto-switch is on)\n\nUsage: haryx ai --provider antigravity run [OPTIONS] [NUM|ALIAS] [-- <ARGS>...]\n\nArguments:\n  [NUM|ALIAS]  \n  [ARGS]...    Arguments passed to agy, after --\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider antigravity auto",
+    "about": "Auto-switch: a run without an account uses the signed-in one with the most quota left. A session already running keeps its account",
+    "help": "Auto-switch: a run without an account uses the signed-in one with the most quota left. A session\nalready running keeps its account\n\nUsage: haryx ai --provider antigravity auto [OPTIONS] [STATE]\n\nArguments:\n  [STATE]  [possible values: on, off]\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
   },
   {
     "command": "haryx ai --provider antigravity alias",

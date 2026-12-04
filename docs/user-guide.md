@@ -448,13 +448,20 @@ haryx ai --provider antigravity add --alias personal # opens agy: sign in with G
 haryx ai --provider antigravity list                 # each account's email, or "not signed in"
 haryx ai --provider antigravity usage                # quota left per account (weekly and 5-hour)
 haryx ai --provider antigravity run personal         # agy as that account, in this folder
+haryx ai --provider antigravity auto on              # a run without an account picks the one with most quota left
+haryx ai --provider antigravity run                  # with auto-switch on: the account with most quota left
 haryx ai --provider antigravity login personal       # sign in to it again
 haryx ai --provider antigravity remove personal      # the account and its profile
 ```
 
 - In the apps, pick **Antigravity** in the AI section: **Add Account** opens a terminal where you
   sign in with Google; **Run in Terminal…**, **Sign In Again**, **Rename** and **Remove** are on each
-  account, with its quota beside it.
+  account, with its quota beside it. The account with the most quota left leads, in the wide card
+  and at the top of the menu bar panel (tray flyout on Windows), the others in cards below.
+- **Auto-switch** (the switch on the Antigravity tab, or `auto on`) makes a run without an account
+  start as the signed-in account with the most quota left: the lowest window of each account is
+  compared, and the highest wins. It picks when agy starts; a session already running keeps its
+  account, and a plain `agy` is never switched.
 - Each profile is a folder `~/.gemini/haryx-agy-<number>/` with that account's sign-in,
   conversations and settings. Remove deletes the folder. A plain `agy` keeps its own login and is
   not switched.
@@ -464,6 +471,7 @@ haryx ai --provider antigravity remove personal      # the account and its profi
 - This rests on two agy options Google does not document (`--app_data_dir` and file token
   storage), tested with agy 1.5.23; `doctor` names the oldest version known to work. Antigravity
   accounts do not sync between machines yet.
+
 ### Teams: share token accounts
 
 A team admin shares **setup-token** or **API-key** accounts with members. Browser logins are never

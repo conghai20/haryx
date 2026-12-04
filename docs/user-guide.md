@@ -395,7 +395,7 @@ HaryX also keeps accounts for Google's Gemini CLI: **API keys** and **Vertex AI 
 instead, which HaryX does not manage yet. HaryX never stores or reads a Google login.
 
 ```sh
-haryx ai --provider gemini add-key --alias work        # paste the key (or '-' reads stdin)
+haryx ai --provider gemini add-key --alias work        # asks for the key (or '-' reads stdin)
 haryx ai --provider gemini add-vertex --project my-proj --location us-central1 --alias gcp
 haryx ai --provider gemini list
 haryx ai --provider gemini switch work                 # the account a plain `gemini` uses
@@ -404,6 +404,8 @@ haryx ai --provider gemini usage --by model --since 7d # tokens and estimated AP
 haryx ai --provider gemini doctor                      # Gemini CLI installed and new enough
 ```
 
+- Let `add-key` ask for the key, or pipe it in with `-`: a key typed on the command line stays in
+  your shell history. Keys shorter than 16 characters are refused.
 - Keys are stored like Claude API keys: in the Keychain on macOS, in protected files elsewhere.
   A Vertex project without `--key` signs in with your Application Default Credentials
   (`gcloud auth application-default login`).

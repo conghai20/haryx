@@ -12,8 +12,9 @@ const END: &str = "# haryx:end";
 const BEGIN_PREFIX: &str = "# haryx:begin";
 
 /// `existing` with HaryX's block replaced by `vars` (appended when there was none). No `vars`
-/// removes the block. Every line outside the block is kept as it was.
-pub fn with_env_block(existing: &str, vars: &[(String, String)]) -> String {
+/// removes the block. Every line outside the block is kept as it was. A begin line with no end
+/// line is refused: guessing where the block stops could drop the user's own lines.
+pub fn with_env_block(existing: &str, vars: &[(String, String)]) -> Result<String> {
     let mut kept: Vec<&str> = Vec::new();
     let mut inside = false;
     for line in existing.lines() {
@@ -24,6 +25,12 @@ pub fn with_env_block(existing: &str, vars: &[(String, String)]) -> String {
         } else if !inside {
             kept.push(line);
         }
+    }
+    if inside {
+        return Err(Error::Config(format!(
+            "its `{BEGIN_PREFIX}` line has no `{END}` line after it; fix or delete HaryX's lines \
+             by hand, then try again"
+        )));
     }
     while kept.last().is_some_and(|l| l.trim().is_empty()) {
         kept.pop();
@@ -44,7 +51,7 @@ pub fn with_env_block(existing: &str, vars: &[(String, String)]) -> String {
     if !out.is_empty() {
         out.push('\n');
     }
-    out
+    Ok(out)
 }
 
 /// `settings` (the text of a `settings.json`, empty for none) with `security.auth.selectedType`
@@ -93,15 +100,16 @@ mod tests {
 
     #[test]
     fn appends_a_block_and_keeps_the_users_lines() {
-        let out = with_env_block("DEBUG=1\n# mine\n", &vars(&[("GEMINI_API_KEY", "k1")]));
+        let out = with_env_block("DEBUG=1\n# mine\n", &vars(&[("GEMINI_API_KEY", "k1")])).unwrap();
         assert!(out.starts_with("DEBUG=1\n# mine\n\n# haryx:begin"));
         assert!(out.contains("\nGEMINI_API_KEY=k1\n# haryx:end\n"));
     }
 
     #[test]
     fn replaces_the_block_in_place_of_appending_a_second() {
-        let first = with_env_block("A=1\n", &vars(&[("GEMINI_API_KEY", "k1")]));
-        let second = with_env_block(&format!("{first}B=2\n"), &vars(&[("GEMINI_API_KEY", "k2")]));
+        let first = with_env_block("A=1\n", &vars(&[("GEMINI_API_KEY", "k1")])).unwrap();
+        let second =
+            with_env_block(&format!("{first}B=2\n"), &vars(&[("GEMINI_API_KEY", "k2")])).unwrap();
         assert_eq!(second.matches(BEGIN_PREFIX).count(), 1);
         assert!(second.contains("GEMINI_API_KEY=k2") && !second.contains("k1"));
         assert!(second.contains("A=1") && second.contains("B=2"));
@@ -109,9 +117,16 @@ mod tests {
 
     #[test]
     fn no_vars_removes_the_block_only() {
-        let with = with_env_block("A=1\n", &vars(&[("GEMINI_API_KEY", "k1")]));
-        assert_eq!(with_env_block(&with, &[]), "A=1\n");
-        assert_eq!(with_env_block("", &[]), "");
+        let with = with_env_block("A=1\n", &vars(&[("GEMINI_API_KEY", "k1")])).unwrap();
+        assert_eq!(with_env_block(&with, &[]).unwrap(), "A=1\n");
+        assert_eq!(with_env_block("", &[]).unwrap(), "");
+    }
+
+    #[test]
+    fn a_block_with_no_end_is_refused_and_nothing_after_it_is_lost() {
+        let broken = "A=1\n# haryx:begin\nGEMINI_API_KEY=k1\nMY_OWN=2\n";
+        assert!(with_env_block(broken, &vars(&[("GEMINI_API_KEY", "k2")])).is_err());
+        assert!(with_env_block(broken, &[]).is_err());
     }
 
     #[test]

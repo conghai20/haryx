@@ -192,15 +192,13 @@ impl GeminiStore {
     pub fn add(&self, new: NewAccount, alias: Option<&str>, now: i64) -> Result<Account> {
         let alias = alias.map(validate_alias).transpose()?;
         let (credential, key, vertex) = match new {
-            NewAccount::ApiKey { key } => {
-                (Kind::ApiKey, Some(validate_value("API key", &key)?), None)
-            }
+            NewAccount::ApiKey { key } => (Kind::ApiKey, Some(validate_key(&key)?), None),
             NewAccount::Vertex { vertex, key } => {
                 let vertex = Vertex {
                     project: validate_value("project", &vertex.project)?,
                     location: validate_value("location", &vertex.location)?,
                 };
-                let key = key.map(|k| validate_value("API key", &k)).transpose()?;
+                let key = key.map(|k| validate_key(&k)).transpose()?;
                 (Kind::Vertex, key, Some(vertex))
             }
         };
@@ -348,22 +346,55 @@ impl GeminiStore {
             .collect()
     }
 
+    /// Rewrite HaryX's lines in the default `.env` and, with a `kind`, the auth type in the default
+    /// `settings.json`. Both new texts are made before either file is written, so a file HaryX
+    /// cannot edit leaves both as they were.
     fn write_default(&self, vars: &[(String, String)], kind: Option<Kind>) -> Result<()> {
         let dir = self.default_gemini_dir();
+        let in_file = |path: &Path, e: Error| Error::Config(format!("{}: {e}", path.display()));
         let env_file = dir.join(".env");
         let existing = read_or_empty(&env_file)?;
-        if !vars.is_empty() || !existing.is_empty() {
+        let env_text = if vars.is_empty() && existing.is_empty() {
+            None
+        } else {
+            Some(files::with_env_block(&existing, vars).map_err(|e| in_file(&env_file, e))?)
+        };
+        let settings = dir.join("settings.json");
+        let settings_text = match kind {
+            Some(kind) => Some(
+                files::with_auth_type(&read_or_empty(&settings)?, kind.auth_type())
+                    .map_err(|e| in_file(&settings, e))?,
+            ),
+            None => None,
+        };
+        if env_text.is_some() || settings_text.is_some() {
             std::fs::create_dir_all(&dir)?;
-            let updated = files::with_env_block(&existing, vars);
-            fsutil::atomic_write_text(&env_file, &updated, WriteOptions::default())?;
         }
-        if let Some(kind) = kind {
-            let settings = dir.join("settings.json");
-            let text = files::with_auth_type(&read_or_empty(&settings)?, kind.auth_type())
-                .map_err(|e| Error::Config(format!("{}: {e}", settings.display())))?;
+        if let Some(text) = env_text {
+            fsutil::atomic_write_text(&env_file, &text, WriteOptions::default())?;
+        }
+        if let Some(text) = settings_text {
             fsutil::atomic_write_text(&settings, &text, WriteOptions::default())?;
         }
         Ok(())
+    }
+
+    /// For `purge`: delete every stored key and take HaryX's lines out of the default `.env`.
+    /// The caller deletes the folder. Returns what was removed, for the report.
+    pub fn purge(&self) -> Vec<String> {
+        let Ok(reg) = self.read() else {
+            return Vec::new();
+        };
+        let mut removed = Vec::new();
+        for account in &reg.accounts {
+            self.secrets
+                .delete_account_credentials(&account.num.to_string(), SECRET_LABEL);
+            removed.push(format!("Gemini key: {}", account.display()));
+        }
+        if let Err(e) = self.write_default(&[], None) {
+            removed.push(format!("Gemini .env left as it was: {e}"));
+        }
+        removed
     }
 
     fn lock(&self) -> Result<FileLock> {
@@ -459,6 +490,20 @@ fn validate_value(what: &str, value: &str) -> Result<String> {
         )));
     }
     Ok(value.to_owned())
+}
+
+/// Shortest key accepted. Google's keys are 39 characters; a short one would be mostly visible in
+/// the four-character hint that `list` shows.
+const MIN_KEY_LEN: usize = 16;
+
+fn validate_key(key: &str) -> Result<String> {
+    let key = validate_value("API key", key)?;
+    if key.len() < MIN_KEY_LEN {
+        return Err(Error::Validation(format!(
+            "that is too short for an API key ({MIN_KEY_LEN} characters at least)"
+        )));
+    }
+    Ok(key)
 }
 
 fn key_hint(key: &str) -> String {

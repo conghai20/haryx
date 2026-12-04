@@ -49,13 +49,13 @@ fn adds_numbers_and_hides_the_key() {
 fn resolves_by_number_or_alias_and_refuses_duplicates() {
     let sb = Sandbox::linux();
     let s = store(&sb);
-    s.add(key("k-one-1234"), Some("Work"), 1).unwrap();
+    s.add(key("k-one-1234-padded-00"), Some("Work"), 1).unwrap();
     assert_eq!(s.resolve("1").unwrap().num, 1);
     assert_eq!(s.resolve("work").unwrap().num, 1);
     assert!(s.resolve("nope").is_err());
-    assert!(s.add(key("k-two-5678"), Some("WORK"), 2).is_err());
+    assert!(s.add(key("k-two-5678-padded-00"), Some("WORK"), 2).is_err());
     assert!(
-        s.add(key("k-two-5678"), Some("3"), 2).is_err(),
+        s.add(key("k-two-5678-padded-00"), Some("3"), 2).is_err(),
         "numeric alias"
     );
     assert!(s.add(key("has space"), None, 2).is_err());
@@ -73,14 +73,14 @@ fn switch_writes_the_default_env_and_settings_and_keeps_the_users_lines() {
     std::fs::create_dir_all(&dot).unwrap();
     std::fs::write(dot.join(".env"), "MY_VAR=1\n").unwrap();
     std::fs::write(dot.join("settings.json"), r#"{"theme":"GitHub"}"#).unwrap();
-    s.add(key("key-aaaa"), Some("a"), 1).unwrap();
+    s.add(key("key-aaaa-padded-00"), Some("a"), 1).unwrap();
     s.add(
         NewAccount::Vertex {
             vertex: Vertex {
                 project: "p1".into(),
                 location: "europe-west4".into(),
             },
-            key: Some("express-key".into()),
+            key: Some("express-key-padded-00".into()),
         },
         Some("v"),
         2,
@@ -89,14 +89,17 @@ fn switch_writes_the_default_env_and_settings_and_keeps_the_users_lines() {
 
     s.switch("a", 100).unwrap();
     let env = std::fs::read_to_string(dot.join(".env")).unwrap();
-    assert!(env.contains("MY_VAR=1") && env.contains("GEMINI_API_KEY=key-aaaa"));
+    assert!(env.contains("MY_VAR=1") && env.contains("GEMINI_API_KEY=key-aaaa-padded-00"));
     let settings = std::fs::read_to_string(dot.join("settings.json")).unwrap();
     assert!(settings.contains("gemini-api-key") && settings.contains("GitHub"));
 
     s.switch("v", 200).unwrap();
     let env = std::fs::read_to_string(dot.join(".env")).unwrap();
-    assert!(!env.contains("key-aaaa"), "the old key is gone");
-    assert!(env.contains("GOOGLE_CLOUD_PROJECT=p1") && env.contains("GOOGLE_API_KEY=express-key"));
+    assert!(!env.contains("key-aaaa-padded-00"), "the old key is gone");
+    assert!(
+        env.contains("GOOGLE_CLOUD_PROJECT=p1")
+            && env.contains("GOOGLE_API_KEY=express-key-padded-00")
+    );
     assert!(
         std::fs::read_to_string(dot.join("settings.json"))
             .unwrap()
@@ -110,14 +113,14 @@ fn switch_writes_the_default_env_and_settings_and_keeps_the_users_lines() {
 fn removing_the_active_account_takes_its_key_out_of_use() {
     let sb = Sandbox::linux();
     let s = store(&sb);
-    s.add(key("key-bbbb"), None, 1).unwrap();
+    s.add(key("key-bbbb-padded-00"), None, 1).unwrap();
     s.switch("1", 5).unwrap();
     let (home, _) = home::prepare(&s, &s.resolve("1").unwrap()).unwrap();
     assert!(home.exists());
 
     s.remove("1").unwrap();
     let env = std::fs::read_to_string(sb.home().join(".gemini").join(".env")).unwrap();
-    assert!(!env.contains("key-bbbb"));
+    assert!(!env.contains("key-bbbb-padded-00"));
     assert!(!home.exists());
     assert_eq!(s.list().unwrap(), (Vec::new(), None));
     let (stored, _) = s
@@ -134,7 +137,7 @@ fn a_run_gets_its_own_home_with_the_users_shared_items() {
     std::fs::create_dir_all(dot.join("extensions")).unwrap();
     std::fs::write(dot.join("GEMINI.md"), "be brief").unwrap();
     std::fs::write(dot.join("settings.json"), r#"{"mcpServers":{"x":{}}}"#).unwrap();
-    let account = s.add(key("key-cccc"), None, 1).unwrap();
+    let account = s.add(key("key-cccc-padded-00"), None, 1).unwrap();
 
     let (home, warnings) = home::prepare(&s, &account).unwrap();
     assert!(warnings.is_empty());
@@ -150,7 +153,7 @@ fn a_run_gets_its_own_home_with_the_users_shared_items() {
     let set = home::run_env(&s, &account, &home).unwrap();
     assert!(
         set.iter()
-            .any(|(k, v)| k == "GEMINI_API_KEY" && v == "key-cccc")
+            .any(|(k, v)| k == "GEMINI_API_KEY" && v == "key-cccc-padded-00")
     );
     assert!(
         set.iter()
@@ -168,12 +171,52 @@ fn settings_it_cannot_read_still_let_a_run_start() {
     let dot = sb.home().join(".gemini");
     std::fs::create_dir_all(&dot).unwrap();
     std::fs::write(dot.join("settings.json"), "// mine\n{}").unwrap();
-    let account = s.add(key("key-dddd"), None, 1).unwrap();
+    let account = s.add(key("key-dddd-padded-00"), None, 1).unwrap();
     let (_, warnings) = home::prepare(&s, &account).unwrap();
     assert_eq!(warnings.len(), 1);
     assert!(
         s.switch("1", 1).is_err(),
         "switch never rewrites a file it cannot round-trip"
+    );
+    assert!(
+        !dot.join(".env").exists(),
+        "nor writes the .env half of the switch"
+    );
+    assert_eq!(s.list().unwrap().1, None);
+}
+
+#[test]
+fn a_short_key_is_refused() {
+    let sb = Sandbox::linux();
+    let s = store(&sb);
+    let err = s.add(key("short-key"), None, 1).unwrap_err().to_string();
+    assert!(err.contains("too short"), "{err}");
+}
+
+#[test]
+fn purge_deletes_the_keys_and_haryx_lines_but_not_the_users() {
+    let sb = Sandbox::macos();
+    let s = store(&sb);
+    let dot = sb.home().join(".gemini");
+    std::fs::create_dir_all(&dot).unwrap();
+    std::fs::write(dot.join(".env"), "MINE=1\n").unwrap();
+    s.add(key("key-ffff-padded-00"), None, 1).unwrap();
+    s.add(key("key-gggg-padded-00"), None, 2).unwrap();
+    s.switch("2", 1).unwrap();
+
+    let removed = s.purge();
+    assert_eq!(removed.len(), 2, "{removed:?}");
+    assert!(
+        sb.keychain
+            .data
+            .lock()
+            .unwrap()
+            .keys()
+            .all(|(service, _)| service != SECRET_SERVICE)
+    );
+    assert_eq!(
+        std::fs::read_to_string(dot.join(".env")).unwrap(),
+        "MINE=1\n"
     );
 }
 
@@ -204,14 +247,14 @@ fn a_vertex_project_without_a_key_never_reads_the_keychain() {
 fn keys_go_to_the_keychain_on_macos() {
     let sb = Sandbox::macos();
     let s = store(&sb);
-    s.add(key("mac-key-9999"), None, 1).unwrap();
+    s.add(key("mac-key-9999-padded-00"), None, 1).unwrap();
     assert!(
         sb.keychain
             .data
             .lock()
             .unwrap()
             .iter()
-            .any(|((service, _), v)| service == SECRET_SERVICE && v == "mac-key-9999")
+            .any(|((service, _), v)| service == SECRET_SERVICE && v == "mac-key-9999-padded-00")
     );
 }
 
@@ -219,11 +262,14 @@ fn keys_go_to_the_keychain_on_macos() {
 fn a_refused_secret_delete_leaves_everything_as_it_was() {
     let sb = Sandbox::macos();
     let s = store(&sb);
-    s.add(key("key-eeee"), None, 1).unwrap();
+    s.add(key("key-eeee-padded-00"), None, 1).unwrap();
     s.switch("1", 1).unwrap();
     sb.keychain.fail_all();
     assert!(s.remove("1").is_err());
     let env = std::fs::read_to_string(sb.home().join(".gemini").join(".env")).unwrap();
-    assert!(env.contains("key-eeee"), "the default still works");
+    assert!(
+        env.contains("key-eeee-padded-00"),
+        "the default still works"
+    );
     assert_eq!(s.list().unwrap().1, Some(1));
 }

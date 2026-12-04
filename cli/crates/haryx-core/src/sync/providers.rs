@@ -83,11 +83,13 @@ pub(super) fn gemini_items<'f>(
     let changed_at = modified_at(store);
     let mut items = Vec::new();
     let mut local: HashMap<String, i64> = HashMap::new();
+    let mut unreadable = false;
     for account in &accounts {
         let secret = match store.stored_key(account) {
             Ok(secret) => secret,
             Err(e) => {
                 skipped.push(format!("Gemini {}: {e}", account.display()));
+                unreadable = true;
                 continue;
             }
         };
@@ -101,6 +103,11 @@ pub(super) fn gemini_items<'f>(
             values(account, &secret),
             changed_at,
         ));
+    }
+    // An account whose key could not be read here has no row key, so its server row would look
+    // new and be added a second time. Import nothing until every key here reads.
+    if unreadable {
+        return items;
     }
     for ((kind, row_key), r) in remote {
         let theirs = r.doc.values.get("provider").and_then(Value::as_str);
@@ -192,12 +199,17 @@ fn apply(
             )]);
         }
     };
+    // A row this machine cannot take is reported and left on the server; it never stops the rest
+    // of the sync. Only a lock it could not get is an error, and the next pass tries again.
+    let cannot = |e: crate::Error| vec![("account".to_owned(), format!("not added here: {e}"))];
     match store.add(new.clone(), alias, now) {
         Ok(_) => Ok(Skipped::new()),
-        Err(crate::Error::Validation(_)) if alias.is_some() => {
-            store.add(new, None, now).map_err(local)?;
-            Ok(alias_taken())
-        }
-        Err(e) => Err(local(e)),
+        Err(crate::Error::Validation(_)) if alias.is_some() => match store.add(new, None, now) {
+            Ok(_) => Ok(alias_taken()),
+            Err(e @ crate::Error::Lock(_)) => Err(local(e)),
+            Err(e) => Ok(cannot(e)),
+        },
+        Err(e @ crate::Error::Lock(_)) => Err(local(e)),
+        Err(e) => Ok(cannot(e)),
     }
 }

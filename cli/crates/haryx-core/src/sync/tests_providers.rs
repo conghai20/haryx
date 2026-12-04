@@ -113,7 +113,7 @@ fn a_clash_of_aliases_keeps_the_account_and_says_why() {
     store(&w, &a)
         .add(
             NewAccount::ApiKey {
-                key: "key-from-a-1111".into(),
+                key: "key-from-a-1111-padded-00".into(),
             },
             Some("work"),
             1,
@@ -122,7 +122,7 @@ fn a_clash_of_aliases_keeps_the_account_and_says_why() {
     store(&w, &b)
         .add(
             NewAccount::ApiKey {
-                key: "key-from-b-2222".into(),
+                key: "key-from-b-2222-padded-00".into(),
             },
             Some("work"),
             1,
@@ -137,4 +137,35 @@ fn a_clash_of_aliases_keeps_the_account_and_says_why() {
         "{:?}",
         report.skipped
     );
+}
+
+#[test]
+fn a_row_this_machine_cannot_take_never_stops_the_rest_of_sync() {
+    let (w, a, b) = two_machines();
+    let ctx = a.ctx(&w.server, &w.objects);
+    let key = require_key(&ctx).unwrap();
+    let odd: merge::Values = [
+        ("provider", "gemini"),
+        ("credential", "vertex"),
+        ("project", ""),
+        ("location", "us-central1"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), serde_json::Value::String(v.to_owned())))
+    .collect();
+    write_row(&ctx, &key, KIND_PROVIDER_CREDENTIAL, "abcd", odd, 1, None).unwrap();
+    crate::settings::set_setting(a.sw.backup_dir(), "autoswitch.threshold", "90").unwrap();
+    w.sync(&a);
+
+    let report = w.sync(&b);
+    assert!(
+        report.skipped.iter().any(|s| s.contains("not added here")),
+        "{:?}",
+        report.skipped
+    );
+    assert!(
+        report.changed.contains(&"settings".to_owned()),
+        "settings still synced"
+    );
+    assert!(store(&w, &b).list().unwrap().0.is_empty());
 }

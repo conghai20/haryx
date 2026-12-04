@@ -99,6 +99,24 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     }
 }
 
+/// Which AI tool's accounts the AI section shows. Gemini has Accounts and Usage only; the menu bar
+/// and its panel stay Claude-only.
+enum AIProvider: String, CaseIterable, Identifiable {
+    case claude, gemini
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .claude: "Claude"
+        case .gemini: "Gemini"
+        }
+    }
+
+    func shows(_ section: DashboardSection) -> Bool {
+        self == .claude || section.group == .app || section == .accounts || section == .usage
+    }
+}
+
 extension View {
     /// The frame every form-style pane uses: the form at most `maxWidth` wide and centred, inside a
     /// scroll area that fills the window. A grouped Form caps its own content at
@@ -119,6 +137,13 @@ extension View {
 final class DashboardRouter {
     static let shared = DashboardRouter()
     var section: DashboardSection? = .accounts
+    /// Remembered on this machine; Claude until the user picks Gemini.
+    var provider = AIProvider(rawValue: Prefs.d.string(forKey: Prefs.aiProvider) ?? "") ?? .claude {
+        didSet {
+            Prefs.d.set(provider.rawValue, forKey: Prefs.aiProvider)
+            if let section, !provider.shows(section) { self.section = .accounts }
+        }
+    }
     var selectedSlot: Int?
     /// Accounts the next export starts with ticked, set by a card's "Export…".
     var exportSelection: Set<Int>?
@@ -137,13 +162,16 @@ final class DashboardRouter {
         }
     }
 
+    /// Every deep link to an account is to a Claude account (the menu bar is Claude-only).
     func select(_ slot: Int) {
+        provider = .claude
         section = .accounts
         selectedSlot = slot
     }
 
     /// Opens the dashboard on a section.
     func open(_ section: DashboardSection) {
+        if !provider.shows(section) { provider = .claude }
         self.section = section
         DashboardWindow.shared.show()
     }
@@ -163,6 +191,7 @@ final class DashboardRouter {
 
     /// Opens the Accounts pane with the New Group sheet, these accounts ticked.
     func newGroup(_ slots: Set<Int> = []) {
+        provider = .claude
         section = .accounts
         newGroupSelection = slots
         DashboardWindow.shared.show()
@@ -173,6 +202,7 @@ final class DashboardRouter {
 
     /// Opens the Accounts pane with the add sheet in this mode (the menu bar panel's ＋ menu).
     func add(_ mode: AddAccountSheet.Mode) {
+        provider = .claude
         section = .accounts
         addSheet = mode
         DashboardWindow.shared.show()
@@ -212,10 +242,18 @@ struct DashboardView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $router.section) {
+                Picker("Provider", selection: $router.provider) {
+                    ForEach(AIProvider.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                .help("Whose accounts the AI section shows")
                 ForEach(DashboardHeading.allCases) { heading in
-                    Section(heading.title) {
-                        ForEach(heading.sections) { section in
-                            Label(section.title, systemImage: section.icon).tag(section)
+                    let sections = heading.sections.filter(router.provider.shows)
+                    if !sections.isEmpty {
+                        Section(heading.title) {
+                            ForEach(sections) { section in
+                                Label(section.title, systemImage: section.icon).tag(section)
+                            }
                         }
                     }
                 }
@@ -228,8 +266,8 @@ struct DashboardView: View {
         } detail: {
             Group {
                 switch router.section ?? .accounts {
-                case .accounts: AccountsPane()
-                case .usage: UsagePane()
+                case .accounts: if router.provider == .gemini { GeminiAccountsPane() } else { AccountsPane() }
+                case .usage: if router.provider == .gemini { GeminiUsagePane() } else { UsagePane() }
                 case .sessions: SessionsPane()
                 case .autoSwitch: AutoSwitchPane()
                 case .wake: WakePane()

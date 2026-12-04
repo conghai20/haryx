@@ -354,6 +354,12 @@ extension AppStore {
         openTerminal(app, command: command, folder: folder)
     }
 
+    /// `haryx ai --provider gemini run N`: Gemini CLI as that account in `folder`; the default stays.
+    func runGemini(_ account: Gemini.Account, folder: String) {
+        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
+        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider gemini run \(account.num)", folder: folder)
+    }
+
     /// Opens a terminal running Anthropic's Claude Code installer (the command the CLI reports).
     func installClaude() {
         guard let command = claudeSetup?.installCommand else { return }

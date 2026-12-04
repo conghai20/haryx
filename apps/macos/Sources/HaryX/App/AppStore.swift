@@ -68,6 +68,8 @@ final class AppStore {
     let auto = AutoSwitchRunner()
     let updates = UpdateController()
     let usage = UsageModel()
+    /// AI › Accounts and Usage when the sidebar's provider is Gemini.
+    let gemini = GeminiStore()
     let styles = MascotStyles()
     let notifier = Notifier()
     let accountSync = AccountSync()
@@ -89,6 +91,7 @@ final class AppStore {
         TerminalLauncher.onError = { [weak self] message in self?.flash(message, error: true) }
         updates.cliProvider = { [weak self] in self?.cli }
         usage.cliProvider = { [weak self] in self?.cli }
+        gemini.cliProvider = { [weak self] in self?.cli }
         updates.onError = { [weak self] message in self?.flash(message, error: true) }
         wireAccountSync()
     }

@@ -49,8 +49,10 @@ Open Terminal and run:
 curl -fsSL https://raw.githubusercontent.com/conghai20/haryx/main/scripts/install.sh | sh
 ```
 
-The script downloads the latest DMG, checks its SHA-256, installs `HaryX.app` into `/Applications`
-and opens it.
+The script downloads the latest DMG, checks its SHA-256, installs `HaryX.app` into `/Applications`,
+links the `haryx` command into `~/.local/bin` (adding that folder to PATH in your shell profile when
+it is missing; open a new terminal to use it) and opens the app. A `haryx` you already installed
+another way is left alone; `HARYX_NO_PATH=1` skips this step.
 
 Other ways:
 
@@ -83,8 +85,8 @@ The script installs HaryX for the current user (no admin rights needed) and star
 If you download `HaryX-<version>-x64-setup.exe` (or `-arm64-setup.exe`) in a browser, SmartScreen
 warns because the installer is not signed yet: click **More info › Run anyway**.
 
-The Windows app uses its own copy of `haryx` and does **not** add it to the PATH. To use `haryx` in a
-terminal, install the CLI as well (below).
+The installer adds the app's own `haryx` to your user PATH, so any terminal opened after the install
+can run `haryx`. Uninstalling takes it off again.
 
 ### CLI only (macOS, Linux, Windows)
 
@@ -118,7 +120,9 @@ Set `HARYX_HOME` to use another folder.
 
 ## 3. Quick start
 
-You need Claude Code installed and signed in to at least one account. Check with `haryx ai doctor`.
+You need Claude Code installed and signed in to at least one account. Check with `haryx ai doctor`;
+`haryx ai doctor --fix` installs Claude Code when it is missing. Without Claude Code, signing in from
+the app offers **Install Claude Code** instead.
 
 1. **Add the signed-in account:** `haryx ai add`
    (the app offers to add the current account the first time it opens).
@@ -201,8 +205,9 @@ Open it from the panel. The sidebar has four groups:
   secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply, and
   roll back the last apply.
 - **Config**: every `haryx ai config` key, including **Live usage** (the Claude Code statusline).
-- **Maintenance**: export/import accounts, import usage from another machine, unclaimed
-  credentials, upgrade, erase all data.
+- **Maintenance**: the **Doctor** report (Claude Code, the sign-in, Claude Desktop, and how to fix
+  each problem), export/import accounts, import usage from another machine, unclaimed credentials,
+  upgrade, erase all data.
 
 **HaryX**
 - **Team**: teams, members, invites and shared accounts (see section 9).
@@ -230,6 +235,9 @@ From the terminal: `haryx ai desktop open <account>`.
   does not come back to Desktop after signing in, sign in with a login code. Not yet proven that
   each folder keeps its own sign-in on Windows: if a second account's Desktop opens already signed
   in as the first, turn the setting off.
+
+Without Claude Desktop installed, AI Settings says so with Anthropic's download link
+([claude.com/download](https://claude.com/download)), and the Desktop button offers it too.
 
 ---
 
@@ -417,7 +425,8 @@ haryx team rotate work@example.com             # send a new token to everyone ho
 | "usage unavailable" | Usually brief; click **Refresh** or wait for the next reading. |
 | macOS won't open the app | **System Settings › Privacy & Security › Open Anyway**. |
 | Windows SmartScreen warning | **More info › Run anyway**, or install with the PowerShell command. |
-| No `haryx` command in the terminal | macOS: **Preferences › Terminal command**. Windows: install the CLI separately. |
+| No `haryx` command in the terminal | macOS: **Preferences › Terminal command**. Windows: open a new terminal after installing; reinstall HaryX if it is still missing. |
+| Sign in or setup token says Claude Code is missing | Click **Install Claude Code**, or run `haryx ai doctor --fix`. |
 | The web shows no accounts | Check that you ran `haryx login`, granted the sync consent, ran `haryx sync`, and unlocked with the right passphrase. |
 | General check | `haryx ai doctor` |
 

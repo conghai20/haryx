@@ -88,7 +88,9 @@ const PLATFORM_URL = "https://haryx.wecoap.com/platform/";
   <Cmd code={MAC_INSTALL} />
   <p>
     The script downloads the latest DMG, checks its SHA-256, installs <code>HaryX.app</code> into
-    <code>/Applications</code> and opens it.
+    <code>/Applications</code>, links the <code>haryx</code> command into <code>~/.local/bin</code> (adding that folder
+    to PATH in your shell profile when it is missing; open a new terminal to use it) and opens the app. A
+    <code>haryx</code> you already installed another way is left alone; <code>HARYX_NO_PATH=1</code> skips this step.
   </p>
   <p>Or install with Homebrew:</p>
   <Cmd code={`brew trust conghai20/tap
@@ -117,8 +119,8 @@ brew install --cask conghai20/tap/haryx`} />
     SmartScreen warns because the installer is not signed yet: click <strong>More info › Run anyway</strong>.
   </p>
   <p>
-    The Windows app uses its own copy of <code>haryx</code> and does <strong>not</strong> add it to the PATH. To use
-    <code>haryx</code> in a terminal, install the CLI as well (below).
+    The installer adds the app's own <code>haryx</code> to your user PATH, so any terminal opened after the install can
+    run <code>haryx</code>. Uninstalling takes it off again.
   </p>
 
   <h3>CLI only (macOS, Linux, Windows)</h3>
@@ -153,7 +155,9 @@ cargo install --locked haryx`} />
 
   <h2 id="quick-start">3. Quick start</h2>
   <p>
-    You need Claude Code installed and signed in to at least one account. Check with <code>haryx ai doctor</code>.
+    You need Claude Code installed and signed in to at least one account. Check with <code>haryx ai doctor</code>;
+    <code>haryx ai doctor --fix</code> installs Claude Code when it is missing. Without Claude Code, signing in from the
+    app offers <strong>Install Claude Code</strong> instead.
   </p>
   <ol>
     <li>
@@ -260,8 +264,9 @@ haryx ai help                     # every command`} />
       Code statusline).
     </li>
     <li>
-      <strong>Maintenance</strong>: export/import accounts, import usage from another machine, unclaimed credentials,
-      upgrade, erase all data.
+      <strong>Maintenance</strong>: the <strong>Doctor</strong> report (Claude Code, the sign-in, Claude Desktop, and how
+      to fix each problem), export/import accounts, import usage from another machine, unclaimed credentials, upgrade,
+      erase all data.
     </li>
   </ul>
   <p><strong>HaryX</strong></p>
@@ -300,6 +305,10 @@ haryx ai help                     # every command`} />
       second account's Desktop opens already signed in as the first, turn the setting off.
     </li>
   </ul>
+  <p>
+    Without Claude Desktop installed, AI Settings says so with Anthropic's download link
+    (<a href="https://claude.com/download">claude.com/download</a>), and the Desktop button offers it too.
+  </p>
 
   <h2 id="windows">5. Windows app</h2>
   <p>The app lives in the system tray (bottom right). Unlike macOS, the tray icon shows no %.</p>
@@ -500,7 +509,14 @@ haryx team rotate work@example.com             # send a new token to everyone ho
         </tr>
         <tr>
           <td>No <code>haryx</code> command in the terminal</td>
-          <td>macOS: <strong>Preferences › Terminal command</strong>. Windows: install the CLI separately.</td>
+          <td>
+            macOS: <strong>Preferences › Terminal command</strong>. Windows: open a new terminal after installing; reinstall
+            HaryX if it is still missing.
+          </td>
+        </tr>
+        <tr>
+          <td>Sign in or setup token says Claude Code is missing</td>
+          <td>Click <strong>Install Claude Code</strong>, or run <code>haryx ai doctor --fix</code>.</td>
         </tr>
         <tr>
           <td>The web shows no accounts</td>

@@ -187,7 +187,8 @@
 <main class="flyout">
   <header>
     <Lockup size={18} />
-    <!-- A switch, as on macOS: it reads as a control and shows its state. Auto-switch is Claude's. -->
+    <!-- A switch, as on macOS: it reads as a control and shows its state. Claude's moves the active
+         account; Antigravity's picks the account a run starts as. Gemini has none. -->
     {#if provider === "claude"}
     <button
       class="plain caption auto"
@@ -196,6 +197,15 @@
       aria-checked={store.autoRunning}
       title={store.autoRunning ? "Stop auto-switch" : "Start auto-switch"}
       onclick={() => store.toggleAuto()}
+    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
+    {:else if provider === "antigravity"}
+    <button
+      class="plain caption auto"
+      class:on={antigravity.autoSwitch}
+      role="switch"
+      aria-checked={antigravity.autoSwitch}
+      title="Run without an account starts as the one with the most quota left"
+      onclick={() => antigravity.setAutoSwitch(!antigravity.autoSwitch)}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
     {/if}
     <span class="spacer"></span>

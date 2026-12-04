@@ -10,9 +10,9 @@
 
 <script lang="ts">
   // Whose accounts the dashboard's AI section and the tray flyout show (macOS ProviderTabs): three
-  // equal tabs. In the 200px nav a letter mark sits over each name, so "Antigravity" fits; the flyout's
-  // `compact` row is text only, so it stays below the active account in weight. The pick is a neutral
-  // raised fill: cyan is for live state.
+  // equal tabs, each with its product's mark. In the 200px nav the mark sits over the name, so
+  // "Antigravity" fits; the flyout's `compact` row puts a small mark beside it, so the row stays below
+  // the active account in weight. The pick is a neutral raised fill: cyan is for live state.
   import Icon from "./Icon.svelte";
 
   let {
@@ -30,7 +30,7 @@
       aria-pressed={provider === p.id}
       title="Show {p.label} accounts"
       onclick={() => onpick(p.id)}
-      >{#if !compact}<Icon name={p.id} size={15} />{/if}<span>{p.label}</span></button
+      ><Icon name={p.id} size={compact ? 13 : 15} /><span>{p.label}</span></button
     >
   {/each}
 </div>
@@ -60,6 +60,11 @@
     color: var(--label-2);
     background: transparent;
   }
+  /* In the 200px nav, equal thirds left "Antigravity" about 6px short: size each tab to its name. */
+  .provider:not(.compact) .seg {
+    flex: 1 1 auto;
+    padding: 6px 4px;
+  }
   .seg span {
     max-width: 100%;
     overflow: hidden;
@@ -67,6 +72,9 @@
     white-space: nowrap;
   }
   .compact .seg {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
     padding: 3px 2px;
     border-radius: 5px;
     font-size: 12px;

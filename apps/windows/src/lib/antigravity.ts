@@ -4,6 +4,7 @@
 // antigravity.svelte.ts.
 
 import { geminiName } from "./gemini";
+import { relativeTime } from "./text";
 
 /** Every Antigravity command starts with these words. */
 export const ANTIGRAVITY = ["ai", "--provider", "antigravity"] as const;
@@ -54,11 +55,24 @@ export interface AccountQuota {
 /** The row's title: its alias, else "Account N". */
 export const antigravityName = geminiName;
 
-/** `list --json`'s stdout as parsed JSON; throws on anything but the contract's envelope. */
-export function parseAntigravityList(value: unknown): AntigravityAccount[] {
+/** `list --json`: the accounts, and whether a run without an account picks the one with most left. */
+export interface AntigravityList {
+  accounts: AntigravityAccount[];
+  autoSwitch: boolean;
+}
+
+/** `usage --json`: quota by account number, and `next`, the account with the most quota left. */
+export interface AntigravityUsage {
+  quota: Map<number, AccountQuota>;
+  next: number | null;
+}
+
+/** `list --json`'s stdout as parsed JSON; throws on anything but the contract's envelope. A CLI
+ *  from before auto-switch prints no `autoSwitch`: off. */
+export function parseAntigravityList(value: unknown): AntigravityList {
   const v = (value ?? {}) as Record<string, unknown>;
   if (!Array.isArray(v.accounts)) throw new Error("haryx ai --provider antigravity list --json did not print an account list");
-  return v.accounts.map((row: unknown) => {
+  const accounts = v.accounts.map((row: unknown) => {
     const r = (row ?? {}) as Record<string, unknown>;
     if (typeof r.num !== "number") throw new Error("haryx printed an Antigravity account without a number");
     return {
@@ -69,10 +83,11 @@ export function parseAntigravityList(value: unknown): AntigravityAccount[] {
       profile: typeof r.profile === "string" ? r.profile : "",
     };
   });
+  return { accounts, autoSwitch: v.autoSwitch === true };
 }
 
 /** `usage --json`'s stdout, keyed by account number; throws on anything but the contract's envelope. */
-export function parseAntigravityUsage(value: unknown): Map<number, AccountQuota> {
+export function parseAntigravityUsage(value: unknown): AntigravityUsage {
   const v = (value ?? {}) as Record<string, unknown>;
   if (!Array.isArray(v.accounts)) throw new Error("haryx ai --provider antigravity usage --json did not print a quota list");
   const out = new Map<number, AccountQuota>();
@@ -83,7 +98,17 @@ export function parseAntigravityUsage(value: unknown): Map<number, AccountQuota>
       error: typeof row.error === "string" ? row.error : null,
     });
   }
-  return out;
+  return { quota: out, next: typeof v.next === "number" ? v.next : null };
+}
+
+/** The window with the least left: the one that stops the account first. */
+export function tightest(quota: Quota[] | null | undefined): Quota | null {
+  return (quota ?? []).reduce<Quota | null>((min, q) => (!min || q.remainingFraction < min.remainingFraction ? q : min), null);
+}
+
+/** The account to lead with: `next` (most quota left), else the first signed in, else the first. */
+export function leadAccount(accounts: AntigravityAccount[], next: number | null): AntigravityAccount | null {
+  return accounts.find((a) => a.num === next) ?? accounts.find((a) => a.signedIn) ?? accounts[0] ?? null;
 }
 
 /** "Weekly", "5-hour", or the CLI's own word for a window HaryX does not know yet. */
@@ -119,4 +144,19 @@ export function quotaLabel(q: Quota): string {
 export function addArgs(alias: string): string[] {
   const name = alias.trim();
   return [...ANTIGRAVITY, "add", ...(name ? ["--alias", name] : []), "--json"];
+}
+
+/** Below this much left a figure turns amber; at none, red (Claude's warn and limit, read as left). */
+export const LOW_QUOTA = 20;
+
+export function quotaTier(q: Quota | null): "ok" | "warn" | "limit" {
+  if (!q) return "ok";
+  const left = percentLeft(q);
+  return left <= 0 ? "limit" : left < LOW_QUOTA ? "warn" : "ok";
+}
+
+/** "resets in 4 days", or null for no (or an unreadable) reset time. */
+export function resetsIn(iso: string | null, now: number): string | null {
+  const at = iso ? new Date(iso).getTime() : NaN;
+  return Number.isNaN(at) ? null : `resets ${relativeTime(at, now)}`;
 }

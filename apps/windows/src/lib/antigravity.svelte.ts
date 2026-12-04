@@ -11,6 +11,7 @@ import {
   ANTIGRAVITY,
   addArgs,
   antigravityName,
+  leadAccount,
   parseAntigravityList,
   parseAntigravityUsage,
   type AccountQuota,
@@ -32,6 +33,13 @@ class AntigravityStore {
   error = $state<Described | null>(null);
   /** Shown after Add Account opens the sign-in terminal. */
   hint = $state<string | null>(null);
+  /** A run without an account starts as `next`, the account with the most quota left. */
+  autoSwitch = $state(false);
+  /** From the last usage read; null until then or when no quota could be read. */
+  next = $state<number | null>(null);
+
+  /** The account to lead with: the one with the most quota left, else the first signed in. */
+  lead = $derived(this.accounts ? leadAccount(this.accounts, this.next) : null);
 
   problem = $derived(this.doctor ? doctorProblem(this.doctor, "Antigravity CLI") : null);
 
@@ -41,7 +49,9 @@ class AntigravityStore {
   async load() {
     this.loading = true;
     try {
-      this.accounts = parseAntigravityList(await api.json<unknown>([...ANTIGRAVITY, "list", "--json"]));
+      const list = parseAntigravityList(await api.json<unknown>([...ANTIGRAVITY, "list", "--json"]));
+      this.accounts = list.accounts;
+      this.autoSwitch = list.autoSwitch;
       this.error = null;
     } catch (e) {
       this.error = describeError(e, "Couldn't read your Antigravity accounts");
@@ -56,7 +66,10 @@ class AntigravityStore {
     this.usageLoading = true;
     try {
       const usage = parseAntigravityUsage(await api.json<unknown>([...ANTIGRAVITY, "usage", "--json"]));
-      if (mine === this.#usageGeneration) this.usage = usage;
+      if (mine === this.#usageGeneration) {
+        this.usage = usage.quota;
+        this.next = usage.next;
+      }
     } catch (e) {
       if (mine === this.#usageGeneration) this.error = describeError(e, "Couldn't read Antigravity quota");
     } finally {
@@ -77,6 +90,19 @@ class AntigravityStore {
       this.doctor = await api.json<AntigravityDoctor>([...ANTIGRAVITY, "doctor", "--json"]);
     } catch (e) {
       this.error = describeError(e, "Couldn't check Antigravity CLI");
+    }
+  }
+
+  /** Turns auto-switch on or off; shown at once, put back if the CLI refuses. */
+  async setAutoSwitch(on: boolean) {
+    this.autoSwitch = on;
+    try {
+      const r = await api.json<{ autoSwitch?: unknown }>([...ANTIGRAVITY, "auto", on ? "on" : "off", "--json"]);
+      this.autoSwitch = r.autoSwitch === true;
+      this.error = null;
+    } catch (e) {
+      this.autoSwitch = !on;
+      this.error = describeError(e, "Couldn't change Antigravity auto-switch");
     }
   }
 

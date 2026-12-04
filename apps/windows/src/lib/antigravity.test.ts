@@ -4,11 +4,15 @@ import usageJson from "../../../../packages/contracts/haryx/antigravity-usage.js
 import {
   addArgs,
   antigravityName,
+  leadAccount,
   parseAntigravityList,
   parseAntigravityUsage,
   percentLeft,
+  quotaTier,
+  resetsIn,
   quotaLabel,
   resetLabel,
+  tightest,
   windowLabel,
   type Quota,
 } from "./antigravity";
@@ -24,7 +28,7 @@ const quota = (over: Partial<Quota>): Quota => ({
 
 describe("antigravity", () => {
   it("reads the list contract", () => {
-    const [one, two] = parseAntigravityList(listJson);
+    const [one, two] = parseAntigravityList(listJson).accounts;
     expect(one).toEqual({
       num: 1,
       alias: "personal",
@@ -43,15 +47,44 @@ describe("antigravity", () => {
   });
 
   it("reads the usage contract by account", () => {
-    const usage = parseAntigravityUsage(usageJson);
+    const { quota: usage, next } = parseAntigravityUsage(usageJson);
     expect(usage.get(1)?.quota).toHaveLength(2);
     expect(usage.get(1)?.error).toBeNull();
     expect(usage.get(2)).toEqual({ quota: null, error: "not signed in" });
     expect(usage.get(3)).toBeUndefined();
+    expect(next).toBe(1);
+    expect(parseAntigravityUsage({ accounts: [] }).next).toBeNull();
+  });
+
+  it("reads auto-switch, off when an older CLI prints none", () => {
+    expect(parseAntigravityList(listJson).autoSwitch).toBe(true);
+    expect(parseAntigravityList({ accounts: [] }).autoSwitch).toBe(false);
+  });
+
+  it("leads with next, else the first signed in, else the first", () => {
+    const [one, two] = parseAntigravityList(listJson).accounts;
+    expect(leadAccount([one!, two!], 2)).toBe(two);
+    expect(leadAccount([two!, one!], null)).toBe(one);
+    expect(leadAccount([two!], 9)).toBe(two);
+    expect(leadAccount([], 1)).toBeNull();
+  });
+
+  it("reads low quota as warn and none as the limit", () => {
+    expect(quotaTier(null)).toBe("ok");
+    expect(quotaTier(quota({ remainingFraction: 0.5 }))).toBe("ok");
+    expect(quotaTier(quota({ remainingFraction: 0.1 }))).toBe("warn");
+    expect(quotaTier(quota({ remainingFraction: 0 }))).toBe("limit");
+    expect(resetsIn("2026-12-08T00:00:00Z", Date.parse("2026-12-04T00:00:00Z"))).toBe("resets in 4 days");
+    expect(resetsIn(null, 0)).toBeNull();
+  });
+
+  it("picks the window with the least left", () => {
+    expect(tightest([quota({ remainingFraction: 0.9 }), quota({ window: "5h", remainingFraction: 0.3 })])?.window).toBe("5h");
+    expect(tightest(null)).toBeNull();
   });
 
   it("names accounts by alias, else by number", () => {
-    const [one, two] = parseAntigravityList(listJson);
+    const [one, two] = parseAntigravityList(listJson).accounts;
     expect(antigravityName(one!)).toBe("personal");
     expect(antigravityName(two!)).toBe("Account 2");
   });
@@ -71,7 +104,7 @@ describe("antigravity", () => {
   });
 
   it("labels the fixture's quota", () => {
-    const [weekly, hourly] = parseAntigravityUsage(usageJson).get(1)!.quota!;
+    const [weekly, hourly] = parseAntigravityUsage(usageJson).quota.get(1)!.quota!;
     expect(quotaLabel(weekly!)).toMatch(/^91% left · resets (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d\d:\d\d$/);
     expect(quotaLabel(hourly!)).toBe("100% left");
   });

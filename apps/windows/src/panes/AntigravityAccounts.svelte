@@ -1,17 +1,19 @@
 <script lang="ts">
-  // Antigravity CLI accounts (the AI section with Antigravity picked): personal Google sign-ins from
-  // `haryx ai --provider antigravity list`, each with its quota from `usage`. Run Antigravity as one
-  // in a folder, sign it in (again), rename or remove it, and add new ones.
+  // Antigravity CLI accounts (the AI section with Antigravity picked), laid out as Claude's: the lead
+  // account (the one with the most quota left, the one a run without an account starts as) on a wide
+  // card, the others in a grid of cards. Each runs in a folder, signs in (again), renames or goes.
   import { onMount } from "svelte";
-  import { antigravityName, percentLeft, quotaLabel, windowLabel, type AntigravityAccount } from "../lib/antigravity";
+  import { antigravityName, percentLeft, tightest, type AntigravityAccount } from "../lib/antigravity";
   import { antigravity } from "../lib/antigravity.svelte";
   import { actions } from "../lib/actions";
+  import { quotaMood } from "../lib/mascot";
+  import { middleEllipsis } from "../lib/tide";
   import { store } from "../lib/store.svelte";
+  import type { MenuSection } from "../components/MenuButton.svelte";
   import Icon from "../components/Icon.svelte";
   import AntigravityAddDialog from "../components/AntigravityAddDialog.svelte";
-
-  /** Below this share left, a quota bar turns amber. */
-  const LOW_QUOTA = 20;
+  import ProviderCard from "../components/ProviderCard.svelte";
+  import QuotaReading from "../components/QuotaReading.svelte";
 
   let adding = $state(false);
   let renaming = $state<number | null>(null);
@@ -28,10 +30,43 @@
     e.preventDefault();
     if (await antigravity.rename(a, draft)) renaming = null;
   }
+
+  let lead = $derived(antigravity.lead);
+  let others = $derived((antigravity.accounts ?? []).filter((a) => a !== lead));
+
+  function mood(a: AntigravityAccount) {
+    const q = tightest(antigravity.usage?.get(a.num)?.quota);
+    return quotaMood(a.signedIn, q ? percentLeft(q) : null);
+  }
+
+  function menu(a: AntigravityAccount): MenuSection[] {
+    return [
+      {
+        heading: null,
+        items: [
+          { label: "Run in Terminal…", onpick: () => antigravity.runInFolder(a) },
+          { label: a.signedIn ? "Sign In Again" : "Sign In", onpick: () => antigravity.signIn(a) },
+          { label: "Rename…", onpick: () => startRename(a), disabled: !!store.busy },
+        ],
+      },
+      { heading: null, items: [{ label: "Remove…", onpick: () => antigravity.remove(a), danger: true, disabled: !!store.busy }] },
+    ];
+  }
 </script>
 
 <div class="toolbar">
   {#if antigravity.loading}<span class="caption secondary" role="status">Reading…</span>{/if}
+  <label class="auto" title="Run without an account starts as the one with the most quota left">
+    <input
+      type="checkbox"
+      role="switch"
+      class="switch"
+      checked={antigravity.autoSwitch}
+      onchange={(e) => antigravity.setAutoSwitch(e.currentTarget.checked)}
+    />
+    <span>Auto-switch</span>
+    <span class="caption tertiary">Run starts as the account with the most quota left</span>
+  </label>
   <span class="spacer"></span>
   <button disabled={!!store.busy} onclick={() => (adding = true)}>Add Account</button>
   <button
@@ -84,72 +119,72 @@
     </div>
   </div>
 {:else}
-  <ul>
-    {#each antigravity.accounts as a (a.num)}
-      {@const usage = antigravity.usage?.get(a.num)}
-      <li>
-        <span class="num caption tertiary">{a.num}</span>
-        <div class="grow">
-          {#if renaming === a.num}
-            <form class="rename" onsubmit={(e) => saveRename(e, a)}>
-              <!-- svelte-ignore a11y_autofocus -->
-              <input
-                bind:value={draft}
-                aria-label="Name for account {a.num}"
-                placeholder="No name"
-                autofocus
-                onkeydown={(e) => e.key === "Escape" && (renaming = null)}
-              />
-              <button type="submit" class="mini primary" disabled={!!store.busy}>Save</button>
-              <button type="button" class="mini" onclick={() => (renaming = null)}>Cancel</button>
-            </form>
-          {:else}
-            <div class="title truncate">{antigravityName(a)}</div>
-          {/if}
-          {#if a.signedIn && a.email}
-            <div class="caption secondary truncate" title={a.email}>{a.email}</div>
-          {:else}
-            <div class="caption warning">Not signed in</div>
-          {/if}
-          {#if usage?.quota}
-            <div class="quota">
-              {#each usage.quota as q, i (i)}
-                <div class="meter" title={q.resetTime ?? undefined}>
-                  <span class="caption secondary truncate">{q.group} · {windowLabel(q.window)}</span>
-                  <span class="track" aria-hidden="true">
-                    <span class="fill" class:low={percentLeft(q) < LOW_QUOTA} style:width="{percentLeft(q)}%"></span>
-                  </span>
-                  <span class="caption secondary">{quotaLabel(q)}</span>
-                </div>
-              {/each}
-            </div>
-          {:else if usage?.error}
-            <div class="caption tertiary">Quota: {usage.error}</div>
-          {:else if antigravity.usageLoading}
-            <div class="caption tertiary" role="status">Reading quota…</div>
-          {/if}
-        </div>
-        <div class="row-actions">
-          <button class="mini" onclick={() => antigravity.runInFolder(a)}>Run in Terminal…</button>
-          <button class="mini" class:primary={!a.signedIn} onclick={() => antigravity.signIn(a)}
-            >{a.signedIn ? "Sign In Again" : "Sign In"}</button
-          >
-          <button class="mini" disabled={!!store.busy || renaming === a.num} onclick={() => startRename(a)}>Rename</button>
-          <button class="mini danger" disabled={!!store.busy} onclick={() => antigravity.remove(a)}>Remove</button>
-        </div>
-      </li>
-    {/each}
-  </ul>
+  <div class="cards">
+    {#if lead}{@render card(lead, true)}{/if}
+    {#each others as a (a.num)}{@render card(a, false)}{/each}
+  </div>
   <p class="caption tertiary footer">
     Each account runs in its own Antigravity profile. Quota is read from Google when this pane opens and on Refresh.
   </p>
 {/if}
+
+{#snippet card(a: AntigravityAccount, wide: boolean)}
+  <ProviderCard
+    seed="antigravity|{a.email ?? a.num}"
+    mood={mood(a)}
+    {wide}
+    tag={wide ? (antigravity.autoSwitch ? { text: "Next run", live: true } : { text: "Most quota left", live: false }) : null}
+    menu={menu(a)}
+  >
+    {#snippet name()}
+      {#if renaming === a.num}
+        <form class="rename" onsubmit={(e) => saveRename(e, a)}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input
+            bind:value={draft}
+            aria-label="Name for account {a.num}"
+            placeholder="No name"
+            autofocus
+            onkeydown={(e) => e.key === "Escape" && (renaming = null)}
+          />
+          <button type="submit" class="mini primary" disabled={!!store.busy}>Save</button>
+          <button type="button" class="mini" onclick={() => (renaming = null)}>Cancel</button>
+        </form>
+      {:else}
+        <strong class="truncate" title={antigravityName(a)}>{middleEllipsis(antigravityName(a), wide ? 40 : 24)}</strong>
+      {/if}
+    {/snippet}
+    {#snippet lines()}
+      {#if a.signedIn && a.email}
+        <span class="caption tertiary truncate" title={a.email}>#{a.num} · {a.email}</span>
+      {:else}
+        <span class="caption warning">#{a.num} · Not signed in</span>
+      {/if}
+    {/snippet}
+    {#snippet reading()}
+      {#if a.signedIn}
+        <QuotaReading usage={antigravity.usage?.get(a.num)} loading={antigravity.usageLoading} size={wide ? 44 : 28} all={wide} />
+      {/if}
+    {/snippet}
+    {#snippet actions()}
+      {#if a.signedIn}
+        <button class="mini" onclick={() => antigravity.runInFolder(a)}>Run in Terminal…</button>
+      {:else}
+        <button class="mini sign-in" onclick={() => antigravity.signIn(a)}>Sign In</button>
+      {/if}
+    {/snippet}
+  </ProviderCard>
+{/snippet}
 
 {#if adding}
   <AntigravityAddDialog onclose={() => (adding = false)} />
 {/if}
 
 <style>
+  .toolbar button,
+  .auto > span:not(.caption) {
+    white-space: nowrap;
+  }
   .toolbar {
     display: flex;
     align-items: center;
@@ -192,32 +227,24 @@
     gap: 8px;
     margin-top: 10px;
   }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  li {
+  .auto {
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 10px 8px;
-    border-top: 1px solid var(--separator);
-  }
-  li:first-child {
-    border-top: none;
-  }
-  .num {
-    width: 20px;
-    text-align: right;
-    flex: none;
-  }
-  .grow {
-    flex: 1;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
   }
-  .title {
-    font-weight: 600;
+  .auto .caption {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Fixed-width cards, as Claude's grid (macOS CardFlow). */
+  .cards {
+    --card-width: 264px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, min(var(--card-width), 100%));
+    gap: 16px;
+    align-content: start;
   }
   .warning {
     color: var(--amber);
@@ -226,43 +253,18 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
   }
-  .quota {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 6px;
+  .rename input {
+    min-width: 0;
+    flex: 1;
   }
-  .meter {
-    display: grid;
-    grid-template-columns: minmax(0, 160px) minmax(60px, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-  }
-  .track {
-    height: 4px;
-    border-radius: 2px;
-    background: var(--track);
-    overflow: hidden;
-  }
-  .fill {
-    display: block;
-    height: 100%;
-    background: var(--label-2);
-  }
-  .fill.low {
+  /* Dark text on the dark theme's bright amber, as Claude's Sign in again. */
+  .sign-in {
     background: var(--amber);
-  }
-  .row-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
+    color: light-dark(white, #1c1c1c);
   }
   .footer {
     margin: 12px 0 0;
-  }
-  .danger:not(:disabled) {
-    color: var(--red);
   }
 </style>

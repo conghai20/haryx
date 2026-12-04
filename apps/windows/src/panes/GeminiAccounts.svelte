@@ -1,14 +1,17 @@
 <script lang="ts">
-  // Gemini CLI accounts (the AI section with Gemini picked): API keys and Vertex AI projects from
-  // `haryx ai --provider gemini list`. Make one the default a plain `gemini` uses, run Gemini as one
-  // in a folder, rename or remove it, and add new ones.
+  // Gemini CLI accounts (the AI section with Gemini picked), laid out as Claude's: the default (the
+  // account a plain `gemini` uses) on a wide card, the others in a grid of cards. Make one the
+  // default, run Gemini as one in a folder, rename or remove it, and add new ones.
   import { onMount } from "svelte";
   import { doctorProblem, geminiKind, geminiName, type GeminiAccount } from "../lib/gemini";
   import { gemini } from "../lib/gemini.svelte";
   import { actions } from "../lib/actions";
   import { store } from "../lib/store.svelte";
+  import { middleEllipsis } from "../lib/tide";
+  import type { MenuSection } from "../components/MenuButton.svelte";
   import Icon from "../components/Icon.svelte";
   import GeminiAddDialog from "../components/GeminiAddDialog.svelte";
+  import ProviderCard from "../components/ProviderCard.svelte";
 
   let adding = $state<"key" | "vertex" | null>(null);
   let renaming = $state<number | null>(null);
@@ -29,6 +32,23 @@
   async function saveRename(e: SubmitEvent, a: GeminiAccount) {
     e.preventDefault();
     if (await gemini.rename(a, draft)) renaming = null;
+  }
+
+  let lead = $derived(gemini.accounts.find((a) => a.active) ?? null);
+  let others = $derived(gemini.accounts.filter((a) => a !== lead));
+
+  function menu(a: GeminiAccount): MenuSection[] {
+    return [
+      {
+        heading: null,
+        items: [
+          ...(a.active ? [] : [{ label: "Make Default", onpick: () => gemini.makeDefault(a), disabled: !!store.busy }]),
+          { label: "Run in Terminal…", onpick: () => gemini.runInFolder(a) },
+          { label: "Rename…", onpick: () => startRename(a), disabled: !!store.busy },
+        ],
+      },
+      { heading: null, items: [{ label: "Remove…", onpick: () => gemini.remove(a), danger: true, disabled: !!store.busy }] },
+    ];
   }
 
 </script>
@@ -90,54 +110,57 @@
     </div>
   </div>
 {:else}
-  <ul>
-    {#each gemini.accounts as a (a.num)}
-      <li class:active={a.active}>
-        <span class="num caption tertiary">{a.num}</span>
-        <div class="grow">
-          {#if renaming === a.num}
-            <form class="rename" onsubmit={(e) => saveRename(e, a)}>
-              <!-- svelte-ignore a11y_autofocus -->
-              <input
-                bind:value={draft}
-                aria-label="Alias for account {a.num}"
-                placeholder="No alias"
-                autofocus
-                onkeydown={(e) => e.key === "Escape" && (renaming = null)}
-              />
-              <button type="submit" class="mini primary" disabled={!!store.busy}>Save</button>
-              <button type="button" class="mini" onclick={() => (renaming = null)}>Cancel</button>
-            </form>
-          {:else}
-            <div class="title">
-              <span class="truncate">{geminiName(a)}</span>
-              {#if a.active}<span class="badge live">Default</span>{/if}
-            </div>
-          {/if}
-          <div class="caption secondary truncate" title={geminiKind(a)}>{geminiKind(a)}</div>
-        </div>
-        <div class="row-actions">
-          {#if !a.active}
-            <button class="mini" disabled={!!store.busy} onclick={() => gemini.makeDefault(a)}>Make Default</button>
-          {/if}
-          <button class="mini" onclick={() => gemini.runInFolder(a)}>Run in Terminal…</button>
-          <button class="mini" disabled={!!store.busy || renaming === a.num} onclick={() => startRename(a)}>Rename</button>
-          <button class="mini danger" disabled={!!store.busy} onclick={() => gemini.remove(a)}>Remove</button>
-        </div>
-      </li>
-    {/each}
-  </ul>
+  <div class="cards">
+    {#if lead}{@render card(lead, true)}{/if}
+    {#each others as a (a.num)}{@render card(a, false)}{/each}
+  </div>
   <p class="caption tertiary footer">
     The default is the account a plain <code>gemini</code> uses. Run in Terminal… opens an account in a folder without
     changing the default.
   </p>
 {/if}
 
+{#snippet card(a: GeminiAccount, wide: boolean)}
+  <ProviderCard seed="gemini|{a.num}" mood="idle" {wide} tag={a.active ? { text: "Default", live: true } : null} menu={menu(a)}>
+    {#snippet name()}
+      {#if renaming === a.num}
+        <form class="rename" onsubmit={(e) => saveRename(e, a)}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input
+            bind:value={draft}
+            aria-label="Alias for account {a.num}"
+            placeholder="No alias"
+            autofocus
+            onkeydown={(e) => e.key === "Escape" && (renaming = null)}
+          />
+          <button type="submit" class="mini primary" disabled={!!store.busy}>Save</button>
+          <button type="button" class="mini" onclick={() => (renaming = null)}>Cancel</button>
+        </form>
+      {:else}
+        <strong class="truncate" title={geminiName(a)}>{middleEllipsis(geminiName(a), wide ? 40 : 24)}</strong>
+      {/if}
+    {/snippet}
+    {#snippet lines()}
+      <span class="caption tertiary truncate" title={geminiKind(a)}>#{a.num} · {geminiKind(a)}</span>
+      {#if wide}<span class="caption secondary note">A plain <code>gemini</code> command uses this account.</span>{/if}
+    {/snippet}
+    {#snippet actions()}
+      {#if !a.active}
+        <button class="mini" disabled={!!store.busy} onclick={() => gemini.makeDefault(a)}>Make Default</button>
+      {/if}
+      <button class="mini" onclick={() => gemini.runInFolder(a)}>Run in Terminal…</button>
+    {/snippet}
+  </ProviderCard>
+{/snippet}
+
 {#if adding}
   <GeminiAddDialog kind={adding} onclose={() => (adding = null)} />
 {/if}
 
 <style>
+  .toolbar button {
+    white-space: nowrap;
+  }
   .toolbar {
     display: flex;
     align-items: center;
@@ -180,51 +203,28 @@
     gap: 8px;
     margin-top: 10px;
   }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  /* Fixed-width cards, as Claude's grid (macOS CardFlow). */
+  .cards {
+    --card-width: 264px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, min(var(--card-width), 100%));
+    gap: 16px;
+    align-content: start;
   }
-  li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 8px;
-    border-top: 1px solid var(--separator);
-  }
-  li:first-child {
-    border-top: none;
-  }
-  .num {
-    width: 20px;
-    text-align: right;
-    flex: none;
-  }
-  .grow {
-    flex: 1;
-    min-width: 0;
-  }
-  .title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
+  .note {
+    margin-top: 4px;
   }
   .rename {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
   }
-  .row-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
+  .rename input {
+    min-width: 0;
+    flex: 1;
   }
   .footer {
     margin: 12px 0 0;
-  }
-  .danger:not(:disabled) {
-    color: var(--red);
   }
 </style>

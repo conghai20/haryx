@@ -33,13 +33,20 @@
     external: "M9.25 2.75h4v4M13.25 2.75 7.5 8.5M11.75 9.5v3.25c0 .55-.45 1-1 1h-7.5c-.55 0-1-.45-1-1v-7.5c0-.55.45-1 1-1H6.5",
     check: "M3.25 8.25 6.5 11.5l6.25-7",
     warning: "M8 2.25 14.25 13.25H1.75zM8 6.5v3M8 11.25h.01",
-    // The provider tabs' letter marks in a ring (macOS c.circle, g.circle, a.circle).
-    claude: "M8 14.25a6.25 6.25 0 1 0 0-12.5 6.25 6.25 0 0 0 0 12.5ZM9.85 6.15A2.6 2.6 0 1 0 9.85 9.85",
-    gemini: "M8 14.25a6.25 6.25 0 1 0 0-12.5 6.25 6.25 0 0 0 0 12.5ZM9.85 6.15A2.6 2.6 0 1 0 10.6 8H8.4",
-    antigravity: "M8 14.25a6.25 6.25 0 1 0 0-12.5 6.25 6.25 0 0 0 0 12.5ZM5.9 10.75 8 5.25l2.1 5.5M6.7 8.9h2.6",
   } as const;
 
-  export type IconName = keyof typeof PATHS;
+  // The provider tabs' product marks, one colour, on a 24px grid (macOS ProviderLogo draws the same
+  // paths): Claude's starburst, Gemini's sparkle (filled), Antigravity's arch.
+  const LOGOS = {
+    claude: {
+      d: "M12 12L12.00 2.00M12 12L15.75 5.50M12 12L20.66 7.00M12 12L19.50 12.00M12 12L20.66 17.00M12 12L15.75 18.50M12 12L12.00 22.00M12 12L8.25 18.50M12 12L3.34 17.00M12 12L4.50 12.00M12 12L3.34 7.00M12 12L8.25 5.50",
+      stroke: 2.4,
+    },
+    gemini: { d: "M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z", stroke: 0 },
+    antigravity: { d: "M4 21C7 21 8.5 4 12 4C15.5 4 17 21 20 21", stroke: 2.6 },
+  } as const;
+
+  export type IconName = keyof typeof PATHS | keyof typeof LOGOS;
 </script>
 
 <script lang="ts">
@@ -51,6 +58,7 @@
   $effect(() => {
     if (spinning) turning = true;
   });
+  let logo = $derived(name in LOGOS ? LOGOS[name as keyof typeof LOGOS] : null);
 </script>
 
 <svg
@@ -61,16 +69,16 @@
   }}
   width={size}
   height={size}
-  viewBox="0 0 16 16"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="1.5"
+  viewBox={logo ? "0 0 24 24" : "0 0 16 16"}
+  fill={logo && !logo.stroke ? "currentColor" : "none"}
+  stroke={logo && !logo.stroke ? "none" : "currentColor"}
+  stroke-width={logo ? logo.stroke : 1.5}
   stroke-linecap="round"
   stroke-linejoin="round"
   aria-hidden="true"
   focusable="false"
 >
-  <path d={PATHS[name]} />
+  <path d={logo ? logo.d : PATHS[name as keyof typeof PATHS]} />
 </svg>
 
 <style>

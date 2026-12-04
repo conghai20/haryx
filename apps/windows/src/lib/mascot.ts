@@ -83,6 +83,22 @@ export function resolve(saved: Record<string, MascotStyle>, keys: string[]): Rec
   return result;
 }
 
+/** A Gemini or Antigravity account's mascot: the hashed default species for `key`, no saved choice. */
+export function seededStyle(key: string): Style {
+  return { species: SPECIES[Number(stableHash(key) % BigInt(SPECIES.length))]!, hue: null };
+}
+
+/** A Gemini or Antigravity account's mood from the % of quota it has left (null: unknown), on the
+ *  same lines as Claude's: signed out → error, none left → sleeping, ≤ 10% left → tired, ≤ 25% → angry. */
+export function quotaMood(signedIn: boolean, pctLeft: number | null): Mood {
+  if (!signedIn) return "error";
+  if (pctLeft == null) return "idle";
+  if (pctLeft <= 0) return "sleeping";
+  if (pctLeft <= 100 - TIRED_PCT) return "tired";
+  if (pctLeft <= 100 - ANGRY_PCT) return "angry";
+  return "idle";
+}
+
 /**
  * macOS `Mood.of`: held out → sleeping, signed out → error, at its limit → sleeping, running a
  * session → running, ≥ 90% → tired, ≥ 75% → angry.

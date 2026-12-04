@@ -56,6 +56,8 @@ pub enum Job {
     Claude,
     /// `haryx run <slot>`: Claude as that account in this terminal only.
     RunAs { slot: u32 },
+    /// `haryx ai --provider gemini run <slot>`: Gemini CLI as that account in this terminal only.
+    GeminiRunAs { slot: u32 },
     /// `haryx run`: the account a mapped folder points at.
     RunMapped,
     /// `haryx ai login [slot]`: sign in (again) in the browser Claude Code opens.
@@ -180,6 +182,14 @@ fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
         Job::Shell => None,
         Job::Claude => Some(vec!["claude".into()]),
         Job::RunAs { slot } => Some(vec![exe, "run".into(), slot.to_string()]),
+        Job::GeminiRunAs { slot } => Some(vec![
+            exe,
+            "ai".into(),
+            "--provider".into(),
+            "gemini".into(),
+            "run".into(),
+            slot.to_string(),
+        ]),
         Job::RunMapped => Some(vec![exe, "run".into()]),
         Job::Login { slot } => {
             let mut words = vec![exe, "ai".into(), "login".into()];
@@ -479,6 +489,24 @@ mod tests {
         );
         let best = argv(Terminal::Powershell, Job::Continue { pid: 7, to: None });
         assert!(best.last().unwrap().ends_with("'--to' 'best'"));
+    }
+
+    #[test]
+    fn gemini_run_as_runs_the_gemini_account_in_the_terminal() {
+        assert_eq!(
+            argv(Terminal::Powershell, Job::GeminiRunAs { slot: 2 })
+                .last()
+                .unwrap(),
+            r"& 'C:\Users\o''neil\bin\haryx.exe' 'ai' '--provider' 'gemini' 'run' '2'"
+        );
+        assert_eq!(
+            argv(Terminal::Cmd, Job::GeminiRunAs { slot: 5 })
+                .last()
+                .unwrap(),
+            r#""C:\Users\o'neil\bin\haryx.exe" "ai" "--provider" "gemini" "run" "5""#
+        );
+        let job: Job = serde_json::from_str(r#"{"kind":"gemini-run-as","slot":3}"#).unwrap();
+        assert_eq!(job, Job::GeminiRunAs { slot: 3 });
     }
 
     #[test]

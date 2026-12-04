@@ -14,6 +14,8 @@ export interface UsageWindow {
 
 export interface Account {
   number: number;
+  /** `claude` from CLIs that know other providers; absent from older ones. */
+  provider?: "claude" | null;
   email: string;
   organizationName?: string | null;
   organizationUuid?: string | null;
@@ -195,6 +197,8 @@ export type Job =
   | { kind: "shell" }
   | { kind: "claude" }
   | { kind: "run-as"; slot: number }
+  /** `haryx ai --provider gemini run <slot>`: Gemini CLI as that account in this terminal only. */
+  | { kind: "gemini-run-as"; slot: number }
   | { kind: "run-mapped" }
   | { kind: "login"; slot: number | null }
   | { kind: "continue"; pid: number; to: number | null }

@@ -36,8 +36,28 @@ pub fn run(action: &AntigravityAction, json: bool) -> Result<(), CommandError> {
             agy::exec(&account, &[]).map_err(fail)
         }
         AntigravityAction::Run { account, args } => {
-            let account = store.resolve(account).map_err(fail)?;
+            let account = match account {
+                Some(target) => store.resolve(target).map_err(fail)?,
+                None => auto_pick(&store)?,
+            };
             agy::exec(&account, args).map_err(fail)
+        }
+        AntigravityAction::Auto { on } => {
+            if let Some(on) = on {
+                store.set_auto_switch(*on).map_err(fail)?;
+            }
+            let on = store.auto_switch().map_err(fail)?;
+            if json {
+                print_json(&json!({ "provider": "antigravity", "autoSwitch": on }));
+            } else if on {
+                println!(
+                    "Antigravity auto-switch is on: {CMD} run, with no account, starts as the \
+                     signed-in account with the most quota left."
+                );
+            } else {
+                println!("Antigravity auto-switch is off: {CMD} run needs an account.");
+            }
+            Ok(())
         }
         AntigravityAction::Alias { account, name } => {
             let renamed = store.set_alias(account, name.as_deref()).map_err(fail)?;
@@ -80,6 +100,7 @@ fn list(store: &AntigravityStore, json: bool) -> Result<(), CommandError> {
             "schemaVersion": 1,
             "provider": "antigravity",
             "active": null,
+            "autoSwitch": store.auto_switch().map_err(fail)?,
             "accounts": accounts.iter().map(|a| account_json(store, a)).collect::<Vec<_>>(),
         }));
         return Ok(());
@@ -113,13 +134,50 @@ fn done(store: &AntigravityStore, json: bool, verb: &str, a: &Account) -> Result
     Ok(())
 }
 
-/// Each account's quota, asked of agy in parallel (each call waits on Google's servers).
-fn usage(store: &AntigravityStore, target: Option<&str>, json: bool) -> Result<(), CommandError> {
-    let accounts = match target {
-        Some(t) => vec![store.resolve(t).map_err(fail)?],
-        None => store.list().map_err(fail)?,
+/// The account a `run` without one starts as: with auto-switch on, the signed-in account with the
+/// most quota left, else the first signed-in one when no quota could be read.
+fn auto_pick(store: &AntigravityStore) -> Result<Account, CommandError> {
+    if !store.auto_switch().map_err(fail)? {
+        return Err(fail(Error::Validation(format!(
+            "name an account to run, or turn on auto-switch: {CMD} auto on"
+        ))));
+    }
+    let signed_in: Vec<Account> = store
+        .list()
+        .map_err(fail)?
+        .into_iter()
+        .filter(|a| store.signed_in(a))
+        .collect();
+    let Some(first) = signed_in.first().cloned() else {
+        return Err(fail(Error::Validation(format!(
+            "no Antigravity account is signed in. Add one: {CMD} add"
+        ))));
     };
-    let results: Vec<_> = std::thread::scope(|s| {
+    let results = quotas(store, &signed_in);
+    let rows = signed_in
+        .iter()
+        .zip(&results)
+        .filter_map(|(a, r)| Some((a, r.as_deref().ok()?)));
+    let picked = match antigravity::most_left(rows) {
+        Some(a) => a.clone(),
+        None => {
+            eprintln!("Quota could not be read; starting as the first signed-in account.");
+            first
+        }
+    };
+    eprintln!(
+        "Auto-switch: starting Antigravity CLI as {}",
+        picked.display()
+    );
+    Ok(picked)
+}
+
+/// Each account's quota, asked of agy in parallel (each call waits on Google's servers).
+fn quotas(
+    store: &AntigravityStore,
+    accounts: &[Account],
+) -> Vec<haryx_core::Result<Vec<agy::Quota>>> {
+    std::thread::scope(|s| {
         let handles: Vec<_> = accounts
             .iter()
             .map(|a| s.spawn(move || agy::quota(store, a)))
@@ -131,7 +189,22 @@ fn usage(store: &AntigravityStore, target: Option<&str>, json: bool) -> Result<(
                     .unwrap_or_else(|_| Err(Error::General("quota check crashed".into())))
             })
             .collect()
-    });
+    })
+}
+
+fn usage(store: &AntigravityStore, target: Option<&str>, json: bool) -> Result<(), CommandError> {
+    let accounts = match target {
+        Some(t) => vec![store.resolve(t).map_err(fail)?],
+        None => store.list().map_err(fail)?,
+    };
+    let results = quotas(store, &accounts);
+    let next = antigravity::most_left(
+        accounts
+            .iter()
+            .zip(&results)
+            .filter_map(|(a, r)| Some((a, r.as_deref().ok()?))),
+    )
+    .map(|a| a.num);
     if json {
         let rows: Vec<Value> = accounts
             .iter()
@@ -141,7 +214,7 @@ fn usage(store: &AntigravityStore, target: Option<&str>, json: bool) -> Result<(
                 Err(e) => json!({ "num": a.num, "quota": null, "error": e.to_string() }),
             })
             .collect();
-        print_json(&json!({ "provider": "antigravity", "accounts": rows }));
+        print_json(&json!({ "provider": "antigravity", "next": next, "accounts": rows }));
         return Ok(());
     }
     if accounts.is_empty() {

@@ -17,9 +17,14 @@ pub enum AntigravityAction {
     Login {
         account: String,
     },
+    /// No account: the one with the most quota left, when auto-switch is on.
     Run {
-        account: String,
+        account: Option<String>,
         args: Vec<String>,
+    },
+    /// Turn auto-switch on or off; none prints whether it is on.
+    Auto {
+        on: Option<bool>,
     },
     Alias {
         account: String,
@@ -44,6 +49,7 @@ pub enum AntigravityAction {
              each in its own agy profile. HaryX never reads or copies the Google sign-in.",
     after_help = p("Examples:\n  {ai} --provider antigravity add --alias personal\n  \
                     {ai} --provider antigravity run personal\n  \
+                    {ai} --provider antigravity auto on\n  \
                     {ai} --provider antigravity usage"),
     help_template = help::HELP_TEMPLATE,
 )]
@@ -74,13 +80,20 @@ enum Action {
         #[arg(value_name = "NUM|ALIAS")]
         account: String,
     },
-    /// Start Antigravity CLI as an account, in this folder
+    /// Start Antigravity CLI as an account, in this folder (no account: the one with the most quota
+    /// left, when auto-switch is on)
     Run {
         #[arg(value_name = "NUM|ALIAS")]
-        account: String,
+        account: Option<String>,
         /// Arguments passed to agy, after --
         #[arg(last = true)]
         args: Vec<String>,
+    },
+    /// Auto-switch: a run without an account uses the signed-in one with the most quota left. A
+    /// session already running keeps its account
+    Auto {
+        #[arg(value_parser = ["on", "off"])]
+        state: Option<String>,
     },
     /// Name an account, or clear its name with --unset
     Alias {
@@ -116,7 +129,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             ErrorKind::InvalidSubcommand,
             format!(
                 "'{first}' is not available for Antigravity. Antigravity accounts support: list, \
-                 add, login, run, alias, remove, usage, doctor, install"
+                 add, login, run, auto, alias, remove, usage, doctor, install"
             ),
         ));
     }
@@ -128,6 +141,9 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
         Action::Add { alias } => AntigravityAction::Add { alias },
         Action::Login { account } => AntigravityAction::Login { account },
         Action::Run { account, args } => AntigravityAction::Run { account, args },
+        Action::Auto { state } => AntigravityAction::Auto {
+            on: state.map(|s| s == "on"),
+        },
         Action::Alias {
             account,
             name,
@@ -187,10 +203,26 @@ mod tests {
         assert_eq!(
             parsed(&["run", "me", "--", "-c"]).unwrap().0,
             AntigravityAction::Run {
-                account: "me".into(),
+                account: Some("me".into()),
                 args: vec!["-c".into()]
             }
         );
+        assert_eq!(
+            parsed(&["run"]).unwrap().0,
+            AntigravityAction::Run {
+                account: None,
+                args: vec![]
+            }
+        );
+        assert_eq!(
+            parsed(&["auto", "on"]).unwrap().0,
+            AntigravityAction::Auto { on: Some(true) }
+        );
+        assert_eq!(
+            parsed(&["auto"]).unwrap().0,
+            AntigravityAction::Auto { on: None }
+        );
+        assert!(parsed(&["auto", "maybe"]).is_err());
         assert_eq!(
             parsed(&["alias", "1", "--unset"]).unwrap().0,
             AntigravityAction::Alias {

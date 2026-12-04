@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "provider": "antigravity",
   "active": null,
+  "autoSwitch": true,
   "accounts": [
     {
       "num": 1,

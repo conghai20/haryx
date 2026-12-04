@@ -1,5 +1,6 @@
 {
   "provider": "antigravity",
+  "next": 1,
   "accounts": [
     {
       "num": 1,

@@ -58,6 +58,13 @@ impl Account {
 struct Registry {
     #[serde(default)]
     accounts: Vec<Account>,
+    /// A `run` without an account uses the signed-in one with the most quota left.
+    #[serde(
+        default,
+        rename = "autoSwitch",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    auto_switch: bool,
 }
 
 pub struct AntigravityStore {
@@ -166,6 +173,18 @@ impl AntigravityStore {
             .collect()
     }
 
+    /// Whether a `run` without an account picks the one with the most quota left ([`most_left`]).
+    pub fn auto_switch(&self) -> Result<bool> {
+        Ok(self.read()?.auto_switch)
+    }
+
+    pub fn set_auto_switch(&self, on: bool) -> Result<()> {
+        let _lock = self.lock()?;
+        let mut reg = self.read()?;
+        reg.auto_switch = on;
+        self.write(&reg)
+    }
+
     /// The account's profile folder.
     pub fn profile_dir(&self, account: &Account) -> PathBuf {
         self.gemini_dir.join(&account.profile)
@@ -206,6 +225,29 @@ impl AntigravityStore {
         )?;
         Ok(())
     }
+}
+
+/// The account with the most quota left: the highest of each account's tightest window. Accounts
+/// whose quota could not be read (signed out, offline) are skipped; a tie goes to the first.
+pub fn most_left<'a>(
+    rows: impl IntoIterator<Item = (&'a Account, &'a [agy::Quota])>,
+) -> Option<&'a Account> {
+    rows.into_iter()
+        .filter_map(|(a, quota)| {
+            let tightest = quota
+                .iter()
+                .map(|q| q.remaining_fraction)
+                .reduce(f64::min)?;
+            Some((a, tightest))
+        })
+        .fold(
+            None,
+            |best: Option<(&Account, f64)>, (a, left)| match best {
+                Some((_, b)) if b >= left => best,
+                _ => Some((a, left)),
+            },
+        )
+        .map(|(a, _)| a)
 }
 
 fn find<'a>(reg: &'a Registry, target: &str) -> Result<&'a Account> {
@@ -304,5 +346,41 @@ mod tests {
         std::fs::create_dir_all(store.profile_dir(&a)).unwrap();
         assert!(store.purge().is_empty());
         assert!(!store.profile_dir(&a).exists());
+    }
+
+    fn quota(left: &[f64]) -> Vec<agy::Quota> {
+        left.iter()
+            .map(|&f| agy::Quota {
+                group: "Gemini Models".into(),
+                window: "weekly".into(),
+                remaining_fraction: f,
+                reset_time: None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn most_left_ranks_by_each_accounts_tightest_window() {
+        let (_tmp, store) = store();
+        let a = store.add(None, 0).unwrap();
+        let b = store.add(None, 0).unwrap();
+        let c = store.add(None, 0).unwrap();
+        let (qa, qb, qc) = (quota(&[0.9, 0.2]), quota(&[0.5, 0.6]), quota(&[]));
+        let rows = [(&a, &qa[..]), (&b, &qb[..]), (&c, &qc[..])];
+        assert_eq!(most_left(rows).map(|x| x.num), Some(b.num));
+        let tie = [(&a, &qb[..]), (&b, &qb[..])];
+        assert_eq!(most_left(tie).map(|x| x.num), Some(a.num));
+        assert_eq!(most_left([(&c, &qc[..])]), None);
+    }
+
+    #[test]
+    fn auto_switch_is_off_until_turned_on_and_survives_other_writes() {
+        let (_tmp, store) = store();
+        assert!(!store.auto_switch().unwrap());
+        store.set_auto_switch(true).unwrap();
+        store.add(Some("me"), 0).unwrap();
+        assert!(store.auto_switch().unwrap());
+        store.set_auto_switch(false).unwrap();
+        assert!(!store.auto_switch().unwrap());
     }
 }

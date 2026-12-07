@@ -4,7 +4,6 @@
 // TODO(windows): these tests drive fake `#!/bin/sh` binaries; port them to `.cmd` fakes.
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -122,10 +121,9 @@ impl Sandbox {
     }
 }
 
-fn write_exec(path: &Path, body: &str) {
-    std::fs::write(path, body).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
-}
+#[path = "common/exec.rs"]
+mod exec;
+use exec::write_exec;
 
 fn text(out: &Output) -> String {
     format!(

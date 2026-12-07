@@ -318,7 +318,6 @@ pub fn delete_password(service: &str, account: &str) -> Result<(), KeychainError
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
     use tempfile::TempDir;
 
     /// A fake `security`: logs its argv (one per line) to `argv.log` and stdin to `stdin.log` in its
@@ -333,15 +332,13 @@ mod tests {
             let dir = TempDir::new().unwrap();
             let bin = dir.path().join("security");
             let log = dir.path().display().to_string();
-            std::fs::write(
+            crate::test_exec::write_exec(
                 &bin,
-                format!(
+                &format!(
                     "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > '{log}/argv.log'\n\
                      cat > '{log}/stdin.log'\n{body}\n"
                 ),
-            )
-            .unwrap();
-            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+            );
             Fake {
                 security: Security::with_binary(&bin),
                 dir,

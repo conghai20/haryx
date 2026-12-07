@@ -92,6 +92,9 @@ pub enum Line {
     TokenCount {
         at: Option<i64>,
         usage: Option<Usage>,
+        /// `info.total_token_usage`: the session so far. Codex repeats a `token_count` with the
+        /// same total (a rate-limit update alone), so history counts a reply only when it grows.
+        total: Option<Usage>,
         rate_limits: Option<Value>,
     },
     Other,
@@ -122,6 +125,10 @@ pub fn parse_line(text: &str) -> Option<Line> {
                 .get("info")
                 .and_then(|i| i.get("last_token_usage"))
                 .and_then(Usage::from_value);
+            let total = payload
+                .get("info")
+                .and_then(|i| i.get("total_token_usage"))
+                .and_then(Usage::from_value);
             let rate_limits = payload
                 .get("rate_limits")
                 .filter(|r| r.is_object())
@@ -132,6 +139,7 @@ pub fn parse_line(text: &str) -> Option<Line> {
                     .and_then(Value::as_str)
                     .and_then(parse_time),
                 usage,
+                total,
                 rate_limits,
             }
         }
@@ -192,6 +200,7 @@ pub(crate) mod tests {
             at,
             usage,
             rate_limits,
+            ..
         } = &lines[2]
         else {
             panic!("{:?}", lines[2])

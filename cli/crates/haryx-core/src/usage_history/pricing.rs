@@ -10,6 +10,7 @@ use super::Tokens;
 
 const TABLE: &str = include_str!("../../data/anthropic-pricing.json");
 const GEMINI_TABLE: &str = include_str!("../../data/gemini-pricing.json");
+const OPENAI_TABLE: &str = include_str!("../../data/openai-pricing.json");
 
 /// USD per million tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,6 +25,7 @@ pub struct Price {
 struct Table {
     as_of: String,
     gemini_as_of: String,
+    openai_as_of: String,
     models: Vec<(String, Price)>,
 }
 
@@ -33,11 +35,14 @@ fn table() -> &'static Table {
         let (as_of, mut models) = parse(TABLE);
         let (gemini_as_of, gemini) = parse(GEMINI_TABLE);
         models.extend(gemini);
+        let (openai_as_of, openai) = parse(OPENAI_TABLE);
+        models.extend(openai);
         // Longest prefix first, so `claude-opus-5-5` wins over `claude-opus-5`.
         models.sort_by_key(|m| std::cmp::Reverse(m.0.len()));
         Table {
             as_of,
             gemini_as_of,
+            openai_as_of,
             models,
         }
     })
@@ -81,6 +86,11 @@ pub fn as_of() -> &'static str {
 /// The date the embedded Gemini prices were taken.
 pub fn gemini_as_of() -> &'static str {
     &table().gemini_as_of
+}
+
+/// The date the embedded OpenAI prices were taken.
+pub fn openai_as_of() -> &'static str {
+    &table().openai_as_of
 }
 
 /// The price for a model id (`claude-opus-5-5`, `claude-opus-5-5[1m]`, ...); `None` when unknown.

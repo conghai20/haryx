@@ -13,7 +13,7 @@
 
 pub mod auth;
 // pub mod autoswitch;
-// pub mod history;
+pub mod history;
 pub mod keyring;
 pub mod limits;
 pub mod live;

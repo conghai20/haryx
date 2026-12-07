@@ -139,6 +139,17 @@ fn local_day(hour: i64, tz: &jiff::tz::TimeZone) -> String {
         .to_string()
 }
 
+/// The group a row falls in, as [`report`] names it.
+pub(crate) fn group_key(r: &Row, by: By, tz: &jiff::tz::TimeZone) -> String {
+    match by {
+        By::Account => r.account.map_or("unknown".to_owned(), |n| n.to_string()),
+        By::Project => r.project.clone(),
+        By::Session => r.session.clone(),
+        By::Model => r.model.clone(),
+        By::Day => local_day(r.hour, tz),
+    }
+}
+
 /// Totals grouped by `q.by`, biggest first, as the `ai usage report --json` payload.
 pub fn report(rows: &[Row], q: &Query) -> Value {
     let tz = jiff::tz::TimeZone::system();
@@ -154,13 +165,7 @@ pub fn report(rows: &[Row], q: &Query) -> Value {
         {
             continue;
         }
-        let key = match q.by {
-            By::Account => r.account.map_or("unknown".to_owned(), |n| n.to_string()),
-            By::Project => r.project.clone(),
-            By::Session => r.session.clone(),
-            By::Model => r.model.clone(),
-            By::Day => local_day(r.hour, &tz),
-        };
+        let key = group_key(r, q.by, &tz);
         for g in [groups.entry(key).or_default(), &mut total] {
             g.replies += r.replies;
             g.tokens.add(&r.tokens);

@@ -5,6 +5,7 @@
 //! that reuses the generic parts (the credential store, the usage report, the process launcher).
 
 pub mod antigravity;
+pub mod codex;
 pub mod gemini;
 
 /// A tool HaryX keeps accounts for. Claude is the default everywhere.
@@ -13,6 +14,7 @@ pub enum Provider {
     Claude,
     Gemini,
     Antigravity,
+    Codex,
 }
 
 impl Provider {
@@ -22,6 +24,7 @@ impl Provider {
             "claude" => Some(Provider::Claude),
             "gemini" => Some(Provider::Gemini),
             "antigravity" | "agy" => Some(Provider::Antigravity),
+            "codex" => Some(Provider::Codex),
             _ => None,
         }
     }
@@ -31,6 +34,7 @@ impl Provider {
             Provider::Claude => "claude",
             Provider::Gemini => "gemini",
             Provider::Antigravity => "antigravity",
+            Provider::Codex => "codex",
         }
     }
 
@@ -40,6 +44,7 @@ impl Provider {
             Provider::Claude => "Claude",
             Provider::Gemini => "Gemini",
             Provider::Antigravity => "Antigravity",
+            Provider::Codex => "Codex",
         }
     }
 }
@@ -50,11 +55,17 @@ mod tests {
 
     #[test]
     fn names_round_trip_and_ignore_case() {
-        for p in [Provider::Claude, Provider::Gemini, Provider::Antigravity] {
+        for p in [
+            Provider::Claude,
+            Provider::Gemini,
+            Provider::Antigravity,
+            Provider::Codex,
+        ] {
             assert_eq!(Provider::parse(p.name()), Some(p));
         }
         assert_eq!(Provider::parse(" Gemini "), Some(Provider::Gemini));
         assert_eq!(Provider::parse("agy"), Some(Provider::Antigravity));
-        assert_eq!(Provider::parse("codex"), None);
+        assert_eq!(Provider::parse("CODEX"), Some(Provider::Codex));
+        assert_eq!(Provider::parse("openai"), None);
     }
 }

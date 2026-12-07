@@ -1105,6 +1105,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tiny_http",
+ "toml",
  "unicode-normalization",
  "ureq",
  "windows-sys 0.61.2",

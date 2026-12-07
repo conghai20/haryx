@@ -11,7 +11,9 @@ let package = Package(
         .executableTarget(
             name: "HaryXWidget", dependencies: ["HaryXCore"], path: "Sources/HaryXWidget",
             swiftSettings: [.unsafeFlags(["-application-extension"])],
-            linkerSettings: [.unsafeFlags(["-Xlinker", "-application_extension"])]
+            // Start through Foundation's _NSExtensionMain, as Xcode links extensions: the Swift @main
+            // entry alone traps in ExtensionFoundation's bootstrap when WidgetKit launches the widget.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-application_extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
         ),
         .testTarget(name: "HaryXCoreTests", dependencies: ["HaryXCore"], path: "Tests/HaryXCoreTests"),
     ]

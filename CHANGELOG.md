@@ -19,6 +19,11 @@ cannot be released without one. Sections, in this order, only when they have ent
   could not export logins.
 - Windows app: an account card's right-click menu has Export…, which opens Backup & maintenance
   with that account ticked, as on macOS. macOS and the CLI are unchanged: they already had both.
+- Quick install from the menu bar panel (macOS) and the tray flyout (Windows): when a new HaryX
+  release is out, its row shows Install next to Details. Install downloads and checks the update,
+  shows "Downloading…", then offers Restart, as the About & Updates pane does. The CLI is
+  unchanged: `haryx upgrade` already installs. On macOS a development build (`swift run`), which
+  cannot update itself, keeps Details only.
 
 ### Removed
 

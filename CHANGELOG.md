@@ -11,6 +11,14 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Quick install from the menu bar panel (macOS) and the tray flyout (Windows): when a new HaryX
+  release is out, its row shows Install next to Details. Install downloads and checks the update,
+  shows "Downloading…", then offers Restart, as the About & Updates pane does. The CLI is
+  unchanged: `haryx upgrade` already installs. On macOS a development build (`swift run`), which
+  cannot update itself, keeps Details only.
+
 ### Removed
 
 - Code signing is out of the release pipeline: HaryX has no Apple Developer ID or Windows

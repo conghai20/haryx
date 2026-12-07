@@ -13,6 +13,12 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- Windows app, Profiles: Export can encrypt secrets with a passphrase (typed twice, 8+
+  characters) and include accounts and logins, which only travel encrypted, with the "Logins
+  rotate" warning, as the macOS Export sheet does. Before, Windows always redacted secrets and
+  could not export logins.
+- Windows app: an account card's right-click menu has Export…, which opens Backup & maintenance
+  with that account ticked, as on macOS. macOS and the CLI are unchanged: they already had both.
 - Quick install from the menu bar panel (macOS) and the tray flyout (Windows): when a new HaryX
   release is out, its row shows Install next to Details. Install downloads and checks the update,
   shows "Downloading…", then offers Restart, as the About & Updates pane does. The CLI is

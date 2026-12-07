@@ -34,6 +34,8 @@ class Store {
   mappings = $state<Mapping[]>([]);
   /** An account the dashboard should select (the flyout's Info); Accounts takes and clears it. */
   revealSlot = $state<number | null>(null);
+  /** Accounts a card's "Export…" ticks; Backup & maintenance takes and clears it (macOS exportSelection). */
+  exportSelection = $state<number[] | null>(null);
   /** The flyout's Add Setup Token: Accounts opens its token dialog and clears this. */
   addTokenRequested = $state(false);
   busy = $state<string | null>(null);

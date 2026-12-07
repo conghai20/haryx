@@ -6,6 +6,7 @@
   import { api } from "../lib/api";
   import { describeError } from "../lib/errors";
   import { store } from "../lib/store.svelte";
+  import { canExport, exportArgs, MIN_PASSPHRASE, saveArgs, type ProfileParts } from "../lib/profiles";
   import { hookSummary, tildePath } from "../lib/text";
   import Icon from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
@@ -44,6 +45,10 @@
   let signed = $state(false);
   let cache = $state(false);
   let dirs = $state<string[]>([]);
+  // Export only: redact or encrypt secrets; the passphrase goes to haryx in its environment, never kept.
+  let encryptExport = $state(false);
+  let exportPass = $state("");
+  let exportAgain = $state("");
   let importPath = $state("");
   // Apply / diff.
   let prune = $state(false);
@@ -75,11 +80,8 @@
     while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
     return u === 0 ? `${n} bytes` : `${v.toFixed(1)} ${units[u]}`;
   }
-  const partArgs = (withCredentials: boolean) => [
-    ...(history ? [] : ["--no-history"]), ...(withCredentials && credentials ? ["--credentials"] : []),
-    ...(signed ? ["--signed"] : []), ...(claudeJson ? ["--claude-json"] : []), ...(cache ? ["--cache"] : []),
-    ...dirs.flatMap((d) => ["--include-dir", d]), "--plugins", bundle ? "bundle" : "ref",
-  ];
+  let parts = $derived<ProfileParts>({ history, bundle, credentials, claudeJson, signed, cache, dirs });
+  let exportOk = $derived(canExport(parts, encryptExport, exportPass, exportAgain));
 
   async function reload() {
     loading = true;
@@ -135,14 +137,22 @@
 
   async function saveProfile() {
     const n = name;
-    if (await store.run("Saving profile", ["ai", "profile", "save", n, ...partArgs(true), ...(force ? ["--force"] : [])], { success: `Saved profile '${n}'` })) select(n);
+    if (await store.run("Saving profile", saveArgs(n, parts, force), { success: `Saved profile '${n}'` })) select(n);
   }
 
   async function exportProfile() {
     try {
       const path = await save({ defaultPath: `${selected}-${new Date().toISOString().slice(0, 10)}.haryx-profile`, filters: FILTER });
       if (!path) return;
-      if (await store.run("Exporting profile", ["ai", "profile", "export", selected, path, ...partArgs(false), "--secrets", "redact"], { success: `Exported to ${fileName(path)}` })) mode = "view";
+      const ok = await store.run("Exporting profile", exportArgs(selected, path, parts, encryptExport), {
+        success: `Exported to ${fileName(path)}`,
+        passphrase: encryptExport ? exportPass : undefined,
+      });
+      if (ok) {
+        exportPass = "";
+        exportAgain = "";
+        mode = "view";
+      }
     } catch (e) { store.fail(e, "Couldn't export the profile"); }
   }
 
@@ -257,12 +267,25 @@
       <label class="line"><input type="checkbox" bind:checked={force} /> Replace a profile with this name</label>
       {#if mode === "import"}<p class="caption">Importing only stores the profile. You review what it changes before anything is applied.</p>{/if}
     {/if}
+    {#if mode === "export"}
+      <label class="line">Secrets
+        <select bind:value={encryptExport}>
+          <option value={false}>Redact (set them again on the other machine)</option>
+          <option value={true}>Encrypt with a passphrase</option>
+        </select>
+      </label>
+      {#if encryptExport}
+        <label class="line">Passphrase ({MIN_PASSPHRASE}+ characters) <input type="password" bind:value={exportPass} autocomplete="off" /></label>
+        <label class="line">Again <input type="password" bind:value={exportAgain} autocomplete="off" aria-invalid={exportAgain.length > 0 && exportAgain !== exportPass} /></label>
+      {/if}
+      <p class="caption">API keys and tokens found in MCP servers, settings and history never leave in plain text.</p>
+    {/if}
     {#if mode === "save" || mode === "export"}
       <fieldset>
         <legend class="caption">Include</legend>
         <label class="line"><input type="checkbox" bind:checked={history} /> History (conversations, prompt history, checkpoints)</label>
         <label class="line"><input type="checkbox" bind:checked={bundle} /> Plugin files (otherwise only names, reinstalled on apply)</label>
-        {#if mode === "save"}<label class="line"><input type="checkbox" bind:checked={credentials} /> Accounts and logins</label>{/if}
+        <label class="line"><input type="checkbox" bind:checked={credentials} /> Accounts and logins{mode === "export" ? " (needs encryption)" : ""}</label>
         <label class="line"><input type="checkbox" bind:checked={claudeJson} /> Whole .claude.json (identity, folder trust)</label>
         <label class="line"><input type="checkbox" bind:checked={signed} /> Anthropic-signed files (policy limits, remote settings)</label>
         <label class="line"><input type="checkbox" bind:checked={cache} /> Caches</label>
@@ -271,7 +294,7 @@
         {/each}
         <div><button onclick={addDir}>Add folder…</button></div>
       </fieldset>
-      {#if mode === "export"}<p class="caption">Secrets in MCP servers, settings and history are redacted; set them again on the other machine.</p>{/if}
+      {#if mode === "export" && credentials}<p class="warn">Logins rotate: using one login on two machines can sign the other out (fix with Sign In Again).</p>{/if}
     {/if}
     {#if mode === "apply"}
       <label class="line"><input type="checkbox" bind:checked={history} onchange={loadPlan} /> Include history</label>
@@ -313,7 +336,7 @@
       <button onclick={() => (mode = "view")}>{mode === "diff" ? "Close" : "Cancel"}</button>
       {#if mode === "save"}<button class="primary" disabled={!nameOk || !!store.busy} onclick={saveProfile}>Save</button>{/if}
       {#if mode === "import"}<button class="primary" disabled={!nameOk || !!store.busy} onclick={importProfile}>Import</button>{/if}
-      {#if mode === "export"}<button class="primary" disabled={!!store.busy} onclick={exportProfile}>Export…</button>{/if}
+      {#if mode === "export"}<button class="primary" disabled={!exportOk || !!store.busy} onclick={exportProfile}>Export…</button>{/if}
       {#if mode === "apply"}<button class="primary" disabled={changes.length === 0 || (encrypted && passphrase.length === 0) || !!store.busy} onclick={applyProfile}>Apply</button>{/if}
     </div>
   </section>

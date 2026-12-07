@@ -91,6 +91,7 @@ haryx ai --provider codex list [--json]    # slots, active mark, plan, 5h/weekly
 haryx ai --provider codex switch <num|alias>
 haryx ai --provider codex run [<num>] [-- codex args]   # switch, then exec codex
 haryx ai --provider codex usage [--json]   # history: tokens and API-price cost by account/project/model
+haryx ai --provider codex sessions [--json] [--limit N] # recent sessions, account, limit reached
 haryx ai --provider codex handoff <session-id> <num>    # switch, then `codex resume <id>`
 haryx ai --provider codex remove <num> | alias <num> <name>
 ```
@@ -123,7 +124,10 @@ Additive. `schemaVersion` stays 1, and the Claude, Gemini and Antigravity output
       from `pace.rs`.
 - `usage --json`: the shape of `usage-report-gemini.json`, with token kinds `input`,
   `cachedInput`, `output` and `reasoning`.
-- Fixtures: `packages/contracts/haryx/accounts-codex.json` and `usage-report-codex.json`.
+- `sessions --json`: recent sessions from the rollouts, each with its account (or `null`), last
+  model, newest `rate_limits` reading and `limitReached`.
+- Fixtures: `packages/contracts/haryx/accounts-codex.json`, `usage-report-codex.json` and
+  `sessions-codex.json`.
 
 ## Design
 
@@ -211,7 +215,7 @@ runs within seconds and not only at the next poll.
   task 0). Seal the rotated tokens **before** using the access token.
 - Never refresh the active slot: Codex owns its live tokens, and HaryX captures them instead.
 - `invalid_grant` or reuse marks the slot `signedIn: false`, with a "Sign in again" action that
-  runs the add flow into the same slot.
+  runs `add --again <num>`: the add flow, saved into the same slot.
 
 **Limits.**
 
@@ -243,9 +247,9 @@ it.
 
 1. `handoff <session-id> <num>` switches to that account.
 2. It then execs `codex resume <session-id>`.
-3. The apps' running-session list gains a "Continue on another account" action for Codex sessions
-   that have hit their limit. They're detected from a `rate_limits` reading at 100% in the newest
-   rollout.
+3. The apps' Codex tab lists recent sessions (`sessions --json`), each with a "Continue on
+   another account" action; sessions that have hit their limit are highlighted. They're detected
+   from a `rate_limits` reading at 100% in the session's rollout.
 
 **Sync (everything, including ChatGPT tokens).**
 

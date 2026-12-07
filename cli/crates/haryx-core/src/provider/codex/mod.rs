@@ -21,6 +21,7 @@ pub mod login;
 pub mod refresh;
 pub mod rollout;
 pub mod running;
+pub mod sessions;
 pub mod store;
 pub mod switch;
 

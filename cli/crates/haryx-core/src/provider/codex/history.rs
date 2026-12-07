@@ -25,7 +25,8 @@ use crate::usage_history::Tokens;
 use crate::usage_history::report::{self, Query, Row};
 
 const INDEX_FILE: &str = "rollouts.json";
-const INDEX_VERSION: u32 = 1;
+/// 2 added `updated`, `model` and `limits` (`sessions`).
+const INDEX_VERSION: u32 = 2;
 const LOCK_TIMEOUT: Duration = Duration::from_secs(30);
 const HOUR: i64 = 3600;
 
@@ -52,7 +53,23 @@ pub struct Session {
     pub user_id: Option<String>,
     /// The first reply's time, else the file's time: what the switch log is matched against.
     pub started: i64,
+    /// The newest reply's time, else the file's time.
+    #[serde(default)]
+    pub updated: i64,
+    /// The last model the session used.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// The newest `rate_limits` reading in the session, as Codex wrote it.
+    #[serde(default)]
+    pub limits: Option<LimitsSeen>,
     pub buckets: Vec<Bucket>,
+}
+
+/// A `token_count.rate_limits` object and the time it was written.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LimitsSeen {
+    pub at: i64,
+    pub rate_limits: Value,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -72,6 +89,7 @@ struct Index {
 pub fn summarise(text: &str, fallback_time: i64) -> Session {
     let mut session = Session {
         started: fallback_time,
+        updated: fallback_time,
         ..Session::default()
     };
     let mut model = String::new();
@@ -94,15 +112,28 @@ pub fn summarise(text: &str, fallback_time: i64) -> Session {
                     session.user_id = user_id;
                 }
             }
-            Some(Line::Model(m)) => model = m,
+            Some(Line::Model(m)) => {
+                session.model = Some(m.clone());
+                model = m;
+            }
             Some(Line::TokenCount {
-                at, usage, total, ..
+                at,
+                usage,
+                total,
+                rate_limits,
             }) => {
+                if let Some(rate_limits) = rate_limits {
+                    session.limits = Some(LimitsSeen {
+                        at: at.unwrap_or(fallback_time),
+                        rate_limits,
+                    });
+                }
                 let Some(reply) = reply_usage(usage, total, &mut last_total) else {
                     continue;
                 };
                 let at = at.unwrap_or(fallback_time);
                 first_reply.get_or_insert(at);
+                session.updated = session.updated.max(at);
                 let hour = at - at.rem_euclid(HOUR);
                 let b = buckets
                     .entry((hour, model.clone()))

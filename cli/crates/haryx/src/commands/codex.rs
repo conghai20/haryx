@@ -7,7 +7,9 @@ use haryx_core::provider::codex::limits::{self, Reading};
 use haryx_core::provider::codex::login::{self, LoginMode};
 use haryx_core::provider::codex::refresh::Endpoints;
 use haryx_core::provider::codex::switch::{self, Capture, Repair};
-use haryx_core::provider::codex::{self, Account, CodexStore, Kind, autoswitch, history, running};
+use haryx_core::provider::codex::{
+    self, Account, CodexStore, Kind, autoswitch, history, running, sessions,
+};
 use haryx_core::switcher::prompt_secret;
 use haryx_core::usage_history::report;
 use serde_json::{Value, json};
@@ -58,6 +60,10 @@ pub fn run(action: &CodexAction, json: bool) -> Result<(), CommandError> {
         CodexAction::Switch { account } => switch_to(&store, account, json, now).map(|_| ()),
         CodexAction::Run { account, args } => run_codex(&store, account.as_deref(), args, now),
         CodexAction::Handoff { session, account } => handoff(&store, session, account, now),
+        CodexAction::Sessions { limit } => {
+            list_sessions(&store, *limit, json);
+            Ok(())
+        }
         CodexAction::Alias { account, name } => {
             let a = store.set_alias(account, name.as_deref()).map_err(fail)?;
             report_account(&store, &a, json, &format!("Codex account {}", a.display()))
@@ -292,6 +298,43 @@ fn handoff(store: &CodexStore, session: &str, account: &str, now: i64) -> Result
     haryx_core::session_manager::redirect_stdout_until_exec();
     switch_to(store, account, false, now)?;
     login::exec_codex(store, &["resume".to_owned(), session.to_owned()]).map_err(fail)
+}
+
+fn list_sessions(store: &CodexStore, limit: usize, json: bool) {
+    let found = sessions::recent(store, limit);
+    if json {
+        print_json(&sessions::report_json(&found));
+        return;
+    }
+    if found.is_empty() {
+        println!("No Codex sessions yet.");
+        return;
+    }
+    for r in &found {
+        let s = &r.session;
+        let account = r
+            .account
+            .as_ref()
+            .map_or_else(|| "unknown account".to_owned(), Account::display);
+        let when = jiff::Timestamp::from_second(s.updated)
+            .map(|t| t.strftime("%Y-%m-%d %H:%M").to_string())
+            .unwrap_or_default();
+        let limit = if r.limit_reached() {
+            "  LIMIT REACHED"
+        } else {
+            ""
+        };
+        println!(
+            "{}  {when}  {account}  {}  {}{}{limit}",
+            s.id,
+            s.model.as_deref().unwrap_or("-"),
+            s.cwd,
+            r.reading.as_ref().map(limits_line).unwrap_or_default()
+        );
+    }
+    if found.iter().any(sessions::Recent::limit_reached) {
+        println!("Continue one on another account: {CMD} handoff <session-id> <num|alias>");
+    }
 }
 
 fn repair_json(r: &Repair) -> Value {

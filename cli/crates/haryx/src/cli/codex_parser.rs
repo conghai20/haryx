@@ -36,6 +36,10 @@ pub enum CodexAction {
         session: String,
         account: String,
     },
+    /// Recent sessions from Codex's rollouts, newest first.
+    Sessions {
+        limit: usize,
+    },
     Alias {
         account: String,
         name: Option<String>,
@@ -80,6 +84,7 @@ impl OnOff {
                     {ai} --provider codex add-key --alias api\n  \
                     {ai} --provider codex switch home\n  \
                     {ai} --provider codex run work -- --model gpt-5-codex\n  \
+                    {ai} --provider codex sessions --limit 5\n  \
                     {ai} --provider codex handoff 0199a1b2-... work\n  \
                     {ai} --provider codex usage --by model --since 7d"),
     help_template = help::HELP_TEMPLATE,
@@ -145,6 +150,12 @@ enum Action {
         #[arg(value_name = "NUM|ALIAS")]
         account: String,
     },
+    /// Recent Codex sessions: who ran them, and whether they hit a limit
+    Sessions {
+        /// How many sessions to list
+        #[arg(long, default_value_t = haryx_core::provider::codex::sessions::DEFAULT_LIMIT)]
+        limit: usize,
+    },
     /// Name an account, or clear its name with --unset
     Alias {
         #[arg(value_name = "NUM|ALIAS")]
@@ -190,8 +201,8 @@ enum Action {
     Doctor,
 }
 
-const SUPPORTED: &str = "list, add, add-key, import, switch, run, handoff, alias, remove, usage, \
-                         auto, repair, doctor";
+const SUPPORTED: &str = "list, add, add-key, import, switch, run, handoff, sessions, alias, \
+                         remove, usage, auto, repair, doctor";
 
 pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
     if let Some(first) = rest.first()
@@ -222,6 +233,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
         Action::Switch { account } => CodexAction::Switch { account },
         Action::Run { account, args } => CodexAction::Run { account, args },
         Action::Handoff { session, account } => CodexAction::Handoff { session, account },
+        Action::Sessions { limit } => CodexAction::Sessions { limit },
         Action::Alias {
             account,
             name,
@@ -340,6 +352,15 @@ mod tests {
                 api_keys: None
             }
         );
+        assert_eq!(
+            parsed(&["sessions", "--json", "--limit", "5"]).unwrap(),
+            (CodexAction::Sessions { limit: 5 }, true)
+        );
+        assert_eq!(
+            parsed(&["sessions"]).unwrap().0,
+            CodexAction::Sessions { limit: 20 }
+        );
+        assert!(parsed(&["sessions", "--limit", "x"]).is_err());
         assert!(parsed(&["alias", "1"]).is_err());
         assert!(parsed(&["handoff", "x"]).is_err());
     }

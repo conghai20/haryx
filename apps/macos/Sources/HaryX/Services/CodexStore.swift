@@ -40,6 +40,8 @@ final class CodexStore {
     /// Codex is signed in as an account HaryX doesn't know (`repair` result `unknown`).
     private(set) var unknownSignIn: String?
     private(set) var busy = false
+    /// `sessions --json`: recent Codex sessions; nil until the first read.
+    private(set) var sessions: [Codex.Session]?
 
     var grouping: Grouping = .account
     var range: Range = .week
@@ -61,6 +63,8 @@ final class CodexStore {
     @ObservationIgnored private let log = Logger(subsystem: "dev.haryx.app", category: "codex")
 
     private static let base = ["ai", "--provider", "codex"]
+    /// How many recent sessions the pane lists.
+    private static let sessionLimit = 10
     /// File events come in bursts (temp file, rename, lock): wait for the last one.
     private static let watchDebounce: Duration = .seconds(1)
 
@@ -97,13 +101,15 @@ final class CodexStore {
         async let list: Void = reloadList()
         async let check: Void = checkInstall()
         async let settings: Void = reloadAuto()
-        _ = await (list, check, settings)
+        async let recent: Void = reloadSessions()
+        _ = await (list, check, settings, recent)
     }
 
     /// Each app poll: only once there is a Codex account (the list reads limits over the network).
     func poll() async {
         guard let accounts, !accounts.isEmpty else { return }
         await reloadList()
+        if sessions != nil { await reloadSessions() } // only once the pane has shown them
         if watcher == nil { watchLiveSignIn() } // CODEX_HOME may have appeared since launch
     }
 
@@ -144,6 +150,16 @@ final class CodexStore {
     /// A failed doctor leaves no banner: the list's own error already says what is wrong.
     func checkInstall() async {
         doctor = try? await call(Codex.Doctor.self, ["doctor"])
+    }
+
+    /// A failed read keeps the last sessions; the list's own error says what is wrong.
+    func reloadSessions() async {
+        do {
+            sessions = try await call(Codex.Sessions.self, ["sessions", "--limit", String(Self.sessionLimit)]).sessions
+        } catch {
+            log.error("codex sessions failed: \(error.localizedDescription, privacy: .public)")
+            if sessions == nil { sessions = [] }
+        }
     }
 
     func reloadAuto() async {

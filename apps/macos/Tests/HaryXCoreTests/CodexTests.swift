@@ -146,3 +146,36 @@ private func codexAccount(num: Int = 1, email: String? = "a@example.com", active
     let back = WidgetSnapshot.decode(try none.encoded())
     #expect(back == none)
 }
+
+@Test func decodesTheCodexSessions() throws {
+    let list = try Codex.decode(Codex.Sessions.self, contract("sessions-codex.json"))
+    #expect(list.sessions.count == 2)
+    let stuck = list.sessions[0], other = list.sessions[1]
+    #expect(stuck.limitReached)
+    #expect(stuck.title == "app")
+    #expect(stuck.ownerName == "home")
+    #expect(stuck.account?.num == 1)
+    #expect(stuck.model == "gpt-5.5-codex")
+    #expect(stuck.limits?.fiveHour?.utilization == 100)
+    #expect(stuck.updatedAt == ISO8601DateFormatter().date(from: "2026-12-05T10:00:05Z"))
+    #expect(!other.limitReached)
+    #expect(other.account == nil)
+    #expect(other.ownerName == "Unknown account")
+    #expect(other.limits == nil)
+}
+
+@Test func aSessionContinuesOnlyOnOtherSignedInAccounts() {
+    let session = Codex.Session(id: "0199-a", account: .init(num: 1, alias: nil, email: "a@example.com"), limitReached: true)
+    let accounts = [codexAccount(num: 1), codexAccount(num: 2, active: false),
+                    codexAccount(num: 3, active: false, signedIn: false)]
+    #expect(session.handoffTargets(accounts).map(\.num) == [2])
+    #expect(Codex.Session(id: "x").handoffTargets(accounts).map(\.num) == [1, 2])
+}
+
+@Test func acceptsOnlySessionIds() {
+    #expect(Codex.isSessionId(" 0199a1b2-0000-7000-8000-00000000cafe "))
+    #expect(!Codex.isSessionId(""))
+    #expect(!Codex.isSessionId("a b"))
+    #expect(!Codex.isSessionId("x; rm -rf ~"))
+    #expect(!Codex.isSessionId(String(repeating: "a", count: 65)))
+}

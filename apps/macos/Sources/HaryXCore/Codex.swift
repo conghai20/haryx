@@ -1,7 +1,7 @@
 import Foundation
 
-/// `haryx ai --provider codex … --json` (contracts: `packages/contracts/haryx/accounts-codex.json`
-/// and `usage-report-codex.json`). Codex CLI accounts are ChatGPT sign-ins and OpenAI API keys; the
+/// `haryx ai --provider codex … --json` (contracts: `packages/contracts/haryx/accounts-codex.json`,
+/// `usage-report-codex.json` and `sessions-codex.json`). Codex CLI accounts are ChatGPT sign-ins and OpenAI API keys; the
 /// JSON never carries a token or a key.
 public enum Codex {
     public struct List: Decodable, Equatable, Sendable {
@@ -216,6 +216,79 @@ public enum Codex {
             if store == "ephemeral" { return "Codex keeps its sign-in in memory only (ephemeral), so there is nothing to switch." }
             return nil
         }
+    }
+
+    /// `sessions --json`: recent Codex sessions, newest first.
+    public struct Sessions: Decodable, Equatable, Sendable {
+        public let sessions: [Session]
+
+        public init(sessions: [Session]) { self.sessions = sessions }
+    }
+
+    /// One session from Codex's rollouts. `limitReached` marks one whose 5-hour or weekly window
+    /// was at 100%: the pane offers "Continue on Another Account" (`handoff <id> <num>`).
+    public struct Session: Decodable, Equatable, Sendable, Identifiable {
+        /// Who ran it; nil when HaryX can't tell.
+        public struct Owner: Decodable, Equatable, Sendable {
+            public let num: Int
+            public let alias: String?
+            public let email: String?
+
+            public init(num: Int, alias: String?, email: String?) {
+                self.num = num; self.alias = alias; self.email = email
+            }
+
+            public var displayName: String { alias ?? email ?? "Account \(num)" }
+        }
+
+        public let id: String
+        public let startedAt: Date?
+        public let updatedAt: Date?
+        public let cwd: String?
+        public let project: String?
+        public let account: Owner?
+        public let model: String?
+        public let limits: Usage?
+        public let limitReached: Bool
+
+        public init(id: String, startedAt: Date? = nil, updatedAt: Date? = nil, cwd: String? = nil, project: String? = nil,
+                    account: Owner? = nil, model: String? = nil, limits: Usage? = nil, limitReached: Bool = false) {
+            self.id = id; self.startedAt = startedAt; self.updatedAt = updatedAt; self.cwd = cwd
+            self.project = project; self.account = account; self.model = model; self.limits = limits
+            self.limitReached = limitReached
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case id, startedAt, updatedAt, cwd, project, account, model, limits, limitReached
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            startedAt = try? c.decodeIfPresent(Date.self, forKey: .startedAt)
+            updatedAt = try? c.decodeIfPresent(Date.self, forKey: .updatedAt)
+            cwd = try c.decodeIfPresent(String.self, forKey: .cwd)
+            project = try c.decodeIfPresent(String.self, forKey: .project)
+            account = (try? c.decodeIfPresent(Owner.self, forKey: .account)) ?? nil
+            model = try c.decodeIfPresent(String.self, forKey: .model)
+            limits = (try? c.decodeIfPresent(Usage.self, forKey: .limits)) ?? nil
+            limitReached = try c.decodeIfPresent(Bool.self, forKey: .limitReached) ?? false
+        }
+
+        /// The folder's last part, else the session id's start.
+        public var title: String { project ?? String(id.prefix(13)) }
+        public var ownerName: String { account?.displayName ?? "Unknown account" }
+
+        /// The accounts it can be continued on: signed in, and not the one it ran on.
+        public func handoffTargets(_ accounts: [Account]) -> [Account] {
+            accounts.filter { $0.signedIn && $0.num != account?.num }
+        }
+    }
+
+    /// A Codex session id as `codex resume` takes it: a UUID's letters, digits and dashes only.
+    public static func isSessionId(_ id: String) -> Bool {
+        let t = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !t.isEmpty && t.count <= 64 && t.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
     }
 
     /// `npm install -g @openai/codex`, as the CLI's doctor suggests.

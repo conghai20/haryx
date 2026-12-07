@@ -37,4 +37,15 @@ extension AppStore {
         guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
         openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider codex run \(account.num)", folder: folder)
     }
+
+    /// `haryx ai --provider codex handoff <session> N` in a terminal: switches to that account, then
+    /// `codex resume <session>`. Runs in the session's folder when it still exists.
+    func continueCodexSession(_ session: String, on account: Codex.Account, folder: String? = nil) {
+        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
+        let id = session.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Codex.isSessionId(id) else { return flash("That isn't a Codex session id.", error: true) }
+        let dir = folder.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
+        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider codex handoff \(shellQuote(id)) \(account.num)",
+                     folder: dir)
+    }
 }

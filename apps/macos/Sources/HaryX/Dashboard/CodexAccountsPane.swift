@@ -18,6 +18,9 @@ struct CodexAccountsPane: View {
                 GoogleSectionTitle(title: "Codex accounts",
                                    detail: "ChatGPT sign-ins and OpenAI API keys. Switching changes the account a plain `codex`, the IDE extension and the Codex app use.")
                 content(codex)
+                if let accounts = codex.accounts, !accounts.isEmpty {
+                    CodexSessionsList(accounts: accounts)
+                }
             }
             .padding(20)
         }
@@ -28,6 +31,8 @@ struct CodexAccountsPane: View {
                     Button("Sign In with ChatGPT…") { store.signInCodex() }
                     Button("Sign In with a Device Code…") { store.signInCodex(deviceCode: true) }
                     Button("Add API Key…") { sheet = .addKey }
+                    Divider()
+                    Button("Save Current Sign-In") { Task { _ = await codex.importCurrent() } }
                 } label: {
                     Label("Add Account", systemImage: "plus")
                 }
@@ -117,6 +122,9 @@ struct CodexAccountsPane: View {
             .help("Switch to \(account.displayName), then open Codex CLI in a terminal, in a folder you pick")
         CardMenu(name: account.displayName) {
             Button("Rename…") { sheet = .rename(account) }
+            if account.signedIn {
+                Button("Continue a Session Here…") { sheet = .handoff(account) }
+            }
             if !account.isAPIKey, account.signedIn {
                 Button("Sign In Again…") { store.signInCodex(again: account) }
             }

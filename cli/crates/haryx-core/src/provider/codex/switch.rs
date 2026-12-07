@@ -1,0 +1,189 @@
+//! Switching the live Codex sign-in, and repairing it when a running Codex writes another account
+//! back.
+//!
+//! A running Codex keeps its sign-in in memory and, when it refreshes, writes the new tokens back to
+//! the live store. So the live sign-in can hold (a) the active slot's newest tokens, (b) another
+//! known slot's newest tokens, after a session started before a switch refreshed, or (c) an
+//! account HaryX doesn't know. Each sweep keeps the newest tokens in their own slot and never
+//! drops a sign-in it can't put back.
+
+use super::auth::AuthJson;
+use super::store::{Account, CodexStore, Saved};
+use crate::{Error, Result};
+
+/// What [`switch`] did.
+#[derive(Debug)]
+pub struct Switched {
+    pub account: Account,
+    /// The account active before, when another.
+    pub previous: Option<Account>,
+    /// The live sign-in, captured before it was replaced.
+    pub captured: Capture,
+}
+
+/// What happened to the live sign-in before it was replaced.
+#[derive(Debug, PartialEq)]
+pub enum Capture {
+    /// Nothing was signed in.
+    Empty,
+    /// It matched its slot, which was kept or updated with its newer tokens.
+    Kept { num: i64, updated: bool },
+    /// An account HaryX didn't know: saved as a new slot so it isn't lost.
+    SavedNew(Account),
+}
+
+/// What [`repair`] found.
+#[derive(Debug, PartialEq)]
+pub enum Repair {
+    /// The live sign-in is the active slot's (its newer tokens kept, if any).
+    Clean,
+    /// Nothing to compare: no active slot and no known live sign-in, or nothing signed in.
+    Idle,
+    /// No slot was active; the live sign-in is a known slot's, now marked active.
+    Adopted(Account),
+    /// A running session signed back in as `intruder`; its tokens went to its slot and the active
+    /// slot's sign-in was put back.
+    Reinstalled { intruder: Account, active: Account },
+    /// The live sign-in is an account HaryX doesn't know. Left alone.
+    Unknown(String),
+}
+
+/// Make `target` the live Codex sign-in.
+pub fn switch(store: &CodexStore, target: &str, now: i64) -> Result<Switched> {
+    let _lock = store.switch_lock()?;
+    let live = store.live()?;
+    let account = store.resolve(target)?;
+    let auth = store.sealed(&account)?;
+    let (accounts, active) = store.list()?;
+    let previous = accounts
+        .iter()
+        .find(|a| Some(a.num) == active && a.num != account.num)
+        .cloned();
+    let current = match live.read() {
+        Ok(current) => current,
+        // Codex rejects a sign-in it can't parse too, so replacing it loses nothing usable.
+        Err(Error::Validation(e)) => {
+            log::warn!("the live Codex sign-in is unreadable and is replaced: {e}");
+            None
+        }
+        Err(e) => return Err(e),
+    };
+    let captured = capture(store, current, now)?;
+    live.write(&auth)?;
+    store.set_active(Some(account.num))?;
+    store.log_switch(now, account.num)?;
+    Ok(Switched {
+        account,
+        previous,
+        captured,
+    })
+}
+
+/// Keep the live sign-in's tokens in their slot, or save an unknown sign-in as a new slot.
+fn capture(store: &CodexStore, live: Option<AuthJson>, now: i64) -> Result<Capture> {
+    let Some(live) = live else {
+        return Ok(Capture::Empty);
+    };
+    let Ok(identity) = live.identity() else {
+        // A sign-in HaryX can't manage (another auth mode). Replacing it loses nothing HaryX could
+        // keep, and Codex itself can't use two sign-ins at once.
+        return Ok(Capture::Empty);
+    };
+    match store.find_identity(&identity)? {
+        Some(slot) => {
+            let updated = keep_newer(store, &slot, &live)?;
+            Ok(Capture::Kept {
+                num: slot.num,
+                updated,
+            })
+        }
+        None => {
+            let (account, saved) = store.save(&live, None, None, now)?;
+            debug_assert_eq!(saved, Saved::Added);
+            Ok(Capture::SavedNew(account))
+        }
+    }
+}
+
+/// Seal `live` into `slot` when its tokens differ and are not older than the slot's copy. A copy
+/// HaryX refreshed after the live one was written is newer: the live refresh token is then the
+/// revoked one.
+fn keep_newer(store: &CodexStore, slot: &Account, live: &AuthJson) -> Result<bool> {
+    let sealed = store.sealed(slot).ok();
+    if sealed.as_ref() == Some(live) {
+        return Ok(false);
+    }
+    let older = sealed.as_ref().is_some_and(
+        |s| matches!((s.last_refresh(), live.last_refresh()), (Some(a), Some(b)) if b < a),
+    );
+    if older {
+        return Ok(false);
+    }
+    store.store_rotation(slot.num, live)?;
+    Ok(true)
+}
+
+/// Compare the live sign-in with the active slot and put things right (see [`Repair`]). Run on
+/// every `list`, poll and switch.
+pub fn repair(store: &CodexStore) -> Result<Repair> {
+    let _lock = store.switch_lock()?;
+    let live_store = store.live()?;
+    let Some(live) = live_store.read()? else {
+        return Ok(Repair::Idle);
+    };
+    let Ok(identity) = live.identity() else {
+        return Ok(Repair::Idle);
+    };
+    let (accounts, active) = store.list()?;
+    let holder = store.find_identity(&identity)?;
+    let active = active.and_then(|n| accounts.into_iter().find(|a| a.num == n));
+    match (holder, active) {
+        (None, _) => Ok(Repair::Unknown(identity.label())),
+        (Some(holder), None) => {
+            keep_newer(store, &holder, &live)?;
+            store.set_active(Some(holder.num))?;
+            Ok(Repair::Adopted(holder))
+        }
+        (Some(holder), Some(active)) if holder.num == active.num => {
+            keep_newer(store, &holder, &live)?;
+            Ok(Repair::Clean)
+        }
+        (Some(intruder), Some(active)) => {
+            keep_newer(store, &intruder, &live)?;
+            let auth = store.sealed(&active)?;
+            live_store.write(&auth)?;
+            Ok(Repair::Reinstalled { intruder, active })
+        }
+    }
+}
+
+/// Save the live sign-in as a slot (`add --current`).
+pub fn save_current(store: &CodexStore, alias: Option<&str>, now: i64) -> Result<(Account, Saved)> {
+    let _lock = store.switch_lock()?;
+    let live = store.live()?.read()?.ok_or_else(|| {
+        Error::AccountNotFound(format!(
+            "Codex is not signed in (nothing in {})",
+            store.codex_home().display()
+        ))
+    })?;
+    let (account, saved) = store.save(&live, alias, None, now)?;
+    if store.list()?.1.is_none() {
+        store.set_active(Some(account.num))?;
+    }
+    Ok((account, saved))
+}
+
+/// The message for a running Codex after a switch.
+pub fn running_warning(previous: Option<&Account>, running: &[String]) -> Option<String> {
+    if running.is_empty() {
+        return None;
+    }
+    let old = previous.map_or_else(|| "the previous account".to_owned(), Account::name);
+    Some(format!(
+        "{} running: sessions already running stay on {old} until restarted.",
+        running.join(", ")
+    ))
+}
+
+#[cfg(test)]
+mod tests;

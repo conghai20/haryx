@@ -19,9 +19,9 @@ pub mod keyring;
 pub mod live;
 pub mod login;
 // pub mod refresh;
-// pub mod running;
+pub mod running;
 pub mod store;
-// pub mod switch;
+pub mod switch;
 
 use serde::{Deserialize, Serialize};
 

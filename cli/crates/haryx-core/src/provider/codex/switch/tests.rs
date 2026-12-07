@@ -1,0 +1,206 @@
+//! Switching and every repair case, against a file-store `CODEX_HOME`.
+
+use super::*;
+use crate::provider::codex::store::tests::{auth, store};
+use serde_json::Value;
+
+fn refreshed_at(a: &AuthJson, iso: &str) -> AuthJson {
+    let mut v: Value = serde_json::from_str(&a.to_compact()).unwrap();
+    v["last_refresh"] = Value::String(iso.into());
+    AuthJson::parse(&v.to_string()).unwrap()
+}
+
+fn two_accounts(s: &CodexStore) -> (Account, Account) {
+    let (a, _) = s
+        .save(&auth("a@x.com", "a1"), Some("home"), None, 1)
+        .unwrap();
+    let (b, _) = s
+        .save(&auth("b@x.com", "b1"), Some("work"), None, 1)
+        .unwrap();
+    (a, b)
+}
+
+fn live_email(s: &CodexStore) -> Option<String> {
+    s.live().unwrap().read().unwrap()?.identity().unwrap().email
+}
+
+#[test]
+fn switch_installs_the_slot_and_logs_it() {
+    let (_sb, s) = store();
+    let (a, b) = two_accounts(&s);
+    let done = switch(&s, "home", 100).unwrap();
+    assert_eq!(done.captured, Capture::Empty);
+    assert_eq!(live_email(&s).as_deref(), Some("a@x.com"));
+    let done = switch(&s, "work", 200).unwrap();
+    assert_eq!(done.previous.map(|p| p.num), Some(a.num));
+    assert_eq!(
+        done.captured,
+        Capture::Kept {
+            num: a.num,
+            updated: false
+        }
+    );
+    assert_eq!(live_email(&s).as_deref(), Some("b@x.com"));
+    assert_eq!(s.list().unwrap().1, Some(b.num));
+    assert_eq!(s.switches(), vec![(100, a.num), (200, b.num)]);
+}
+
+#[test]
+fn switch_captures_tokens_codex_rotated_in_the_live_sign_in() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    // Codex refreshed account A while it was live.
+    let rotated = refreshed_at(&auth("a@x.com", "a2"), "2026-12-05T00:00:00Z");
+    s.live().unwrap().write(&rotated).unwrap();
+    let done = switch(&s, "work", 200).unwrap();
+    assert_eq!(
+        done.captured,
+        Capture::Kept {
+            num: a.num,
+            updated: true
+        }
+    );
+    let a = s.resolve("home").unwrap();
+    assert_eq!(s.sealed(&a).unwrap().refresh_token(), Some("rt-a2"));
+    // And switching back installs the rotated tokens, not the revoked ones.
+    switch(&s, "home", 300).unwrap();
+    let live = s.live().unwrap().read().unwrap().unwrap();
+    assert_eq!(live.refresh_token(), Some("rt-a2"));
+}
+
+#[test]
+fn switch_saves_an_unknown_live_sign_in_instead_of_losing_it() {
+    let (_sb, s) = store();
+    two_accounts(&s);
+    s.live().unwrap().write(&auth("c@x.com", "c1")).unwrap();
+    let done = switch(&s, "home", 100).unwrap();
+    let Capture::SavedNew(c) = done.captured else {
+        panic!("not saved: {:?}", done.captured)
+    };
+    assert_eq!(c.email.as_deref(), Some("c@x.com"));
+    assert_eq!(s.sealed(&c).unwrap().refresh_token(), Some("rt-c1"));
+}
+
+#[test]
+fn an_older_live_copy_does_not_replace_a_newer_slot_copy() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    s.store_rotation(
+        a.num,
+        &refreshed_at(&auth("a@x.com", "a3"), "2026-12-06T00:00:00Z"),
+    )
+    .unwrap();
+    s.live()
+        .unwrap()
+        .write(&refreshed_at(
+            &auth("a@x.com", "a2"),
+            "2026-12-02T00:00:00Z",
+        ))
+        .unwrap();
+    s.set_active(Some(a.num)).unwrap();
+    assert_eq!(repair(&s).unwrap(), Repair::Clean);
+    assert_eq!(s.sealed(&a).unwrap().refresh_token(), Some("rt-a3"));
+}
+
+#[test]
+fn repair_clean_keeps_rotated_tokens_of_the_active_slot() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    assert_eq!(repair(&s).unwrap(), Repair::Clean);
+    s.live()
+        .unwrap()
+        .write(&refreshed_at(
+            &auth("a@x.com", "a2"),
+            "2026-12-05T00:00:00Z",
+        ))
+        .unwrap();
+    assert_eq!(repair(&s).unwrap(), Repair::Clean);
+    assert_eq!(s.sealed(&a).unwrap().refresh_token(), Some("rt-a2"));
+}
+
+#[test]
+fn repair_puts_the_active_slot_back_after_a_running_session_wrote_its_own() {
+    let (_sb, s) = store();
+    let (a, b) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    switch(&s, "work", 200).unwrap();
+    // A session started on A refreshes and writes A's new tokens over B.
+    let a2 = refreshed_at(&auth("a@x.com", "a2"), "2026-12-05T00:00:00Z");
+    s.live().unwrap().write(&a2).unwrap();
+    let Repair::Reinstalled { intruder, active } = repair(&s).unwrap() else {
+        panic!("not repaired")
+    };
+    assert_eq!((intruder.num, active.num), (a.num, b.num));
+    assert_eq!(live_email(&s).as_deref(), Some("b@x.com"));
+    let a = s.resolve("home").unwrap();
+    assert_eq!(
+        s.sealed(&a).unwrap().refresh_token(),
+        Some("rt-a2"),
+        "A's newest refresh token kept: its old copy was just revoked"
+    );
+    assert_eq!(s.list().unwrap().1, Some(b.num));
+}
+
+#[test]
+fn repair_leaves_an_unknown_sign_in_alone() {
+    let (_sb, s) = store();
+    two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    s.live().unwrap().write(&auth("c@x.com", "c1")).unwrap();
+    assert_eq!(repair(&s).unwrap(), Repair::Unknown("c@x.com".into()));
+    assert_eq!(live_email(&s).as_deref(), Some("c@x.com"));
+    assert_eq!(s.list().unwrap().0.len(), 2);
+}
+
+#[test]
+fn repair_adopts_a_known_sign_in_when_nothing_is_active() {
+    let (_sb, s) = store();
+    let (_, b) = two_accounts(&s);
+    s.live().unwrap().write(&auth("b@x.com", "b1")).unwrap();
+    assert_eq!(repair(&s).unwrap(), Repair::Adopted(b.clone()));
+    assert_eq!(s.list().unwrap().1, Some(b.num));
+}
+
+#[test]
+fn repair_is_idle_without_a_live_sign_in() {
+    let (_sb, s) = store();
+    two_accounts(&s);
+    assert_eq!(repair(&s).unwrap(), Repair::Idle);
+}
+
+#[test]
+fn save_current_adds_the_live_sign_in_and_marks_it_active() {
+    let (_sb, s) = store();
+    assert!(save_current(&s, None, 1).is_err());
+    s.live().unwrap().write(&auth("c@x.com", "c1")).unwrap();
+    let (c, saved) = save_current(&s, Some("me"), 1).unwrap();
+    assert_eq!(saved, Saved::Added);
+    assert_eq!(s.list().unwrap().1, Some(c.num));
+}
+
+#[test]
+fn ephemeral_store_refuses_to_switch() {
+    let (_sb, s) = store();
+    two_accounts(&s);
+    std::fs::write(
+        s.codex_home().join("config.toml"),
+        "cli_auth_credentials_store = \"ephemeral\"\n",
+    )
+    .unwrap();
+    let err = switch(&s, "home", 1).unwrap_err();
+    assert!(err.to_string().contains("ephemeral"), "{err}");
+}
+
+#[test]
+fn the_running_warning_names_the_old_account() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    assert_eq!(running_warning(Some(&a), &[]), None);
+    let msg = running_warning(Some(&a), &["codex".into()]).unwrap();
+    assert!(
+        msg.contains("stay on a@x.com (home) until restarted"),
+        "{msg}"
+    );
+}

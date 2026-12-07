@@ -29,6 +29,7 @@ use haryx_core::provider::Provider;
 
 mod account_parser;
 mod antigravity_parser;
+mod codex_parser;
 mod desktop_parser;
 mod gemini_parser;
 pub mod help;
@@ -47,6 +48,7 @@ mod wake_parser;
 pub use account_parser::AccountAction;
 pub use antigravity_parser::AntigravityAction;
 pub use clap::Error;
+pub use codex_parser::CodexAction;
 pub use desktop_parser::DesktopAction;
 pub use gemini_parser::GeminiAction;
 pub use profile_parser::{PartFlags, PluginsChoice, ProfileAction, SecretsChoice};
@@ -185,6 +187,8 @@ pub enum Command {
         action: AntigravityAction,
         json: bool,
     },
+    /// `ai --provider codex …`: Codex CLI accounts.
+    Codex { action: CodexAction, json: bool },
     /// `ai sessions continue SESSION [--to NUM|EMAIL|best] [--no-launch] [--json]`.
     SessionsContinue {
         session: String,
@@ -345,6 +349,7 @@ impl Command {
             Self::Team(_) => "team",
             Self::Gemini { .. } => "gemini",
             Self::Antigravity { .. } => "antigravity",
+            Self::Codex { .. } => "codex",
         }
     }
 }
@@ -446,6 +451,7 @@ fn parse_ai(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
     match provider_flag(argv)? {
         Some((Provider::Gemini, rest)) => gemini_parser::parse(rest),
         Some((Provider::Antigravity, rest)) => antigravity_parser::parse(rest),
+        Some((Provider::Codex, rest)) => codex_parser::parse(rest),
         Some((Provider::Claude, rest)) => parse_claude(rest, interactive),
         None => parse_claude(argv, interactive),
     }
@@ -548,6 +554,13 @@ mod provider_tests {
             Ok(Command::Antigravity {
                 action: AntigravityAction::List,
                 ..
+            })
+        ));
+        assert!(matches!(
+            parsed(&["ai", "--provider", "codex", "ls", "--json"]),
+            Ok(Command::Codex {
+                action: CodexAction::List,
+                json: true
             })
         ));
         assert!(parsed(&["ai", "--provider"]).is_err());

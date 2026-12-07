@@ -4,6 +4,7 @@ use super::*;
 use crate::provider::codex::rollout::tests::sample;
 use crate::provider::codex::store::tests::{auth, store};
 use crate::usage_history::report::By;
+use serde_json::Value;
 
 fn token_count(ts: &str, total: (u64, u64), last: (u64, u64)) -> String {
     format!(
@@ -133,4 +134,35 @@ fn report_json_adds_codex_token_kinds() {
     assert_eq!(row["reasoning"], 100);
     assert_eq!(v["total"]["reasoning"], 100);
     assert!(row["cost"].is_number() || row["cost"].is_null());
+}
+
+#[test]
+fn report_matches_the_contract() {
+    const FIXTURE: &str =
+        include_str!("../../../../../../../packages/contracts/haryx/usage-report-codex.json");
+    let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
+    let keys = |v: &Value| {
+        let mut k: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+        k.sort();
+        k
+    };
+    let (_sb, st) = store();
+    st.save(&auth("a@x.com", "1"), None, None, 1).unwrap();
+    let day = st.codex_home().join("sessions/2026/12/05");
+    std::fs::create_dir_all(&day).unwrap();
+    std::fs::write(
+        day.join("rollout-2026-12-05T10-00-00-0199.jsonl"),
+        sample("acct-a", "user-a", 10.0),
+    )
+    .unwrap();
+    let q = Query {
+        since: 0,
+        by: By::Account,
+        account: None,
+        project: None,
+    };
+    let v = report_json(&rows(&st, 0), &q);
+    assert_eq!(keys(&v), keys(&fixture));
+    assert_eq!(keys(&v["rows"][0]), keys(&fixture["rows"][0]));
+    assert_eq!(keys(&v["total"]), keys(&fixture["total"]));
 }

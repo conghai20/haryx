@@ -4,6 +4,7 @@ mod account;
 pub(crate) mod accounts;
 mod antigravity;
 mod auto;
+mod codex;
 mod config;
 mod desktop;
 #[cfg(any(target_os = "macos", windows))]
@@ -124,6 +125,7 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         } => upgrade::run(check, json, refresh, download_app.as_deref()),
         Command::Gemini { action, json } => gemini::run(&action, json),
         Command::Antigravity { action, json } => antigravity::run(&action, json),
+        Command::Codex { action, json } => codex::run(&action, json),
         Command::Tui => tui(false, debug),
         Command::Watch => tui(true, debug),
     }

@@ -11,6 +11,17 @@ keeps decoding haryx output as well as cswap's (`../cswap`).
   `credential: "google"`, `email` (from agy's own log, `null` until signed in), `signedIn` (the
   profile has a sign-in; HaryX never reads it) and `profile` (the agy profile folder); top-level
   `autoSwitch` (absent from older CLIs: off).
+- `accounts-codex.json` — `haryx ai --provider codex list --json`: Codex CLI accounts, the same envelope
+  with `credential` `chatgpt` or `api_key`, `email`, `plan` (`plus`, `pro`, `business`, … or `null`),
+  `keyHint` (API keys only, last 4 characters), `signedIn` (false after a refresh was refused for good)
+  and `usage` (`null` for API keys and while nothing was read): `fiveHour` and `sevenDay`, each
+  `utilization`, `resetsAt`, `source` (`api` for `wham/usage`, `log` for Codex's own session logs),
+  `readAt` and the forecast fields `expectedPct`, `projectedExhaustionAt`, `willLastToReset`. No token
+  is ever in it.
+- `usage-report-codex.json` — `haryx ai --provider codex usage --json`: `usage-report.json`'s shape plus
+  `cachedInput` (= `cacheRead`) and `reasoning` (already inside `output`) per row and in `total`, and
+  top-level `provider: "codex"` and `estimate: true` (OpenAI API prices; ChatGPT plans are not billed per
+  token).
 - `antigravity-usage.json` — `haryx ai --provider antigravity usage --json`: per account, `quota`
   (`group`, `window` `weekly`|`5h`, `remainingFraction` 0..1, `resetTime` or `null`) or `error`;
   top-level `next`, the account with the most quota left (what a `run` without an account starts as

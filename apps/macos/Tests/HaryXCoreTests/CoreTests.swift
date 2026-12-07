@@ -114,6 +114,16 @@ func parsesCswapDates(_ raw: String) {
     #expect(usage.count == 1 && usage[0].key.contains(":95:"), "only the highest crossed level fires")
 }
 
+@Test func notifiesUsageRisingWithNoSessionHere() throws {
+    let a = try decodeFixture().accounts[0]
+    let n = NotificationRules.usageElsewhere(previous: [try account(a, five: 12)], current: [try account(a, five: 30)], local: [])
+    #expect(n.count == 1 && n[0].title.hasSuffix("used elsewhere") && n[0].body.contains("from 12% to 30%"))
+    #expect(NotificationRules.usageElsewhere(previous: [try account(a, five: 12)], current: [try account(a, five: 30)],
+                                             local: [a.number]).isEmpty, "a session here explains it")
+    #expect(NotificationRules.usageElsewhere(previous: [try account(a, five: 12)], current: [try account(a, five: 18)],
+                                             local: []).isEmpty, "small rises are quiet")
+}
+
 @Test func notifiesQuotaReset() throws {
     let a = try decodeFixture().accounts[0]
     let notices = NotificationRules.evaluate(previous: [try account(a, five: 100)], current: [try account(a, five: 3)])
@@ -349,4 +359,18 @@ func profileFixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     #expect(s.installed)
     #expect(s.previous == nil)
     #expect(s.command?.hasSuffix("ai statusline run") == true)
+}
+
+@Test func readsWhetherASessionWaitsOnTheUser() {
+    let record = Data(#"{"pid":7,"status":"waiting","waitingFor":"permission prompt"}"#.utf8)
+    #expect(SessionWaiting.reason(record: record) == "asks for permission")
+    #expect(SessionWaiting.reason(record: Data(#"{"status":"busy"}"#.utf8)) == nil)
+    #expect(SessionWaiting.reason(status: "idle", waitingFor: "dialog open") == nil)
+    #expect(SessionWaiting.reason(status: "waiting", waitingFor: nil) == "is waiting for you")
+    #expect(SessionWaiting.reason(record: Data("not json".utf8)) == nil)
+    #expect(SessionWaiting.recordPath(pid: 7, configDir: nil, home: "/Users/me") == "/Users/me/.claude/sessions/7.json")
+    #expect(SessionWaiting.recordPath(pid: 7, configDir: "/b/sessions/2-x", home: "/Users/me") == "/b/sessions/2-x/sessions/7.json")
+    let n = SessionWaiting.notice(pid: 7, startedAt: Date(timeIntervalSince1970: 5), who: "work",
+                                  reason: "asks for permission", folder: "~/code/app")
+    #expect(n.title == "Claude needs you" && n.body == "work asks for permission · ~/code/app" && n.category == .session)
 }

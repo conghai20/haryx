@@ -115,6 +115,7 @@ pub fn to_json(scan: &Scan) -> Value {
                 "kind": s.session.kind,
                 "entrypoint": s.session.entrypoint,
                 "status": s.session.status,
+                "waitingFor": s.session.waiting_for,
             })
         })
         .collect();
@@ -135,6 +136,7 @@ mod tests {
             kind: "interactive".into(),
             entrypoint: "cli".into(),
             status: Some("busy".into()),
+            waiting_for: None,
         }
     }
 

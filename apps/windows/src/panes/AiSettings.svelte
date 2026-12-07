@@ -25,7 +25,7 @@
     { key: "notifyUsage", label: "Usage reaches 80% / 95% or is on pace to run out" },
     { key: "notifyLogin", label: "Re-login needed, login expiring, plan expired" },
     { key: "notifyReset", label: "Exhausted account is ready again" },
-    { key: "notifySession", label: "Claude session finished (ran 1 min or longer)" },
+    { key: "notifySession", label: "Claude session finished (ran 1 min or longer) or needs you" },
     { key: "notifyAutoSwitch", label: "Auto-switch problems (quarantine, all exhausted, errors)" },
   ];
 

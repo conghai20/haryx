@@ -261,8 +261,9 @@ scripts/package-dmg.sh      # → apps/macos/build/HaryX-<version>.dmg with hary
 - **Mascot moods**: idle (breathe + blink) · running (walk) · tired (≥90% quota, sweat) · sleeping (disabled) · error (re-login needed).
 - **Terminals**: Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm, Alacritty (installed ones are listed), plus shell choice.
   "Run Claude as account N" uses `haryx ai run N` (session mode, that terminal only).
-- **Notifications**: account switched, usage 80/95% or projected run-out, re-login / expiring login / expired plan,
-  quota reset, Claude session finished (≥1 min), auto-switch quarantine / all exhausted / errors. Each can be toggled.
+- **Notifications**: account switched, usage 80/95% or projected run-out (5-hour and weekly), usage rising with no
+  session here ("used elsewhere"), re-login / expiring login / expired plan, quota reset, Claude session finished
+  (≥1 min) or waiting for you, auto-switch quarantine / all exhausted / errors. Each can be toggled.
 
 ### How it works
 | | |

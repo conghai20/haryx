@@ -10,7 +10,8 @@
       "startedAt": 1795996800000,
       "kind": "interactive",
       "entrypoint": "cli",
-      "status": "busy"
+      "status": "waiting",
+      "waitingFor": "permission prompt"
     },
     {
       "pid": 52210,
@@ -22,7 +23,8 @@
       "startedAt": 1795997400000,
       "kind": "interactive",
       "entrypoint": "claude-vscode",
-      "status": null
+      "status": null,
+      "waitingFor": null
     }
   ],
   "unreadable": 0

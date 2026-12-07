@@ -197,6 +197,7 @@ mod tests {
                 kind: "interactive".into(),
                 entrypoint: "cli".into(),
                 status: Some("idle".into()),
+                waiting_for: None,
             },
         }
     }

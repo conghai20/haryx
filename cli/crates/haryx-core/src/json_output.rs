@@ -61,13 +61,13 @@ fn window_to_json(entry: &Value) -> Object {
     out
 }
 
-/// Weekly-window pace fields (JSON-only; never on the 5h window).
-fn pace_fields(entry: &Value, fetched_at: Option<f64>) -> Object {
+/// Pace fields (JSON-only): weekly windows with the weekly cycle, the 5h window with its own.
+fn pace_fields(entry: &Value, fetched_at: Option<f64>, params: pace::PaceParams) -> Object {
     let mut out = Object::new();
     let Some(fetched_at) = fetched_at else {
         return out;
     };
-    let Some(result) = pace::compute_pace(Some(entry), Some(fetched_at)) else {
+    let Some(result) = pace::compute_pace_with(Some(entry), Some(fetched_at), params) else {
         return out;
     };
     out.insert("expectedPct".into(), json!(round1(result.expected_pct)));
@@ -83,7 +83,7 @@ fn pace_fields(entry: &Value, fetched_at: Option<f64>) -> Object {
 
 fn weekly_window_to_json(entry: &Value, fetched_at: Option<f64>) -> Object {
     let mut out = window_to_json(entry);
-    out.extend(pace_fields(entry, fetched_at));
+    out.extend(pace_fields(entry, fetched_at, pace::PaceParams::default()));
     out
 }
 
@@ -114,11 +114,13 @@ fn spend_to_json(spend: &Value) -> Object {
     out
 }
 
-/// The internal usage map's camelCase projection. `fetched_at` adds pace fields to weekly windows.
+/// The internal usage map's camelCase projection. `fetched_at` adds pace fields to every window.
 pub fn usage_to_json(usage: &Value, fetched_at: Option<f64>) -> Value {
     let mut out = Object::new();
     if let Some(w) = usage.get("five_hour") {
-        out.insert("fiveHour".into(), Value::Object(window_to_json(w)));
+        let mut five = window_to_json(w);
+        five.extend(pace_fields(w, fetched_at, pace::PaceParams::FIVE_HOUR));
+        out.insert("fiveHour".into(), Value::Object(five));
     }
     if let Some(w) = usage.get("seven_day") {
         out.insert(

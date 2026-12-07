@@ -222,9 +222,11 @@ Open it from the panel. The sidebar has four groups:
 
 ### Notifications
 
-Each kind can be turned on or off: account switched, usage at 80% / 95% or forecast to run out, needs
-signing in again / sign-in about to expire / plan expired, quota reset, Claude session ended (1
-minute or longer), auto-switch failed or every account out of quota.
+Each kind can be turned on or off: account switched, usage at 80% / 95% or forecast to run out
+(the 5-hour window as well as the weekly one), usage rising on an account no Claude session on this
+computer uses (claude.ai, another computer or a teammate), needs signing in again / sign-in about to
+expire / plan expired, quota reset, Claude session ended (1 minute or longer) or waiting for you
+(a permission prompt or a question), auto-switch failed or every account out of quota.
 
 ### Claude Desktop per account
 

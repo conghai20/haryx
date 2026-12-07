@@ -35,6 +35,9 @@ class CodexStore {
   /** The last switch's warning: Codex sessions already running stay on the old account. */
   warning = $state<string | null>(null);
 
+  /** `auto --json`: switch to the account with the most left when the active one runs low. */
+  autoSwitch = $state(false);
+
   accounts = $derived(this.list?.accounts ?? []);
   active = $derived(this.accounts.find((a) => a.active) ?? null);
 
@@ -48,6 +51,24 @@ class CodexStore {
     } finally {
       this.loading = false;
     }
+  }
+
+  async loadAuto() {
+    try {
+      const r = await api.json<{ autoSwitch?: boolean }>([...CODEX, "auto", "--json"]);
+      this.autoSwitch = r.autoSwitch === true;
+    } catch {
+      // The switch keeps its last state; list errors already show on the pane.
+    }
+  }
+
+  async setAutoSwitch(on: boolean) {
+    this.autoSwitch = on;
+    const r = await this.#mutate<{ autoSwitch?: boolean }>(
+      on ? "Turning on Codex auto-switch" : "Turning off Codex auto-switch",
+      [...CODEX, "auto", on ? "on" : "off", "--json"],
+    );
+    this.autoSwitch = r ? r.autoSwitch === true : !on;
   }
 
   async checkDoctor() {

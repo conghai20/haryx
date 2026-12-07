@@ -35,6 +35,8 @@
   import { PROVIDER_KEY, loadProvider, saveProvider, type Provider } from "../lib/gemini";
   import { antigravity } from "../lib/antigravity.svelte";
   import { gemini } from "../lib/gemini.svelte";
+  import { codex } from "../lib/codex.svelte";
+  import CodexFlyout from "../components/CodexFlyout.svelte";
 
   // Shared with the dashboard's tabs: picking here moves the dashboard too, and back.
   let provider = $state<Provider>(loadProvider());
@@ -44,7 +46,11 @@
     void loadProviderData(p);
   }
   let providerRefreshing = $derived(
-    provider === "google" ? gemini.loading || antigravity.loading || antigravity.usageLoading : store.refreshing,
+    provider === "google"
+      ? gemini.loading || antigravity.loading || antigravity.usageLoading
+      : provider === "codex"
+        ? codex.loading
+        : store.refreshing,
   );
   function refresh() {
     if (provider === "claude") void api.refresh();
@@ -216,6 +222,16 @@
       title="Run without an account starts as the one with the most quota left"
       onclick={() => antigravity.setAutoSwitch(!antigravity.autoSwitch)}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Run picks most quota</button>
+    {:else if provider === "codex"}
+    <button
+      class="plain caption auto"
+      class:on={codex.autoSwitch}
+      role="switch"
+      aria-checked={codex.autoSwitch}
+      title="Switch Codex to the account with the most left when the active one runs low"
+      disabled={!!store.busy}
+      onclick={() => codex.setAutoSwitch(!codex.autoSwitch)}
+    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
     {/if}
     <span class="spacer"></span>
     <button class="plain" title={providerRefreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={providerRefreshing} onclick={refresh}><Icon name="refresh" size={14} spinning={providerRefreshing} /></button>
@@ -226,7 +242,9 @@
 
   <div class="tabs"><ProviderTabs {provider} onpick={pick} compact /></div>
   <div class="hairline"></div>
-  {#if provider !== "claude"}
+  {#if provider === "codex"}
+    <CodexFlyout />
+  {:else if provider !== "claude"}
     <ProviderFlyout />
   {:else}
   <ClaudeSetupBanner compact />

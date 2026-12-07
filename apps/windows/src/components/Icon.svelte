@@ -37,13 +37,15 @@
   } as const;
 
   // The provider tabs' product marks, one colour, on a 24px grid (macOS ProviderLogo draws the same
-  // paths): Claude's starburst, Gemini's sparkle (filled), Antigravity's arch.
+  // paths): Claude's starburst, Gemini's sparkle (filled), Antigravity's arch. Codex has a neutral
+  // prompt (a chevron and a cursor in a rounded frame), not OpenAI's mark.
   const LOGOS = {
     claude: {
       d: "M12 12L12.00 2.00M12 12L15.75 5.50M12 12L20.66 7.00M12 12L19.50 12.00M12 12L20.66 17.00M12 12L15.75 18.50M12 12L12.00 22.00M12 12L8.25 18.50M12 12L3.34 17.00M12 12L4.50 12.00M12 12L3.34 7.00M12 12L8.25 5.50",
       stroke: 2.4,
     },
     google: { d: "M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z", stroke: 0 },
+    codex: { d: "M6 3H18A3 3 0 0 1 21 6V18A3 3 0 0 1 18 21H6A3 3 0 0 1 3 18V6A3 3 0 0 1 6 3ZM7.5 9L10.5 12L7.5 15M12.5 15H16.5", stroke: 2 },
   } as const;
 
   export type IconName = keyof typeof PATHS | keyof typeof LOGOS;

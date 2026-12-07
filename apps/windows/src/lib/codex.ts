@@ -75,7 +75,15 @@ export interface CodexDoctor {
 }
 
 /** `usage --json`: the shared report with Codex's token kinds, always an estimate. */
-export type CodexUsage = UsageReport & { provider: "codex"; estimate?: boolean };
+export type CodexUsage = Omit<UsageReport, "rows" | "total"> & {
+  provider: "codex";
+  estimate?: boolean;
+  rows: CodexUsageRow[];
+  total: CodexUsageRow;
+};
+
+/** A usage row plus Codex's token kinds: cached input and reasoning output. */
+export type CodexUsageRow = UsageReport["rows"][number] & { cachedInput?: number; reasoning?: number };
 
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);

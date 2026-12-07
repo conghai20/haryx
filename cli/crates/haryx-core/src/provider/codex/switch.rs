@@ -157,6 +157,60 @@ pub fn repair(store: &CodexStore) -> Result<Repair> {
     }
 }
 
+/// What [`sync_live`] did with the live sign-in of the active slot.
+#[derive(Debug, PartialEq, Eq)]
+pub enum LiveSync {
+    /// Nothing to do: no active slot, the live sign-in is not its, or both copies agree.
+    Idle,
+    /// The live sign-in had newer tokens: kept in the slot with a bumped `rev`, for sync to publish.
+    Captured,
+    /// The slot's copy (synced from another machine) was newer: installed as the live sign-in.
+    Installed,
+    /// The slot's copy is newer but Codex is running; a later sync installs it.
+    Waiting,
+}
+
+/// Bring the active slot and the live sign-in together for sync: capture newer live tokens, or
+/// install a newer synced copy, but only while the live sign-in is still that account's and no
+/// `codex` runs (a running Codex would write its older tokens back).
+pub fn sync_live(store: &CodexStore, codex_running: bool) -> Result<LiveSync> {
+    let _lock = store.switch_lock()?;
+    let (accounts, active) = store.list()?;
+    let Some(slot) = active.and_then(|n| accounts.into_iter().find(|a| a.num == n)) else {
+        return Ok(LiveSync::Idle);
+    };
+    let live_store = store.live()?;
+    let Some(live) = live_store.read()? else {
+        return Ok(LiveSync::Idle);
+    };
+    let belongs = live
+        .identity()
+        .is_ok_and(|identity| identity.key() == slot.identity_key());
+    let Some(sealed) = store.sealed(&slot).ok().filter(|_| belongs) else {
+        return Ok(LiveSync::Idle);
+    };
+    if sealed == live {
+        return Ok(LiveSync::Idle);
+    }
+    let sealed_newer = match (sealed.last_refresh(), live.last_refresh()) {
+        (Some(s), Some(l)) => s > l,
+        (Some(_), None) => true,
+        _ => false,
+    };
+    if !sealed_newer {
+        return Ok(if keep_newer(store, &slot, &live)? {
+            LiveSync::Captured
+        } else {
+            LiveSync::Idle
+        });
+    }
+    if codex_running {
+        return Ok(LiveSync::Waiting);
+    }
+    live_store.write(&sealed)?;
+    Ok(LiveSync::Installed)
+}
+
 /// Save the live sign-in as a slot (`add --current`).
 pub fn save_current(store: &CodexStore, alias: Option<&str>, now: i64) -> Result<(Account, Saved)> {
     let _lock = store.switch_lock()?;

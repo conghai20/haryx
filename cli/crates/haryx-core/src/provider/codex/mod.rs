@@ -15,6 +15,7 @@ pub mod auth;
 pub mod autoswitch;
 pub mod history;
 pub mod keyring;
+pub mod lease;
 pub mod limits;
 pub mod live;
 pub mod login;
@@ -27,7 +28,7 @@ pub mod switch;
 use serde::{Deserialize, Serialize};
 
 pub use auth::{AuthJson, Identity};
-pub use store::{Account, CodexStore, Settings};
+pub use store::{Account, CodexStore, Settings, Synced};
 
 /// Keychain service of the sealed slot copies (macOS).
 pub const SECRET_SERVICE: &str = "haryx-codex";

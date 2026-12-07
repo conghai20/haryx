@@ -1,0 +1,200 @@
+//! Refreshing the tokens of **inactive** slots, as Codex refreshes its own
+//! (`login/src/auth/manager.rs`): `POST https://auth.openai.com/oauth/token` with Codex's client ID.
+//!
+//! A refresh revokes the refresh token it used, so the rotated tokens are sealed into the slot
+//! before the access token is used for anything. The active slot is never refreshed here: Codex
+//! owns the live tokens, and HaryX captures them instead ([`super::switch`]).
+
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use super::auth::{AuthJson, Rotation};
+use super::store::{Account, CodexStore};
+use crate::Error;
+use crate::oauth::{FetchError, http};
+
+/// Codex's OAuth client ID (`login/src/auth/manager.rs`, `CLIENT_ID`).
+pub const CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrann";
+pub const AUTH_BASE: &str = "https://auth.openai.com";
+pub const CHATGPT_BASE: &str = "https://chatgpt.com/backend-api";
+const TIMEOUT: Duration = Duration::from_secs(20);
+/// Codex refreshes when the access token expires within this many seconds…
+const EXPIRY_MARGIN_S: i64 = 5 * 60;
+/// …or when the last refresh is older than this.
+const MAX_AGE_S: i64 = 8 * 86_400;
+/// Error codes that mean the refresh token is gone for good.
+const PERMANENT_CODES: &[&str] = &[
+    "refresh_token_expired",
+    "refresh_token_reused",
+    "refresh_token_invalidated",
+];
+
+/// The OpenAI hosts HaryX talks to. Tests point them at a local server.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Endpoints {
+    pub auth: String,
+    pub chatgpt: String,
+}
+
+impl Endpoints {
+    pub fn openai() -> Self {
+        Endpoints {
+            auth: AUTH_BASE.into(),
+            chatgpt: CHATGPT_BASE.into(),
+        }
+    }
+
+    /// OpenAI's, or the overrides in `HARYX_CODEX_AUTH_URL` / `HARYX_CODEX_CHATGPT_URL`.
+    pub fn from_env() -> Self {
+        let var = |name: &str, default: &str| {
+            std::env::var(name)
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .unwrap_or_else(|| default.to_owned())
+                .trim_end_matches('/')
+                .to_owned()
+        };
+        Endpoints {
+            auth: var("HARYX_CODEX_AUTH_URL", AUTH_BASE),
+            chatgpt: var("HARYX_CODEX_CHATGPT_URL", CHATGPT_BASE),
+        }
+    }
+}
+
+/// Why a refresh failed.
+#[derive(Debug, PartialEq)]
+pub enum RefreshError {
+    /// The refresh token is dead: the slot needs "Sign in again".
+    Permanent(String),
+    /// Try again later.
+    Transient(String),
+}
+
+impl std::fmt::Display for RefreshError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RefreshError::Permanent(m) | RefreshError::Transient(m) => f.write_str(m),
+        }
+    }
+}
+
+/// Whether Codex would refresh this sign-in now.
+pub fn needs_refresh(auth: &AuthJson, now: i64) -> bool {
+    let expiring = auth
+        .access_expires_at()
+        .is_none_or(|exp| exp - now <= EXPIRY_MARGIN_S);
+    let stale = auth.last_refresh().is_none_or(|at| now - at >= MAX_AGE_S);
+    expiring || stale
+}
+
+/// The slot's sign-in, refreshed first when Codex would refresh it. Refuses the active slot and
+/// API keys. A permanent failure marks the slot signed out.
+pub fn fresh_sign_in(
+    store: &CodexStore,
+    account: &Account,
+    endpoints: &Endpoints,
+    now: i64,
+) -> std::result::Result<AuthJson, RefreshError> {
+    let transient = |e: Error| RefreshError::Transient(e.to_string());
+    let auth = store.sealed(account).map_err(transient)?;
+    if !account.signed_in {
+        return Err(RefreshError::Permanent(format!(
+            "Codex account {} is signed out; sign in again",
+            account.display()
+        )));
+    }
+    if !needs_refresh(&auth, now) {
+        return Ok(auth);
+    }
+    if store.list().map_err(transient)?.1 == Some(account.num) {
+        return Err(RefreshError::Transient(
+            "the active Codex account is refreshed by Codex, not HaryX".into(),
+        ));
+    }
+    let refresh_token = auth
+        .refresh_token()
+        .ok_or_else(|| RefreshError::Permanent("this Codex sign-in has no refresh token".into()))?;
+    match request(endpoints, refresh_token) {
+        Ok(rotation) => {
+            let rotated = auth.rotated(&rotation, now).map_err(transient)?;
+            // Sealed before use: the old refresh token is already revoked.
+            store
+                .store_rotation(account.num, &rotated)
+                .map_err(transient)?;
+            Ok(rotated)
+        }
+        Err(RefreshError::Permanent(why)) => {
+            if let Err(e) = store.set_signed_in(account.num, false) {
+                log::warn!(
+                    "could not mark Codex account {} signed out: {e}",
+                    account.num
+                );
+            }
+            Err(RefreshError::Permanent(why))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// One refresh request. Never logs the tokens or the response body.
+fn request(
+    endpoints: &Endpoints,
+    refresh_token: &str,
+) -> std::result::Result<Rotation, RefreshError> {
+    let url = format!("{}/oauth/token", endpoints.auth);
+    let body = json!({
+        "client_id": CLIENT_ID,
+        "grant_type": "refresh_token",
+        "refresh_token": refresh_token,
+    })
+    .to_string();
+    let headers = [("Content-Type", "application/json")];
+    match http::post(&url, &headers, body.as_bytes(), TIMEOUT) {
+        Ok(resp) => {
+            let v = resp
+                .json()
+                .map_err(|_| RefreshError::Transient("the refresh answer is not JSON".into()))?;
+            let text = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
+            let rotation = Rotation {
+                id_token: text("id_token"),
+                access_token: text("access_token"),
+                refresh_token: text("refresh_token"),
+            };
+            if rotation.access_token.is_none() {
+                return Err(RefreshError::Transient(
+                    "the refresh answer has no access token".into(),
+                ));
+            }
+            Ok(rotation)
+        }
+        Err(FetchError::Http { status, body, .. }) => Err(classify(status, &body)),
+        Err(e) => Err(RefreshError::Transient(format!("refresh failed: {e}"))),
+    }
+}
+
+/// Codex's rule: 401, a known revoked-token code, or `400 invalid_grant` is permanent.
+pub fn classify(status: u16, body: &[u8]) -> RefreshError {
+    let v: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+    let code = v
+        .get("error")
+        .and_then(Value::as_str)
+        .or_else(|| v.get("error")?.get("code")?.as_str())
+        .or_else(|| v.get("code")?.as_str())
+        .map(str::to_ascii_lowercase);
+    let known = code
+        .as_deref()
+        .is_some_and(|c| PERMANENT_CODES.contains(&c));
+    let invalid_grant = status == 400 && code.as_deref() == Some("invalid_grant");
+    if status == 401 || known || invalid_grant {
+        RefreshError::Permanent(format!(
+            "the sign-in was revoked ({}); sign in again",
+            code.as_deref().unwrap_or("401")
+        ))
+    } else {
+        RefreshError::Transient(format!("refresh failed: HTTP {status}"))
+    }
+}
+
+#[cfg(test)]
+mod tests;

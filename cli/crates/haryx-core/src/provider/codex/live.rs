@@ -276,7 +276,6 @@ impl Live {
         let opts = WriteOptions {
             mode: 0o600,
             follow_symlinks: true,
-            ..WriteOptions::default()
         };
         fsutil::atomic_write_text(&self.auth_file(), &auth.to_pretty(), opts)?;
         Ok(())

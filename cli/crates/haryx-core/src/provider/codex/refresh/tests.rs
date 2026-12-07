@@ -1,0 +1,120 @@
+//! Refresh against a local stub: sealed-first, permanent errors, never the active slot.
+
+use super::*;
+use crate::oauth::tests::stub::{Reply, Stub};
+use crate::provider::codex::auth::tests::{chatgpt_auth, jwt};
+use crate::provider::codex::store::tests::store;
+
+const NOW: i64 = 1_900_000_000;
+
+fn endpoints(stub: &Stub) -> Endpoints {
+    Endpoints {
+        auth: stub.base().into(),
+        chatgpt: stub.base().into(),
+    }
+}
+
+/// A sign-in whose access token expires at `exp`.
+fn expiring(email: &str, exp: i64) -> AuthJson {
+    let id = email.split('@').next().unwrap();
+    let mut v: Value = serde_json::from_str(&chatgpt_auth(
+        email,
+        &format!("acct-{id}"),
+        &format!("user-{id}"),
+        "1",
+    ))
+    .unwrap();
+    v["tokens"]["access_token"] = Value::String(jwt(&json!({"exp": exp})));
+    v["last_refresh"] = Value::String("2030-03-17T00:00:00Z".into());
+    AuthJson::parse(&v.to_string()).unwrap()
+}
+
+#[test]
+fn codex_refresh_rules() {
+    let fresh = expiring("a@x.com", NOW + 3600);
+    assert!(!needs_refresh(&fresh, NOW - 86_400));
+    assert!(
+        needs_refresh(&fresh, NOW + 3600 - 60),
+        "expiring within 5 minutes"
+    );
+    assert!(needs_refresh(&fresh, NOW + 9 * 86_400), "older than 8 days");
+}
+
+#[test]
+fn rotated_tokens_are_sealed_before_use() {
+    let new_access = jwt(&json!({"exp": NOW + 3600}));
+    let answer = json!({"access_token": new_access, "refresh_token": "rt-new"}).to_string();
+    let stub = Stub::start(move |_| Reply::json(200, &answer));
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    let auth = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap();
+    assert_eq!(auth.refresh_token(), Some("rt-new"));
+    let sealed = s.sealed(&s.resolve("1").unwrap()).unwrap();
+    assert_eq!(sealed.refresh_token(), Some("rt-new"));
+    assert_eq!(sealed.access_token(), Some(new_access.as_str()));
+    let req = &stub.requests()[0];
+    assert_eq!(req.path, "/oauth/token");
+    let body: Value = serde_json::from_str(&req.body).unwrap();
+    assert_eq!(body["client_id"], CLIENT_ID);
+    assert_eq!(body["grant_type"], "refresh_token");
+    assert_eq!(body["refresh_token"], "rt-1");
+}
+
+#[test]
+fn a_revoked_refresh_token_signs_the_slot_out() {
+    let stub = Stub::start(|_| {
+        Reply::json(
+            401,
+            r#"{"error":{"code":"refresh_token_reused","message":"x"}}"#,
+        )
+    });
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    let err = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap_err();
+    assert!(matches!(err, RefreshError::Permanent(_)), "{err:?}");
+    assert!(!err.to_string().contains("rt-"), "no token in the message");
+    let a = s.resolve("1").unwrap();
+    assert!(!a.signed_in);
+    // A signed-out slot isn't refreshed again.
+    let again = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap_err();
+    assert!(matches!(again, RefreshError::Permanent(_)));
+    assert_eq!(stub.requests().len(), 1);
+}
+
+#[test]
+fn a_server_error_is_transient_and_keeps_the_slot() {
+    let stub = Stub::start(|_| Reply::json(503, "{}"));
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    let err = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap_err();
+    assert!(matches!(err, RefreshError::Transient(_)));
+    assert!(s.resolve("1").unwrap().signed_in);
+}
+
+#[test]
+fn the_active_slot_is_never_refreshed() {
+    let stub = Stub::start(|_| Reply::json(500, "{}"));
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    s.set_active(Some(a.num)).unwrap();
+    assert!(fresh_sign_in(&s, &a, &endpoints(&stub), NOW).is_err());
+    assert!(stub.requests().is_empty());
+}
+
+#[test]
+fn classifies_like_codex() {
+    let perm = |s, b: &str| matches!(classify(s, b.as_bytes()), RefreshError::Permanent(_));
+    assert!(perm(400, r#"{"error":"invalid_grant"}"#));
+    assert!(perm(400, r#"{"error":"refresh_token_expired"}"#));
+    assert!(perm(401, "{}"));
+    assert!(!perm(400, r#"{"error":"invalid_request"}"#));
+    assert!(!perm(500, "not json"));
+}

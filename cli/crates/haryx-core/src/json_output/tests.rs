@@ -69,7 +69,7 @@ fn usage_to_json_falls_back_to_cached_strings() {
 }
 
 #[test]
-fn pace_fields_only_on_weekly_windows_with_fetched_at() {
+fn pace_fields_on_every_window_with_fetched_at() {
     let now = 1_700_000_000.0;
     let usage = json!({
         "five_hour": {"pct": 90.0, "resets_at": iso_at(now, 4 * 3600)},
@@ -83,11 +83,24 @@ fn pace_fields_only_on_weekly_windows_with_fetched_at() {
     assert!(out["sevenDay"].get("projectedExhaustionAt").is_some());
     assert_eq!(out["sevenDay"]["willLastToReset"], false);
     assert_eq!(out["scoped"][0]["aheadOfPace"], true);
-    assert!(out["fiveHour"].get("aheadOfPace").is_none());
+    // 90% one hour into the 5h window: far ahead, runs out in under half an hour.
+    assert_eq!(out["fiveHour"]["aheadOfPace"], true);
+    assert_eq!(out["fiveHour"]["willLastToReset"], false);
+    assert_eq!(out["fiveHour"]["expectedPct"], 20.0);
+    let run_out = out["fiveHour"]["projectedExhaustionAt"].as_str().unwrap();
+    assert_eq!(run_out, iso_at(now, 400));
     assert!(
         usage_to_json(&usage, None)["sevenDay"]
             .get("aheadOfPace")
             .is_none()
+    );
+
+    let fresh_five = json!({"five_hour": {"pct": 30.0, "resets_at": iso_at(now, 5 * 3600 - 600)}});
+    assert!(
+        usage_to_json(&fresh_five, Some(now))["fiveHour"]
+            .get("aheadOfPace")
+            .is_none(),
+        "the 5h window's first half hour stays quiet"
     );
 
     let fresh_week =

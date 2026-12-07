@@ -89,6 +89,10 @@ final class AppStore {
     @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
     @ObservationIgnored private var seenSequenceMTime: Date?
     @ObservationIgnored private var knownProcesses: [Int32: (ClaudeProcess, Int?)] = [:]
+    /// Sessions waiting on the user at the last scan, so "Claude needs you" fires once per wait.
+    @ObservationIgnored private var waitingPIDs: Set<Int32> = []
+    /// Accounts sessions ran on since the last accounts fetch ("used elsewhere").
+    @ObservationIgnored private var sessionAccounts: Set<Int> = []
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     init() {
@@ -259,7 +263,10 @@ final class AppStore {
             lastRefresh = Date()
             refreshError = nil
             seenSequenceMTime = Self.sequenceMTime()
-            notifier.handle(NotificationRules.evaluate(previous: previous, current: list.accounts))
+            let local = sessionAccounts.union(knownProcesses.values.compactMap(\.1))
+            sessionAccounts = []
+            notifier.handle(NotificationRules.evaluate(previous: previous, current: list.accounts)
+                + NotificationRules.usageElsewhere(previous: previous, current: list.accounts, local: local))
             widget.publish(list.accounts)
         } catch {
             refreshError = error.localizedDescription
@@ -399,6 +406,8 @@ final class AppStore {
         for (pid, (proc, slot)) in knownProcesses where current[pid] == nil {
             sessionEnded(proc, slot: slot)
         }
+        noticeWaiting(current)
+        sessionAccounts.formUnion(current.values.compactMap(\.1))
         knownProcesses = current
         if bySlot != sessions { sessions = bySlot }
         let unassigned = current.values.filter { $0.1 == nil }.map(\.0)
@@ -427,6 +436,23 @@ final class AppStore {
             menuBarLoop = nil
             menuBarTick = 0
         }
+    }
+
+    /// "Claude needs you" for sessions that started waiting on the user since the last scan. A session
+    /// first seen already waiting stays quiet, so launching the app doesn't replay old prompts.
+    private func noticeWaiting(_ current: [Int32: (ClaudeProcess, Int?)]) {
+        var waiting: Set<Int32> = []
+        for (pid, (proc, slot)) in current {
+            let path = SessionWaiting.recordPath(pid: pid, configDir: proc.configDir, home: CSwapCLI.home)
+            guard let data = FileManager.default.contents(atPath: path),
+                  let reason = SessionWaiting.reason(record: data) else { continue }
+            waiting.insert(pid)
+            guard knownProcesses[pid] != nil, !waitingPIDs.contains(pid) else { continue }
+            let who = slot.flatMap(account(slot:))?.displayName ?? "Claude"
+            let folder = proc.cwd.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? ""
+            notifier.post(SessionWaiting.notice(pid: pid, startedAt: proc.startedAt, who: who, reason: reason, folder: folder))
+        }
+        waitingPIDs = waiting
     }
 
     private func sessionEnded(_ p: ClaudeProcess, slot: Int?) {

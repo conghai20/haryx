@@ -106,4 +106,24 @@ public enum NotificationRules {
             .compactMap { label, pct in pct.map { "\(label) \(Int($0))%" } }
         return parts.isEmpty ? (a.statusNote ?? "") : parts.joined(separator: " · ")
     }
+
+    /// Points the 5-hour usage must climb between two readings, with no Claude session on this Mac
+    /// using the account, before "used elsewhere" fires. Same as Windows `ELSEWHERE_RISE_PCT`.
+    public static let elsewhereRisePct = 10.0
+
+    /// "Used elsewhere": accounts whose 5-hour usage rose by `elsewhereRisePct` or more in the same
+    /// window while no session here ran on them (`local`: account numbers seen in sessions since the
+    /// previous reading). claude.ai, another computer or a teammate on a shared account did that.
+    public static func usageElsewhere(previous: [Account], current: [Account], local: Set<Int>) -> [Notice] {
+        current.compactMap { a in
+            guard !local.contains(a.number),
+                  let before = previous.first(where: { $0.identityKey == a.identityKey }),
+                  let old = before.usage?.fiveHour, let new = a.usage?.fiveHour,
+                  let o = old.pct, let n = new.pct,
+                  windowKey(old.resetsAt) == windowKey(new.resetsAt), n - o >= elsewhereRisePct else { return nil }
+            return Notice(key: "elsewhere:\(a.identityKey):\(windowKey(new.resetsAt))", category: .usage,
+                          title: "\(a.displayName) used elsewhere",
+                          body: "5-hour usage rose from \(Int(o))% to \(Int(n))% with no Claude session on this Mac.")
+        }
+    }
 }

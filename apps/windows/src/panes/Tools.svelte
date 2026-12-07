@@ -31,6 +31,15 @@
   let exportSlots = $state<number[] | null>(null);
   let chosen = $derived(exportSlots ?? store.accounts.map((a) => a.number));
   let exportFull = $state(false);
+  let showExportAccounts = $state(false);
+  // A card's "Export…": tick that account and unfold the list so it shows what is ticked.
+  $effect(() => {
+    const slots = store.exportSelection;
+    if (!slots) return;
+    exportSlots = slots;
+    showExportAccounts = true;
+    store.exportSelection = null;
+  });
   let importForce = $state(false);
   let holdSeconds = $state(0);
   let unclaimed = $state<Unclaimed[] | null>(null);
@@ -192,7 +201,7 @@
 <section aria-labelledby="t-export">
   <h2 id="t-export">Export</h2>
   <!-- Folded to one line: twenty accounts would push Export a screen down. -->
-  <details class="accounts">
+  <details class="accounts" bind:open={showExportAccounts}>
     <summary>
       <span class="chevron" aria-hidden="true"><Icon name="chevronRight" size={12} /></span>
       <span class="grow">Accounts</span>

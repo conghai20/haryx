@@ -20,13 +20,34 @@ cannot be released without one. Sections, in this order, only when they have ent
   widgets only from packaged (MSIX) Windows App SDK apps and the Windows app is an unpackaged
   install; the CLI has no UI.
 
-### Added
+- "Claude needs you" notification: a session that starts waiting on you (a permission prompt, a
+  question, a network request) raises one notice naming the account and folder, under the session
+  notification switch. Read from the record Claude Code keeps per session; `haryx ai sessions
+  --json` now carries its `waitingFor`. macOS and Windows.
+- 5-hour run-out forecast: `haryx list --json` puts `expectedPct`, `aheadOfPace`,
+  `projectedExhaustionAt` and `willLastToReset` on the 5-hour window too (quiet for its first half
+  hour), so the "may run out early" notice and the account panel's "5-hour run-out" line cover it.
+  CLI, macOS and Windows.
+- "Used elsewhere" notification: an account whose 5-hour usage rises 10 points or more within one
+  window while no Claude session on this computer runs on it (claude.ai, another computer, a
+  teammate on a shared account), under the usage notification switch. macOS and Windows; the CLI
+  has no notifications.
 
+- Windows app, Profiles: Export can encrypt secrets with a passphrase (typed twice, 8+
+  characters) and include accounts and logins, which only travel encrypted, with the "Logins
+  rotate" warning, as the macOS Export sheet does. Before, Windows always redacted secrets and
+  could not export logins.
+- Windows app: an account card's right-click menu has Export…, which opens Backup & maintenance
+  with that account ticked, as on macOS. macOS and the CLI are unchanged: they already had both.
 - Quick install from the menu bar panel (macOS) and the tray flyout (Windows): when a new HaryX
   release is out, its row shows Install next to Details. Install downloads and checks the update,
   shows "Downloading…", then offers Restart, as the About & Updates pane does. The CLI is
   unchanged: `haryx upgrade` already installs. On macOS a development build (`swift run`), which
   cannot update itself, keeps Details only.
+
+### Fixed
+
+- Windows: the "may run out early" notice gave its time in UTC; it now uses local time, as macOS.
 
 ### Removed
 

@@ -1,6 +1,8 @@
 //! Pure diffing of two `list --json` snapshots into notices: the same rules and thresholds as the macOS
 //! app (`apps/macos/Sources/HaryXCore/NotificationRules.swift`).
 
+use std::collections::HashSet;
+
 use jiff::Timestamp;
 
 use crate::models::{Account, Session, UsageWindow};
@@ -133,6 +135,97 @@ pub fn ended_sessions(
         .collect()
 }
 
+/// Points an account's 5-hour usage must climb between two readings, with no Claude session on
+/// this computer using it, before "used elsewhere" fires. Same as macOS `elsewhereRisePct`.
+pub const ELSEWHERE_RISE_PCT: f64 = 10.0;
+
+/// "Used elsewhere": accounts whose 5-hour usage rose by [`ELSEWHERE_RISE_PCT`] or more in the same
+/// window while no session here ran on them (`local`: account numbers seen in sessions since the
+/// previous reading). claude.ai, another computer or a teammate on a shared account did that.
+pub fn usage_elsewhere(
+    previous: &[Account],
+    current: &[Account],
+    local: &HashSet<i64>,
+) -> Vec<Notice> {
+    current
+        .iter()
+        .filter(|a| !local.contains(&a.number))
+        .filter_map(|a| {
+            let before = previous
+                .iter()
+                .find(|p| p.identity_key() == a.identity_key())?;
+            let (old, new) = (
+                before.usage.as_ref()?.five_hour.as_ref()?,
+                a.usage.as_ref()?.five_hour.as_ref()?,
+            );
+            let (o, n) = (old.pct?, new.pct?);
+            let reset_key = window_key(new.resets_at);
+            if window_key(old.resets_at) != reset_key || n - o < ELSEWHERE_RISE_PCT {
+                return None;
+            }
+            Some(Notice {
+                key: format!("elsewhere:{}:{reset_key}", a.identity_key()),
+                category: Category::Usage,
+                title: format!("{} used elsewhere", a.display_name()),
+                body: format!(
+                    "5-hour usage rose from {}% to {}% with no Claude session on this PC.",
+                    o as i64, n as i64
+                ),
+            })
+        })
+        .collect()
+}
+
+/// What a session waits on the user for, in words, or `None` when it is not waiting on them.
+/// Claude Code's `waitingFor` names the prompt; a plain "dialog open" (the user is already in it)
+/// does not count. Without `waitingFor`, `status: "waiting"` does.
+pub fn waiting_reason(s: &Session) -> Option<&'static str> {
+    match s.waiting_for.as_deref() {
+        Some("dialog open") => None,
+        Some("permission prompt") => Some("asks for permission"),
+        Some("input needed") => Some("needs your input"),
+        Some("sandbox request") => Some("asks for network access"),
+        Some("worker request") => Some("a worker asks for approval"),
+        Some("goal proposal") => Some("proposes a goal"),
+        Some(_) => Some("is waiting for you"),
+        None => (s.status.as_deref() == Some("waiting")).then_some("is waiting for you"),
+    }
+}
+
+/// "Claude needs you" for each session that starts waiting on the user since `previous`. A session
+/// first seen already waiting is quiet, so launching the app does not replay old prompts.
+pub fn waiting_sessions(
+    previous: &[Session],
+    current: &[Session],
+    accounts: &[Account],
+) -> Vec<Notice> {
+    current
+        .iter()
+        .filter_map(|c| {
+            let reason = waiting_reason(c)?;
+            let before = previous.iter().find(|p| p.pid == c.pid)?;
+            if waiting_reason(before).is_some() {
+                return None;
+            }
+            let who = c
+                .account
+                .and_then(|n| accounts.iter().find(|a| a.number == n))
+                .map_or("Claude", Account::display_name);
+            let folder = if c.cwd.is_empty() {
+                String::new()
+            } else {
+                format!(" · {}", c.cwd)
+            };
+            Some(Notice {
+                key: format!("waiting:{}:{}", c.pid, c.started_at),
+                category: Category::Session,
+                title: "Claude needs you".into(),
+                body: format!("{who} {reason}{folder}"),
+            })
+        })
+        .collect()
+}
+
 /// "1 hr, 5 min" / "12 min", as macOS's abbreviated hours-and-minutes duration.
 fn hours_minutes(seconds: i64) -> String {
     match (seconds / 3_600, (seconds % 3_600) / 60) {
@@ -179,7 +272,9 @@ fn usage_notices(a: &Account) -> Vec<Notice> {
                 title: format!("{} may run out early", a.display_name()),
                 body: format!(
                     "At this pace the {label} quota runs out {}, before it resets.",
-                    run_out.strftime("%b %-d %H:%M UTC")
+                    run_out
+                        .to_zoned(jiff::tz::TimeZone::system())
+                        .strftime("%b %-d %H:%M")
                 ),
             });
         }
@@ -350,7 +445,94 @@ mod tests {
             cwd: cwd.into(),
             started_at,
             status: None,
+            waiting_for: None,
         }
+    }
+
+    #[test]
+    fn usage_rising_with_no_session_here_is_announced() {
+        let at = |pct: f64| {
+            account(&format!(
+                r#"{{"number":2,"email":"b@x.com","alias":"work","usageStatus":"ok","usage":{{"fiveHour":{{"pct":{pct},"resetsAt":"2026-11-24T03:00:00Z"}}}}}}"#
+            ))
+        };
+        let none = HashSet::new();
+        let n = usage_elsewhere(&[at(12.0)], &[at(30.0)], &none);
+        assert_eq!(n.len(), 1);
+        assert_eq!(n[0].title, "work used elsewhere");
+        assert_eq!(
+            n[0].body,
+            "5-hour usage rose from 12% to 30% with no Claude session on this PC."
+        );
+        assert!(
+            usage_elsewhere(&[at(12.0)], &[at(30.0)], &HashSet::from([2])).is_empty(),
+            "a session here explains it"
+        );
+        assert!(
+            usage_elsewhere(&[at(12.0)], &[at(18.0)], &none).is_empty(),
+            "small rises are quiet"
+        );
+        let next_window = account(
+            r#"{"number":2,"email":"b@x.com","alias":"work","usageStatus":"ok","usage":{"fiveHour":{"pct":40,"resetsAt":"2026-11-24T08:00:00Z"}}}"#,
+        );
+        assert!(
+            usage_elsewhere(&[at(12.0)], &[next_window], &none).is_empty(),
+            "a new window is not a rise"
+        );
+    }
+
+    fn waiting(s: &Session, status: &str, waiting_for: Option<&str>) -> Session {
+        Session {
+            status: Some(status.into()),
+            waiting_for: waiting_for.map(String::from),
+            ..s.clone()
+        }
+    }
+
+    #[test]
+    fn a_session_that_starts_waiting_on_the_user_is_announced_once() {
+        let work = account(r#"{"number":2,"email":"b@x.com","alias":"work","usageStatus":"ok"}"#);
+        let busy = waiting(&session(7, Some(2), 0, r"C:\codepp"), "busy", None);
+        let asks = waiting(&busy, "waiting", Some("permission prompt"));
+        let n = waiting_sessions(
+            std::slice::from_ref(&busy),
+            std::slice::from_ref(&asks),
+            std::slice::from_ref(&work),
+        );
+        assert_eq!(n.len(), 1);
+        assert_eq!(n[0].category, Category::Session);
+        assert_eq!(n[0].title, "Claude needs you");
+        assert_eq!(n[0].body, r"work asks for permission · C:\codepp");
+        assert!(
+            waiting_sessions(
+                std::slice::from_ref(&asks),
+                std::slice::from_ref(&asks),
+                std::slice::from_ref(&work)
+            )
+            .is_empty(),
+            "still waiting: quiet"
+        );
+        assert!(
+            waiting_sessions(
+                &[],
+                std::slice::from_ref(&asks),
+                std::slice::from_ref(&work)
+            )
+            .is_empty(),
+            "first seen waiting: quiet"
+        );
+        let dialog = waiting(&busy, "idle", Some("dialog open"));
+        assert!(
+            waiting_sessions(
+                std::slice::from_ref(&busy),
+                &[dialog],
+                std::slice::from_ref(&work)
+            )
+            .is_empty()
+        );
+        let bare = waiting(&session(8, None, 0, ""), "waiting", None);
+        let n = waiting_sessions(&[session(8, None, 0, "")], &[bare], &[work]);
+        assert_eq!(n[0].body, "Claude is waiting for you");
     }
 
     #[test]

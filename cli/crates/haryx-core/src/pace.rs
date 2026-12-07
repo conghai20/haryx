@@ -26,6 +26,12 @@ pub const SUPPRESS_AFTER_RESET_S: f64 = 24.0 * 3600.0;
 /// deliberate: by then the percentage itself tells the story.
 pub const AHEAD_THRESHOLD_PCT: f64 = 15.0;
 
+/// The 5-hour window's cycle.
+pub const FIVE_HOUR_PERIOD_S: f64 = 5.0 * 3600.0;
+
+/// The 5-hour window's quiet start: a few early requests read as a steep burn rate.
+pub const FIVE_HOUR_SUPPRESS_S: f64 = 30.0 * 60.0;
+
 /// One weekly window's pace at the moment its snapshot was fetched.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PaceResult {
@@ -57,6 +63,15 @@ impl Default for PaceParams {
             ahead_threshold_pct: AHEAD_THRESHOLD_PCT,
         }
     }
+}
+
+impl PaceParams {
+    /// The 5-hour window: same threshold, a 5-hour cycle, quiet for its first half hour.
+    pub const FIVE_HOUR: PaceParams = PaceParams {
+        period_s: FIVE_HOUR_PERIOD_S,
+        suppress_after_reset_s: FIVE_HOUR_SUPPRESS_S,
+        ahead_threshold_pct: AHEAD_THRESHOLD_PCT,
+    };
 }
 
 /// [`compute_pace_with`] with the default weekly parameters.

@@ -6,6 +6,7 @@
   import { actions } from "../lib/actions";
   import { desktopAction, desktopTarget } from "../lib/desktop";
   import { accountGroups, groupNames, isInGroup } from "../lib/groups";
+  import { openPane } from "../lib/nav";
   import { store } from "../lib/store.svelte";
   import { displayName, needsRelogin } from "../lib/tide";
   import { isShared } from "../lib/team";
@@ -118,6 +119,7 @@
     {a.disabled ? "Return to rotation" : "Hold out of rotation"}
   </button>
   <button role="menuitem" onclick={() => pick(copyEmail)}>Copy email</button>
+  <button role="menuitem" onclick={() => pick(() => { store.exportSelection = [a.number]; openPane("tools"); })}>Export…</button>
   <button
     role="menuitem"
     disabled={!!store.busy || isShared(a)}

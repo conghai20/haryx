@@ -41,6 +41,8 @@ Known exceptions today:
   waits on the hardware checklist in `docs/desktop-windows-plan.md`. Windows opens each account's
   Desktop side by side, so it has no "Ask before quitting Claude Desktop" switch.
 - **Menu bar % reading** is macOS-only; the Windows tray icon has no text.
+- **Desktop widget** is macOS-only. The Windows 11 Widgets board takes widgets only from packaged
+  (MSIX) Windows App SDK apps; the Windows app is an unpackaged Tauri/NSIS install.
 
 ## Installing a rebuilt macOS app
 

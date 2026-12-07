@@ -220,6 +220,13 @@ Open it from the panel. The sidebar has four groups:
   shell, appearance, notifications, the `haryx` terminal command.
 - **About & Updates**: version and how updates are installed.
 
+### Desktop widget
+
+Add **Claude usage** (HaryX) from the widget gallery: right-click the desktop › Edit Widgets, or
+Notification Center › Edit Widgets. The small size shows the active account's 5-hour and weekly
+usage with reset times; the medium size shows two accounts. It updates whenever HaryX reads usage,
+so the app must be running. macOS only.
+
 ### Notifications
 
 Each kind can be turned on or off: account switched, usage at 80% / 95% or forecast to run out

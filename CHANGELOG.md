@@ -13,6 +13,13 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- macOS desktop widget, "Claude usage": the active account's 5-hour and weekly usage with reset
+  times (small), or two accounts (medium), for the desktop and Notification Center. The app writes
+  a usage snapshot to `~/Library/Application Support/HaryX/widget.json` after each reading; the
+  sandboxed widget may read only that file. macOS only, because the Windows 11 Widgets board takes
+  widgets only from packaged (MSIX) Windows App SDK apps and the Windows app is an unpackaged
+  install; the CLI has no UI.
+
 - "Claude needs you" notification: a session that starts waiting on you (a permission prompt, a
   question, a network request) raises one notice naming the account and folder, under the session
   notification switch. Read from the record Claude Code keeps per session; `haryx ai sessions

@@ -78,6 +78,7 @@ final class AppStore {
     let antigravity = AntigravityStore()
     let styles = MascotStyles()
     let notifier = Notifier()
+    @ObservationIgnored private let widget = WidgetPublisher()
     let accountSync = AccountSync()
     /// Teams and shared accounts (`haryx team …`).
     let teams = TeamModel()
@@ -266,6 +267,7 @@ final class AppStore {
             sessionAccounts = []
             notifier.handle(NotificationRules.evaluate(previous: previous, current: list.accounts)
                 + NotificationRules.usageElsewhere(previous: previous, current: list.accounts, local: local))
+            widget.publish(list.accounts)
         } catch {
             refreshError = error.localizedDescription
         }

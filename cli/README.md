@@ -13,16 +13,10 @@ the `ai` section). haryx keeps
 its own data folder; `haryx ai import --from-cswap` copies an existing cswap setup across and leaves
 cswap untouched.
 
-## Use within Anthropic's terms
+## About
 
-haryx is an independent project, not made, endorsed or supported by Anthropic. Use it only with
-subscriptions you hold yourself, and never share a login. haryx sends no model requests: the official,
-unmodified Claude Code does the work with each account's own login. Anthropic sets plan limits for
-ordinary, individual use and may warn, throttle, suspend or close accounts it believes break its
-[Consumer Terms](https://www.anthropic.com/legal/consumer-terms),
-[Usage Policy](https://www.anthropic.com/legal/aup) or Claude Code
-[legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) rules; you are responsible
-for how you use your accounts. Don't use `haryx ai auto` to get more out of a plan than the plan allows.
+haryx is an independent project, not made, endorsed or supported by Anthropic. haryx sends no model
+requests: the official, unmodified Claude Code does the work with each account's own login.
 
 ## Install
 

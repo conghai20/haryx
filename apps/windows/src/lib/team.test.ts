@@ -19,7 +19,6 @@ import {
   parseTeamDetail,
   parseTeamList,
   removeRotateMessage,
-  SHARE_TERMS_MESSAGE,
   sharedBadge,
   teamErrorMessage,
   teamFailure,
@@ -168,10 +167,7 @@ describe("words", () => {
     expect(teamErrorMessage({ code: "something_new", message: "The CLI's words" })).toBe("The CLI's words");
   });
 
-  it("warns about the terms and the copied token", () => {
-    expect(SHARE_TERMS_MESSAGE).toMatch(/Consumer Terms/);
-    expect(SHARE_TERMS_MESSAGE).toMatch(/suspended/);
-    expect(SHARE_TERMS_MESSAGE).toMatch(/risk is yours/);
+  it("warns about the copied token", () => {
     expect(removeRotateMessage("Minh")).toMatch(/Minh .*copied a token/);
   });
 });

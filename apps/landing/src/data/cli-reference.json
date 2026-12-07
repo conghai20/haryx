@@ -132,7 +132,7 @@
   {
     "command": "haryx team share",
     "about": "Share a token account with members (no --to: with everyone, now and later)",
-    "help": "Share a token account with members (no --to: with everyone, now and later)\n\nUsage: haryx team share [OPTIONS] <ACCOUNT>\n\nArguments:\n  <ACCOUNT>  \n\nOptions:\n      --json            Print the result as JSON\n      --to <MEMBER>...  \n      --accept-risk     Share a Pro/Max setup token although Anthropic's terms treat it as personal\n      --debug           Enable debug logging\n      --team <TEAM>     The team (its id or exact name); may be left out when you are in exactly one\n                        team\n  -h, --help            Print help"
+    "help": "Share a token account with members (no --to: with everyone, now and later)\n\nUsage: haryx team share [OPTIONS] <ACCOUNT>\n\nArguments:\n  <ACCOUNT>  \n\nOptions:\n      --json            Print the result as JSON\n      --to <MEMBER>...  \n      --debug           Enable debug logging\n      --team <TEAM>     The team (its id or exact name); may be left out when you are in exactly one\n                        team\n  -h, --help            Print help"
   },
   {
     "command": "haryx team unshare",

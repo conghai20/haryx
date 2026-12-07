@@ -612,7 +612,7 @@ A table of three sample accounts that shows auto-switch: rows 84px tall between 
 The primary action, used in the hero and again at the close, kept in sync across instances and defaulting to the visitor's OS. An OS switch of plain text buttons ("macOS", "Windows", 22px apart, tertiary ink, ink when pressed) with a 2px cyan underline that grows from the left (0.45s) under the pressed one. Below it, one row: the command field (1px strong rule, 2px corners, 14px 16px padding, Geist Mono, a cyan `$` or `>` prompt that is not selectable) and Copy (ink fill, ground text, 2px corners, 48px tall, Geist 500). Copy turns cyan with navy text on hover and for 1.8s after copying ("Copied"); if the clipboard is blocked it selects the command and says "Selected". Under the row, a small tertiary note with the requirements and a line linking the latest release. The closing instance sets the command at 0.9375rem with 18px 20px padding.
 
 #### Captioned Lines
-"What it does" is a list, not a grid of cards: each line holds a Web Statement and a secondary caption on the left seven columns and its real commands on the right four, each command led by a cyan `$`. Platforms and terms use the same hairline list, with the name in Web Title.
+"What it does" is a list, not a grid of cards: each line holds a Web Statement and a secondary caption on the left seven columns and its real commands on the right four, each command led by a cyan `$`. Platforms and the account notes use the same hairline list, with the name in Web Title.
 
 #### Header and Footer
 Header: wordmark left, text links right (What it does, Install, Releases, GitHub) with transparent underlines that turn cyan on hover. Footer: wordmark, project links, and the fine print, above a light rule.

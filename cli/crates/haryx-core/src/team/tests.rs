@@ -147,14 +147,13 @@ impl World {
             .unwrap();
     }
 
-    fn share(&self, account: &str, to: &[&str], accept_risk: bool) -> TeamResult<shares::Shared> {
+    fn share(&self, account: &str, to: &[&str]) -> TeamResult<shares::Shared> {
         let to: Vec<String> = to.iter().map(|s| (*s).to_owned()).collect();
         shares::share(
             &self.admin.ctx(),
             &self.admin.detail(&self.team),
             account,
             &to,
-            accept_risk,
         )
     }
 }
@@ -210,7 +209,7 @@ fn the_admin_creates_epoch_one_and_wraps_it_for_approved_members() {
 fn a_share_to_one_member_reaches_only_them() {
     let w = World::new();
     w.admin.add_token(API_KEY, "team@example.com");
-    let shared = w.share("team@example.com", &["Minh"], false).unwrap();
+    let shared = w.share("team@example.com", &["Minh"]).unwrap();
     assert_eq!(
         shared.members.len(),
         2,
@@ -245,7 +244,7 @@ fn a_share_to_one_member_reaches_only_them() {
 fn an_all_share_reaches_a_member_approved_later_after_an_admin_sync() {
     let w = World::new();
     w.admin.add_token(API_KEY, "team@example.com");
-    w.share("team@example.com", &[], false).unwrap();
+    w.share("team@example.com", &[]).unwrap();
     let late = Person::new(
         &w.server,
         "dddddddd-0000-4000-8000-000000000004",
@@ -268,8 +267,8 @@ fn unshare_and_remove_drop_the_slot_and_an_active_one_is_switched_off_first() {
         "sk-ant-api03-other-key-cccccccccccccccccccccccccccccccc",
         "other@example.com",
     );
-    w.share("team@example.com", &[], false).unwrap();
-    w.share("other@example.com", &[], false).unwrap();
+    w.share("team@example.com", &[]).unwrap();
+    w.share("other@example.com", &[]).unwrap();
     let own = w.b.add_token(
         "sk-ant-api03-bs-own-key-dddddddddddddddddddddddddddddddd",
         "b-own@example.com",
@@ -322,7 +321,7 @@ fn unshare_and_remove_drop_the_slot_and_an_active_one_is_switched_off_first() {
 fn rotate_replaces_the_token_in_place_keeping_local_settings() {
     let w = World::new();
     w.admin.add_token(SETUP_TOKEN, "team@example.com");
-    w.share("team@example.com", &["Minh"], true).unwrap();
+    w.share("team@example.com", &["Minh"]).unwrap();
     w.b.sync();
     let (num, _) = w.b.shared()[0].clone();
     set_record(&w.b, &num, "alias", json!("studio"));
@@ -350,7 +349,7 @@ fn rotate_replaces_the_token_in_place_keeping_local_settings() {
 fn a_shared_slot_is_read_only_and_never_in_the_credential_rows() {
     let w = World::new();
     w.admin.add_token(API_KEY, "team@example.com");
-    w.share("team@example.com", &["Minh"], false).unwrap();
+    w.share("team@example.com", &["Minh"]).unwrap();
     w.b.sync();
     let (num, _) = w.b.shared()[0].clone();
 
@@ -377,7 +376,7 @@ fn a_shared_slot_is_read_only_and_never_in_the_credential_rows() {
     assert!(matches!(err, crate::Error::SharedReadOnly(_)), "{err:?}");
     // The member can't pass it on.
     let detail = w.b.detail(&w.team);
-    let err = shares::share(&w.b.ctx(), &detail, &num, &[], true).unwrap_err();
+    let err = shares::share(&w.b.ctx(), &detail, &num, &[]).unwrap_err();
     assert!(
         matches!(err, TeamError::NotAdmin | TeamError::SharedReadOnly(_)),
         "{err:?}"
@@ -388,7 +387,7 @@ fn a_shared_slot_is_read_only_and_never_in_the_credential_rows() {
 fn a_share_sealed_to_another_recipient_fails_closed() {
     let w = World::new();
     w.admin.add_token(API_KEY, "team@example.com");
-    w.share("team@example.com", &["Minh"], false).unwrap();
+    w.share("team@example.com", &["Minh"]).unwrap();
     let foreign = seal_to(&SyncKey::generate().recipient(), b"{\"v\":1}").unwrap();
     w.server.tamper_bodies(&w.team, &w.b.client.user, &foreign);
     let report = w.b.sync();
@@ -431,7 +430,7 @@ fn removing_a_member_rotates_the_team_key_away_from_them() {
 }
 
 #[test]
-fn browser_logins_and_unconfirmed_setup_tokens_are_refused() {
+fn browser_logins_are_refused_and_setup_tokens_share_without_confirmation() {
     let w = World::new();
     let browser = crate::switcher::test_support::creds("browser-at", 4_102_444_800);
     w.admin.sw.write_roster(json!({
@@ -442,14 +441,13 @@ fn browser_logins_and_unconfirmed_setup_tokens_are_refused() {
         .sw
         .write_account_credentials("1", "me@example.com", &browser)
         .unwrap();
-    let err = w.share("me@example.com", &[], true).unwrap_err();
+    let err = w.share("me@example.com", &[]).unwrap_err();
     assert_eq!(err.code(), "not_token_account", "{err:?}");
 
     w.admin.add_token(SETUP_TOKEN, "team@example.com");
-    let err = w.share("team@example.com", &[], false).unwrap_err();
-    assert_eq!(err.code(), "terms_unconfirmed", "{err:?}");
     assert_eq!(w.server.share_rows(), 0);
-    assert!(w.share("team@example.com", &[], true).is_ok());
+    assert!(w.share("team@example.com", &[]).is_ok());
+    assert!(w.server.share_rows() > 0, "the setup token is shared");
 }
 
 #[test]
@@ -484,7 +482,7 @@ fn teams_and_members_resolve_by_id_name_prefix_and_label() {
 fn a_member_who_leaves_drops_the_slots_and_the_key() {
     let w = World::new();
     w.admin.add_token(API_KEY, "team@example.com");
-    w.share("team@example.com", &[], false).unwrap();
+    w.share("team@example.com", &[]).unwrap();
     w.b.sync();
     assert_eq!(w.b.shared().len(), 1);
     let b_user = w.b.client.user.clone();
@@ -522,7 +520,7 @@ fn fixture(name: &str) -> Value {
 fn team_list_and_show_json_match_the_contract_fixtures() {
     let w = World::new();
     w.admin.add_token(SETUP_TOKEN, "team@example.com");
-    w.share("team@example.com", &[], true).unwrap();
+    w.share("team@example.com", &[]).unwrap();
     // A pending member and an email invite, as in the fixture.
     let pending = Person::new(
         &w.server,

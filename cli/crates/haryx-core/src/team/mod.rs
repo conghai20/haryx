@@ -33,12 +33,6 @@ use crate::sync::remote::Remote;
 
 pub use http::{HttpTeams, TeamRows};
 
-/// The terms warning shown before the first share of a setup token (`--accept-risk`).
-pub const TERMS_WARNING: &str = "Warning: Claude Pro and Max subscriptions are personal. \
-Anthropic's Consumer Terms treat a Pro/Max account as belonging to one person, and sharing its \
-sign-in with other people can get the account suspended or banned. Share a setup token only if \
-you accept that risk; Console API keys (sk-ant-api…) are meant for teams and carry no such risk.";
-
 pub type TeamResult<T> = Result<T, TeamError>;
 
 /// A failed team operation. [`TeamError::code`] is the `--json` error code (contract "CLI").
@@ -55,8 +49,6 @@ pub enum TeamError {
     TeamAmbiguous(String),
     #[error("Only an admin of the team can do that")]
     NotAdmin,
-    #[error("{TERMS_WARNING} Run again with --accept-risk to share it anyway.")]
-    TermsUnconfirmed,
     #[error("{0}")]
     NotTokenAccount(String),
     #[error("{0}")]
@@ -78,7 +70,6 @@ impl TeamError {
             TeamError::NotInTeam => "not_in_team",
             TeamError::TeamAmbiguous(_) => "team_ambiguous",
             TeamError::NotAdmin => "not_admin",
-            TeamError::TermsUnconfirmed => "terms_unconfirmed",
             TeamError::NotTokenAccount(_) => "not_token_account",
             TeamError::SharedReadOnly(_) => "shared_read_only",
             TeamError::NotFound(_) => "not_found",

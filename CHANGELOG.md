@@ -13,6 +13,18 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- Codex CLI accounts in the CLI, `haryx ai --provider codex`: ChatGPT sign-ins (`add`, a
+  `codex login` in an empty staging home, so the current sign-in is never revoked) and API keys
+  (`add-key`), `import` of the sign-in Codex uses now, `switch` (swaps the live sign-in in
+  `auth.json`, the `Codex Auth` keyring entry or the encrypted `secrets/codex_auth.age`, as Codex's
+  `cli_auth_credentials_store` says; tokens Codex rotated are kept first), a warning when Codex is
+  running, `repair` (also on every `list`) when a running session signs the old account back in,
+  5-hour and weekly limits (the active account from Codex's session logs, the others from the
+  usage API, refreshing their tokens), opt-in auto-switch (`auto on`), `run`, `handoff <session>
+  <account>` (switch, then `codex resume`), and `usage` history from the session logs with
+  estimated OpenAI API cost. JSON: `accounts-codex.json`, `usage-report-codex.json`. CLI only for
+  now: the macOS and Windows Codex tabs and sync of Codex accounts are not built yet
+  (`docs/codex-plan.md` tasks 8-10); not yet checked against a real Codex account (task 0).
 - macOS desktop widget, "Claude usage": the active account's 5-hour and weekly usage with reset
   times (small), or two accounts (medium), for the desktop and Notification Center. The app writes
   a usage snapshot to `~/Library/Application Support/HaryX/widget.json` after each reading; the

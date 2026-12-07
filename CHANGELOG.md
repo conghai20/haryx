@@ -11,6 +11,15 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Windows app, Profiles: Export can encrypt secrets with a passphrase (typed twice, 8+
+  characters) and include accounts and logins, which only travel encrypted, with the "Logins
+  rotate" warning, as the macOS Export sheet does. Before, Windows always redacted secrets and
+  could not export logins.
+- Windows app: an account card's right-click menu has Export…, which opens Backup & maintenance
+  with that account ticked, as on macOS. macOS and the CLI are unchanged: they already had both.
+
 ## [0.3.12] - 2026-12-05
 
 ### Added

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The dashboard window: a sidebar in sections (Monitor, Automate, Set up, then HaryX) and the
   // selected pane.
-  import { onMount } from "svelte";
+  import { onMount, type Component as PaneComponent } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { store } from "../lib/store.svelte";
   import { haryxAccount } from "../lib/haryx.svelte";
@@ -30,6 +30,9 @@
   import About from "../panes/About.svelte";
   import GoogleAccounts from "../panes/GoogleAccounts.svelte";
   import GoogleUsage from "../panes/GoogleUsage.svelte";
+  import CodexAccounts from "../panes/CodexAccounts.svelte";
+  import CodexUsage from "../panes/CodexUsage.svelte";
+  import { codex } from "../lib/codex.svelte";
   import { gemini } from "../lib/gemini.svelte";
   import { antigravity } from "../lib/antigravity.svelte";
   import { PROVIDER_KEY, loadProvider, saveProvider, type Provider } from "../lib/gemini";
@@ -57,8 +60,9 @@
   ] as const satisfies readonly { id: PaneId; icon: IconName; [k: string]: unknown }[];
 
   /** With another provider picked, the AI section holds only these, drawn by that provider's panes. */
-  const PROVIDER_PANES: Record<Exclude<Provider, "claude">, Partial<Record<PaneId, typeof GoogleAccounts>>> = {
+  const PROVIDER_PANES: Record<Exclude<Provider, "claude">, Partial<Record<PaneId, PaneComponent>>> = {
     google: { accounts: GoogleAccounts, usage: GoogleUsage },
+    codex: { accounts: CodexAccounts, usage: CodexUsage },
   };
   const AI_GROUPS: readonly string[] = ["Monitor", "Automate", "Set up"];
 
@@ -95,6 +99,7 @@
 
   async function refresh() {
     if (provider === "google") return Promise.all([antigravity.refresh(), gemini.load()]);
+    if (provider === "codex") return codex.load();
     try {
       await api.refresh();
     } catch (e) {

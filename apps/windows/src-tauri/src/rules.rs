@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use jiff::Timestamp;
 
-use crate::models::{Account, Session, UsageWindow};
+use crate::models::{Account, CodexAccount, CodexWindow, Session, UsageWindow};
 
 pub const USAGE_LEVELS: [f64; 2] = [80.0, 95.0];
 pub const EXHAUSTED_PCT: f64 = 95.0;
@@ -14,6 +14,8 @@ pub const RECOVERED_PCT: f64 = 50.0;
 pub const EXPIRY_WARNING_S: i64 = 3 * 86_400;
 /// Notices whose keys carry no time; the notifier re-arms them once the condition clears.
 pub const REARMING_PREFIXES: [&str; 2] = ["relogin:", "plan:"];
+/// Codex notices are keyed `codex:<identity>:…`; these endings re-arm as [`REARMING_PREFIXES`] do.
+pub const CODEX_REARMING_SUFFIXES: [&str; 1] = [":signed-out"];
 /// A session that ends is announced only if it ran this long (macOS `Prefs.sessionMinSeconds`).
 pub const SESSION_MIN_S: i64 = 60;
 
@@ -327,6 +329,167 @@ fn days_hours(seconds: i64) -> String {
     }
 }
 
+fn rearms(key: &str) -> bool {
+    REARMING_PREFIXES.iter().any(|p| key.starts_with(p))
+        || (key.starts_with("codex:") && CODEX_REARMING_SUFFIXES.iter().any(|s| key.ends_with(s)))
+}
+
+/// Codex accounts' notices, as Claude's in [`evaluate`]: a switch (auto-switch, or one made in a
+/// terminal), the active account's 5-hour and weekly levels and run-out forecast, a window that
+/// recovered, and a sign-in that was revoked. Keys start `codex:<identity>`.
+pub fn codex_notices(
+    previous: &[CodexAccount],
+    current: &[CodexAccount],
+    now: Timestamp,
+) -> Vec<Notice> {
+    let mut notices = Vec::new();
+    if let (Some(active), Some(before)) = (
+        current.iter().find(|a| a.active),
+        previous.iter().find(|a| a.active),
+    ) && before.identity_key() != active.identity_key()
+    {
+        notices.push(Notice {
+            key: format!("codex:{}:switch:{}", active.identity_key(), now.as_second()),
+            category: Category::Switched,
+            title: format!("Codex switched to {}", active.display_name()),
+            body: format!(
+                "From {}. New Codex sessions use {}. {}",
+                before.display_name(),
+                active.display_name(),
+                codex_usage_line(active)
+            )
+            .trim_end()
+            .to_owned(),
+        });
+    }
+    for account in current {
+        let id = account.identity_key();
+        if !account.signed_in {
+            notices.push(Notice {
+                key: format!("codex:{id}:signed-out"),
+                category: Category::Login,
+                title: format!("{} is signed out of Codex", account.display_name()),
+                body: "Open HaryX and choose Sign In Again on its Codex card.".into(),
+            });
+            continue;
+        }
+        if account.active {
+            notices.extend(codex_usage_notices(account, now));
+        }
+        if let Some(before) = previous.iter().find(|p| p.identity_key() == id) {
+            notices.extend(codex_reset_notices(before, account));
+        }
+    }
+    notices
+}
+
+fn codex_windows(a: &CodexAccount) -> [(&'static str, Option<&CodexWindow>); 2] {
+    let usage = a.usage.as_ref();
+    [
+        ("5-hour", usage.and_then(|u| u.five_hour.as_ref())),
+        ("weekly", usage.and_then(|u| u.seven_day.as_ref())),
+    ]
+}
+
+fn codex_usage_notices(a: &CodexAccount, now: Timestamp) -> Vec<Notice> {
+    let id = a.identity_key();
+    let name = a.display_name();
+    let mut out = Vec::new();
+    for (label, window) in codex_windows(a) {
+        let Some(window) = window else { continue };
+        let Some(pct) = window.utilization else {
+            continue;
+        };
+        let reset_key = window_key(window.resets_at);
+        if let Some(level) = USAGE_LEVELS.iter().rev().find(|l| pct >= **l) {
+            let reset = window
+                .resets_at
+                .map(|r| r.as_second() - now.as_second())
+                .filter(|left| *left > 0)
+                .map(|left| format!(" Resets in {}.", hours_minutes(left)))
+                .unwrap_or_default();
+            out.push(Notice {
+                key: format!("codex:{id}:usage:{label}:{level}:{reset_key}"),
+                category: Category::Usage,
+                title: format!("Codex {name} at {}% of {label} limit", pct as i64),
+                body: format!("Crossed {level}%.{reset}"),
+            });
+        }
+        let ahead = window.expected_pct.is_none_or(|e| pct > e);
+        if ahead
+            && window.will_last_to_reset == Some(false)
+            && let Some(run_out) = window.projected_exhaustion_at
+        {
+            out.push(Notice {
+                key: format!("codex:{id}:pace:{label}:{reset_key}"),
+                category: Category::Usage,
+                title: format!("Codex {name} may run out early"),
+                body: format!(
+                    "At this pace the {label} limit runs out {}, before it resets.",
+                    run_out
+                        .to_zoned(jiff::tz::TimeZone::system())
+                        .strftime("%b %-d %H:%M")
+                ),
+            });
+        }
+    }
+    out
+}
+
+fn codex_reset_notices(before: &CodexAccount, after: &CodexAccount) -> Vec<Notice> {
+    codex_windows(before)
+        .into_iter()
+        .zip(codex_windows(after))
+        .filter_map(|((label, old), (_, new))| {
+            let (o, n) = (old?.utilization?, new?.utilization?);
+            (o >= EXHAUSTED_PCT && n < RECOVERED_PCT).then(|| Notice {
+                key: format!(
+                    "codex:{}:reset:{label}:{}",
+                    after.identity_key(),
+                    window_key(old.and_then(|w| w.resets_at))
+                ),
+                category: Category::Reset,
+                title: format!("Codex {} is ready again", after.display_name()),
+                body: format!("Its {label} limit has reset ({}% used).", n as i64),
+            })
+        })
+        .collect()
+}
+
+/// "5h 40% · 7d 10%", or "" when Codex sent no readings (API keys).
+pub fn codex_usage_line(a: &CodexAccount) -> String {
+    let [(_, five), (_, week)] = codex_windows(a);
+    [("5h", five), ("7d", week)]
+        .into_iter()
+        .filter_map(|(label, w)| {
+            w.and_then(|w| w.utilization)
+                .map(|p| format!("{label} {}%", p as i64))
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// The notice for `repair --json` putting the active account back after a running Codex session
+/// signed in as another one (the plan's words). `names` maps slot numbers to display names.
+pub fn codex_repair_notice(
+    repair: &crate::models::CodexRepair,
+    name: impl Fn(i64) -> String,
+    now: Timestamp,
+) -> Option<Notice> {
+    if repair.result != "reinstalled" {
+        return None;
+    }
+    let (intruder, active) = (name(repair.intruder?), name(repair.active?));
+    Some(Notice {
+        key: format!("codex:{active}:repair:{}", now.as_second()),
+        category: Category::Switched,
+        title: "Codex signed back in".into(),
+        body: format!(
+            "A running Codex session signed back in as {intruder}; HaryX switched it back to {active}. Restart that session to use {active}."
+        ),
+    })
+}
+
 /// Remembers which notices already fired, so each condition notifies once.
 #[derive(Debug, Default)]
 pub struct Dedupe {
@@ -339,9 +502,8 @@ impl Dedupe {
     pub fn fresh(&mut self, notices: Vec<Notice>) -> Vec<Notice> {
         let present: std::collections::HashSet<&str> =
             notices.iter().map(|n| n.key.as_str()).collect();
-        self.seen.retain(|k| {
-            !REARMING_PREFIXES.iter().any(|p| k.starts_with(p)) || present.contains(k.as_str())
-        });
+        self.seen
+            .retain(|k| !rearms(k) || present.contains(k.as_str()));
         notices
             .into_iter()
             .filter(|n| self.seen.insert(n.key.clone()))
@@ -555,5 +717,133 @@ mod tests {
         let unknown = session(5, Some(9), now - 120_000, "");
         let n = ended_sessions(&[unknown], &[], &[work], now);
         assert_eq!(n[0].body, "Claude · ran 2 min");
+    }
+
+    fn codex(json: &str) -> CodexAccount {
+        serde_json::from_str(json).unwrap()
+    }
+
+    fn codex_at(five: f64, week: f64, active: bool) -> CodexAccount {
+        codex(&format!(
+            r#"{{"num":1,"alias":"home","active":{active},"credential":"chatgpt","email":"a@x.com","signedIn":true,
+            "usage":{{"fiveHour":{{"utilization":{five},"resetsAt":"2026-11-24T01:00:00Z"}},
+                      "sevenDay":{{"utilization":{week},"resetsAt":"2026-11-30T00:00:00Z"}}}}}}"#
+        ))
+    }
+
+    #[test]
+    fn codex_contract_fixture_raises_no_notices() {
+        let text = include_str!("../../../../packages/contracts/haryx/accounts-codex.json");
+        let list: crate::models::CodexList = serde_json::from_str(text).unwrap();
+        assert!(codex_notices(&list.accounts, &list.accounts, now()).is_empty());
+    }
+
+    #[test]
+    fn codex_low_quota_fires_once_per_level_keyed_by_identity() {
+        let n = codex_notices(&[], &[codex_at(96.0, 10.0, true)], now());
+        assert_eq!(n.len(), 1);
+        assert_eq!(n[0].category, Category::Usage);
+        assert!(
+            n[0].key.starts_with("codex:a@x.com:usage:5-hour:95:"),
+            "{}",
+            n[0].key
+        );
+        assert_eq!(n[0].title, "Codex home at 96% of 5-hour limit");
+        assert_eq!(n[0].body, "Crossed 95%. Resets in 1 hr.");
+        let mut dedupe = Dedupe::default();
+        assert_eq!(dedupe.fresh(n.clone()).len(), 1);
+        assert!(dedupe.fresh(n).is_empty());
+    }
+
+    #[test]
+    fn codex_alerts_only_the_active_account_s_levels() {
+        assert!(codex_notices(&[], &[codex_at(96.0, 96.0, false)], now()).is_empty());
+    }
+
+    #[test]
+    fn codex_run_out_forecast_warns_before_the_reset() {
+        let a = codex(
+            r#"{"num":1,"active":true,"email":"a@x.com","usage":{"sevenDay":{"utilization":60,
+            "resetsAt":"2026-11-30T00:00:00Z","expectedPct":30,"projectedExhaustionAt":"2026-11-27T00:00:00Z",
+            "willLastToReset":false}}}"#,
+        );
+        let n = codex_notices(&[], &[a], now());
+        assert_eq!(n.len(), 1);
+        assert!(n[0].key.starts_with("codex:a@x.com:pace:weekly:"));
+        assert_eq!(n[0].title, "Codex a@x.com may run out early");
+    }
+
+    #[test]
+    fn codex_on_pace_window_does_not_forecast_a_run_out() {
+        let a = codex(
+            r#"{"num":1,"active":true,"email":"a@x.com","usage":{"sevenDay":{"utilization":20,
+            "expectedPct":30,"projectedExhaustionAt":"2026-11-27T00:00:00Z","willLastToReset":false}}}"#,
+        );
+        assert!(codex_notices(&[], &[a], now()).is_empty());
+    }
+
+    #[test]
+    fn codex_reset_fires_when_an_exhausted_window_recovers() {
+        let n = codex_notices(
+            &[codex_at(97.0, 10.0, false)],
+            &[codex_at(5.0, 10.0, false)],
+            now(),
+        );
+        assert_eq!(n.len(), 1);
+        assert_eq!(n[0].category, Category::Reset);
+        assert_eq!(n[0].title, "Codex home is ready again");
+    }
+
+    #[test]
+    fn codex_switch_is_announced_with_the_new_usage() {
+        let old = codex(r#"{"num":1,"active":true,"email":"a@x.com"}"#);
+        let new = codex_at(40.0, 10.0, true);
+        let mut new = new;
+        new.email = Some("b@x.com".into());
+        new.num = 2;
+        let n = codex_notices(&[old], &[new], now());
+        assert_eq!(n[0].category, Category::Switched);
+        assert_eq!(n[0].title, "Codex switched to home");
+        assert_eq!(
+            n[0].body,
+            "From a@x.com. New Codex sessions use home. 5h 40% · 7d 10%"
+        );
+    }
+
+    #[test]
+    fn codex_signed_out_rearms_after_signing_in_again() {
+        let out = codex(r#"{"num":2,"email":"b@x.com","signedIn":false}"#);
+        let back = codex(r#"{"num":2,"email":"b@x.com","signedIn":true}"#);
+        let mut dedupe = Dedupe::default();
+        let n = dedupe.fresh(codex_notices(&[], std::slice::from_ref(&out), now()));
+        assert_eq!(n[0].key, "codex:b@x.com:signed-out");
+        assert!(
+            dedupe
+                .fresh(codex_notices(&[], std::slice::from_ref(&out), now()))
+                .is_empty()
+        );
+        assert!(dedupe.fresh(codex_notices(&[], &[back], now())).is_empty());
+        assert_eq!(dedupe.fresh(codex_notices(&[], &[out], now())).len(), 1);
+    }
+
+    #[test]
+    fn codex_repair_notice_uses_the_plan_s_words() {
+        let r: crate::models::CodexRepair =
+            serde_json::from_str(r#"{"result":"reinstalled","intruder":2,"active":1}"#).unwrap();
+        let name = |n: i64| {
+            if n == 1 {
+                "home".to_owned()
+            } else {
+                "work".to_owned()
+            }
+        };
+        let n = codex_repair_notice(&r, name, now()).unwrap();
+        assert_eq!(
+            n.body,
+            "A running Codex session signed back in as work; HaryX switched it back to home. Restart that session to use home."
+        );
+        let clean: crate::models::CodexRepair =
+            serde_json::from_str(r#"{"result":"clean"}"#).unwrap();
+        assert!(codex_repair_notice(&clean, name, now()).is_none());
     }
 }

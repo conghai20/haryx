@@ -4,12 +4,13 @@
   export const PROVIDERS = [
     { id: "claude", label: "Claude" },
     { id: "google", label: "Google" },
+    { id: "codex", label: "Codex" },
   ] as const satisfies readonly { id: Provider; label: string }[];
 </script>
 
 <script lang="ts">
   // Whose accounts the dashboard's AI section and the tray flyout show (macOS ProviderTabs): two
-  // equal tabs, Claude and Google, each with its mark. In the 200px nav the mark sits over the name; the flyout's `compact` row puts a small mark beside it, so the row stays below
+  // equal tabs, Claude, Google and Codex, each with its mark. In the 200px nav the mark sits over the name; the flyout's `compact` row puts a small mark beside it, so the row stays below
   // the active account in weight. The pick is a neutral raised fill: cyan is for live state.
   import Icon from "./Icon.svelte";
 

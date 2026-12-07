@@ -1,11 +1,13 @@
 <script lang="ts" module>
   import { antigravity } from "../lib/antigravity.svelte";
   import { gemini } from "../lib/gemini.svelte";
+  import { codex } from "../lib/codex.svelte";
   import type { Provider } from "../lib/gemini";
 
   /** What the flyout shows for `p`: on open and on a tab change. Claude's comes from the main store. */
   export function loadProvider(p: Provider): Promise<unknown> {
     if (p === "google") return Promise.all([antigravity.refresh(), gemini.load(), gemini.checkDoctor()]);
+    if (p === "codex") return Promise.all([codex.load(), codex.checkDoctor(), codex.loadAuto()]);
     return Promise.resolve();
   }
 </script>

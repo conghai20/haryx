@@ -67,6 +67,18 @@ pub enum Job {
     Continue { pid: u32, to: Option<u32> },
     /// `haryx ai --provider antigravity run <slot>`: Antigravity CLI as that account here only.
     AntigravityRunAs { slot: u32 },
+    /// `haryx ai --provider codex run N`: switch Codex to the account, then start it here.
+    CodexRunAs { slot: u32 },
+    /// `haryx ai --provider codex add [--again N]`: the browser sign-in, which needs a console for
+    /// `codex login`'s link and progress.
+    CodexAdd { again: Option<u32> },
+    /// `haryx ai --provider codex handoff <session> N`: switch, then `codex resume <session>`.
+    CodexHandoff { session: String, slot: u32 },
+}
+
+/// A Codex session id as `codex resume` takes it: a UUID's letters, digits and dashes only.
+pub fn valid_session_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
 /// The program files each terminal is started through.
@@ -184,6 +196,15 @@ fn antigravity(exe: String, command: &str, slot: Option<u32>) -> Vec<String> {
     words
 }
 
+/// `haryx ai --provider codex <words…>`.
+fn codex(exe: String, words: &[&str]) -> Vec<String> {
+    [exe]
+        .into_iter()
+        .chain(["ai", "--provider", "codex"].map(String::from))
+        .chain(words.iter().map(|w| (*w).to_owned()))
+        .collect()
+}
+
 /// The argv words of the job (program first), or `None` for a plain shell.
 fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
     let exe = haryx.to_string_lossy().into_owned();
@@ -206,6 +227,12 @@ fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
             Some(words)
         }
         Job::AntigravityRunAs { slot } => Some(antigravity(exe, "run", Some(*slot))),
+        Job::CodexRunAs { slot } => Some(codex(exe, &["run", &slot.to_string()])),
+        Job::CodexAdd { again: None } => Some(codex(exe, &["add"])),
+        Job::CodexAdd { again: Some(n) } => Some(codex(exe, &["add", "--again", &n.to_string()])),
+        Job::CodexHandoff { session, slot } => {
+            Some(codex(exe, &["handoff", session, &slot.to_string()]))
+        }
         Job::Continue { pid, to } => Some(vec![
             exe,
             "ai".into(),
@@ -540,6 +567,46 @@ mod tests {
             argv(Terminal::Cmd, job).last().unwrap(),
             r#""C:\Users\o'neil\bin\haryx.exe" "ai" "--provider" "antigravity" "run" "5""#
         );
+    }
+
+    #[test]
+    fn codex_jobs_run_the_codex_commands_in_the_terminal() {
+        let job: Job = serde_json::from_str(r#"{"kind":"codex-run-as","slot":2}"#).unwrap();
+        assert_eq!(
+            argv(Terminal::Cmd, job).last().unwrap(),
+            r#""C:\Users\o'neil\bin\haryx.exe" "ai" "--provider" "codex" "run" "2""#
+        );
+        let add: Job = serde_json::from_str(r#"{"kind":"codex-add","again":null}"#).unwrap();
+        assert!(
+            argv(Terminal::Powershell, add)
+                .last()
+                .unwrap()
+                .ends_with("'codex' 'add'")
+        );
+        let again: Job = serde_json::from_str(r#"{"kind":"codex-add","again":3}"#).unwrap();
+        assert!(
+            argv(Terminal::Powershell, again)
+                .last()
+                .unwrap()
+                .ends_with("'add' '--again' '3'")
+        );
+        let handoff: Job =
+            serde_json::from_str(r#"{"kind":"codex-handoff","session":"0199a1b2-c3","slot":4}"#)
+                .unwrap();
+        assert!(
+            argv(Terminal::Powershell, handoff)
+                .last()
+                .unwrap()
+                .ends_with("'handoff' '0199a1b2-c3' '4'")
+        );
+    }
+
+    #[test]
+    fn codex_session_ids_are_uuid_words_only() {
+        assert!(valid_session_id("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"));
+        assert!(!valid_session_id(""));
+        assert!(!valid_session_id("x'; rm"));
+        assert!(!valid_session_id("a b"));
     }
 
     #[test]

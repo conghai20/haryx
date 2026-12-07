@@ -24,7 +24,7 @@ Still open:
 - **Updates inside the app**: built without `tauri-plugin-updater` and without a signing key (see
   `docs/in-app-update-plan.md`): the bundled haryx downloads the setup.exe and checks its SHA-256,
   and the app runs it silently after quitting. Needs the real-hardware check below.
-- **Code signing**: unsigned by decision for now.
+- **Code signing**: dropped (no certificate, 2026-12-07); the installer stays unsigned.
 - **winget**: the release renders the manifests; submitting them to `microsoft/winget-pkgs` is a
   manual pull request.
 - **Claude Desktop per account** on Windows is built as an experimental, off-by-default setting

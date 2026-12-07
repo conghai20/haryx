@@ -53,10 +53,9 @@ front of it). The cask's `binary` stanza links the same file.
   workflow, so publish the first version by hand (`cd packaging/npm && npm login && npm publish
   --access public`), then `npm trust github @conghai20/haryx --file publish.yml --repo conghai20/haryx --allow-publish`
   (or the package's Settings → Trusted Publisher on npmjs.com).
-- **Apple signing (optional):** `MACOS_CERT_P12` (base64 Developer ID Application `.p12`),
-  `MACOS_CERT_PASSWORD`, `MACOS_SIGN_IDENTITY` (`Developer ID Application: Name (TEAMID)`); for
-  notarization also `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` (app-specific password).
-  Without them the DMG is ad-hoc signed and Gatekeeper warns on other Macs.
+- **No code signing:** HaryX has no Apple Developer ID or Windows code-signing certificate. The DMG
+  is ad-hoc signed and not notarized, so Gatekeeper blocks its first open; the Windows installer is
+  unsigned, so SmartScreen warns on a browser download.
 - **Homebrew tap:** `conghai20/homebrew-tap` exists. `HOMEBREW_TAP_TOKEN` secret: a fine-grained
   token with Contents read and write on that repository only. Users run `brew trust conghai20/tap`
   (Homebrew 7 refuses an untrusted tap), then `brew install conghai20/tap/haryx` or
@@ -69,7 +68,7 @@ cd cli && cargo build --release -p haryx                  # binary
 scripts/release/package.sh aarch64-apple-darwin cli/target/release/haryx   # release tarball
 (cd packaging/pypi && uvx maturin build --release)         # wheel
 (cd packaging/npm && npm pack)                             # npm tarball
-apps/macos/scripts/package-dmg.sh                          # DMG (SIGN_IDENTITY / NOTARY_PROFILE optional)
+apps/macos/scripts/package-dmg.sh                          # DMG (ad-hoc signed)
 scripts/test-install.sh                                    # offline tests for the curl installer
 ```
 

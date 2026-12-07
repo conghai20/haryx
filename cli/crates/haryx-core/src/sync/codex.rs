@@ -76,13 +76,6 @@ fn codex_running() -> bool {
     }
 }
 
-#[cfg(test)]
-pub(super) mod tests_support {
-    thread_local! {
-        pub static RUNNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
-}
-
 /// The Codex slots here, plus those only the server has that this machine never declined.
 pub(super) fn codex_items<'f>(
     ctx: &'f Context<'_>,
@@ -380,4 +373,11 @@ fn modified_at(store: &CodexStore) -> i64 {
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_secs() as i64)
+}
+
+#[cfg(test)]
+pub(super) mod tests_support {
+    thread_local! {
+        pub static RUNNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
 }

@@ -318,6 +318,15 @@ Model tags follow the Model Selection Strategy; `[gate]` marks a go/no-go point.
      migration and a deploy;
    - tests with two simulated machines, covering the lease, a captured rotation and the
      signed-out spread.
+   - **Built (2026-12-08), with one change to the plan:** the lease is not a `usage_share` row
+     and needs no server change, migration or deploy. Each slot is a `provider-credential` row
+     (provider `codex`, end-to-end encrypted, the sign-in merged as a digest) whose body also
+     carries `rev`, `lastRefresh`, `signedIn` and, for ChatGPT slots, `leaseBy`/`leaseUntil`
+     (6 h, renewed at half). The row's version CAS settles two machines claiming at once.
+     `sync/codex.rs` (merge rules), `provider/codex/lease.rs` (refresh gate),
+     `switch::sync_live` (capture / install into the live Codex), tests in
+     `sync/tests_codex.rs`. Install waits while `codex` runs and happens at the next sync after
+     it exits (not on process exit itself).
 9. `[depends: 1-7][sonnet]` macOS app:
    - Codex tab and cards, menu bar section, alerts in `NotificationRules`;
    - repair notifications and the live-file watcher;

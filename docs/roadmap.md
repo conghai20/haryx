@@ -47,14 +47,16 @@ Account mail (shipped: welcome, new sign-in, machine signed out, deletion warnin
   in HaryX web and both apps, and an unsubscribe link.
 
 ## Distribution
-Homebrew (formula + cask), crates.io, Developer ID signed and notarized DMG on GitHub releases, and pip/npm wrapper
+Homebrew (formula + cask), crates.io, an ad-hoc signed DMG on GitHub releases, and pip/npm wrapper
 packages for the CLI on macOS, Linux and Windows.
 
 Live: GitHub releases (CLI tarballs, DMG, Windows installers) with `install.sh` / `install.ps1`, which
 since 0.3.2 look the latest version up at the HaryX API; crates.io, PyPI and npm (since 0.3.5); and
 the Homebrew tap `conghai20/homebrew-tap` with the formula and the app's cask, which `publish.yml`
-updates on each release (`HOMEBREW_TAP_TOKEN` and `PUBLISH_HOMEBREW` set 2026-12-01). Open: the DMG
-is not signed or notarized (Developer ID secrets unset); winget waits for the Windows signing key.
+updates on each release (`HOMEBREW_TAP_TOKEN` and `PUBLISH_HOMEBREW` set 2026-12-01). Code signing is
+out of scope (no Apple Developer ID or Windows code-signing certificate, decided 2026-12-07): the DMG
+is ad-hoc signed and not notarized, the Windows installer is unsigned. Open: submitting the winget
+manifests the release renders to `microsoft/winget-pkgs`.
 
 ## Future parts
 - **Team view** on the HaryX API and HaryX web (both built for single users; see

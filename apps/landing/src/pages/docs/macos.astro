@@ -36,7 +36,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
     <li>Download <code>HaryX-&lt;version&gt;.dmg</code> from <a href={RELEASES_URL}>GitHub Releases</a>.</li>
     <li>Open it and drag HaryX to Applications.</li>
     <li>
-      The app is not notarized yet, so macOS blocks the first open. Open <strong>System Settings › Privacy &amp;
+      The app is not notarized, so macOS blocks the first open. Open <strong>System Settings › Privacy &amp;
       Security</strong> and click <strong>Open Anyway</strong>.
     </li>
   </ol>
@@ -46,7 +46,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 brew install --cask conghai20/tap/haryx`} />
   <p>
     Installs the app from the same DMG and puts its <code>haryx</code> on your <code>PATH</code>. Homebrew 7 loads a
-    tap outside its own only once you trust it, which the first line does. The app is not notarized yet, so allow
+    tap outside its own only once you trust it, which the first line does. The app is not notarized, so allow
     its first open once with <code>xattr -dr com.apple.quarantine /Applications/HaryX.app</code>, or with
     <strong>Open Anyway</strong> as above. The app then updates itself; <code>brew upgrade</code> leaves it alone.
   </p>

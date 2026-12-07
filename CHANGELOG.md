@@ -11,6 +11,14 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Removed
+
+- Code signing is out of the release pipeline: HaryX has no Apple Developer ID or Windows
+  code-signing certificate. The release no longer imports a certificate or notarizes, and
+  `package-dmg.sh` always ad-hoc signs, so the DMG still opens after allowing it once in Privacy &
+  Security. The Windows installer was already unsigned and stays so. The docs and the landing
+  roadmap no longer promise signed apps. The CLI is unchanged: its binaries were never signed.
+
 ## [0.3.12] - 2026-12-05
 
 ### Added

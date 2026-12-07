@@ -127,3 +127,69 @@ public enum NotificationRules {
         }
     }
 }
+
+// MARK: - Codex
+
+extension NotificationRules {
+    /// Which list a notice came from, so one list's snapshot never re-arms the other's notices.
+    public enum Scope: Sendable, Hashable { case claude, codex }
+
+    /// `<kind>:codex:<identity>…` is Codex's; every other key is Claude's.
+    public static func scope(of key: String) -> Scope {
+        let parts = key.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+        return parts.count > 1 && parts[1] == "codex" ? .codex : .claude
+    }
+
+    /// Codex readings through the same rules as Claude's: the active account's 5-hour and weekly
+    /// levels and run-out forecast, any account's reset, and a signed-out account. Every key carries
+    /// `codex:<identity>` (`Codex.Account.identityKey`), so Claude and Codex never share a key.
+    public static func codex(previous: [Codex.Account], current: [Codex.Account]) -> [Notice] {
+        let prevByID = Dictionary(previous.map { ($0.identityKey, $0) }, uniquingKeysWith: { a, _ in a })
+        var notices: [Notice] = []
+        for account in current {
+            if account.active { notices += codexUsageNotices(account) }
+            if !account.signedIn {
+                notices.append(Notice(key: "relogin:\(account.identityKey)", category: .login,
+                                      title: "Codex: \(account.displayName) was signed out",
+                                      body: "Sign in again from the Codex tab to keep using this account."))
+            }
+            if let before = prevByID[account.identityKey] {
+                notices += codexResetNotices(before: before, after: account)
+            }
+        }
+        return notices
+    }
+
+    static func codexWindows(_ a: Codex.Account) -> [(String, Codex.Window?)] {
+        [("5-hour", a.usage?.fiveHour), ("weekly", a.usage?.sevenDay)]
+    }
+
+    static func codexUsageNotices(_ a: Codex.Account) -> [Notice] {
+        var out: [Notice] = []
+        for (label, window) in codexWindows(a) {
+            guard let window, let pct = window.utilization else { continue }
+            let resetKey = windowKey(window.resetsAt)
+            if let level = usageLevels.last(where: { pct >= $0 }) {
+                let reset = window.resetsAt.map { " Resets \($0.formatted(.relative(presentation: .named)))." } ?? ""
+                out.append(Notice(key: "usage:\(a.identityKey):\(label):\(Int(level)):\(resetKey)", category: .usage,
+                                  title: "Codex: \(a.displayName) at \(Int(pct))% of \(label) limit",
+                                  body: "Crossed \(Int(level))%.\(reset)"))
+            }
+            if window.aheadOfPace, window.runsOutEarly, let runOut = window.projectedExhaustionAt {
+                out.append(Notice(key: "pace:\(a.identityKey):\(label):\(resetKey)", category: .usage,
+                                  title: "Codex: \(a.displayName) may run out early",
+                                  body: "At this pace the \(label) limit runs out \(runOut.formatted(date: .abbreviated, time: .shortened)), before it resets."))
+            }
+        }
+        return out
+    }
+
+    static func codexResetNotices(before: Codex.Account, after: Codex.Account) -> [Notice] {
+        zip(codexWindows(before), codexWindows(after)).compactMap { old, new in
+            guard let o = old.1?.utilization, let n = new.1?.utilization, o >= exhaustedPct, n < recoveredPct else { return nil }
+            return Notice(key: "reset:\(after.identityKey):\(new.0):\(windowKey(old.1?.resetsAt))", category: .reset,
+                          title: "Codex: \(after.displayName) is ready again",
+                          body: "Its \(new.0) limit has reset (\(Int(n))% used).")
+        }
+    }
+}

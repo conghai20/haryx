@@ -333,10 +333,15 @@
       <span>HaryX {store.update.state.readyVersion} is ready</span>
       <button onclick={() => api.updateRestart().catch((e) => store.flash(String(e), true))}>Restart</button>
     </div>
+  {:else if store.update?.state.phase === "downloading"}
+    <p class="caption event">Downloading the HaryX update…</p>
   {:else if store.update?.available}
     <div class="update caption">
       <span>HaryX {store.update.available} is available</span>
-      <button onclick={() => api.openDashboard("about")}>Details</button>
+      <span class="actions">
+        <button onclick={() => api.openDashboard("about")}>Details</button>
+        <button class="primary" onclick={() => api.updateDownload().catch((e) => store.flash(String(e), true))}>Install</button>
+      </span>
     </div>
   {/if}
   {#if provider === "claude" && store.lastAutoEvent}
@@ -571,6 +576,10 @@
     margin: 8px 0 0;
     font-weight: 600;
     color: var(--accent, inherit);
+  }
+  .update .actions {
+    display: flex;
+    gap: 6px;
   }
   .stuck-row {
     color: var(--amber);

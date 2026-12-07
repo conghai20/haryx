@@ -26,6 +26,12 @@ cannot be released without one. Sections, in this order, only when they have ent
   teammate on a shared account), under the usage notification switch. macOS and Windows; the CLI
   has no notifications.
 
+- Quick install from the menu bar panel (macOS) and the tray flyout (Windows): when a new HaryX
+  release is out, its row shows Install next to Details. Install downloads and checks the update,
+  shows "Downloading…", then offers Restart, as the About & Updates pane does. The CLI is
+  unchanged: `haryx upgrade` already installs. On macOS a development build (`swift run`), which
+  cannot update itself, keeps Details only.
+
 ### Fixed
 
 - Windows: the "may run out early" notice gave its time in UTC; it now uses local time, as macOS.

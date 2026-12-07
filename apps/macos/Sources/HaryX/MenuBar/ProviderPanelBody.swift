@@ -1,18 +1,23 @@
 import HaryXCore
 import SwiftUI
 
-/// The menu bar panel with Google picked: the Google sign-ins as equal cards (agy has no active
-/// account, so none leads), then the API keys and Vertex projects (Gemini CLI's), then
-/// Run and the way into the dashboard. Switching and the tide stay Claude's.
+/// The menu bar panel with Google or Codex picked. Google: the Google sign-ins as equal cards (agy has
+/// no active account, so none leads), then the API keys and Vertex projects (Gemini CLI's), then
+/// Run and the way into the dashboard. Codex: see `CodexPanelList`. The tide stays Claude's.
 struct ProviderPanelBody: View {
     let provider: AIProvider
 
     var body: some View {
-        if provider == .google { GooglePanelList() }
+        switch provider {
+        case .google: GooglePanelList()
+        case .codex: CodexPanelList()
+        case .claude: EmptyView()
+        }
     }
 
     /// Loads what the picked provider's list shows: on panel open and on a tab change.
     @MainActor static func load(_ provider: AIProvider, store: AppStore) async {
+        if provider == .codex { return await store.codex.load() }
         guard provider == .google else { return }
         async let agy: Void = store.antigravity.load()
         async let gemini: Void = store.gemini.load()
@@ -256,7 +261,7 @@ private struct SignInCard: View {
 }
 
 /// "Others": the remaining accounts in Claude's next-in-line columns, each row's buttons last.
-private struct OthersTable<Item: Identifiable, Cells: View>: View {
+struct OthersTable<Item: Identifiable, Cells: View>: View {
     var title = "Others"
     let accounts: [Item]
     let columns: [String]
@@ -292,7 +297,7 @@ private struct OthersTable<Item: Identifiable, Cells: View>: View {
 }
 
 /// A table row's mascot and name.
-private struct OtherName: View {
+struct OtherName: View {
     let key: String
     let mood: Mood
     let name: String
@@ -307,7 +312,7 @@ private struct OtherName: View {
 }
 
 /// "Run…": the row's way into a terminal; its help says a folder is asked for first.
-private struct RunButton: View {
+struct RunButton: View {
     let help: String
     let action: () -> Void
 
@@ -317,7 +322,7 @@ private struct RunButton: View {
 }
 
 /// The panel's prominent action, like Claude's Switch: run the lead account.
-private struct RunLead: View {
+struct RunLead: View {
     let name: String
     let help: String
     let action: () -> Void

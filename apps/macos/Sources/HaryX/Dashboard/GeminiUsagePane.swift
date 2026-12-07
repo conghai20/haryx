@@ -34,7 +34,8 @@ struct GeminiUsageSection: View {
                 if report.rows.isEmpty {
                     Text("No API key or Vertex usage in this range.").foregroundStyle(.secondary)
                 } else {
-                    GeminiUsageContent(report: report)
+                    ProviderUsageContent(report: report, priceNote: "Google's Gemini API prices",
+                                         toolName: "Gemini CLI", name: store.gemini.name)
                 }
             } else if gemini.usageLoading {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
@@ -48,9 +49,16 @@ struct GeminiUsageSection: View {
     }
 }
 
-private struct GeminiUsageContent: View {
-    @Environment(AppStore.self) private var store
+/// A provider's usage report: totals, then a row per account, model, project or day. Shared by the
+/// Gemini and Codex sections; Codex adds its cached-input and reasoning totals.
+struct ProviderUsageContent: View {
     let report: UsageHistory.Report
+    /// Whose prices the estimate uses: "Google's Gemini API prices".
+    let priceNote: String
+    /// Whose session files these are: "Gemini CLI".
+    let toolName: String
+    /// An account number's name, for rows grouped by account.
+    let name: (Int) -> String?
 
     private static func money(_ cost: Double?) -> String { cost.map { String(format: "$%.2f", $0) } ?? "—" }
 
@@ -61,6 +69,8 @@ private struct GeminiUsageContent: View {
                 stat("Estimated API cost", Self.money(report.total.cost))
                 stat("Replies", "\(report.total.replies)")
                 stat("Output tokens", UsageHistory.shortTokens(report.total.output))
+                if let cached = report.total.cachedInput { stat("Cached input", UsageHistory.shortTokens(cached)) }
+                if let reasoning = report.total.reasoning { stat("Reasoning", UsageHistory.shortTokens(reasoning)) }
             }
             GroupBox("By \(report.by)") {
                 VStack(spacing: 6) {
@@ -85,7 +95,7 @@ private struct GeminiUsageContent: View {
                 }
                 .padding(4)
             }
-            Text("Estimated API cost is what the tokens would cost at Google's Gemini API prices as of \(report.pricesAsOf). Models missing from the price table show —. Read from Gemini CLI's session files on this Mac each time; HaryX keeps no copy.")
+            Text("Estimated API cost is what the tokens would cost at \(priceNote) as of \(report.pricesAsOf). Models missing from the price table show —. Read from \(toolName)'s session files on this Mac each time; HaryX keeps no copy.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -100,7 +110,7 @@ private struct GeminiUsageContent: View {
     private func label(_ row: UsageHistory.Row) -> String {
         guard let key = row.key, !key.isEmpty, key != "unknown" else { return "Unknown" }
         switch report.by {
-        case "account": return Int(key).flatMap(store.gemini.name) ?? "Account \(key)"
+        case "account": return Int(key).flatMap(name) ?? "Account \(key)"
         case "project": return (key as NSString).abbreviatingWithTildeInPath
         default: return key
         }

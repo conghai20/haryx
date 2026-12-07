@@ -48,7 +48,7 @@ struct GoogleUsagePane: View {
     }
 }
 
-/// A Google pane section's heading: what the accounts are, and which CLI runs them.
+/// A Google or Codex pane section's heading: what the accounts are, and which CLI runs them.
 struct GoogleSectionTitle: View {
     let title: String
     let detail: String

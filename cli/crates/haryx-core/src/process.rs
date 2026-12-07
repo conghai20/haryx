@@ -36,6 +36,8 @@ pub struct ClaudeSession {
     pub entrypoint: String,
     /// "busy", "idle", "waiting".
     pub status: Option<String>,
+    /// What the session waits on the user for ("permission prompt", "input needed", ...), when it does.
+    pub waiting_for: Option<String>,
 }
 
 /// A running IDE instance from `ide/{port}.lock`.
@@ -439,6 +441,10 @@ fn read_session(
         kind: str_field(&data, "kind"),
         entrypoint: str_field(&data, "entrypoint"),
         status: data.get("status").and_then(Value::as_str).map(String::from),
+        waiting_for: data
+            .get("waitingFor")
+            .and_then(Value::as_str)
+            .map(String::from),
     }))
 }
 
@@ -797,6 +803,7 @@ mod tests {
                 kind: "interactive".into(),
                 entrypoint: "cli".into(),
                 status: Some("busy".into()),
+                waiting_for: None,
             }
         );
         assert_eq!(sessions[1].status, None);

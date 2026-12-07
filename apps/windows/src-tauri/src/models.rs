@@ -108,6 +108,9 @@ pub struct Session {
     #[serde(default)]
     pub started_at: i64,
     pub status: Option<String>,
+    /// What the session waits on the user for ("permission prompt", ...), from Claude Code's record.
+    #[serde(default)]
+    pub waiting_for: Option<String>,
 }
 
 /// One `mappings.json` entry: a folder whose plain `haryx run` uses this account.

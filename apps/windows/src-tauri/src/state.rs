@@ -2,6 +2,7 @@
 //! once when nudged, and when `sequence.json` changes) and sessions (`ai sessions --json`, every 4 s).
 //! Each result goes to the UI as an event and through the notification rules.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -33,6 +34,8 @@ pub struct AppState {
     pub last_error: Mutex<Option<String>>,
     pub sessions_json: Mutex<Value>,
     pub sessions: Mutex<SessionList>,
+    /// Account numbers seen in sessions since the last accounts fetch ("used elsewhere").
+    session_accounts: Mutex<HashSet<i64>>,
     /// In-app update progress (`updater`).
     pub update: Mutex<crate::updater::UpdateState>,
     /// True while an accounts fetch runs; drives the spinning refresh icons (macOS `isRefreshing`).
@@ -59,11 +62,34 @@ impl AppState {
                 sessions: Vec::new(),
                 unreadable: 0,
             }),
+            session_accounts: Mutex::new(HashSet::new()),
             update: Mutex::new(crate::updater::UpdateState::new(env!("CARGO_PKG_VERSION"))),
             refreshing: AtomicBool::new(false),
             dedupe: Mutex::new(Dedupe::default()),
             nudge: Mutex::new(None),
         }
+    }
+
+    /// Remember the accounts these sessions run on, until the next accounts fetch takes them.
+    fn note_session_accounts(&self, list: &SessionList) {
+        let mut seen = self
+            .session_accounts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        seen.extend(list.sessions.iter().filter_map(|s| s.account));
+    }
+
+    /// The accounts sessions ran on since the last fetch, plus those running now; starts afresh.
+    fn take_session_accounts(&self) -> HashSet<i64> {
+        let mut seen = std::mem::take(
+            &mut *self
+                .session_accounts
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
+        );
+        let running = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        seen.extend(running.sessions.iter().filter_map(|s| s.account));
+        seen
     }
 
     pub fn cli(&self) -> Result<Cli, String> {
@@ -214,7 +240,13 @@ pub fn refresh_accounts(app: &AppHandle) {
                     &mut *state.accounts.lock().unwrap_or_else(|e| e.into_inner()),
                     list.accounts.clone(),
                 );
-                let notices = rules::evaluate(&previous, &list.accounts, jiff::Timestamp::now());
+                let mut notices =
+                    rules::evaluate(&previous, &list.accounts, jiff::Timestamp::now());
+                notices.extend(rules::usage_elsewhere(
+                    &previous,
+                    &list.accounts,
+                    &state.take_session_accounts(),
+                ));
                 let fresh = state
                     .dedupe
                     .lock()
@@ -233,7 +265,8 @@ pub fn refresh_accounts(app: &AppHandle) {
     }
 }
 
-/// "Claude session finished" for sessions that ran a minute or longer, as on macOS.
+/// "Claude session finished" for sessions that ran a minute or longer, and "Claude needs you" for
+/// sessions that start waiting on the user, as on macOS.
 fn notify_ended(app: &AppHandle, state: &AppState, previous: &SessionList, current: &SessionList) {
     if !state.prefs().notify_session {
         return;
@@ -244,7 +277,9 @@ fn notify_ended(app: &AppHandle, state: &AppState, previous: &SessionList, curre
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clone();
-    for notice in rules::ended_sessions(&previous.sessions, &current.sessions, &accounts, now_ms) {
+    let ended = rules::ended_sessions(&previous.sessions, &current.sessions, &accounts, now_ms);
+    let waiting = rules::waiting_sessions(&previous.sessions, &current.sessions, &accounts);
+    for notice in ended.into_iter().chain(waiting) {
         crate::notify::show(app, &notice.title, &notice.body);
     }
 }
@@ -282,6 +317,7 @@ fn sessions_loop(
                 &mut *state.sessions.lock().unwrap_or_else(|e| e.into_inner()),
                 list.clone(),
             );
+            state.note_session_accounts(&list);
             notify_ended(app, &state, &previous, &list);
         }
         *state

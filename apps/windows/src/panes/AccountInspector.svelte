@@ -235,6 +235,9 @@
         </div>
       </div>
     {/each}
+    {#if a.usage?.fiveHour?.willLastToReset === false && when(a.usage.fiveHour.projectedExhaustionAt)}
+      <p class="row"><span>5-hour run-out</span><span class="note">{when(a.usage.fiveHour.projectedExhaustionAt)}</span></p>
+    {/if}
     {#if weeklyPace(a.usage?.sevenDay, store.now)}
       {@const pace = weeklyPace(a.usage?.sevenDay, store.now)}
       <p class="row"><span>Weekly pace</span><span class:note={pace?.warn} class:secondary={!pace?.warn}>{pace?.text}</span></p>

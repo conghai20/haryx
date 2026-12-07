@@ -109,7 +109,7 @@ private struct NotifyToggle: View {
         case .usage: "Usage reaches 80% / 95% or is on pace to run out"
         case .login: "Re-login needed, login expiring, plan expired"
         case .reset: "Exhausted account is ready again"
-        case .session: "Claude session finished (ran 1 min or longer)"
+        case .session: "Claude session finished (ran 1 min or longer) or needs you"
         case .autoSwitch: "Auto-switch problems (quarantine, all exhausted, errors)"
         }
     }

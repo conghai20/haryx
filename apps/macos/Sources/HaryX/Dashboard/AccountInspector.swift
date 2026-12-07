@@ -339,6 +339,10 @@ private struct UsageSection: View {
                 ForEach(u.scoped ?? [], id: \.name) { s in
                     UsageBar(label: s.name, window: UsageWindow(pct: s.pct, resetsAt: s.resetsAt), off: account.isDisabled)
                 }
+                if let w = u.fiveHour, w.willLastToReset == false, let end = w.projectedExhaustionAt {
+                    LabeledContent("5-hour run-out", value: end.formatted(date: .omitted, time: .shortened))
+                        .foregroundStyle(Brand.warn)
+                }
                 if let w = u.sevenDay, let d = w.paceDelta, let expected = w.expectedPct {
                     LabeledContent("Weekly pace") {
                         Text("\(Self.paceText(d)) (expected \(Int(expected.rounded()))%)")

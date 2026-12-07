@@ -14,7 +14,9 @@ BUNDLE_ID="dev.haryx.app"
 
 cd "$ROOT"
 swift build -c release --product HaryX
+swift build -c release --product HaryXWidget
 BIN="$(swift build -c release --show-bin-path)/HaryX"
+WIDGET_BIN="$(swift build -c release --show-bin-path)/HaryXWidget"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -69,7 +71,32 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --deep --sign - --timestamp=none "$APP"
+# The desktop widget: a WidgetKit extension inside the app.
+APPEX="$APP/Contents/PlugIns/HaryXWidget.appex"
+mkdir -p "$APPEX/Contents/MacOS"
+cp "$WIDGET_BIN" "$APPEX/Contents/MacOS/HaryXWidget"
+cat > "$APPEX/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>$BUNDLE_ID.widget</string>
+  <key>CFBundleName</key><string>HaryX</string>
+  <key>CFBundleDisplayName</key><string>HaryX</string>
+  <key>CFBundleExecutable</key><string>HaryXWidget</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>NSExtension</key>
+  <dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>
+</dict>
+</plist>
+PLIST
+
+# Inside-out, not --deep: --deep would re-sign the widget without its sandbox entitlements.
+codesign --force --sign - --timestamp=none --entitlements "$ROOT/Resources/Widget/HaryXWidget.entitlements" "$APPEX"
+codesign --force --sign - --timestamp=none "$APP"
 echo "Built $APP"
 
 if [[ "${1:-}" == "--install" ]]; then

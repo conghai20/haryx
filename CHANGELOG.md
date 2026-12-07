@@ -13,6 +13,15 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- macOS desktop widget, "Claude usage": the active account's 5-hour and weekly usage with reset
+  times (small), or two accounts (medium), for the desktop and Notification Center. The app writes
+  a usage snapshot to `~/Library/Application Support/HaryX/widget.json` after each reading; the
+  sandboxed widget may read only that file. macOS only, because the Windows 11 Widgets board takes
+  widgets only from packaged (MSIX) Windows App SDK apps and the Windows app is an unpackaged
+  install; the CLI has no UI.
+
+### Added
+
 - Quick install from the menu bar panel (macOS) and the tray flyout (Windows): when a new HaryX
   release is out, its row shows Install next to Details. Install downloads and checks the update,
   shows "Downloading…", then offers Restart, as the About & Updates pane does. The CLI is

@@ -3,7 +3,6 @@
 //! that keeps items as files. Each test binary uses part of it.
 #![allow(dead_code)]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU16, Ordering};
@@ -11,6 +10,9 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
+
+pub mod exec;
+pub use exec::write_exec;
 
 /// Follows the sign-in URL back to its `redirect_uri` with `?$FAKE_QUERY`.
 pub const FAKE_BROWSER: &str = r#"#!/bin/sh
@@ -235,11 +237,6 @@ impl Sandbox {
         };
         std::fs::write(path, body).unwrap();
     }
-}
-
-pub fn write_exec(path: &Path, body: &str) {
-    std::fs::write(path, body).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 pub fn json_lines(out: &Output) -> Vec<Value> {

@@ -58,6 +58,9 @@ pub mod usage_share;
 pub mod usage_store;
 pub mod wake;
 
+#[cfg(all(test, unix))]
+mod test_exec;
+
 pub use error::{Error, Result};
 
 /// Program name shown in messages and help.

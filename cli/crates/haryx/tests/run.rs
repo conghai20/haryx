@@ -3,16 +3,13 @@
 // TODO(windows): these tests drive fake `#!/bin/sh` binaries; port them to `.cmd` fakes.
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
 use std::process::Command;
 
 use serde_json::json;
 
-fn write_exec(path: &Path, body: &str) {
-    std::fs::write(path, body).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
-}
+#[path = "common/exec.rs"]
+mod exec;
+use exec::write_exec;
 
 #[test]
 fn run_launches_claude_in_a_session_profile_with_shared_items() {

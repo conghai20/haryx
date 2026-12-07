@@ -4,8 +4,10 @@
 // The fake `security` is a `#!/bin/sh` script.
 #![cfg(unix)]
 
+#[path = "common/exec.rs"]
+mod exec;
+
 use std::io::Write as _;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
@@ -15,8 +17,7 @@ use tempfile::TempDir;
 fn haryx(home: &Path, argv: &[&str], stdin: &str) -> Output {
     let security = home.join("security");
     if !security.exists() {
-        std::fs::write(&security, "#!/bin/sh\nexit 44\n").unwrap();
-        std::fs::set_permissions(&security, std::fs::Permissions::from_mode(0o755)).unwrap();
+        exec::write_exec(&security, "#!/bin/sh\nexit 44\n");
     }
     let mut child = Command::new(env!("CARGO_BIN_EXE_haryx"))
         .args(argv)

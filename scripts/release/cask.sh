@@ -34,7 +34,7 @@ cask "haryx" do
   zap trash: "~/Library/Preferences/dev.haryx.app.plist"
 
   caveats <<~EOS
-    HaryX is not notarized yet, so macOS blocks its first launch. Allow it once with:
+    HaryX is not notarized, so macOS blocks its first launch. Allow it once with:
       xattr -dr com.apple.quarantine "#{appdir}/HaryX.app"
   EOS
 end

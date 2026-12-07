@@ -64,7 +64,7 @@ Other ways:
 - **DMG:** download `HaryX-<version>.dmg` from
   [GitHub Releases](https://github.com/conghai20/haryx/releases) and drag HaryX into Applications.
 
-The app is not notarized yet, so macOS blocks the first launch after a DMG or Homebrew install. Go to
+The app is not notarized, so macOS blocks the first launch after a DMG or Homebrew install. Go to
 **System Settings › Privacy & Security** and click **Open Anyway**, or run
 `xattr -dr com.apple.quarantine /Applications/HaryX.app`.
 
@@ -87,7 +87,7 @@ irm https://raw.githubusercontent.com/conghai20/haryx/main/scripts/install.ps1 |
 The script installs HaryX for the current user (no admin rights needed) and starts the tray app.
 
 If you download `HaryX-<version>-x64-setup.exe` (or `-arm64-setup.exe`) in a browser, SmartScreen
-warns because the installer is not signed yet: click **More info › Run anyway**.
+warns because the installer is not signed: click **More info › Run anyway**.
 
 The installer adds the app's own `haryx` to your user PATH, so any terminal opened after the install
 can run `haryx`. Uninstalling takes it off again.

@@ -62,7 +62,7 @@ The switching/routing idea is the core of the identity (it is what the X mark re
   Open: upstream license terms (check before forking). Windows support is on the roadmap (`docs/roadmap.md`).
 - Renaming from `cswapui` to HaryX (app name, bundle, binary, docs) is planned.
 - Distribution (all wanted): Homebrew (formula for the CLI, cask for the app), crates.io (`cargo install haryx`),
-  Developer ID signed and notarized DMG via GitHub releases, plus wrapper packages on other managers (pip, npm and
+  an ad-hoc signed DMG via GitHub releases (no Developer ID, so not notarized), plus wrapper packages on other managers (pip, npm and
   similar) that ship prebuilt `haryx` binaries, so the CLI installs on macOS, Linux and later Windows.
 - Undecided: which DevSecOps/SRE/Cloud area comes after AI accounts. Focus stays on AI accounts until the core ships.
 

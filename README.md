@@ -74,10 +74,10 @@ Options: `HARYX_VERSION=0.1.2` pins a version, `HARYX_INSTALL_DIR=~/Applications
 `HARYX_NO_PATH=1` leaves PATH alone. A `haryx` already on PATH (Homebrew, cargo) is never replaced.
 
 Or download `HaryX-<version>.dmg` from [GitHub Releases](https://github.com/conghai20/haryx/releases)
-and drag HaryX to Applications. The DMG is not notarized yet, so on first open macOS blocks it: open
+and drag HaryX to Applications. The DMG is not notarized, so on first open macOS blocks it: open
 System Settings › Privacy & Security and click Open Anyway.
 
-Or with Homebrew (Homebrew 7 asks you to trust the tap first; the app is not notarized yet, so
+Or with Homebrew (Homebrew 7 asks you to trust the tap first; the app is not notarized, so
 allow its first open as above or with `xattr -dr com.apple.quarantine /Applications/HaryX.app`):
 
 ```sh
@@ -100,7 +100,7 @@ It downloads the latest `HaryX-<version>-<x64|arm64>-setup.exe`, checks its SHA-
 for your user (no admin rights), puts the bundled `haryx` on your user PATH (new terminals see it;
 uninstalling takes it off), then starts it in the tray. After that HaryX updates itself (About &
 updates). The installer is
-not code-signed yet: a copy downloaded with a browser gets a SmartScreen warning (More info › Run
+not code-signed: a copy downloaded with a browser gets a SmartScreen warning (More info › Run
 anyway), which the script avoids. `HARYX_VERSION=0.1.3` pins a version. Needs Windows 10 22H2 or 11.
 
 **Updates.** Both apps check GitHub releases once a day and show "HaryX X is available" in the menu

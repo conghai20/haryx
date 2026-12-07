@@ -1,9 +1,7 @@
 #!/bin/zsh
 # Build a distributable HaryX.dmg with the haryx CLI bundled in the app.
 #   scripts/package-dmg.sh             → apps/macos/build/HaryX-<version>.dmg (ad-hoc signed)
-# Release signing (optional, both read from the environment):
-#   SIGN_IDENTITY="Developer ID Application: Name (TEAMID)"   hardened-runtime signature
-#   NOTARY_PROFILE=haryx    notarize + staple; create once with `xcrun notarytool store-credentials`
+# HaryX has no Developer ID certificate, so the app is ad-hoc signed and not notarized.
 set -euo pipefail
 
 ROOT=${0:A:h:h}            # apps/macos
@@ -22,13 +20,8 @@ CLI="$REPO/cli/target/release/haryx"
 mkdir -p "$APP/Contents/Resources/bin"
 cp "$CLI" "$APP/Contents/Resources/bin/haryx"
 
-# 3. Sign inside-out: the nested executable first, then the bundle.
-if [[ -n "${SIGN_IDENTITY:-}" ]]; then
-  SIGN=(codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY")
-else
-  echo "note: SIGN_IDENTITY unset; ad-hoc signing (Gatekeeper will warn on other Macs)" >&2
-  SIGN=(codesign --force --sign - --timestamp=none)
-fi
+# 3. Ad-hoc sign inside-out: the nested executable first, then the bundle.
+SIGN=(codesign --force --sign - --timestamp=none)
 "${SIGN[@]}" "$APP/Contents/Resources/bin/haryx"
 "${SIGN[@]}" "$APP"
 codesign --verify --strict --deep "$APP"
@@ -40,14 +33,6 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
 hdiutil create -quiet -volname "HaryX" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
-[[ -n "${SIGN_IDENTITY:-}" ]] && codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
-
-# 5. Notarize when credentials are configured.
-if [[ -n "${NOTARY_PROFILE:-}" ]]; then
-  [[ -n "${SIGN_IDENTITY:-}" ]] || { echo "error: notarization needs SIGN_IDENTITY" >&2; exit 1; }
-  xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
-  xcrun stapler staple "$DMG"
-fi
 
 # Name the file without its folder, so `shasum -c` works wherever the DMG is downloaded.
 (cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256")

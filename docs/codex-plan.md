@@ -30,7 +30,7 @@ From `openai/codex` at 7d6f047 (paths under `codex-rs/`). Task 0 confirms them w
 - **Home.** `CODEX_HOME` (default `~/.codex`, `%USERPROFILE%\.codex`; if set it must already
   exist) holds `config.toml`, `auth.json`, `sessions/`, `archived_sessions/` and `history.jsonl`.
 - **`auth.json`** (`login/src/auth/storage.rs:51`), written pretty-printed through a temp file and
-  rename, with `auth.json.lock` held only around the write:
+  rename, with `auth.lock` held only around the write:
   `{"auth_mode": "chatgpt"|"apikey"|…, "OPENAI_API_KEY": str|null, "tokens": {"id_token": <raw JWT>,
   "access_token", "refresh_token", "account_id"}, "last_refresh": RFC3339}`. An `id_token` that
   isn't a decodable JWT makes Codex reject the whole file.
@@ -164,12 +164,13 @@ an account that's already in a slot updates that slot.
   The user's live sign-in is never touched while adding.
 - API key: write `{"OPENAI_API_KEY": …}`; nothing to refresh.
 
-**Live backend.** Resolve the store as Codex does: `requirements.toml` override, then
-`cli_auth_credentials_store` in `config.toml`, default `file`; for `keyring`/`auto`, the backend is
+**Live backend.** Resolve the store as Codex does: the managed `requirements.toml` (`/etc/codex/` or
+`%ProgramData%\OpenAI\Codex\`), then `config.toml` in `CODEX_HOME`, then the system
+`config.toml` beside `requirements.toml`, default `file`; for `keyring`/`auto`, the backend is
 Secrets when `[features] secret_auth_storage` is on (default on Windows), else Direct.
 
 - `file`: the live sign-in is `auth.json`, replaced atomically (temp file + rename, mode 0600),
-  taking `auth.json.lock` as Codex does.
+  taking `auth.lock` as Codex does.
 - `keyring`/`auto` + Direct: the generic password `Codex Auth` / `cli|<hash>` (`keychain.rs` on
   macOS, Credential Manager on Windows, Secret Service on Linux). Delete `auth.json` afterwards, as
   Codex does.

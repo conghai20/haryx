@@ -5,7 +5,9 @@
 // TODO(windows): these tests drive fake `#!/bin/sh` binaries; port them to `.cmd` fakes.
 #![cfg(unix)]
 
-use std::os::unix::fs::PermissionsExt;
+#[path = "common/exec.rs"]
+mod exec;
+
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -29,8 +31,7 @@ impl Sandbox {
         };
         // A `security` that knows no items: every lookup answers "not found" (exit 44).
         let fake = sandbox.dir.path().join("security");
-        std::fs::write(&fake, "#!/bin/sh\nexit 44\n").unwrap();
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        exec::write_exec(&fake, "#!/bin/sh\nexit 44\n");
         std::fs::create_dir_all(sandbox.store()).unwrap();
         sandbox.write_roster(json!({
             "activeAccountNumber": 1,

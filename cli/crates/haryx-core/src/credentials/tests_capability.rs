@@ -430,10 +430,8 @@ fn any_later_pin_disarms_the_lift() {
 
 #[cfg(unix)]
 fn fake_security(dir: &Path, body: &str) -> crate::keychain::Security {
-    use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("security");
-    std::fs::write(&bin, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::test_exec::write_exec(&bin, &format!("#!/bin/sh\n{body}\n"));
     crate::keychain::Security::with_binary(bin)
 }
 

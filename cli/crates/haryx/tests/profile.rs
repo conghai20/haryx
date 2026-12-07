@@ -1,6 +1,10 @@
 //! `haryx ai profile` end to end: two sandboxed machines (temp HOME + HARYX_HOME each), a fake `claude`
 //! on PATH that records plugin installs, export on one and import/apply on the other.
 
+#[cfg(unix)]
+#[path = "common/exec.rs"]
+mod exec;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -45,10 +49,7 @@ impl Machine {
     fn stub(&self, name: &str, body: &str) {
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
-            let path = self.bin().join(name);
-            std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            exec::write_exec(&self.bin().join(name), &format!("#!/bin/sh\n{body}\n"));
         }
         #[cfg(windows)]
         std::fs::write(

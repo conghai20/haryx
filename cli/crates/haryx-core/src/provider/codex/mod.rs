@@ -12,7 +12,7 @@
 //! - `usage.json`: the last limit readings, and `rollouts.json`: the rollout index.
 
 pub mod auth;
-// pub mod autoswitch;
+pub mod autoswitch;
 pub mod history;
 pub mod keyring;
 pub mod limits;

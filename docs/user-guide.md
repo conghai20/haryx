@@ -23,19 +23,13 @@ matching terminal command.
 
 HaryX is an independent project. It is not made or supported by Anthropic.
 
-- **Use it with your own accounts only.** Don't share logins, and don't let other people use your
-  accounts through HaryX.
 - **HaryX sends no model requests of its own.** It stores Claude Code logins on your machine, reads
   usage, and picks the account the official Claude Code uses. The one exception is Wake, which you
   turn on per account: it sends the smallest possible request to start a new 5-hour window.
-- **Plan limits still apply.** Auto-switch is off by default. Don't use it to go past what your plan
-  allows.
+- **Auto-switch is off by default.** It only moves work between accounts after you turn it on.
 - **Run one account switcher only.** Claude refresh tokens rotate: if cswap and haryx (or two
   machines) hold the same login, a refresh on one side signs the other out ("re-login needed"). If
   you use cswap, move over with `haryx ai import --from-cswap` and stop using cswap.
-
-Further reading: [Consumer Terms](https://www.anthropic.com/legal/consumer-terms),
-[Usage Policy](https://www.anthropic.com/legal/aup).
 
 ---
 
@@ -476,9 +470,8 @@ haryx ai --provider antigravity remove personal      # the account and its profi
 - Each profile is a folder `~/.gemini/haryx-agy-<number>/` with that account's sign-in,
   conversations and settings. Remove deletes the folder. A plain `agy` keeps its own login and is
   not switched.
-- HaryX never opens the sign-in: Google's terms do not allow other software to use it. It only
-  checks that a profile is signed in, reads the account's email from agy's own log, and asks
-  `agy usage` for quota.
+- HaryX never opens the sign-in. It only checks that a profile is signed in, reads the account's
+  email from agy's own log, and asks `agy usage` for quota.
 - This rests on two agy options Google does not document (`--app_data_dir` and file token
   storage), tested with agy 1.5.23; `doctor` names the oldest version known to work. Antigravity
   accounts do not sync between machines yet.
@@ -504,8 +497,6 @@ haryx team rotate work@example.com             # send a new token to everyone ho
   removed.
 - All machines in a team share one usage poll schedule per shared account, so a team doesn't
   multiply usage requests or 429s.
-- Anthropic's terms treat Pro/Max accounts as personal; use from someone else's machine can get the
-  account locked. Sharing a Pro/Max setup token needs you to accept that risk (`--accept-risk`).
 - In the apps: the **Team** pane (first under HaryX) and **Share** on a token account. On the web:
   the **Team** page for members and invites, and the join page `/platform/join/<code>`. The web never
   handles tokens.

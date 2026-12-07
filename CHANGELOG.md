@@ -45,6 +45,13 @@ cannot be released without one. Sections, in this order, only when they have ent
   unchanged: `haryx upgrade` already installs. On macOS a development build (`swift run`), which
   cannot update itself, keeps Details only.
 
+### Changed
+
+- Team share: sharing a setup token no longer asks you to accept a risk first. The CLI drops the
+  `terms_unconfirmed` error and its warning; `--accept-risk` is still accepted, hidden and ignored,
+  so older scripts and apps keep working. The macOS share sheet and the Windows share dialog drop
+  the confirm step and stop passing the flag. CLI, macOS and Windows.
+
 ### Fixed
 
 - Windows: the "may run out early" notice gave its time in UTC; it now uses local time, as macOS.
@@ -56,6 +63,11 @@ cannot be released without one. Sections, in this order, only when they have ent
   `package-dmg.sh` always ad-hoc signs, so the DMG still opens after allowing it once in Privacy &
   Security. The Windows installer was already unsigned and stays so. The docs and the landing
   roadmap no longer promise signed apps. The CLI is unchanged: its binaries were never signed.
+- The notes on AI providers' terms of use (Anthropic's Consumer Terms and Usage Policy, Google's
+  Gemini and Antigravity terms) are gone from the README, the CLI README, the user guide, the
+  landing page and its guide, and code comments. The behavior facts stay: HaryX sends no model
+  requests, auto-switch is off until you start it, and it never reads a Google sign-in. No app or
+  CLI behavior changes with this.
 
 ## [0.3.12] - 2026-12-05
 

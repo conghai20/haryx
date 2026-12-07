@@ -175,9 +175,9 @@ class Teams {
   }
 
   /** Share an account. No `to` means everyone, including members approved later. */
-  share(account: string, team: string, to: string[] | null, acceptRisk: boolean): Promise<Outcome<true>> {
+  share(account: string, team: string, to: string[] | null): Promise<Outcome<true>> {
     return this.#working(
-      () => this.#call({ action: "share", team, account, to: to ?? [], acceptRisk }, () => true as const),
+      () => this.#call({ action: "share", team, account, to: to ?? [] }, () => true as const),
       team === this.selectedTeamId ? "detail" : "none",
     );
   }

@@ -1,9 +1,9 @@
 <script lang="ts">
-  // Share with Team: pick a team you admin, then everyone in it or chosen members. A setup token
-  // first needs the terms warning confirmed, which adds `--accept-risk`. Mirrors macOS ShareAccountSheet.
+  // Share with Team: pick a team you admin, then everyone in it or chosen members. Mirrors macOS
+  // ShareAccountSheet.
   import { onMount } from "svelte";
   import { store } from "../lib/store.svelte";
-  import { SHARE_TERMS_CONFIRM, SHARE_TERMS_MESSAGE, isSetupToken, shareCandidates, type TeamDetail } from "../lib/team";
+  import { isSetupToken, shareCandidates, type TeamDetail } from "../lib/team";
   import { teams } from "../lib/team.svelte";
   import { displayName } from "../lib/tide";
   import type { Account } from "../lib/types";
@@ -17,14 +17,13 @@
   let detail = $state<TeamDetail | null>(null);
   let everyone = $state(true);
   let chosen = $state<string[]>([]);
-  let acceptedRisk = $state(false);
   let loading = $state(false);
   let error = $state<string | null>(null);
 
   let setupToken = $derived(isSetupToken(account));
   let candidates = $derived(detail ? shareCandidates(detail) : []);
   let canShare = $derived(
-    teamId != null && !loading && !teams.working && (everyone || chosen.length > 0) && (!setupToken || acceptedRisk),
+    teamId != null && !loading && !teams.working && (everyone || chosen.length > 0),
   );
 
   onMount(() => dialog.showModal());
@@ -56,7 +55,7 @@
   async function share(e: SubmitEvent) {
     e.preventDefault();
     if (!teamId || !canShare) return;
-    const r = await teams.share(String(account.number), teamId, everyone ? null : chosen, setupToken && acceptedRisk);
+    const r = await teams.share(String(account.number), teamId, everyone ? null : chosen);
     if (!r.ok) {
       error = r.error;
       return;
@@ -104,14 +103,9 @@
       {/if}
     </fieldset>
     {#if setupToken}
-      <fieldset class="risk">
-        <legend>Before you share a setup token</legend>
-        <p class="warn">{SHARE_TERMS_MESSAGE}</p>
-        <p class="caption secondary">
-          Anyone you share it with could copy the token. Unsharing stops new copies; only Rotate, with a new setup token, cuts off old ones.
-        </p>
-        <label class="choice"><input type="checkbox" bind:checked={acceptedRisk} /> {SHARE_TERMS_CONFIRM}</label>
-      </fieldset>
+      <p class="caption secondary">
+        Anyone you share it with could copy the token. Unsharing stops new copies; only Rotate, with a new setup token, cuts off old ones.
+      </p>
     {/if}
     {#if error}<p class="caption error-text" role="alert">{error}</p>{/if}
     <div class="buttons">
@@ -169,10 +163,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-  .warn {
-    color: var(--amber);
-    font-weight: 600;
   }
   .error-text {
     color: var(--red);

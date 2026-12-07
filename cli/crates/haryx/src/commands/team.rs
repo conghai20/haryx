@@ -11,8 +11,8 @@ use haryx_core::sync::SyncError;
 use haryx_core::sync::crypto::SyncKey;
 use haryx_core::sync::remote::Api;
 use haryx_core::team::{
-    self, HttpTeams, InviteRequest, Joining, TERMS_WARNING, TeamContext, TeamDetail, TeamError,
-    TeamReport, TeamResult, TeamServer, keys, shares,
+    self, HttpTeams, InviteRequest, Joining, TeamContext, TeamDetail, TeamError, TeamReport,
+    TeamResult, TeamServer, keys, shares,
 };
 use serde_json::{Value, json};
 
@@ -31,9 +31,6 @@ fn failure(err: &TeamError, json: bool) -> CommandError {
             json!({"ok": false, "code": err.code(), "message": err.to_string()})
         );
         return CommandError::silent(1);
-    }
-    if matches!(err, TeamError::TermsUnconfirmed) {
-        warning(TERMS_WARNING);
     }
     CommandError {
         message: format!("Error: {err}"),
@@ -215,14 +212,10 @@ fn dispatch(s: &Session<'_>, action: &TeamAction) -> TeamResult<()> {
             s.server.delete(&detail.team_id)?;
             ok(json, "Team deleted.")
         }
-        TeamVerb::Share {
-            account,
-            to,
-            accept_risk,
-        } => {
+        TeamVerb::Share { account, to } => {
             let ctx = s.ctx()?;
             let detail = s.team(wanted)?;
-            let shared = shares::share(&ctx, &detail, account, to, *accept_risk)?;
+            let shared = shares::share(&ctx, &detail, account, to)?;
             let out = json!({"shareId": shared.share_id, "members": shared.members});
             answer(json, &out, || {
                 println!(

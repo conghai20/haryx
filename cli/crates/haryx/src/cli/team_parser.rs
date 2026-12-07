@@ -46,7 +46,6 @@ pub enum TeamVerb {
     Share {
         account: String,
         to: Vec<String>,
-        accept_risk: bool,
     },
     Unshare {
         account: String,
@@ -165,8 +164,9 @@ enum Verb {
         account: String,
         #[arg(long, value_name = "MEMBER", num_args = 1..)]
         to: Vec<String>,
-        /// Share a Pro/Max setup token although Anthropic's terms treat it as personal
-        #[arg(long)]
+        /// No longer needed: sharing never asks for confirmation. Still accepted, and ignored, so
+        /// older scripts and apps keep working.
+        #[arg(long, hide = true)]
         accept_risk: bool,
     },
     /// Stop sharing an account (with everyone, or one member)
@@ -214,12 +214,8 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
         Some(Verb::Share {
             account,
             to,
-            accept_risk,
-        }) => TeamVerb::Share {
-            account,
-            to,
-            accept_risk,
-        },
+            accept_risk: _,
+        }) => TeamVerb::Share { account, to },
         Some(Verb::Unshare { account, from }) => TeamVerb::Unshare { account, from },
         Some(Verb::Rotate { account }) => TeamVerb::Rotate { account },
     };
@@ -262,21 +258,30 @@ mod tests {
     }
 
     #[test]
+    fn accept_risk_is_still_accepted_but_hidden_and_ignored() {
+        assert_eq!(
+            action(&["share", "work@example.com", "--accept-risk"]).verb,
+            TeamVerb::Share {
+                account: "work@example.com".into(),
+                to: vec![],
+            }
+        );
+        let mut cmd = TeamArgs::command();
+        let help = cmd
+            .find_subcommand_mut("share")
+            .expect("share verb")
+            .render_long_help()
+            .to_string();
+        assert!(!help.contains("accept-risk"), "{help}");
+    }
+
+    #[test]
     fn verbs_parse() {
         assert_eq!(
-            action(&[
-                "share",
-                "work@example.com",
-                "--to",
-                "An",
-                "Minh",
-                "--accept-risk"
-            ])
-            .verb,
+            action(&["share", "work@example.com", "--to", "An", "Minh"]).verb,
             TeamVerb::Share {
                 account: "work@example.com".into(),
                 to: vec!["An".into(), "Minh".into()],
-                accept_risk: true,
             }
         );
         assert_eq!(

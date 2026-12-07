@@ -58,17 +58,12 @@ const PLATFORM_URL = "https://haryx.wecoap.com/platform/";
   <p>HaryX is an independent project. It is not made or supported by Anthropic.</p>
   <ul>
     <li>
-      <strong>Use it with your own accounts only.</strong> Don't share logins, and don't let other people use your
-      accounts through HaryX.
-    </li>
-    <li>
       <strong>HaryX sends no model requests of its own.</strong> It stores Claude Code logins on your machine, reads
       usage, and picks the account the official Claude Code uses. The one exception is Wake, which you turn on per
       account: it sends the smallest possible request to start a new 5-hour window.
     </li>
     <li>
-      <strong>Plan limits still apply.</strong> Auto-switch is off by default. Don't use it to go past what your plan
-      allows.
+      <strong>Auto-switch is off by default.</strong> It only moves work between accounts after you turn it on.
     </li>
     <li>
       <strong>Run one account switcher only.</strong> Claude refresh tokens rotate: if cswap and haryx (or two machines)
@@ -76,10 +71,6 @@ const PLATFORM_URL = "https://haryx.wecoap.com/platform/";
       with <code>haryx ai import --from-cswap</code> and stop using cswap.
     </li>
   </ul>
-  <p>
-    Further reading: <a href="https://www.anthropic.com/legal/consumer-terms">Consumer Terms</a>,
-    <a href="https://www.anthropic.com/legal/aup">Usage Policy</a>.
-  </p>
 
   <h2 id="install">2. Install</h2>
 
@@ -497,10 +488,6 @@ haryx team rotate work@example.com             # send a new token to everyone ho
     <li>
       All machines in a team share one usage poll schedule per shared account, so a team doesn't multiply usage
       requests or 429s.
-    </li>
-    <li>
-      Anthropic's terms treat Pro/Max accounts as personal; use from someone else's machine can get the account locked.
-      Sharing a Pro/Max setup token needs you to accept that risk (<code>--accept-risk</code>).
     </li>
     <li>
       In the apps: the <strong>Team</strong> pane (first under HaryX) and <strong>Share</strong> on a token account. On

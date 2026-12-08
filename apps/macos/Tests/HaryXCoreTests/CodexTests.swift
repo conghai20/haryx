@@ -177,5 +177,9 @@ private func codexAccount(num: Int = 1, email: String? = "a@example.com", active
     #expect(!Codex.isSessionId(""))
     #expect(!Codex.isSessionId("a b"))
     #expect(!Codex.isSessionId("x; rm -rf ~"))
-    #expect(!Codex.isSessionId(String(repeating: "a", count: 65)))
+    #expect(!Codex.isSessionId(String(repeating: "a", count: 81)))
+    #expect(Codex.isSessionId("my_session-2"))
+    #expect(!Codex.isSessionId("-c"))
+    #expect(!Codex.isSessionId("--config=x"))
+    #expect(!Codex.isSessionId("_x"))
 }

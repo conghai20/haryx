@@ -273,10 +273,13 @@ export function parseDoctor(value: unknown): CodexDoctor {
   };
 }
 
-/** A Codex session id as `codex resume` takes it (the backend checks the same). */
+/**
+ * A Codex session id or name as `codex resume` takes it (the backend checks the same): a letter or
+ * digit first, never a `-` that would be read as an option, then letters, digits, `-` and `_`.
+ */
 export function isSessionId(id: string): boolean {
   const t = id.trim();
-  return t.length > 0 && t.length <= 64 && /^[A-Za-z0-9-]+$/.test(t);
+  return t.length <= 80 && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(t);
 }
 
 /** One session in `sessions --json` (contract: packages/contracts/haryx/sessions-codex.json). */

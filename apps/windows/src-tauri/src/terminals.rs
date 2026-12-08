@@ -80,9 +80,14 @@ pub enum Job {
     CodexHandoff { session: String, slot: u32 },
 }
 
-/// A Codex session id as `codex resume` takes it: a UUID's letters, digits and dashes only.
+/// A Codex session id or name as `codex resume` takes it: a letter or digit first (never a `-`,
+/// which would be read as an option), then letters, digits, `-` and `_`. Same rule as the CLI.
 pub fn valid_session_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    id.len() <= 80
+        && id.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// The program files each terminal is started through.
@@ -626,6 +631,11 @@ mod tests {
     fn codex_session_ids_are_uuid_words_only() {
         assert!(valid_session_id("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"));
         assert!(!valid_session_id(""));
+        assert!(valid_session_id("my_session-2"));
+        assert!(!valid_session_id("-c"));
+        assert!(!valid_session_id("--config=x"));
+        assert!(!valid_session_id("_x"));
+        assert!(!valid_session_id(&"a".repeat(81)));
         assert!(!valid_session_id("x'; rm"));
         assert!(!valid_session_id("a b"));
     }

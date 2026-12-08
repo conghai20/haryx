@@ -153,6 +153,11 @@ describe("commands", () => {
     expect(isSessionId("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")).toBe(true);
     expect(isSessionId("")).toBe(false);
     expect(isSessionId("x; rm -rf")).toBe(false);
+    expect(isSessionId("my_session-2")).toBe(true);
+    expect(isSessionId("-c")).toBe(false);
+    expect(isSessionId("--config=x")).toBe(false);
+    expect(isSessionId("_x")).toBe(false);
+    expect(isSessionId("a".repeat(81))).toBe(false);
   });
 });
 

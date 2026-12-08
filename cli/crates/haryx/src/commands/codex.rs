@@ -285,19 +285,34 @@ fn run_codex(
 }
 
 fn handoff(store: &CodexStore, session: &str, account: &str, now: i64) -> Result<(), CommandError> {
-    let valid = !session.is_empty()
-        && session.len() <= 80
-        && session
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if !valid {
+    if !valid_session_id(session) {
         return Err(fail(Error::Validation(format!(
             "'{session}' is not a Codex session id"
         ))));
     }
     haryx_core::session_manager::redirect_stdout_until_exec();
     switch_to(store, account, false, now)?;
-    login::exec_codex(store, &["resume".to_owned(), session.to_owned()]).map_err(fail)
+    // `--` ends Codex's options: the id can never be read as a flag.
+    login::exec_codex(store, &resume_args(session)).map_err(fail)
+}
+
+/// A Codex session id or name as `codex resume` takes it: a letter or digit first (never a `-`,
+/// which Codex would read as an option), then letters, digits, `-` and `_`.
+fn valid_session_id(session: &str) -> bool {
+    session.len() <= MAX_SESSION_ID
+        && session
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
+        && session
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+const MAX_SESSION_ID: usize = 80;
+
+fn resume_args(session: &str) -> [String; 3] {
+    ["resume".to_owned(), "--".to_owned(), session.to_owned()]
 }
 
 fn list_sessions(store: &CodexStore, limit: usize, json: bool) {
@@ -546,6 +561,17 @@ fn doctor(store: &CodexStore, json: bool) -> Result<(), CommandError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_handoff_session_id_never_reads_as_an_option() {
+        use super::{resume_args, valid_session_id};
+        assert!(valid_session_id("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"));
+        assert!(valid_session_id("my_session-2"));
+        for bad in ["", "-c", "--config=x", "_x", "a b", "x;rm", &"a".repeat(81)] {
+            assert!(!valid_session_id(bad), "{bad}");
+        }
+        assert_eq!(resume_args("abc"), ["resume", "--", "abc"]);
+    }
+
     use super::*;
     use haryx_core::provider::codex::limits::{Source, Window};
 

@@ -285,10 +285,13 @@ public enum Codex {
         }
     }
 
-    /// A Codex session id as `codex resume` takes it: a UUID's letters, digits and dashes only.
+    /// A Codex session id or name as `codex resume` takes it: a letter or digit first (never a `-`,
+    /// which would be read as an option), then letters, digits, `-` and `_`. Same rule as the CLI.
     public static func isSessionId(_ id: String) -> Bool {
         let t = id.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !t.isEmpty && t.count <= 64 && t.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+        let alnum: (Character) -> Bool = { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        guard let first = t.first, alnum(first), t.count <= 80 else { return false }
+        return t.allSatisfy { alnum($0) || $0 == "-" || $0 == "_" }
     }
 
     /// `npm install -g @openai/codex`, as the CLI's doctor suggests.

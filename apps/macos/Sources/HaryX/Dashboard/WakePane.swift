@@ -40,37 +40,39 @@ struct WakePane: View {
 
     private func agentSection(_ wake: WakeStatus) -> some View {
         Section {
-            LabeledContent("Background check") {
-                HStack {
-                    Text(wake.agentInstalled ? "On, checks every minute" : "Off").foregroundStyle(.secondary)
-                    Button(wake.agentInstalled ? "Turn Off" : "Turn On") {
-                        Task { await store.setWakeAgent(installed: !wake.agentInstalled) }
-                    }
-                }
+            Toggle(isOn: Binding(get: { wake.agentInstalled }, set: { on in
+                guard on != wake.agentInstalled else { return }
+                Task { await store.setWakeAgent(installed: on) }
+            })) {
+                Text("Background check")
+                Text(wake.agentInstalled ? "On, checks every minute, even while HaryX is closed." : "Off. Opted-in accounts are not checked.")
             }
+            .disabled(store.busy != nil)
         } footer: {
-            Text("A small background task that runs every minute, even while HaryX is closed. When an opted-in account's 5-hour window resets, it sends one 1-token request to start the next window. Checks with nothing due read local files only.")
+            Text("When an opted-in account's 5-hour window resets, it sends one 1-token request to start the next window. Checks with nothing due read local files only.")
         }
     }
 
     private var settingsSection: some View {
         Section("Settings") {
-            Toggle("Quiet hours", isOn: $quietOn)
+            Toggle(isOn: $quietOn) {
+                Text("Quiet hours")
+                Text("No wakes between these times.")
+            }
             if quietOn {
-                DatePicker("From", selection: $quietStart, displayedComponents: .hourAndMinute)
-                DatePicker("Until", selection: $quietEnd, displayedComponents: .hourAndMinute)
+                SettingRow("From") { DatePicker("From", selection: $quietStart, displayedComponents: .hourAndMinute) }
+                SettingRow("Until") { DatePicker("Until", selection: $quietEnd, displayedComponents: .hourAndMinute) }
             }
-            LabeledContent("Skip at weekly use") {
-                HStack {
-                    Slider(value: $cap, in: 50...100, step: 5) { editing in if !editing { scheduleSave() } }
-                    Text("\(Int(cap))%").monospacedDigit().frame(width: 40, alignment: .trailing)
-                }
-            }
+            ThresholdRow(title: "Skip at weekly use",
+                         caption: "No wake for an account whose week is past this. \(ThresholdRule.wakeCap.rangeText).",
+                         value: $cap, rule: .wakeCap)
+            ThresholdPreview(provider: "claude", line: cap, verb: "skips", window: "sevenDay")
         }
         // Saves on change, like every other setting; no Save button.
         .onChange(of: quietOn) { scheduleSave() }
         .onChange(of: quietStart) { scheduleSave() }
         .onChange(of: quietEnd) { scheduleSave() }
+        .onChange(of: cap) { scheduleSave() }
     }
 
     private func accountsSection(_ wake: WakeStatus) -> some View {

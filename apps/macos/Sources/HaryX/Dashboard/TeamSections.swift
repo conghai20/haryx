@@ -118,6 +118,7 @@ struct InvitesSection: View {
     let detail: TeamDetail
     @State private var email = ""
     @State private var created: InviteCreated?
+    @State private var revoking: TeamInvite?
     @State private var error: String?
 
     var body: some View {
@@ -129,7 +130,7 @@ struct InvitesSection: View {
                         Text(note(invite)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Revoke") { Task { error = await teams.revoke(invite) } }
+                    Button("Revoke…") { revoking = invite }
                         .controlSize(.small)
                         .disabled(teams.working)
                 }
@@ -137,12 +138,12 @@ struct InvitesSection: View {
             HStack {
                 TextField("Email", text: $email, prompt: Text("name@example.com"))
                     .onSubmit(inviteByEmail)
-                Button("Invite by Email", action: inviteByEmail)
+                Button("Invite by email", action: inviteByEmail)
                     .disabled(!trimmed(email).contains("@") || teams.working)
             }
             HStack {
                 Spacer()
-                Button("Create Invite Link") { invite(email: nil) }.disabled(teams.working)
+                Button("Create invite link") { invite(email: nil) }.disabled(teams.working)
             }
             if let created { CreatedInvite(invite: created) }
             if let error { Text(error).foregroundStyle(Brand.limit) }
@@ -150,6 +151,13 @@ struct InvitesSection: View {
             Text("Invites")
         } footer: {
             Text("An email invite works once, for that address. A link works for 7 days, up to 10 people. Everyone who joins waits for your approval.")
+        }
+        .alert("Revoke the invite for \(revoking.map { $0.email ?? "the code and link" } ?? "this invite")?",
+               isPresented: present($revoking), presenting: revoking) { invite in
+            Button("Revoke", role: .destructive) { Task { error = await teams.revoke(invite) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The invite stops working. Anyone who hasn't joined with it yet will need a new one.")
         }
     }
 
@@ -271,12 +279,13 @@ struct TeamActionsSection: View {
     @State private var error: String?
 
     var body: some View {
-        Section {
-            HStack {
+        Section("Team") {
+            // Neutral actions first; leave and delete apart, in red, each behind a confirm.
+            SettingActions {
                 if detail.isAdmin { Button("Rename…") { renaming = true } }
-                Spacer()
-                Button("Leave Team…") { confirmLeave = true }
-                if detail.isAdmin { Button("Delete Team…", role: .destructive) { confirmDelete = true } }
+            } destructive: {
+                Button("Leave team…") { confirmLeave = true }.buttonStyle(.destructive)
+                if detail.isAdmin { Button("Delete team…") { confirmDelete = true }.buttonStyle(.destructive) }
             }
             .disabled(teams.working)
             if let error { Text(error).foregroundStyle(Brand.limit) }
@@ -291,7 +300,7 @@ struct TeamActionsSection: View {
             Text("Accounts shared with you in this team are removed from your machines on their next sync.")
         }
         .confirmationDialog("Delete \(detail.name)?", isPresented: $confirmDelete) {
-            Button("Delete Team", role: .destructive) { Task { error = await teams.delete() } }
+            Button("Delete team", role: .destructive) { Task { error = await teams.delete() } }
         } message: {
             Text("Removes every member, invite and share. Members lose the shared accounts on their next sync. This can't be undone.")
         }

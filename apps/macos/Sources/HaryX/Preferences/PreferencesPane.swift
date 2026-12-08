@@ -114,8 +114,8 @@ private struct CommandLineSection: View {
             SettingActions {
                 Button("Upgrade \(name)") { Task { await store.upgrade() } }
                     .disabled(store.cli == nil)
-                Button("Open data folder") { NSWorkspace.shared.open(URL(fileURLWithPath: CSwapCLI.backupRoot)) }
-                Button("Show log") {
+                Button("Open Data Folder") { NSWorkspace.shared.open(URL(fileURLWithPath: CSwapCLI.backupRoot)) }
+                Button("Show Log") {
                     NSWorkspace.shared.selectFile(CSwapCLI.backupRoot + "/" + CSwapCLI.selectedFlavor.logFileName, inFileViewerRootedAtPath: "")
                 }
             }

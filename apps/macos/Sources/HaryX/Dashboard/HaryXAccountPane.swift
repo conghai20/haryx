@@ -314,10 +314,10 @@ private struct AccountActionsSection: View {
 
     var body: some View {
         Section {
-            HStack {
+            SettingActions {
                 Button("Sign Out") { Task { error = await sync.signOut() } }
-                Spacer()
-                Button("Delete Account…", role: .destructive) { confirmDelete = true }
+            } destructive: {
+                Button("Delete Account…") { confirmDelete = true }.buttonStyle(.destructive)
             }
             .disabled(sync.working)
             if let error { Text(error).foregroundStyle(Brand.limit) }

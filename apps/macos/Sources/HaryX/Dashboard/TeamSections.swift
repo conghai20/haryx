@@ -138,12 +138,12 @@ struct InvitesSection: View {
             HStack {
                 TextField("Email", text: $email, prompt: Text("name@example.com"))
                     .onSubmit(inviteByEmail)
-                Button("Invite by email", action: inviteByEmail)
+                Button("Invite by Email", action: inviteByEmail)
                     .disabled(!trimmed(email).contains("@") || teams.working)
             }
             HStack {
                 Spacer()
-                Button("Create invite link") { invite(email: nil) }.disabled(teams.working)
+                Button("Create Invite Link") { invite(email: nil) }.disabled(teams.working)
             }
             if let created { CreatedInvite(invite: created) }
             if let error { Text(error).foregroundStyle(Brand.limit) }
@@ -284,8 +284,8 @@ struct TeamActionsSection: View {
             SettingActions {
                 if detail.isAdmin { Button("Rename…") { renaming = true } }
             } destructive: {
-                Button("Leave team…") { confirmLeave = true }.buttonStyle(.destructive)
-                if detail.isAdmin { Button("Delete team…") { confirmDelete = true }.buttonStyle(.destructive) }
+                Button("Leave Team…") { confirmLeave = true }.buttonStyle(.destructive)
+                if detail.isAdmin { Button("Delete Team…") { confirmDelete = true }.buttonStyle(.destructive) }
             }
             .disabled(teams.working)
             if let error { Text(error).foregroundStyle(Brand.limit) }
@@ -300,7 +300,7 @@ struct TeamActionsSection: View {
             Text("Accounts shared with you in this team are removed from your machines on their next sync.")
         }
         .confirmationDialog("Delete \(detail.name)?", isPresented: $confirmDelete) {
-            Button("Delete team", role: .destructive) { Task { error = await teams.delete() } }
+            Button("Delete Team", role: .destructive) { Task { error = await teams.delete() } }
         } message: {
             Text("Removes every member, invite and share. Members lose the shared accounts on their next sync. This can't be undone.")
         }

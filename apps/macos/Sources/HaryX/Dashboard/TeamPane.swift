@@ -84,7 +84,7 @@ private struct YourTeamsSection: View {
                 Spacer()
                 if teams.working { ProgressView().controlSize(.small) }
                 Button("Refresh") { Task { await teams.reload() } }
-                Button("Create team…") { creating = true }
+                Button("Create Team…") { creating = true }
             }
         } header: {
             Text("Your teams")

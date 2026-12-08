@@ -305,7 +305,7 @@ private struct ClaudeAutoSwitchSection: View {
                 Text("Off: it comes back after a quit only if it was running.")
             }
             SettingActions {
-                Button("Check once now") { Task { await store.runAutoOnce() } }
+                Button("Check Once Now") { Task { await store.runAutoOnce() } }
             }
         } advanced: {
             ConfigRows(entries: rules.filter { !Self.inView.contains($0.key) }, unsaved: $unsaved)

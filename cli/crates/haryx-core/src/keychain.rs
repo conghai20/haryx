@@ -11,11 +11,11 @@
 //!
 //! - [`Security::set_password`] hex-encodes the value (`-X`) and pipes the command through `security -i`
 //!   (stdin) so the secret never appears in process argv. A value too large for `security -i`'s 4096-byte
-//!   stdin line buffer (a Codex sign-in, 4-8 KB before hex) is written in-process through Security.framework
-//!   instead (`SecItemAdd`/`SecItemUpdate`, same service and account). The secret is never put in argv,
-//!   where any local user could read it with `ps`: Claude Code does that for large values, HaryX does not.
-//!   A new item is first created by `security` with a small placeholder, so its access list trusts
-//!   `/usr/bin/security` exactly as a small write would, and only its data is then replaced in-process.
+//!   stdin line buffer (a Claude sign-in carrying MCP tokens, a Codex sign-in: 2-8 KB before hex) is, for a
+//!   service only HaryX reads, split into several items, each written through stdin ([`parts`]). An item
+//!   Claude Code, Codex or claude-swap reads must stay one item, so it goes to `security` in argv, exactly as
+//!   Claude Code writes its own. It is never written in process: Security.framework gives the item the
+//!   writing binary's partition, and every later `security` read, Claude Code's included, then prompts.
 //! - [`Security::get_password`] uses `find-generic-password ... -w` and treats exit code 44 as "not found"
 //!   (`None`); any *other* non-zero exit is an error so callers can tell a genuine miss from a
 //!   locked/denied/unavailable Keychain.
@@ -32,6 +32,8 @@ use std::time::Duration;
 
 use crate::error::Error;
 use crate::spawn::{self, RunOptions, RunOutput, SpawnError};
+
+mod parts;
 
 /// `security -i` reads stdin with a 4096-byte `fgets()` buffer (BUFSIZ on Darwin). A longer command line is
 /// truncated mid-argument: it fails to write while leaving any previous entry intact (Claude Code #30337).
@@ -132,19 +134,6 @@ pub struct Security {
     timeout: Duration,
 }
 
-/// How [`Security::set_password`] writes a value too long for one `security -i` line.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum LargeWrite {
-    /// Security.framework, in process: the real Keychain behind `/usr/bin/security`.
-    Native,
-    /// One long `security -i` line. Only for a replacement binary (`HARYX_SECURITY_BIN`, tests): a fake
-    /// reads the whole line, and the real tool is never driven this way.
-    LongStdinLine,
-}
-
-/// Placeholder data for an item created by `security` before its real value is written in process.
-const PLACEHOLDER: &str = "{}";
-
 impl Security {
     /// `/usr/bin/security`, or `$HARYX_SECURITY_BIN` when set and non-empty.
     pub fn system() -> Self {
@@ -219,8 +208,23 @@ impl Security {
     ///
     /// Any other non-zero exit is [`KeychainError::Failed`] and a timeout [`KeychainError::Timeout`], so a
     /// genuine miss is not confused with a transient failure. `timeout` replaces the default bound for a read
-    /// that waits on a person.
+    /// that waits on a person. A value stored in parts comes back whole.
     pub fn get_password(
+        &self,
+        service: &str,
+        account: &str,
+        timeout: Option<Duration>,
+    ) -> Result<Option<String>, KeychainError> {
+        match self.get_item(service, account, timeout)? {
+            Some(value) if parts::is_owned(service) => {
+                self.assemble(service, account, value, timeout).map(Some)
+            }
+            other => Ok(other),
+        }
+    }
+
+    /// One item's stored value, as `security` prints it.
+    fn get_item(
         &self,
         service: &str,
         account: &str,
@@ -263,22 +267,29 @@ impl Security {
 
     /// Create or update a generic-password item (`-U`).
     ///
-    /// The secret never appears in argv. A value that fits one `security -i` line goes through stdin; a
-    /// larger one through Security.framework (see the module docs). Should neither be possible, this fails
-    /// rather than fall back to argv.
+    /// A value that fits one `security -i` line goes through stdin. A larger one is split into parts for a
+    /// service only HaryX reads, and goes to `security` in argv otherwise (see the module docs).
     pub fn set_password(
         &self,
         service: &str,
         account: &str,
         password: &str,
     ) -> Result<(), KeychainError> {
+        let owned = parts::is_owned(service);
         let command = Self::add_command(service, account, password);
         if command.len() <= SECURITY_STDIN_LINE_LIMIT {
-            return self.add_via_stdin(command);
+            self.add_via_stdin(command)?;
+            // The value may have been stored in parts before.
+            return if owned {
+                self.delete_parts_from(service, account, 1)
+            } else {
+                Ok(())
+            };
         }
-        match self.large_write() {
-            LargeWrite::LongStdinLine => self.add_via_stdin(command),
-            LargeWrite::Native => self.add_native(service, account, password),
+        if owned {
+            self.add_in_parts(service, account, password)
+        } else {
+            self.add_via_argv(service, account, password)
         }
     }
 
@@ -301,90 +312,44 @@ impl Security {
         }
     }
 
-    fn large_write(&self) -> LargeWrite {
-        if self.bin == Path::new(SYSTEM_SECURITY_BIN) {
-            LargeWrite::Native
-        } else {
-            LargeWrite::LongStdinLine
-        }
-    }
-
-    /// Write a large value in process. A missing item is created first by `security` (placeholder data)
-    /// so it carries the same access list as every other HaryX item; it is removed again if the real write
-    /// fails.
-    fn add_native(
+    /// One item another program reads, too large for stdin: the value in argv, as Claude Code writes its
+    /// own. Visible to `ps` while `security` runs; never used for a service HaryX alone reads.
+    fn add_via_argv(
         &self,
         service: &str,
         account: &str,
         password: &str,
     ) -> Result<(), KeychainError> {
-        let created = if self.item_exists(service, account) {
-            false
+        let op = "add-generic-password";
+        let value = hex(password.as_bytes());
+        let args = [op, "-U", "-a", account, "-s", service, "-X", &value];
+        let out = self.checked(op, &args, None, self.timeout)?;
+        if out.success() {
+            Ok(())
         } else {
-            self.add_via_stdin(Self::add_command(service, account, PLACEHOLDER))?;
-            true
-        };
-        let written = native::set_generic_password(service, account, password, self.timeout);
-        if written.is_err() && created {
-            let _ = self.delete_password(service, account);
+            Err(Self::failure(op, &out))
         }
-        written
     }
 
-    /// Delete a generic-password item. rc 44 (already absent) counts as success.
+    /// Delete a generic-password item, and the parts of a value stored in parts. rc 44 (already absent)
+    /// counts as success.
     pub fn delete_password(&self, service: &str, account: &str) -> Result<(), KeychainError> {
+        self.delete_item(service, account)?;
+        if parts::is_owned(service) {
+            self.delete_parts_from(service, account, 1)?;
+        }
+        Ok(())
+    }
+
+    /// Delete one item: `true` when it existed, `false` when it was already absent (rc 44).
+    fn delete_item(&self, service: &str, account: &str) -> Result<bool, KeychainError> {
         let op = "delete-generic-password";
         let out = self.checked(op, &[op, "-a", account, "-s", service], None, self.timeout)?;
         match out.code {
-            Some(0 | NOT_FOUND_RC) => Ok(()),
+            Some(0) => Ok(true),
+            Some(NOT_FOUND_RC) => Ok(false),
             _ => Err(Self::failure(op, &out)),
         }
-    }
-}
-
-/// Security.framework writes, bounded like a `security` spawn so a Keychain prompt nobody answers cannot
-/// hang the CLI.
-mod native {
-    use super::KeychainError;
-    use std::time::Duration;
-
-    #[cfg(target_os = "macos")]
-    pub(super) fn set_generic_password(
-        service: &str,
-        account: &str,
-        password: &str,
-        timeout: Duration,
-    ) -> Result<(), KeychainError> {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let (service, account) = (service.to_string(), account.to_string());
-        let data = password.as_bytes().to_vec();
-        std::thread::spawn(move || {
-            let res =
-                security_framework::passwords::set_generic_password(&service, &account, &data);
-            let _ = tx.send(res.map_err(|e| e.to_string()));
-        });
-        match rx.recv_timeout(timeout) {
-            Ok(Ok(())) => Ok(()),
-            Ok(Err(e)) => Err(KeychainError::Failed(format!(
-                "Keychain write (Security.framework) failed: {e}"
-            ))),
-            Err(_) => Err(KeychainError::Timeout(format!(
-                "Keychain write (Security.framework) timed out after {}s",
-                timeout.as_secs_f64()
-            ))),
-        }
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    pub(super) fn set_generic_password(
-        _service: &str,
-        _account: &str,
-        _password: &str,
-        _timeout: Duration,
-    ) -> Result<(), KeychainError> {
-        Err(KeychainError::Failed(
-            "the macOS Keychain is not available on this system".into(),
-        ))
     }
 }
 
@@ -563,31 +528,184 @@ mod tests {
     }
 
     #[test]
-    fn set_password_large_payload_never_uses_argv() {
+    fn large_payload_for_another_programs_item_is_one_argv_write() {
         let fake = Fake::new("exit 0");
         let big = codex_sized_secret();
         assert!(
             big.len() > 6000
                 && Security::add_command("svc", "acct", &big).len() > SECURITY_STDIN_LINE_LIMIT
         );
-        fake.security.set_password("svc", "acct", &big).unwrap();
-        let argv = fake.argv();
-        assert_eq!(argv, ["-i"], "only -i in argv");
-        let joined = argv.join(" ");
-        assert!(!joined.contains("SECRETREFRESH") && !joined.contains(&hex(b"SECRETREFRESH")));
-        assert!(fake.stdin().contains(&hex(big.as_bytes())));
+        fake.security
+            .set_password("Claude Code-credentials", "me", &big)
+            .unwrap();
+        let value = hex(big.as_bytes());
+        assert_eq!(
+            fake.argv(),
+            [
+                "add-generic-password",
+                "-U",
+                "-a",
+                "me",
+                "-s",
+                "Claude Code-credentials",
+                "-X",
+                value.as_str()
+            ]
+        );
+    }
+
+    /// A fake `security` backed by files: `add` (argv or `-i` stdin lines), `find -w` and `delete`, so
+    /// values written in parts can be read back. Each invocation's argv is appended to `calls.log`, and
+    /// every `-i` line to `stdin.log`.
+    struct Store {
+        dir: TempDir,
+        security: Security,
+    }
+
+    impl Store {
+        fn new() -> Self {
+            let dir = TempDir::new().unwrap();
+            let bin = dir.path().join("security");
+            let root = dir.path().display().to_string();
+            crate::test_exec::write_exec(
+                &bin,
+                &format!(
+                    r#"#!/bin/sh
+store='{root}/store'; mkdir -p "$store"
+printf '%s\n' "$*" >> '{root}/calls.log'
+key() {{ printf '%s' "$1|$2" | od -An -tx1 | tr -d ' \n'; }}
+run() {{
+  op=$1; shift; acct=; svc=; value=
+  while [ $# -gt 0 ]; do
+    case $1 in -a) acct=$2; shift;; -s) svc=$2; shift;; -X) value=$2; shift;; esac; shift
+  done
+  f="$store/$(key "$svc" "$acct")"
+  case $op in
+    add-generic-password) printf '%s' "$value" > "$f";;
+    find-generic-password) [ -f "$f" ] || exit 44
+      LC_ALL=C awk '{{h="0123456789abcdef"; for(i=1;i<length($0);i+=2)
+        printf "%c", (index(h,substr($0,i,1))-1)*16+index(h,substr($0,i+1,1))-1}} END{{print ""}}' "$f";;
+    delete-generic-password) [ -f "$f" ] || exit 44; rm "$f";;
+  esac
+}}
+if [ "$1" = -i ]; then
+  while IFS= read -r line; do printf '%s\n' "$line" >> '{root}/stdin.log'; eval "set -- $line"; run "$@"; done
+else run "$@"; fi
+"#
+                ),
+            );
+            Store {
+                security: Security::with_binary(&bin),
+                dir,
+            }
+        }
+
+        fn log(&self, name: &str) -> String {
+            std::fs::read_to_string(self.dir.path().join(name)).unwrap_or_default()
+        }
+
+        fn items(&self) -> usize {
+            std::fs::read_dir(self.dir.path().join("store")).map_or(0, |d| d.count())
+        }
+
+        fn has(&self, service: &str, account: &str) -> bool {
+            self.security.item_exists(service, account)
+        }
     }
 
     #[test]
-    fn large_payload_on_the_system_binary_goes_through_security_framework() {
-        assert_eq!(
-            Security::with_binary(SYSTEM_SECURITY_BIN).large_write(),
-            LargeWrite::Native
+    fn large_payload_for_a_haryx_item_is_split_through_stdin_and_reads_back_whole() {
+        let store = Store::new();
+        let big = codex_sized_secret();
+        store
+            .security
+            .set_password("haryx", "account-1-a@b.c", &big)
+            .unwrap();
+
+        assert!(store.items() >= 4, "a manifest and at least three parts");
+        assert!(
+            store
+                .log("calls.log")
+                .lines()
+                .all(|call| call == "-i" || !call.contains(" -X ")),
+            "no value in argv: writes go through stdin"
+        );
+        assert!(
+            store
+                .log("stdin.log")
+                .lines()
+                .all(|line| line.len() < SECURITY_STDIN_LINE_LIMIT),
+            "each line fits security -i"
         );
         assert_eq!(
-            Security::with_binary("/tmp/fake-security").large_write(),
-            LargeWrite::LongStdinLine
+            store
+                .security
+                .get_password("haryx", "account-1-a@b.c", None)
+                .unwrap(),
+            Some(big)
         );
+    }
+
+    #[test]
+    fn rewriting_and_deleting_a_split_value_leaves_no_parts_behind() {
+        let store = Store::new();
+        let (service, account) = ("haryx-account", "session");
+        let big = codex_sized_secret();
+        store.security.set_password(service, account, &big).unwrap();
+        let shorter = big[..big.len() / 2].to_string();
+        store
+            .security
+            .set_password(service, account, &shorter)
+            .unwrap();
+        assert_eq!(
+            store.security.get_password(service, account, None).unwrap(),
+            Some(shorter)
+        );
+
+        store
+            .security
+            .set_password(service, account, "small")
+            .unwrap();
+        assert_eq!(store.items(), 1, "only the item itself is left");
+        assert!(!store.has(service, &format!("{account}#part1")));
+        assert_eq!(
+            store.security.get_password(service, account, None).unwrap(),
+            Some("small".into())
+        );
+
+        store.security.set_password(service, account, &big).unwrap();
+        store.security.delete_password(service, account).unwrap();
+        assert_eq!(store.items(), 0);
+        assert_eq!(
+            store.security.get_password(service, account, None).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn a_missing_or_changed_part_is_an_error_not_a_wrong_value() {
+        let store = Store::new();
+        let big = codex_sized_secret();
+        store.security.set_password("haryx", "acct", &big).unwrap();
+        store
+            .security
+            .add_via_stdin(Security::add_command("haryx", "acct#part2", "tampered"))
+            .unwrap();
+        let err = store
+            .security
+            .get_password("haryx", "acct", None)
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("changed while it was read"),
+            "{err}"
+        );
+
+        store.security.delete_item("haryx", "acct#part2").unwrap();
+        let err = store
+            .security
+            .get_password("haryx", "acct", None)
+            .unwrap_err();
+        assert!(err.to_string().contains("missing part 2"), "{err}");
     }
 
     #[test]

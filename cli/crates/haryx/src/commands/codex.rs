@@ -233,14 +233,27 @@ fn switch_to(
     now: i64,
 ) -> Result<Account, CommandError> {
     let done = switch::switch(store, target, now).map_err(fail)?;
-    let warning = switch::running_warning(done.previous.as_ref(), &running::running());
+    let backup = match &done.captured {
+        Capture::BackedUp(path) => Some(path.display().to_string()),
+        _ => None,
+    };
+    let backup_note = backup.as_ref().map(|p| {
+        format!("Codex was signed in with a sign-in HaryX can't keep; it was copied to {p}.")
+    });
+    let running = switch::running_warning(done.previous.as_ref(), &running::running());
     if json {
+        // The apps show `warning` as it is, so the backup note goes there too.
+        let warning = [backup_note.clone(), running.clone()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
         print_json(&json!({
             "schemaVersion": 1,
             "provider": "codex",
             "active": done.account.num,
             "savedNew": match &done.captured { Capture::SavedNew(a) => Some(a.num), _ => None },
-            "warning": warning,
+            "backup": backup,
+            "warning": (!warning.is_empty()).then(|| warning.join(" ")),
         }));
     } else {
         if let Capture::SavedNew(a) = &done.captured {
@@ -250,12 +263,15 @@ fn switch_to(
                 a.display()
             );
         }
+        if let Some(note) = backup_note {
+            eprintln!("{note}");
+        }
         println!(
             "Codex now uses {} {}.",
             done.account.display(),
             done.account.name()
         );
-        if let Some(w) = warning {
+        if let Some(w) = running {
             eprintln!("{w}");
         }
     }

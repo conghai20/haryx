@@ -7,9 +7,11 @@
 //! account HaryX doesn't know. Each sweep keeps the newest tokens in their own slot and never
 //! drops a sign-in it can't put back.
 
+use std::path::PathBuf;
+
 use super::auth::AuthJson;
 use super::store::{Account, CodexStore, Saved};
-use crate::{Error, Result};
+use crate::{Error, Result, fsutil};
 
 /// What [`switch`] did.
 #[derive(Debug)]
@@ -30,6 +32,9 @@ pub enum Capture {
     Kept { num: i64, updated: bool },
     /// An account HaryX didn't know: saved as a new slot so it isn't lost.
     SavedNew(Account),
+    /// A sign-in HaryX can't keep in a slot (unreadable, or another auth mode): its exact text was
+    /// copied here before it was replaced.
+    BackedUp(PathBuf),
 }
 
 /// What [`repair`] found.
@@ -62,16 +67,20 @@ pub fn switch(store: &CodexStore, target: &str, now: i64) -> Result<Switched> {
         .iter()
         .find(|a| Some(a.num) == active && a.num != account.num)
         .cloned();
-    let current = match live.read() {
-        Ok(current) => current,
-        // Codex rejects a sign-in it can't parse too, so replacing it loses nothing usable.
+    let raw = live.read_raw()?;
+    let current = match raw.as_deref().map(AuthJson::parse).transpose() {
+        Ok(current) => current.filter(|a| a.identity().is_ok()),
         Err(Error::Validation(e)) => {
-            log::warn!("the live Codex sign-in is unreadable and is replaced: {e}");
+            log::warn!("the live Codex sign-in is unreadable; it is backed up and replaced: {e}");
             None
         }
         Err(e) => return Err(e),
     };
-    let captured = capture(store, current, now)?;
+    let captured = match (raw, &current) {
+        // Nothing HaryX can put in a slot: keep the exact text before it is overwritten.
+        (Some(text), None) => Capture::BackedUp(back_up_live(store, &text, now)?),
+        _ => capture(store, current, now)?,
+    };
     live.write(&auth)?;
     store.set_active(Some(account.num))?;
     store.log_switch(now, account.num)?;
@@ -80,6 +89,22 @@ pub fn switch(store: &CodexStore, target: &str, now: i64) -> Result<Switched> {
         previous,
         captured,
     })
+}
+
+/// Copy a live sign-in HaryX can't keep to `<codex store>/backup/auth-<unix seconds>.json`, owner
+/// read/write only. Never overwrites an earlier backup.
+fn back_up_live(store: &CodexStore, text: &str, now: i64) -> Result<PathBuf> {
+    let dir = store.root().join("backup");
+    std::fs::create_dir_all(&dir)?;
+    let path = (0..)
+        .map(|n| match n {
+            0 => dir.join(format!("auth-{now}.json")),
+            n => dir.join(format!("auth-{now}-{n}.json")),
+        })
+        .find(|p| !p.exists())
+        .expect("an unused name");
+    fsutil::atomic_write_text(&path, text, fsutil::WriteOptions::default())?;
+    Ok(path)
 }
 
 /// Keep the live sign-in's tokens in their slot, or save an unknown sign-in as a new slot.

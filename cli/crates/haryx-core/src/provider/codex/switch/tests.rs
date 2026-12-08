@@ -267,3 +267,36 @@ fn sync_live_never_installs_over_another_accounts_live_sign_in() {
     assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Idle);
     assert_eq!(live_email(&s).as_deref(), Some("b@x.com"));
 }
+
+#[test]
+fn a_live_sign_in_haryx_cannot_keep_is_backed_up_before_a_switch() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    for (n, text) in [
+        "{ not json",
+        r#"{"auth_mode":"something-else","tokens":null}"#,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        std::fs::write(s.codex_home().join("auth.json"), text).unwrap();
+        let now = 500 + n as i64;
+        let done = switch(&s, "home", now).unwrap();
+        let Capture::BackedUp(path) = done.captured else {
+            panic!("{:?}", done.captured)
+        };
+        assert_eq!(
+            path,
+            s.root().join("backup").join(format!("auth-{now}.json"))
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        assert_eq!(live_email(&s).as_deref(), Some("a@x.com"));
+        assert_eq!(s.list().unwrap().1, Some(a.num));
+    }
+}

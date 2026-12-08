@@ -19,7 +19,9 @@ cannot be released without one. Sections, in this order, only when they have ent
     a signed-out account in again) and API keys (`add-key`), `import` of the sign-in Codex uses
     now, `switch` (swaps the live sign-in in `auth.json`, the `Codex Auth` keyring entry or the
     encrypted `secrets/codex_auth.age`, as Codex's `cli_auth_credentials_store` says; tokens Codex
-    rotated are kept first; `ephemeral` is refused), a warning when Codex is running, `repair`
+    rotated are kept first; a live sign-in HaryX can't keep in an account, unreadable or of
+    another kind, is first copied to `backup/auth-<time>.json` in the Codex store, owner-only, and
+    the switch says where; `ephemeral` is refused), a warning when Codex is running, `repair`
     (also on every `list`) when a running session signs the old account back in, 5-hour and weekly
     limits (the active account from Codex's session logs, the others from the usage service,
     refreshing their tokens), auto-switch (off by default; `auto on`, API keys only with

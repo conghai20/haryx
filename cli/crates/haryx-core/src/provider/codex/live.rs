@@ -216,6 +216,12 @@ impl Live {
     /// The live sign-in, or `None` when Codex is signed out. A keyring entry wins over the file, as
     /// in Codex; under `auto` a keyring that cannot be read falls back to the file.
     pub fn read(&self) -> Result<Option<AuthJson>> {
+        self.read_raw()?.map(|t| AuthJson::parse(&t)).transpose()
+    }
+
+    /// The live sign-in's text, unparsed: what a switch backs up before replacing a sign-in HaryX
+    /// can't keep in a slot.
+    pub fn read_raw(&self) -> Result<Option<String>> {
         self.refuse_ephemeral()?;
         let text = match self.config.mode {
             StoreMode::File => self.read_file()?,
@@ -233,7 +239,7 @@ impl Live {
             },
             StoreMode::Ephemeral => None,
         };
-        text.map(|t| AuthJson::parse(&t)).transpose()
+        Ok(text)
     }
 
     /// Make `auth` the live sign-in. Keyring stores delete `auth.json` afterwards, as Codex does;

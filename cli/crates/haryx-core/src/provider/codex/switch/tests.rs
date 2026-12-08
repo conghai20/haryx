@@ -204,3 +204,66 @@ fn the_running_warning_names_the_old_account() {
         "{msg}"
     );
 }
+
+/// Account A active and live at `live_at`; then a synced copy for A, refreshed at `synced_at`.
+fn synced_over_live(s: &CodexStore, live_at: &str, synced_at: &str) -> Account {
+    let (a, _) = two_accounts(s);
+    let live = refreshed_at(&auth("a@x.com", "a1"), live_at);
+    s.save(&live, None, Some(a.num), 2).unwrap();
+    switch(s, "home", 100).unwrap();
+    let synced = crate::provider::codex::Synced {
+        auth: refreshed_at(&auth("a@x.com", "a9"), synced_at),
+        rev: 9,
+        signed_in: true,
+    };
+    s.take_synced(&synced, 200).unwrap()
+}
+
+#[test]
+fn sync_live_installs_a_newer_synced_copy_of_the_live_account() {
+    let (_sb, s) = store();
+    synced_over_live(&s, "2026-12-01T00:00:00Z", "2026-12-05T00:00:00Z");
+    assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Installed);
+    let live = s.live().unwrap().read().unwrap().unwrap();
+    assert_eq!(live.refresh_token(), Some("rt-a9"));
+    assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Idle);
+}
+
+#[test]
+fn sync_live_waits_while_codex_runs() {
+    let (_sb, s) = store();
+    synced_over_live(&s, "2026-12-01T00:00:00Z", "2026-12-05T00:00:00Z");
+    assert_eq!(sync_live(&s, true).unwrap(), LiveSync::Waiting);
+    let live = s.live().unwrap().read().unwrap().unwrap();
+    assert_eq!(
+        live.refresh_token(),
+        Some("rt-a1"),
+        "left alone while Codex runs"
+    );
+    assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Installed);
+}
+
+#[test]
+fn sync_live_captures_a_newer_live_copy_instead_of_installing_an_older_one() {
+    let (_sb, s) = store();
+    let a = synced_over_live(&s, "2026-12-06T00:00:00Z", "2026-12-05T00:00:00Z");
+    assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Captured);
+    let a2 = s.resolve("home").unwrap();
+    assert_eq!(
+        a2.rev,
+        a.rev + 1,
+        "a captured rotation is published with rev + 1"
+    );
+    assert_eq!(s.sealed(&a2).unwrap().refresh_token(), Some("rt-a1"));
+}
+
+#[test]
+fn sync_live_never_installs_over_another_accounts_live_sign_in() {
+    let (_sb, s) = store();
+    synced_over_live(&s, "2026-12-01T00:00:00Z", "2026-12-05T00:00:00Z");
+    // A session signed in as B since; the synced copy of A must not replace it.
+    let b = refreshed_at(&auth("b@x.com", "b2"), "2026-12-02T00:00:00Z");
+    s.live().unwrap().write(&b).unwrap();
+    assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Idle);
+    assert_eq!(live_email(&s).as_deref(), Some("b@x.com"));
+}

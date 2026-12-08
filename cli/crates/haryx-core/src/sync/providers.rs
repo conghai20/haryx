@@ -153,6 +153,7 @@ fn item<'f>(
         values,
         changed_at,
         apply: Box::new(move |wanted| apply(store, num, wanted, ctx.now)),
+        resolve: None,
     }
 }
 

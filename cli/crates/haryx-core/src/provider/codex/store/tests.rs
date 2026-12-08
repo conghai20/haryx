@@ -108,3 +108,27 @@ fn settings_default_off_and_validate() {
     };
     assert!(s.set_settings(bad).is_err());
 }
+
+#[test]
+fn a_synced_sign_in_keeps_its_rev_and_signed_in_state() {
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&auth("a@x.com", "a1"), Some("home"), None, 1)
+        .unwrap();
+    let synced = Synced {
+        auth: auth("a@x.com", "a7"),
+        rev: 7,
+        signed_in: false,
+    };
+    let taken = s.take_synced(&synced, 2).unwrap();
+    assert_eq!((taken.num, taken.rev, taken.signed_in), (a.num, 7, false));
+    assert_eq!(taken.alias.as_deref(), Some("home"));
+    assert_eq!(s.sealed(&taken).unwrap().refresh_token(), Some("rt-a7"));
+    let other = Synced {
+        auth: auth("b@x.com", "b3"),
+        rev: 3,
+        signed_in: true,
+    };
+    let added = s.take_synced(&other, 3).unwrap();
+    assert_eq!((added.num, added.rev, added.added_at), (a.num + 1, 3, 3));
+}

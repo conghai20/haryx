@@ -1,8 +1,7 @@
-// Which AI CLIs the site presents as shipped. Codex support is on main but not in a release
-// yet (CHANGELOG.md, [Unreleased]), so the site marks it as coming. At the release that ships
-// it, set CODEX_RELEASED to true: the hero, features, roadmap (its Codex and one-page-per-area rows
-// move from Next to Shipped), meta description and trust notes all read from here.
-export const CODEX_RELEASED = false;
+// Which AI CLIs the site presents as shipped. Codex shipped in 0.3.13; while CODEX_RELEASED was
+// false the site marked it as coming. The hero, features, roadmap, meta description and trust
+// notes all read from here.
+export const CODEX_RELEASED = true;
 
 /** "Claude, Gemini and Antigravity" today; Codex joins the list once released. */
 export const PROVIDERS_IN_USE = CODEX_RELEASED

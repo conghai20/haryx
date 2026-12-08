@@ -1,7 +1,9 @@
 <script lang="ts">
-  // The tray flyout (the macOS menu bar panel): header, the active account's tide reading, the other
-  // accounts as an almanac with "Use" and a per-row action menu, the last auto-switch event, a banner,
-  // and the footer actions.
+  // The tray flyout (the macOS menu bar panel): the header, then one compact row per shown provider
+  // (its in-use account's mascot, the provider, the account and its tightest window). One row is open
+  // at a time and expands into that provider's body. Claude's: the active account's tide reading, the
+  // other accounts as an almanac with "Use" and a per-row action menu, the last auto-switch event and
+  // the footer actions. Opening the flyout refreshes the open provider only.
   import { actions } from "../lib/actions";
   import { api } from "../lib/api";
   import { store } from "../lib/store.svelte";
@@ -30,31 +32,41 @@
   import Icon from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
   import { ADD_TOKEN_ROUTE } from "../lib/nav";
-  import ProviderTabs from "../components/ProviderTabs.svelte";
-  import ProviderFlyout, { loadProvider as loadProviderData } from "../components/ProviderFlyout.svelte";
-  import { PROVIDER_KEY, loadProvider, saveProvider, type Provider } from "../lib/gemini";
+  import ProviderFlyout from "../components/ProviderFlyout.svelte";
   import { antigravity } from "../lib/antigravity.svelte";
-  import { gemini } from "../lib/gemini.svelte";
   import { codex } from "../lib/codex.svelte";
+  import { gemini } from "../lib/gemini.svelte";
   import CodexFlyout from "../components/CodexFlyout.svelte";
+  import { feed } from "../lib/feed.svelte";
+  import { providerName, tightestWindow, type FeedAccount } from "../lib/feed";
+  import { resetLabel } from "../lib/antigravity";
+  import { moodOf, seedOf } from "../lib/accountActions";
 
-  // Shared with the dashboard's tabs: picking here moves the dashboard too, and back.
-  let provider = $state<Provider>(loadProvider());
-  function pick(p: Provider) {
-    saveProvider(p);
-    provider = p;
-    void loadProviderData(p);
+  /** One row per shown provider with accounts; Claude alone before there is anything to show. */
+  let rows = $derived(feed.shown.length ? feed.shown : ["claude"]);
+  let open = $derived(rows.includes(feed.openRow) ? feed.openRow : (rows[0] ?? "claude"));
+
+  function toggle(id: string) {
+    feed.setOpenRow(id);
+    if (id === "claude") return void api.refresh();
+    void feed.refresh([id]);
+    // The body's "not installed" line.
+    if (id === "codex") void codex.checkDoctor();
+    else if (id === "gemini") void gemini.checkDoctor();
+    else if (id === "antigravity") void antigravity.checkDoctor();
   }
-  let providerRefreshing = $derived(
-    provider === "google"
-      ? gemini.loading || antigravity.loading || antigravity.usageLoading
-      : provider === "codex"
-        ? codex.loading
-        : store.refreshing,
-  );
+
+  /** The account a row stands for: the one in use, or Antigravity's next run (it has none in use). */
+  function inUse(id: string): FeedAccount | null {
+    const list = feed.accounts(id);
+    if (id === "antigravity") return list.find((a) => a.num === antigravity.lead?.num) ?? list[0] ?? null;
+    return list.find((a) => a.active) ?? null;
+  }
+
+  let refreshing = $derived(open === "claude" ? store.refreshing : feed.loading);
   function refresh() {
-    if (provider === "claude") void api.refresh();
-    else void loadProviderData(provider);
+    if (open === "claude") void api.refresh();
+    else void feed.refresh([open]);
   }
 
   // The ＋ menu, the dashboard's three ways in. The token dialog opens on the dashboard: it runs a
@@ -122,14 +134,27 @@
   }
 </script>
 
-<!-- Reload the picked provider each time the flyout opens (it takes focus), and follow the dashboard's pick. -->
-<svelte:window
-  onkeydown={onKey}
-  onfocus={() => provider !== "claude" && void loadProviderData(provider)}
-  onstorage={(e) => {
-    if (e.key === PROVIDER_KEY) provider = loadProvider();
-  }}
-/>
+<!-- Each time the flyout opens (it takes focus), refresh the open provider only; the others keep
+     their last reading. Claude's store keeps itself current. -->
+<svelte:window onkeydown={onKey} onfocus={() => open !== "claude" && void feed.refresh([open])} />
+
+{#snippet providerRow(id: string)}
+  {@const a = id === "claude" ? null : inUse(id)}
+  {@const w = id === "claude" ? (weekLeads ? week : five) : tightestWindow(a?.windows ?? [])}
+  {@const clock = id === "claude" ? leadClock ?? lead?.countdown : resetLabel(a?.windows ? (tightestWindow(a.windows)?.resetsAt ?? null) : null)}
+  {@const name = id === "claude" ? (active ? rowName(active, store.accounts) : "") : (a?.label ?? "")}
+  <button class="provider-row" class:open={id === open} aria-expanded={id === open} onclick={() => toggle(id)}>
+    {#if id === "claude"}
+      {#if active}<Mascot account={active} size={18} />{:else}<span class="no-mascot"></span>{/if}
+    {:else if a}
+      <Mascot seed={seedOf(a)} mood={moodOf(a)} provider={id} size={18} />
+    {:else}<span class="no-mascot"></span>{/if}
+    <span class="provider-name">{providerName(id, feed.feed)}</span>
+    <span class="truncate secondary account" title={name}>{middleEllipsis(name, ROW_NAME_CHARS)}</span>
+    <span class="num" class:warn-text={(w?.pct ?? 0) >= HIGH_PCT}>{pctLabel(w?.pct)}</span>
+    <span class="num tertiary clock-col">{clock ?? ""}</span>
+  </button>
+{/snippet}
 
 {#snippet accountRow(a: Account)}
   {@const f = a.usage?.fiveHour}
@@ -199,56 +224,8 @@
   {/if}
 {/snippet}
 
-<main class="flyout">
-  <header>
-    <Lockup size={18} />
-    <!-- A switch, as on macOS: it reads as a control and shows its state. Claude's moves the active
-         account; Antigravity's picks the account a run starts as. Gemini has none. -->
-    {#if provider === "claude"}
-    <button
-      class="plain caption auto"
-      class:on={store.autoRunning}
-      role="switch"
-      aria-checked={store.autoRunning}
-      title={store.autoRunning ? "Stop auto-switch" : "Start auto-switch"}
-      onclick={() => store.toggleAuto()}
-    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
-    {:else if provider === "google"}
-    <button
-      class="plain caption auto"
-      class:on={antigravity.autoSwitch}
-      role="switch"
-      aria-checked={antigravity.autoSwitch}
-      title="Run without an account starts as the one with the most quota left"
-      onclick={() => antigravity.setAutoSwitch(!antigravity.autoSwitch)}
-    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Run picks most quota</button>
-    {:else if provider === "codex"}
-    <button
-      class="plain caption auto"
-      class:on={codex.autoSwitch}
-      role="switch"
-      aria-checked={codex.autoSwitch}
-      title="Switch Codex to the account with the most left when the active one runs low"
-      disabled={!!store.busy}
-      onclick={() => codex.setAutoSwitch(!codex.autoSwitch)}
-    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
-    {/if}
-    <span class="spacer"></span>
-    <button class="plain" title={providerRefreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={providerRefreshing} onclick={refresh}><Icon name="refresh" size={14} spinning={providerRefreshing} /></button>
-    {#if provider === "claude"}<MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add an account"><Icon name="plus" size={14} /></MenuButton>{/if}
-    <!-- Beside refresh and add, so the footer's Switch has the room to name its account. -->
-    <button class="plain" title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}><Icon name="dashboard" size={14} /></button>
-  </header>
-
-  <div class="tabs"><ProviderTabs {provider} onpick={pick} compact /></div>
-  <div class="hairline"></div>
-  {#if provider === "codex"}
-    <CodexFlyout />
-  {:else if provider !== "claude"}
-    <ProviderFlyout />
-  {:else}
+{#snippet claudeBody()}
   <ClaudeSetupBanner compact />
-
   {#if active}
     <section class="active" aria-label="Active account">
       <div class="row">
@@ -331,8 +308,7 @@
     </div>
   </section>
 
-  {/if}
-  {#if provider === "claude" && store.stuck.length > 0}
+  {#if store.stuck.length > 0}
     {@const target = bestTarget(store.accounts, store.stuck[0]?.account ?? null)}
     {#if target}
       <div class="update caption stuck-row">
@@ -346,32 +322,9 @@
       </div>
     {/if}
   {/if}
-  {#if store.update?.state.phase === "ready"}
-    <div class="update caption">
-      <span>HaryX {store.update.state.readyVersion} is ready</span>
-      <button onclick={() => api.updateRestart().catch((e) => store.flash(String(e), true))}>Restart</button>
-    </div>
-  {:else if store.update?.state.phase === "downloading"}
-    <p class="caption event">Downloading the HaryX update…</p>
-  {:else if store.update?.available}
-    <div class="update caption">
-      <span>HaryX {store.update.available} is available</span>
-      <span class="actions">
-        <button onclick={() => api.openDashboard("about")}>Details</button>
-        <button class="primary" onclick={() => api.updateDownload().catch((e) => store.flash(String(e), true))}>Install</button>
-      </span>
-    </div>
-  {/if}
-  {#if provider === "claude" && store.lastAutoEvent}
+  {#if store.lastAutoEvent}
     <p class="caption event truncate" title={store.lastAutoEvent.summary}>{store.lastAutoEvent.summary}</p>
   {/if}
-  {#if store.message}
-    <div class="banner" class:error={store.message.error} role="status">{store.message.text}</div>
-  {:else if store.busy}
-    <div class="banner" role="status">{store.busy}…</div>
-  {/if}
-
-  {#if provider === "claude"}
   <footer>
     <button
       class="primary switch"
@@ -414,15 +367,133 @@
       {/if}
     </div>
   </footer>
+{/snippet}
+
+<main class="flyout">
+  <header>
+    <Lockup size={18} />
+    <!-- A switch, as on macOS: it reads as a control and shows its state. Claude's moves the active
+         account; Antigravity's picks the account a run starts as. Gemini has none. -->
+    {#if open === "claude"}
+    <button
+      class="plain caption auto"
+      class:on={store.autoRunning}
+      role="switch"
+      aria-checked={store.autoRunning}
+      title={store.autoRunning ? "Stop auto-switch" : "Start auto-switch"}
+      onclick={() => store.toggleAuto()}
+    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
+    {:else if open === "antigravity"}
+    <button
+      class="plain caption auto"
+      class:on={antigravity.autoSwitch}
+      role="switch"
+      aria-checked={antigravity.autoSwitch}
+      title="Run without an account starts as the one with the most quota left"
+      onclick={() => antigravity.setAutoSwitch(!antigravity.autoSwitch)}
+    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Run picks most quota</button>
+    {:else if open === "codex"}
+    <button
+      class="plain caption auto"
+      class:on={codex.autoSwitch}
+      role="switch"
+      aria-checked={codex.autoSwitch}
+      title="Switch Codex to the account with the most left when the active one runs low"
+      disabled={!!store.busy}
+      onclick={() => codex.setAutoSwitch(!codex.autoSwitch)}
+    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
+    {/if}
+    <span class="spacer"></span>
+    <button class="plain" title={refreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={14} spinning={refreshing} /></button>
+    {#if open === "claude"}<MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add an account"><Icon name="plus" size={14} /></MenuButton>{/if}
+    <!-- Beside refresh and add, so the footer's Switch has the room to name its account. -->
+    <button class="plain" title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}><Icon name="dashboard" size={14} /></button>
+  </header>
+
+  <div class="hairline"></div>
+  {#each rows as id (id)}
+    {@render providerRow(id)}
+    {#if id === open}
+      <div class="body">
+        {#if id === "codex"}
+          <CodexFlyout />
+        {:else if id === "gemini" || id === "antigravity"}
+          <ProviderFlyout only={id} />
+        {:else if id === "claude"}
+          {@render claudeBody()}
+        {/if}
+      </div>
+    {/if}
+  {/each}
+  {#if store.update?.state.phase === "ready"}
+    <div class="update caption">
+      <span>HaryX {store.update.state.readyVersion} is ready</span>
+      <button onclick={() => api.updateRestart().catch((e) => store.flash(String(e), true))}>Restart</button>
+    </div>
+  {:else if store.update?.state.phase === "downloading"}
+    <p class="caption event">Downloading the HaryX update…</p>
+  {:else if store.update?.available}
+    <div class="update caption">
+      <span>HaryX {store.update.available} is available</span>
+      <span class="actions">
+        <button onclick={() => api.openDashboard("about")}>Details</button>
+        <button class="primary" onclick={() => api.updateDownload().catch((e) => store.flash(String(e), true))}>Install</button>
+      </span>
+    </div>
   {/if}
+  {#if store.message}
+    <div class="banner" class:error={store.message.error} role="status">{store.message.text}</div>
+  {:else if store.busy}
+    <div class="banner" role="status">{store.busy}…</div>
+  {/if}
+
 </main>
 
 <style>
-  .tabs {
-    margin-top: 10px;
+  /* One compact row per provider: 18px mascot, the provider, its account, tightest % and reset. */
+  .provider-row {
+    display: grid;
+    grid-template-columns: 18px auto minmax(0, 1fr) 40px 70px;
+    align-items: center;
+    column-gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+  .provider-row:hover:not(.open) {
+    background: color-mix(in srgb, var(--fill-strong) 50%, transparent);
+  }
+  .provider-row.open {
+    background: var(--fill);
+  }
+  .provider-name {
+    font-weight: 600;
+  }
+  .account {
+    min-width: 0;
+  }
+  .clock-col {
+    font-variant-numeric: tabular-nums;
+  }
+  .no-mascot {
+    width: 18px;
+    height: 18px;
+  }
+  /* The open row's body takes the room left; its own lists scroll inside it. */
+  .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 0 10px;
   }
   .flyout {
     height: 100%;
+    overflow-y: auto;
     padding: 14px;
     display: flex;
     flex-direction: column;

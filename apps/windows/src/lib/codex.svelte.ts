@@ -21,6 +21,8 @@ import {
   parseCodexSessions,
   parseDoctor,
   parseSwitched,
+  RESTART_SERVER_ARGS,
+  restartHeldBack,
   sessionsArgs,
   switchArgs,
   unknownSignIn,
@@ -29,7 +31,15 @@ import {
   type CodexDoctor,
   type CodexList,
 } from "./codex";
+import { feed } from "./feed.svelte";
 import { store } from "./store.svelte";
+
+/** `auto --json`. */
+interface AutoSettings {
+  autoSwitch?: boolean;
+  threshold?: number | null;
+  apiKeysAsOverflow?: boolean;
+}
 
 /** How many recent sessions the pane lists (macOS lists the same). */
 const SESSION_LIMIT = 10;
@@ -45,6 +55,10 @@ class CodexStore {
 
   /** `auto --json`: switch to the account with the most left when the active one runs low. */
   autoSwitch = $state(false);
+  /** The percent of the 5-hour or weekly window that triggers a switch; null until read. */
+  threshold = $state<number | null>(null);
+  /** API keys take over once every ChatGPT account is spent (they cost money). */
+  apiKeysAsOverflow = $state(false);
 
   /** `sessions --json`: recent Codex sessions; null until the first read. */
   sessions = $state<CodexSession[] | null>(null);
@@ -54,7 +68,13 @@ class CodexStore {
   accounts = $derived(this.list?.accounts ?? []);
   active = $derived(this.accounts.find((a) => a.active) ?? null);
 
-  async load() {
+  /** One feed read of Codex (or `list --json` on a haryx without the feed). */
+  load(): Promise<void> {
+    return feed.refresh(["codex"]);
+  }
+
+  /** `list --json`: an older haryx's way to list. */
+  async loadOwn() {
     this.loading = true;
     try {
       this.list = parseCodexList(await api.json<unknown>([...CODEX, "list", "--json"]));
@@ -93,10 +113,15 @@ class CodexStore {
     store.flash(`Saved ${codexName(parseCodexAccount(r.account))}`);
   }
 
+  #applyAuto(r: AutoSettings) {
+    this.autoSwitch = r.autoSwitch === true;
+    this.threshold = typeof r.threshold === "number" ? r.threshold : null;
+    this.apiKeysAsOverflow = r.apiKeysAsOverflow === true;
+  }
+
   async loadAuto() {
     try {
-      const r = await api.json<{ autoSwitch?: boolean }>([...CODEX, "auto", "--json"]);
-      this.autoSwitch = r.autoSwitch === true;
+      this.#applyAuto(await api.json<AutoSettings>([...CODEX, "auto", "--json"]));
     } catch {
       // The switch keeps its last state; list errors already show on the pane.
     }
@@ -104,11 +129,19 @@ class CodexStore {
 
   async setAutoSwitch(on: boolean) {
     this.autoSwitch = on;
-    const r = await this.#mutate<{ autoSwitch?: boolean }>(
+    const r = await this.#mutate<AutoSettings>(
       on ? "Turning on Codex auto-switch" : "Turning off Codex auto-switch",
       [...CODEX, "auto", on ? "on" : "off", "--json"],
     );
-    this.autoSwitch = r ? r.autoSwitch === true : !on;
+    if (r) this.#applyAuto(r);
+    else this.autoSwitch = !on;
+  }
+
+  /** `auto --threshold N` or `auto --api-keys on|off`, leaving auto-switch itself as it is. */
+  async setAutoOption(option: { threshold: number } | { apiKeys: boolean }) {
+    const args = "threshold" in option ? ["--threshold", String(option.threshold)] : ["--api-keys", option.apiKeys ? "on" : "off"];
+    const r = await this.#mutate<AutoSettings>("Changing Codex auto-switch", [...CODEX, "auto", ...args, "--json"]);
+    if (r) this.#applyAuto(r);
   }
 
   async checkDoctor() {
@@ -121,17 +154,17 @@ class CodexStore {
 
   /** Follow the backend's poll and repairs. Resolves to the unlisten. */
   async follow(): Promise<UnlistenFn> {
+    // The backend polls for its alerts; the feed polls for the pages. Read again only when the
+    // backend saw what the feed has not: a repair (no payload) or another account in use.
     const lists = await listen<unknown>(CODEX_EVENT, (e) => {
       if (this.sessions != null) void this.loadSessions(); // only once the pane has shown them
-      if (e.payload == null) {
-        void this.load();
-        return;
-      }
+      let active: number | null | undefined;
       try {
-        this.list = parseCodexList(e.payload);
+        active = e.payload == null ? undefined : parseCodexList(e.payload).active;
       } catch {
-        void this.load();
+        active = undefined;
       }
+      if (active === undefined || active !== (this.list?.active ?? null)) void this.load();
     });
     const repairs = await listen<unknown>(CODEX_REPAIR_EVENT, (e) => {
       this.unknown = unknownSignIn(e.payload);
@@ -181,6 +214,9 @@ class CodexStore {
     const done = parseSwitched(r);
     this.warning = done.warning;
     store.flash(`Codex now uses ${codexName(a)}`);
+    if (restartHeldBack(done) && (await confirmRestart(done.helperSessions, a))) {
+      if (await this.#mutate<object>("Restarting Codex's background server", RESTART_SERVER_ARGS)) this.warning = null;
+    }
   }
 
   rename(a: CodexAccount, alias: string): Promise<boolean> {
@@ -210,6 +246,15 @@ class CodexStore {
   async handoff(session: string, a: CodexAccount, folder: string | null = null) {
     await actions.terminal({ kind: "codex-handoff", session: session.trim(), slot: a.num }, folder);
   }
+}
+
+/** Restart Codex's background server now, stopping `sessions`? Otherwise HaryX restarts it once they end. */
+function confirmRestart(sessions: string[], a: CodexAccount): Promise<boolean> {
+  const running = sessions.length ? `${sessions.join(", ")} running` : "Codex sessions are running";
+  return ask(
+    `${running}. New codex sessions use ${codexName(a)} only after the background server restarts, and restarting it stops them. Otherwise HaryX restarts it once they end.`,
+    { title: "Restart Codex's background server now?", kind: "warning", okLabel: "Restart Now", cancelLabel: "Later" },
+  );
 }
 
 export const codex = new CodexStore();

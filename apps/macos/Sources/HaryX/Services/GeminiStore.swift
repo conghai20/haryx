@@ -2,29 +2,11 @@ import Foundation
 import HaryXCore
 import Observation
 
-/// AI › Accounts and Usage while the sidebar's provider is Gemini: `haryx ai --provider gemini …`.
-/// Kept apart from `AppStore` so no Claude call has to carry a provider. Keys go in on stdin only.
+/// Gemini's actions and usage: `haryx ai --provider gemini …`; its accounts come from the feed
+/// (`FeedStore` → `apply`). Kept apart from `AppStore` so no Claude call has to carry a provider. Keys go in on stdin only.
 @MainActor @Observable
-final class GeminiStore {
-    enum Grouping: String, CaseIterable, Identifiable {
-        case account, model, project, day
-        var id: String { rawValue }
-        var title: String { rawValue.capitalized }
-    }
-
-    enum Range: String, CaseIterable, Identifiable {
-        case week = "7d", month = "30d", all = "all"
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .week: "7 days"
-            case .month: "30 days"
-            case .all: "All"
-            }
-        }
-    }
-
-    /// nil until the first list read.
+final class GeminiStore: TokenUsageSource {
+    /// nil until the first feed read.
     private(set) var accounts: [Gemini.Account]?
     private(set) var doctor: Gemini.Doctor?
     /// The last failed command's message (the CLI's stderr), shown inline.
@@ -33,13 +15,15 @@ final class GeminiStore {
     private(set) var warnings: [String] = []
     private(set) var busy = false
 
-    var grouping: Grouping = .account
-    var range: Range = .week
+    var grouping: UsageGrouping = .account
+    var range: UsageRange = .week
     private(set) var report: UsageHistory.Report?
     private(set) var usageError: String?
     private(set) var usageLoading = false
 
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
+    /// Reads the accounts again (the feed's Gemini read), after an action.
+    @ObservationIgnored var reload: () async -> Void = {}
 
     private static let base = ["ai", "--provider", "gemini"]
 
@@ -65,21 +49,16 @@ final class GeminiStore {
 
     // MARK: accounts
 
-    /// The list and `doctor`, as the Accounts pane opens.
-    func load() async {
-        async let list: Void = reloadList()
-        async let check: Void = checkInstall()
-        _ = await (list, check)
+    /// The feed's read.
+    func apply(_ list: [Gemini.Account]) {
+        if accounts != list { accounts = list }
+        error = nil
     }
 
-    func reloadList() async {
-        do {
-            accounts = try await call(Gemini.List.self, ["list"]).accounts
-            error = nil
-        } catch {
-            if accounts == nil { accounts = [] }
-            self.error = error.localizedDescription
-        }
+    /// The feed could not read Gemini; the last accounts stay.
+    func apply(error message: String) {
+        if accounts == nil { accounts = [] }
+        error = message
     }
 
     /// A failed doctor leaves no banner: the list's own error already says what is wrong.
@@ -125,7 +104,7 @@ final class GeminiStore {
         do {
             let outcome = try await call(Gemini.Outcome.self, args, stdin: stdin)
             warnings = keepWarnings ? outcome.warnings : []
-            await reloadList()
+            await reload()
             return true
         } catch {
             warnings = []

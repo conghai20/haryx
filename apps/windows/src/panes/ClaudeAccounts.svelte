@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Account cards (active first, then switch order) and an inspector for the selected one.
-  import { flushSync, onMount } from "svelte";
+  // Claude's section of Accounts: its cards (active first, then switch order, in their groups),
+  // filters, banners and dialogs. The page (Accounts.svelte) owns the selection and the details panel.
+  import { onMount } from "svelte";
   import { actions } from "../lib/actions";
   import { haryxAccount } from "../lib/haryx.svelte";
   import {
@@ -35,26 +36,11 @@
   import AddTokenDialog from "../components/AddTokenDialog.svelte";
   import Mascot from "../components/Mascot.svelte";
   import TideStaff from "../components/TideStaff.svelte";
-  import Inspector from "./AccountInspector.svelte";
   import Icon from "../components/Icon.svelte";
   import MenuButton from "../components/MenuButton.svelte";
 
-  let selectedNumber = $state<number | null>(null);
+  let { selected: selectedNumber, onselect: showDetails }: { selected: number | null; onselect: (n: number | null) => void } = $props();
 
-  /**
-   * Opens the details panel on `n`, or closes it with null. Through a view transition, so the
-   * cards move and resize with the panel instead of jumping to their new places; instant under
-   * Reduce Motion or where view transitions are missing.
-   */
-  function showDetails(n: number | null) {
-    if (n === selectedNumber) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || typeof document.startViewTransition !== "function") {
-      selectedNumber = n;
-      return;
-    }
-    document.startViewTransition(() => flushSync(() => (selectedNumber = n)));
-  }
   /** The right-click menu: which card, and where the pointer was. */
   let menu = $state<{ account: Account; x: number; y: number } | null>(null);
   /** The group being renamed. */
@@ -65,14 +51,6 @@
   let addingToken = $state(false);
   /** The account the token dialog replaces, keeping its settings; null while it is closed. */
   let replacing = $state<Account | null>(null);
-
-  /** Elements a click may land on without closing the details panel. */
-  const KEEPS_SELECTION = ".card, aside, button, select, input, label, a, [role='menu'], dialog";
-
-  function closeOnEmptyClick(e: MouseEvent) {
-    if (e.target instanceof Element && e.target.closest(KEEPS_SELECTION)) return;
-    showDetails(null);
-  }
 
   function openMenu(e: MouseEvent, a: Account) {
     e.preventDefault();
@@ -106,7 +84,6 @@
       // Storage blocked: the section still toggles for this session.
     }
   }
-  let selected = $derived(store.accounts.find((a) => a.number === selectedNumber) ?? null);
 
   onMount(() => {
     void haryxAccount.init();
@@ -128,11 +105,7 @@
   });
 </script>
 
-<!-- A click on empty space (not on a card, a control or the details panel) closes the details
-     panel; keyboard users have its close button. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="layout" class:with-inspector={selected} onclick={closeOnEmptyClick}>
-  <div class="cards">
+<div class="cards">
     <ClaudeSetupBanner />
     {#if store.accounts.length > 0}
       <div class="filters" role="group" aria-label="Filter accounts">
@@ -241,11 +214,6 @@
       </div>
       {/if}
     {/each}
-  </div>
-
-  {#if selected}
-    <Inspector account={selected} onclose={() => showDetails(null)} onreplacetoken={(a) => (replacing = a)} />
-  {/if}
 </div>
 
 {#if haryxAccount.signedIn && haryxAccount.otherMachines.length > 0}
@@ -304,26 +272,6 @@
 {/if}
 
 <style>
-  /* Same length and ease-out as macOS's details animation (smooth, 0.32 s). */
-  :global(::view-transition-group(*)) {
-    animation-duration: 320ms;
-    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  /* The details panel slides with the cards (see showDetails). */
-  .layout > :global(aside) {
-    view-transition-name: account-details;
-  }
-  .layout {
-    --card-width: 264px;
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  /* The cards column gives way to the details panel down to one card's width, not to its widest
-     content's, so the panel stays in the window. */
-  .layout.with-inspector {
-    grid-template-columns: minmax(var(--card-width), 1fr) minmax(300px, 380px);
-  }
   /* Fixed-width cards (as macOS CardFlow): the details panel changes how many fit in a row, never
      how wide a card is, so opening it moves cards to the next row instead of stretching them. */
   .cards {

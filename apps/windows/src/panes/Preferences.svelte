@@ -8,6 +8,7 @@
   import { config } from "../lib/config.svelte";
   import { otherSections } from "../lib/settings";
   import { store } from "../lib/store.svelte";
+  import { PROVIDERS } from "../lib/feed";
   import type { TerminalCommand, Theme } from "../lib/types";
   import ConfigRow from "../components/ConfigRow.svelte";
 
@@ -16,6 +17,12 @@
     { value: "light", label: "Light" },
     { value: "dark", label: "Dark" },
   ];
+
+  /** Show or hide a provider on the AI pages and in the flyout; display only (auto-switch still runs). */
+  function showProvider(id: string, show: boolean) {
+    const hidden = (store.prefs?.providersHidden ?? []).filter((h) => h !== id);
+    void store.savePrefs({ providersHidden: show ? hidden : [...hidden, id] });
+  }
 
   /** The refresh choices macOS offers. */
   const REFRESH_CHOICES = [30, 60, 120, 300];
@@ -91,6 +98,25 @@
         {#each themes as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
       </select>
     </div>
+  </section>
+
+  <div class="hairline"></div>
+
+  <section aria-labelledby="p-providers">
+    <h2 id="p-providers">Providers</h2>
+    {#each PROVIDERS as p (p.id)}
+      <label class="check">
+        <input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          checked={!(prefs.providersHidden ?? []).includes(p.id)}
+          onchange={(e) => showProvider(p.id, e.currentTarget.checked)}
+        />
+        Show {p.name}
+      </label>
+    {/each}
+    <p class="caption secondary">Hidden providers leave the AI pages and the tray flyout. Their accounts and auto-switch keep working.</p>
   </section>
 
   <div class="hairline"></div>

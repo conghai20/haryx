@@ -18,7 +18,7 @@ Two parts:
 
 ## Users
 
-Developers who run several AI coding accounts (today: Claude accounts) and need to see quota, switch accounts and
+Developers who run several AI coding accounts (today: Claude, Gemini, Antigravity and Codex accounts) and need to see quota, switch accounts and
 track live sessions without leaving their flow. *(inferred profile)* HaryX is **public from the start**: first-time
 users who have never used `cswap` must be able to install and onboard without reading the upstream docs.
 
@@ -28,7 +28,7 @@ users who have never used `cswap` must be able to install and onboard without re
 
 Slogan: *A unified control center for AI coding accounts, usage and sessions.*
 
-Today it is a control center for Claude accounts: live 5-hour/weekly usage, switching (manual, best, next,
+Today it is a control center for Claude, Gemini, Antigravity and Codex accounts, shown together in one dashboard. For Claude: live 5-hour/weekly usage, switching (manual, best, next,
 auto-switch), account management, sessions running per account, terminal launch, and warnings before quota runs out.
 The stated ambition extends the same control-center role to DevSecOps, SRE and Cloud workflows; none of that
 exists yet and its scope is undecided.

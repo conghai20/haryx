@@ -45,7 +45,7 @@
   {#if active}
     <section class="active" aria-label="Active Codex account">
       <div class="row">
-        <Mascot seed={seed(active)} mood={mood(active)} size={32} />
+        <Mascot seed={seed(active)} mood={mood(active)} provider="codex" size={32} />
         <div class="who">
           <strong class="truncate" title={codexName(active)}>{middleEllipsis(codexName(active), 28)}</strong>
           <span class="caption secondary truncate">{codexKind(active)}</span>
@@ -70,7 +70,7 @@
         {@const left = codexLeft(a)}
         <div class="grid row-item">
           <span class="identity" title={codexName(a)}>
-            <Mascot seed={seed(a)} mood={mood(a)} size={18} />
+            <Mascot seed={seed(a)} mood={mood(a)} provider="codex" size={18} />
             <span class="truncate">{middleEllipsis(codexName(a), ROW_NAME_CHARS)}</span>
           </span>
           {#if !a.signedIn}

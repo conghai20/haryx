@@ -24,6 +24,8 @@
   --bg: light-dark(#f3f3f3, #202020);
   --surface: light-dark(#fbfbfb, #2b2b2b);
   --fill: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.055));
+  /* A card's fill over the window background, opaque: the ring a mascot's provider badge draws. */
+  --surface-card: color-mix(in srgb, var(--bg), light-dark(#000, #fff) 5%);
   --fill-strong: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.09));
   --selected: light-dark(rgb(14 116 144 / 0.18), rgb(34 211 238 / 0.16));
   --label: light-dark(rgb(0 0 0 / 0.9), rgb(255 255 255 / 0.92));

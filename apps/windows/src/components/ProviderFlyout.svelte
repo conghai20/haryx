@@ -1,22 +1,11 @@
-<script lang="ts" module>
+<script lang="ts">
+  // The flyout's open Antigravity or Gemini row (macOS ProviderPanelBody). Antigravity: the sign-ins
+  // as equal cards, since agy has no active account and none leads; a card opens on click to its
+  // quota and Run. Gemini: the API keys and Vertex projects as rows with Make Default and Run. Then
+  // Run and Manage.
+  import { actions } from "../lib/actions";
   import { antigravity } from "../lib/antigravity.svelte";
   import { gemini } from "../lib/gemini.svelte";
-  import { codex } from "../lib/codex.svelte";
-  import type { Provider } from "../lib/gemini";
-
-  /** What the flyout shows for `p`: on open and on a tab change. Claude's comes from the main store. */
-  export function loadProvider(p: Provider): Promise<unknown> {
-    if (p === "google") return Promise.all([antigravity.refresh(), gemini.load(), gemini.checkDoctor()]);
-    if (p === "codex") return Promise.all([codex.load(), codex.checkDoctor(), codex.loadAuto()]);
-    return Promise.resolve();
-  }
-</script>
-
-<script lang="ts">
-  // The flyout with Google picked (macOS ProviderPanelBody): the Google sign-ins as equal cards, since
-  // agy has no active account and none leads; a card opens on click to its quota and Run. Then the API keys and Vertex projects, which run in Gemini CLI (Antigravity CLI signs in
-  // with Google only), then Run and Manage. Switching and the tide stay Claude's.
-  import { actions } from "../lib/actions";
   import { api } from "../lib/api";
   import { percentLeft, quotaTier, resetLabel, tightest, type AntigravityAccount } from "../lib/antigravity";
   import { doctorProblem, geminiKind, geminiName, type GeminiAccount } from "../lib/gemini";
@@ -26,22 +15,24 @@
   import Mascot from "./Mascot.svelte";
   import QuotaReading from "./QuotaReading.svelte";
 
+  let { only }: { only: "gemini" | "antigravity" } = $props();
 
   /** Middle-cut row names, as Claude's rows. */
   const ROW_NAME_CHARS = 18;
 
   let agyProblem = $derived(antigravity.problem);
   let geminiProblem = $derived(gemini.doctor && doctorProblem(gemini.doctor, "Gemini CLI"));
-  let errors = $derived([antigravity.error, gemini.error].filter((e) => e != null));
-  /** False while the first lists are read. */
-  let loaded = $derived(antigravity.accounts != null && gemini.list != null);
-  let signIns = $derived(antigravity.accounts ?? []);
-  let keys = $derived(gemini.accounts);
+  let errors = $derived([only === "antigravity" ? antigravity.error : gemini.error].filter((e) => e != null));
+  /** False while the first list is read. */
+  let loaded = $derived(only === "antigravity" ? antigravity.accounts != null : gemini.list != null);
+  let signIns = $derived(only === "antigravity" ? (antigravity.accounts ?? []) : []);
+  let keys = $derived(only === "gemini" ? gemini.accounts : []);
 
-  let agyLead = $derived(antigravity.lead);
+  let agyLead = $derived(only === "antigravity" ? antigravity.lead : null);
   /** The sign-in card open to its quota by model; one at a time. */
   let expanded = $state<number | null>(null);
   let geminiLead = $derived(keys.find((a) => a.active) ?? keys[0] ?? null);
+  let agyProblemShown = $derived(only === "antigravity" ? agyProblem : null);
   /** Run's account: the sign-in a run starts as; with no sign-ins, the default key. */
   let leadName = $derived(agyLead ? geminiName(agyLead) : geminiLead ? geminiName(geminiLead) : null);
 
@@ -66,23 +57,22 @@
   <span class="caption live"><span class="dot"></span>{text}</span>
 {/snippet}
 
-<section class="provider-body" aria-label="Google accounts">
-  {#if agyProblem}
+<section class="provider-body" aria-label="{only === 'antigravity' ? 'Antigravity' : 'Gemini'} accounts">
+  {#if agyProblemShown}
     <div class="banner warn" role="status">
-      <span>{agyProblem}</span>
+      <span>{agyProblemShown}</span>
       <button class="mini" onclick={() => run(actions.install("antigravity"))}>Install Antigravity CLI</button>
     </div>
   {/if}
 
   {#if !loaded}
-    <p class="caption secondary">Loading Google accounts…</p>
+    <p class="caption secondary">Loading accounts…</p>
   {:else if signIns.length === 0 && keys.length === 0}
-    <p class="secondary">No Google accounts yet. Add a Google sign-in or an API key in the dashboard.</p>
+    <p class="secondary">No accounts yet. Add one in the dashboard.</p>
   {/if}
 
   {#if signIns.length > 0}
     <section class="sign-ins" aria-label="Google sign-ins">
-      <div class="caption secondary section-title">Google sign-ins · Antigravity CLI</div>
       <div class="cards">
         {#each signIns as a (a.num)}
           {@const q = tightest(antigravity.usage?.get(a.num)?.quota)}
@@ -96,7 +86,7 @@
               title={open ? "Hide its quota" : "Show its quota and Run"}
               onclick={() => (expanded = open ? null : a.num)}
             >
-              <Mascot seed={agySeed(a)} mood={quotaMood(a.signedIn, agyLeft(a))} size={24} />
+              <Mascot seed={agySeed(a)} mood={quotaMood(a.signedIn, agyLeft(a))} provider="antigravity" size={24} />
               <span class="who">
                 <span class="name-line">
                   <strong class="truncate">{middleEllipsis(geminiName(a), ROW_NAME_CHARS)}</strong>
@@ -150,14 +140,13 @@
         <button class="mini" onclick={() => run(actions.install("gemini"))}>Install Gemini CLI</button>
       </div>
     {/if}
-    <div class="hairline"></div>
     <section class="almanac" aria-label="API keys and Vertex projects">
-      <div class="grid gemini head caption secondary"><span>API keys · Gemini CLI</span><span>Kind</span><span></span></div>
+      <div class="grid gemini head caption secondary"><span>API keys and Vertex projects</span><span>Kind</span><span></span></div>
       <div class="rows">
         {#each keys as a (a.num)}
           <div class="grid gemini row-item">
             <span class="identity" title={geminiName(a)}>
-              <Mascot seed={geminiSeed(a)} mood="idle" size={18} />
+              <Mascot seed={geminiSeed(a)} mood="idle" provider="gemini" size={18} />
               <span class="truncate">{middleEllipsis(geminiName(a), ROW_NAME_CHARS)}</span>
             </span>
             <span class="caption secondary truncate" title={geminiKind(a)}
@@ -194,7 +183,7 @@
         >{agyLead && !agyLead.signedIn ? `Sign In ${leadName}` : `Run ${leadName}…`}</button
       >
     {/if}
-    <button class:run={!leadName} title="Open Google accounts in the dashboard" onclick={() => run(api.openDashboard("accounts"))}
+    <button class:run={!leadName} title="Open the accounts in the dashboard" onclick={() => run(api.openDashboard("accounts"))}
       >{loaded && !leadName ? "Add an Account in the Dashboard" : "Manage"}</button
     >
   </footer>
@@ -226,10 +215,6 @@
     flex-direction: column;
     gap: 6px;
     min-height: 0;
-  }
-  .section-title {
-    padding: 0 2px;
-    font-weight: 500;
   }
   .cards {
     display: flex;

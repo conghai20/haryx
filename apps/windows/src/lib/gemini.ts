@@ -4,13 +4,6 @@
 
 import type { UsageReport } from "./usage";
 
-/** The AI section's provider picker. Claude is the default; the tray and flyout stay Claude-only. */
-/**
- * Claude; Google (sign-ins run in Antigravity CLI, API keys and Vertex projects in Gemini CLI); or
- * Codex (ChatGPT sign-ins and OpenAI API keys in Codex CLI).
- */
-export type Provider = "claude" | "google" | "codex";
-
 /** Every Gemini command starts with these words. */
 export const GEMINI = ["ai", "--provider", "gemini"] as const;
 
@@ -141,27 +134,4 @@ export function addVertexArgs(project: string, location: string, hasKey: boolean
 export function aliasArgs(num: number, alias: string, base: readonly string[] = GEMINI): string[] {
   const name = alias.trim();
   return [...base, "alias", String(num), ...(name ? [name] : ["--unset"]), "--json"];
-}
-
-/** Shared by the dashboard and the flyout, which follow each other through `storage` events. */
-export const PROVIDER_KEY = "haryx.aiProvider";
-
-/** The last provider picked on this PC; Claude when none was, or storage is unavailable. */
-export function loadProvider(): Provider {
-  try {
-    const p = localStorage.getItem(PROVIDER_KEY);
-    if (p === "codex") return "codex";
-    // 0.3.11 had separate Gemini and Antigravity tabs; both are now Google.
-    return p === "google" || p === "gemini" || p === "antigravity" ? "google" : "claude";
-  } catch {
-    return "claude";
-  }
-}
-
-export function saveProvider(p: Provider): void {
-  try {
-    localStorage.setItem(PROVIDER_KEY, p);
-  } catch {
-    // A per-viewer convenience: without storage the picker starts on Claude next time.
-  }
 }

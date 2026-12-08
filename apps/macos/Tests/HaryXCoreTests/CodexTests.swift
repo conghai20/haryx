@@ -66,6 +66,11 @@ private func codexAccount(num: Int = 1, email: String? = "a@example.com", active
     let switched = try Codex.decode(Codex.SwitchResult.self, Data(#"{"schemaVersion":1,"provider":"codex","active":2,"savedNew":null,"warning":"Codex sessions already running stay on home until restarted."}"#.utf8))
     #expect(switched.active == 2)
     #expect(switched.warning?.hasPrefix("Codex sessions already running") == true)
+    #expect(switched.helper == nil && !switched.restartHeldBack)
+    let held = try Codex.decode(Codex.SwitchResult.self, Data(#"{"schemaVersion":1,"provider":"codex","active":2,"savedNew":null,"backup":null,"warning":"codex running: …","helper":"waiting","helperSessions":["codex","Codex app"]}"#.utf8))
+    #expect(held.restartHeldBack && held.helperSessions == ["codex", "Codex app"])
+    let restart = try Codex.decode(Codex.ServerRestart.self, Data(#"{"schemaVersion":1,"provider":"codex","restarted":true}"#.utf8))
+    #expect(restart.restarted)
 
     func repair(_ body: String) throws -> Codex.Repair {
         try Codex.decode(Codex.RepairEnvelope.self, Data(#"{"schemaVersion":1,"provider":"codex","repair":\#(body)}"#.utf8)).repair

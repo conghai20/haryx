@@ -20,6 +20,7 @@ import {
   type AntigravityDoctor,
   type AntigravityResult,
 } from "./antigravity";
+import { feed } from "./feed.svelte";
 import { store } from "./store.svelte";
 
 class AntigravityStore {
@@ -45,7 +46,17 @@ class AntigravityStore {
   // Bumped on every usage read; a read that is no longer the latest drops its result.
   #usageGeneration = 0;
 
-  async load() {
+  /** One feed read of Antigravity, quota included (or the old commands on a haryx without the feed). */
+  load(): Promise<void> {
+    return feed.refresh(["antigravity"]);
+  }
+
+  refresh(): Promise<void> {
+    return this.load();
+  }
+
+  /** `list --json`: an older haryx's way to list. */
+  async loadOwn() {
     this.loading = true;
     try {
       const list = parseAntigravityList(await api.json<unknown>([...ANTIGRAVITY, "list", "--json"]));
@@ -76,10 +87,9 @@ class AntigravityStore {
     }
   }
 
-  /** The list, then its quota, plus the doctor. */
-  async refresh() {
-    void this.checkDoctor();
-    await this.load();
+  /** An older haryx: the list, then its quota. */
+  async refreshOwn() {
+    await this.loadOwn();
     if (this.accounts?.length) await this.loadUsage();
   }
 

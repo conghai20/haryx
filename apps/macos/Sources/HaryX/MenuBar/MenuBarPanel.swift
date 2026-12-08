@@ -1,18 +1,35 @@
 import HaryXCore
 import SwiftUI
 
+/// The menu bar panel: one compact row per shown provider with accounts, the open one expanded into
+/// its full reading (Claude: the tide block, Next in line and the footer). One row is open at a time,
+/// remembered on this machine; switching never crosses providers.
 struct MenuBarPanel: View {
     @Environment(AppStore.self) private var store
     @Bindable private var router = DashboardRouter.shared
     static let width: CGFloat = 380
 
     var body: some View {
+        let rows = store.shownProviders
+        let open = store.panelRow
         GlassEffectContainer(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
-                header
-                ProviderTabs(selection: $router.provider, compact: true).padding(.top, 10)
+                header(open)
                 Hairline().padding(.vertical, 10)
-                if router.provider == .claude { claude } else { ProviderPanelBody(provider: router.provider) }
+                ForEach(Array(rows.enumerated()), id: \.element) { index, id in
+                    if id == open {
+                        // Names the open reading among the rows; alone, the panel needs no label.
+                        if rows.count > 1 { OpenRowTitle(id: id) }
+                        if id == "claude" { claude } else { ProviderPanelBody(id: id) }
+                    } else {
+                        ProviderRow(id: id) { router.openRow = id }
+                    }
+                    if index + 1 < rows.count {
+                        // Compact rows sit close; the open reading keeps the panel's 10 pt either side.
+                        Hairline().padding(.vertical, id == open || rows[index + 1] == open ? 10 : 2)
+                    }
+                }
+                if open != "claude", let banner = store.banner { BannerView(banner: banner).padding(.top, 8) }
             }
             .padding(14)
         }
@@ -21,18 +38,20 @@ struct MenuBarPanel: View {
         .animation(.snappy, value: store.banner)
         .onChange(of: store.panelVisible) { _, shown in
             guard shown else { return }
-            if router.provider != .claude { return loadProvider() }
-            Task { await store.reloadWake() }
-            Task { await store.reloadDesktop() }
-            if (store.lastRefresh?.timeIntervalSinceNow ?? -999) < -15 { Task { await store.refresh() } }
+            load(store.panelRow)
         }
-        .onChange(of: router.provider) { _, provider in
-            if provider == .claude { Task { await store.refresh() } } else { loadProvider() }
-        }
+        .onChange(of: open) { _, id in if store.panelVisible { load(id) } }
     }
 
-    private func loadProvider() {
-        Task { await ProviderPanelBody.load(router.provider, store: store) }
+    /// Opening refreshes only the open provider; collapsed rows keep their last reading.
+    private func load(_ id: String) {
+        guard id == "claude" else {
+            Task { await store.refresh(provider: id) }
+            return
+        }
+        Task { await store.reloadWake() }
+        Task { await store.reloadDesktop() }
+        if (store.lastRefresh?.timeIntervalSinceNow ?? -999) < -15 { Task { await store.refresh() } }
     }
 
     /// Claude's body: the active account's tide, who is next, and the switch.
@@ -60,19 +79,11 @@ struct MenuBarPanel: View {
         QuickActions().padding(.top, 12)
     }
 
-    private var refreshing: Bool {
-        switch router.provider {
-        case .claude: store.isRefreshing
-        case .google: store.gemini.busy || store.antigravity.busy || store.antigravity.usageLoading
-        case .codex: store.codex.busy
-        }
+    private func refreshing(_ open: String) -> Bool {
+        open == "claude" ? store.isRefreshing : store.feed.isLoading(open) || store.isBusy(open)
     }
 
-    private func refresh() {
-        if router.provider == .claude { Task { await store.refresh() } } else { loadProvider() }
-    }
-
-    private var header: some View {
+    private func header(_ open: String) -> some View {
         HStack(spacing: 8) {
             BrandLockup(size: 18)
             if let busy = store.busy {
@@ -80,56 +91,20 @@ struct MenuBarPanel: View {
                 Text(busy).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            // Adding accounts is Claude's; Google adds in the dashboard. agy has no active account to
-            // switch, so its toggle is named for what it does: a run with no account picks the most
-            // quota left. Gemini keys have none: their default is a choice, not a quota.
-            if router.provider == .google {
-                let agy = store.antigravity
-                Toggle("Run picks most quota", isOn: Binding(get: { agy.autoSwitch }, set: { on in Task { await agy.setAutoSwitch(on) } }))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(agy.autoSwitch ? Brand.cyanText : .secondary)
-                    .help("Run without an account starts as the one with the most quota left")
-            }
-            if router.provider == .codex, let auto = store.codex.auto {
-                let codex = store.codex
-                Toggle("Auto-switch", isOn: Binding(get: { auto.autoSwitch }, set: { on in Task { await codex.setAutoSwitch(on) } }))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(auto.autoSwitch ? Brand.cyanText : .secondary)
-                    .help("Switch Codex to the ChatGPT account with the most left when the one in use passes \(Int(auto.threshold))%")
-            }
-            if router.provider == .claude {
-                // A switch, so it reads as a control and its state at once (a text button read as a label).
-                Toggle("Auto-switch", isOn: Binding(get: { store.auto.isRunning }, set: { _ in store.toggleAuto() }))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(store.auto.isRunning ? Brand.cyanText : .secondary)
-                    .help(store.auto.isRunning ? "Stop auto-switch" : "Start auto-switch")
-            }
+            autoSwitch(open)
             Group {
-                Button { refresh() } label: {
-                    Image(systemName: "arrow.clockwise").spinning(refreshing)
+                Button { Task { await store.refresh(provider: open) } } label: {
+                    Image(systemName: "arrow.clockwise").spinning(refreshing(open))
                 }
-                    .disabled(refreshing)
-                    .help(refreshing ? "Refreshing…" : "Refresh")
+                    .disabled(refreshing(open))
+                    .help(refreshing(open) ? "Refreshing…" : "Refresh \(store.providerName(open))")
                     .keyboardShortcut("r")
                     .accessibilityLabel("Refresh")
-                if router.provider == .claude {
-                    Menu {
-                        Button("Sign In New Account…") { store.signInNew() }
-                            .disabled(store.addLoginPending)
-                        Button("Add Current Claude Login…") { DashboardRouter.shared.add(.current) }
-                        Button("Add Setup Token / API Key…") { DashboardRouter.shared.add(.token) }
-                    } label: { Image(systemName: "plus") }
-                        .menuIndicator(.hidden)
-                        .fixedSize()
-                        .help("Add an account")
-                        .accessibilityLabel("Add an account")
-                }
+                Menu { ProviderAddActions(id: open) } label: { Image(systemName: "plus") }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Add a \(store.providerName(open)) account")
+                    .accessibilityLabel("Add an account")
                 // Beside refresh and add, so the footer's Switch has the room to name its account.
                 Menu {
                     ForEach(DashboardGroup.allCases) { group in
@@ -150,7 +125,7 @@ struct MenuBarPanel: View {
                     .accessibilityLabel("Open the dashboard")
                 Menu {
                     Button("Open Dashboard") { DashboardWindow.shared.show() }.keyboardShortcut("d")
-                    if router.provider == .claude {
+                    if open == "claude" {
                         Section("Switch") {
                             ForEach(AppStore.SwitchMode.allCases) { mode in
                                 Button(mode.title) { Task { await store.switchNext(mode) } }
@@ -168,9 +143,56 @@ struct MenuBarPanel: View {
         }
         .buttonStyle(.borderless)
     }
+
+    /// The header's switch follows the open provider. A switch, so it reads as a control and its
+    /// state at once. agy has no active account to switch, so its switch is named for what it does;
+    /// Gemini keys have none: their default is a choice, not a quota.
+    @ViewBuilder private func autoSwitch(_ open: String) -> some View {
+        switch open {
+        case "claude":
+            mini("Auto-switch", Binding(get: { store.auto.isRunning }, set: { _ in store.toggleAuto() }),
+                 help: store.auto.isRunning ? "Stop auto-switch" : "Start auto-switch")
+        case "codex":
+            if let auto = store.codex.auto {
+                mini("Auto-switch", Binding(get: { auto.autoSwitch }, set: { on in Task { await store.codex.setAutoSwitch(on) } }),
+                     help: "Switch Codex to the ChatGPT account with the most left when the one in use passes \(Int(auto.threshold))%. Checks every 5 minutes, even with HaryX closed.")
+            }
+        case "antigravity":
+            mini("Run picks most quota", Binding(get: { store.antigravity.autoSwitch },
+                                                  set: { on in Task { await store.antigravity.setAutoSwitch(on) } }),
+                 help: "Run without an account starts as the one with the most quota left")
+        default:
+            EmptyView()
+        }
+    }
+
+    private func mini(_ title: String, _ isOn: Binding<Bool>, help: String) -> some View {
+        Toggle(title, isOn: isOn)
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(isOn.wrappedValue ? Brand.cyanText : .secondary)
+            .help(help)
+    }
 }
 
 /// A 1 pt rule.
+/// The open row's provider, above its reading: logo and name in secondary caption.
+private struct OpenRowTitle: View {
+    @Environment(AppStore.self) private var store
+    let id: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ProviderLogo(provider: id, size: 11)
+            Text(store.providerName(id)).font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(.secondary)
+        .padding(.bottom, 8)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 private struct Hairline: View {
     var body: some View { Rectangle().fill(.separator).frame(height: 1) }
 }
@@ -191,7 +213,7 @@ private struct ActiveTide: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 36,
-                           phase: store.phase(for: account))
+                           phase: store.phase(for: account), badge: "claude")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.displayName).font(.headline).lineLimit(1)
                     HStack(spacing: 6) {
@@ -506,7 +528,7 @@ struct AccountRow: View {
     private var identity: some View {
         HStack(spacing: 6) {
             MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 18,
-                       phase: store.phase(for: account))
+                       phase: store.phase(for: account), badge: "claude")
             // Middle-cut: local parts often differ only at the end ("…claude03", "…claude04").
             Text(name).lineLimit(1).truncationMode(.middle)
             if showsPlan, let plan = account.plan?.label { Text(plan).font(.caption2).foregroundStyle(.tertiary) }

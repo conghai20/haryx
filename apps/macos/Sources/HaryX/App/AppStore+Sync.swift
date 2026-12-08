@@ -25,6 +25,7 @@ extension AppStore {
         // Re-assigning runs the controller's mode change (an automatic download, say).
         if keys.contains(Prefs.updateMode) { updates.mode = updates.mode }
         if keys.contains(Prefs.desktopFollows) { Task { await reloadDesktop() } }
+        if keys.contains(Prefs.providersHidden) { feed.reloadHidden() }
     }
 }
 

@@ -72,11 +72,13 @@ final class AppStore {
     let auto = AutoSwitchRunner()
     let updates = UpdateController()
     let usage = UsageModel()
-    /// AI › Accounts and Usage when the sidebar's provider is Gemini.
+    /// Every provider but Claude, read from `haryx ai accounts`; it hands the stores below their accounts.
+    let feed = FeedStore()
+    /// Gemini's actions and usage.
     let gemini = GeminiStore()
-    /// AI › Accounts and Usage when the sidebar's provider is Antigravity.
+    /// Antigravity's actions.
     let antigravity = AntigravityStore()
-    /// AI › Accounts and Usage when the sidebar's provider is Codex; also polled for repair and alerts.
+    /// Codex's actions, settings, sessions and usage; also watched for repair and alerts.
     let codex = CodexStore()
     let styles = MascotStyles()
     let notifier = Notifier()
@@ -107,6 +109,7 @@ final class AppStore {
         gemini.cliProvider = { [weak self] in self?.cli }
         antigravity.cliProvider = { [weak self] in self?.cli }
         wireCodex()
+        wireFeed()
         updates.onError = { [weak self] message in self?.flash(message, error: true) }
         wireAccountSync()
     }
@@ -119,7 +122,7 @@ final class AppStore {
         loops.append(Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
-                await self?.codex.poll()
+                await self?.pollFeed()
                 let seconds = max(15, Prefs.d.double(forKey: Prefs.refreshSeconds))
                 try? await Task.sleep(for: .seconds(seconds))
             }
@@ -139,6 +142,7 @@ final class AppStore {
         }, name: { [weak self] n in self?.account(slot: n)?.displayName ?? "Account \(n)" })
         Task { await loadExtras() }
         Task { await codex.start() }
+        Task { await launchFeed() }
         Task { await defaultLiveUsage() }
         if Prefs.d.bool(forKey: Prefs.autoOnLaunch) || Prefs.d.bool(forKey: Prefs.autoWasOn) { startAuto() }
         DispatchQueue.main.async { [weak self] in self?.offerCLIInstallIfNeeded() }
@@ -159,6 +163,7 @@ final class AppStore {
         let reviewCLI = args.firstIndex(of: "--cli").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
         cli = CSwapCLI.locate(override: reviewCLI ?? Prefs.d.string(forKey: Prefs.cswapPath)).map(CSwapCLI.init(executable:))
         refreshError = cli == nil ? CLIError.notFound.localizedDescription : nil
+        feed.cliChanged()
     }
 
     // MARK: derived

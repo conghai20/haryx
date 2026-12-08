@@ -164,7 +164,7 @@ public struct CSwapCLI: Sendable {
     }
 
     /// Prefers the JSON error envelope, then the last `Error:` line on stderr.
-    static func errorMessage(_ r: CLIResult) -> String {
+    public static func errorMessage(_ r: CLIResult) -> String {
         if let obj = try? JSONSerialization.jsonObject(with: r.stdout) as? [String: Any],
            let err = obj["error"] as? [String: Any], let msg = err["message"] as? String {
             return msg

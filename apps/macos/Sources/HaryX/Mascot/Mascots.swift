@@ -44,6 +44,12 @@ final class MascotStyles {
         return result
     }
 
+    /// The style set for `key`, or the species its key hashes to: what a provider's account looks like
+    /// (Claude's accounts go through `resolve`, which also keeps their species apart).
+    func style(for key: String) -> MascotStyle {
+        overrides[key] ?? MascotStyle(species: Species.defaultFor(key: key))
+    }
+
     func set(_ style: MascotStyle?, for key: String) {
         var next = overrides
         next[key] = style
@@ -95,6 +101,8 @@ struct MascotView: View {
     let mood: Mood
     var size: CGFloat = 40
     var phase = 0
+    /// The provider whose logo sits at its bottom-right (DESIGN.md, Provider Badge); nil for none.
+    var badge: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mascotsPaused) private var paused
@@ -111,6 +119,7 @@ struct MascotView: View {
             }
         }
         .frame(width: size, height: size)
+        .providerBadge(badge, size: size)
         .accessibilityLabel("\(style.species.title) mascot, \(mood.rawValue)")
     }
 }

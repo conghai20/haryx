@@ -401,7 +401,6 @@ struct OtherMachineAccountsSection: View {
                     .padding(.vertical, 6)
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 20)
             .alert("Forget \(forgetting?.email ?? "this account")?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
                    presenting: forgetting) { a in
                 Button("Forget", role: .destructive) {

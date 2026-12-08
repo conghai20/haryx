@@ -8,9 +8,7 @@ import {
   doctorProblem,
   geminiKind,
   geminiName,
-  loadProvider,
   parseGeminiList,
-  saveProvider,
   usageAccountLabel,
   type GeminiAccount,
   type GeminiDoctor,
@@ -92,30 +90,5 @@ describe("gemini", () => {
     expect(usageAccountLabel("1", accounts)).toBe("1. work");
     expect(usageAccountLabel("2", accounts)).toBe("Account 2");
     expect(usageAccountLabel("7", accounts)).toBe("Account 7");
-  });
-
-  it("remembers the provider, and falls back to Claude without storage", () => {
-    const items = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => items.get(k) ?? null,
-      setItem: (k: string, v: string) => items.set(k, v),
-    });
-    expect(loadProvider()).toBe("claude");
-    saveProvider("google");
-    expect(loadProvider()).toBe("google");
-    items.set("haryx.aiProvider", "antigravity");
-    expect(loadProvider()).toBe("google");
-    items.set("haryx.aiProvider", "gemini");
-    expect(loadProvider()).toBe("google");
-    vi.stubGlobal("localStorage", {
-      getItem: () => {
-        throw new Error("blocked");
-      },
-      setItem: () => {
-        throw new Error("blocked");
-      },
-    });
-    expect(loadProvider()).toBe("claude");
-    expect(() => saveProvider("google")).not.toThrow();
   });
 });

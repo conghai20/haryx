@@ -1,35 +1,19 @@
+import AppKit
 import Foundation
 import HaryXCore
 import Observation
 import OSLog
 
-/// AI › Accounts and Usage while the sidebar's provider is Codex: `haryx ai --provider codex …`.
-/// Kept apart from `AppStore` so no Claude call has to carry a provider. Keys go in on stdin only.
+/// Codex's actions, settings, sessions and usage: `haryx ai --provider codex …`. Its accounts come
+/// from the feed (`FeedStore` → `apply`). Kept apart from `AppStore` so no Claude call has to carry a
+/// provider. Keys go in on stdin only.
 ///
 /// Repair: a running Codex session can write the old account's refreshed sign-in back after a
-/// switch. HaryX runs `repair` before every list (on open, on each poll) and whenever
-/// `$CODEX_HOME/auth.json` changes, and says so when it put the active account back.
+/// switch. HaryX runs `repair` before every feed read of Codex and whenever `$CODEX_HOME/auth.json`
+/// changes, and says so when it put the active account back.
 @MainActor @Observable
-final class CodexStore {
-    enum Grouping: String, CaseIterable, Identifiable {
-        case account, model, project, day
-        var id: String { rawValue }
-        var title: String { rawValue.capitalized }
-    }
-
-    enum Range: String, CaseIterable, Identifiable {
-        case week = "7d", month = "30d", all = "all"
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .week: "7 days"
-            case .month: "30 days"
-            case .all: "All"
-            }
-        }
-    }
-
-    /// nil until the first list read.
+final class CodexStore: TokenUsageSource {
+    /// nil until the first feed read.
     private(set) var accounts: [Codex.Account]?
     private(set) var doctor: Codex.Doctor?
     private(set) var auto: Codex.AutoSwitch?
@@ -43,13 +27,15 @@ final class CodexStore {
     /// `sessions --json`: recent Codex sessions; nil until the first read.
     private(set) var sessions: [Codex.Session]?
 
-    var grouping: Grouping = .account
-    var range: Range = .week
+    var grouping: UsageGrouping = .account
+    var range: UsageRange = .week
     private(set) var report: UsageHistory.Report?
     private(set) var usageError: String?
     private(set) var usageLoading = false
 
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
+    /// Reads the accounts again (the feed's Codex read), after an action or a sign-in file change.
+    @ObservationIgnored var reload: () async -> Void = {}
     /// Each list read: the previous accounts and the new ones (notifications, the widget).
     @ObservationIgnored var onList: (_ previous: [Codex.Account], _ current: [Codex.Account]) -> Void = { _, _ in }
     /// A repair put the active account back: the plan's message, for a notification.
@@ -90,46 +76,43 @@ final class CodexStore {
 
     // MARK: accounts
 
-    /// Once at launch: read the accounts and start watching Codex's sign-in file.
+    /// Once at launch: its settings, and watching Codex's sign-in file.
     func start() async {
-        await load()
         watchLiveSignIn()
+        await settings()
     }
 
-    /// The list, `doctor` and auto-switch, as the Accounts pane opens.
-    func load() async {
-        async let list: Void = reloadList()
+    /// `doctor` and auto-switch, as a page that shows them opens.
+    func settings() async {
         async let check: Void = checkInstall()
-        async let settings: Void = reloadAuto()
-        async let recent: Void = reloadSessions()
-        _ = await (list, check, settings, recent)
+        async let auto: Void = reloadAuto()
+        _ = await (check, auto)
     }
 
-    /// Each app poll: only once there is a Codex account (the list reads limits over the network).
+    /// Each app poll, after the feed: sessions once a page has shown them, and the watcher.
     func poll() async {
         guard let accounts, !accounts.isEmpty else { return }
-        await reloadList()
-        if sessions != nil { await reloadSessions() } // only once the pane has shown them
+        if sessions != nil { await reloadSessions() }
         if watcher == nil { watchLiveSignIn() } // CODEX_HOME may have appeared since launch
     }
 
-    /// `repair`, then `list`: `list --json` repairs silently, so the repair runs first to report it.
-    func reloadList() async {
-        await repair()
-        do {
-            let list = try await call(Codex.List.self, ["list"])
-            let previous = accounts ?? []
-            accounts = list.accounts
-            error = nil
-            onList(previous, list.accounts)
-            seenAuthMTime = Self.authMTime()
-        } catch {
-            if accounts == nil { accounts = [] }
-            self.error = error.localizedDescription
-        }
+    /// The feed's read: the accounts (notifications and the widget see each one).
+    func apply(_ list: [Codex.Account]) {
+        let previous = accounts ?? []
+        if accounts != list { accounts = list }
+        error = nil
+        onList(previous, list)
+        seenAuthMTime = Self.authMTime()
     }
 
-    /// `repair --json`; a failure is logged only (the list right after says what is wrong).
+    /// The feed could not read Codex; the last accounts stay.
+    func apply(error message: String) {
+        if accounts == nil { accounts = [] }
+        error = message
+    }
+
+    /// `repair --json`, before each feed read of Codex: the feed repairs silently, so this runs first to
+    /// report it. A failure is logged only (the read right after says what is wrong).
     func repair() async {
         do {
             let result = try await call(Codex.RepairEnvelope.self, ["repair"]).repair
@@ -166,9 +149,17 @@ final class CodexStore {
         auto = try? await call(Codex.AutoSwitch.self, ["auto"])
     }
 
-    func setAutoSwitch(_ on: Bool) async {
+    func setAutoSwitch(_ on: Bool) async { await setAuto([on ? "on" : "off"]) }
+
+    /// The 5-hour or weekly percent at which auto-switch moves on.
+    func setThreshold(_ pct: Double) async { await setAuto(["--threshold", String(Int(pct.rounded()))]) }
+
+    /// Let API keys take over when every ChatGPT account is spent.
+    func setAPIKeysAsOverflow(_ on: Bool) async { await setAuto(["--api-keys", on ? "on" : "off"]) }
+
+    private func setAuto(_ args: [String]) async {
         do {
-            auto = try await call(Codex.AutoSwitch.self, ["auto", on ? "on" : "off"])
+            auto = try await call(Codex.AutoSwitch.self, ["auto"] + args)
         } catch {
             self.error = error.localizedDescription
         }
@@ -192,7 +183,11 @@ final class CodexStore {
         do {
             let result = try await call(Codex.SwitchResult.self, ["switch", String(account.num)])
             warning = result.warning
-            await reloadList()
+            if result.restartHeldBack, Self.confirmRestart(result.helperSessions ?? [], to: account) {
+                _ = try await call(Codex.ServerRestart.self, ["restart-server"])
+                warning = nil
+            }
+            await reload()
         } catch {
             warning = nil
             self.error = error.localizedDescription
@@ -200,6 +195,20 @@ final class CodexStore {
     }
 
     func dismissWarning() { warning = nil }
+
+    /// Asks whether to restart Codex's background server now, stopping `sessions`; otherwise HaryX
+    /// restarts it once they end.
+    private static func confirmRestart(_ sessions: [String], to account: Codex.Account) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Restart Codex's background server now?"
+        let running = sessions.isEmpty ? "Codex sessions are running" : "\(sessions.joined(separator: ", ")) running"
+        alert.informativeText = "\(running). New codex sessions use \(account.displayName) only after the background server restarts, and restarting it stops them. Otherwise HaryX restarts it once they end."
+        alert.addButton(withTitle: "Restart Now").hasDestructiveAction = true
+        alert.addButton(withTitle: "Later")
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
+    }
 
     /// An empty name clears the alias.
     func rename(_ account: Codex.Account, to name: String) async -> Bool {
@@ -224,7 +233,7 @@ final class CodexStore {
         do {
             _ = try await call(T.self, args, stdin: stdin)
             warning = nil
-            await reloadList()
+            await reload()
             return true
         } catch {
             self.error = error.localizedDescription
@@ -274,7 +283,7 @@ final class CodexStore {
         pendingRepair = Task { [weak self] in
             try? await Task.sleep(for: Self.watchDebounce)
             guard !Task.isCancelled, let self, !self.busy, Self.authMTime() != self.seenAuthMTime else { return }
-            await self.reloadList()
+            await self.reload()
         }
     }
 

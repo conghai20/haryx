@@ -4,8 +4,10 @@
   // `ai wake status --json`.
   import { onMount } from "svelte";
   import { store } from "../lib/store.svelte";
-  import { relativeTime, wakeResultText, wakeStatusLine } from "../lib/text";
-  import { displayName } from "../lib/tide";
+  import { relativeTime, wakeFailedSignedOut, wakeResultText, wakeStatusLine } from "../lib/text";
+  import { canRelogin, displayName, needsRelogin } from "../lib/tide";
+  import { actions } from "../lib/actions";
+  import { isShared } from "../lib/team";
   import type { WakeAccount, WakeStatus } from "../lib/types";
 
   const EVENTS_SHOWN = 20;
@@ -174,6 +176,7 @@
         </li>
         {#each wake.accounts as row (row.number)}
           {@const failed = row.lastResult?.startsWith("failed") ?? false}
+          {@const acct = store.accounts.find((a) => a.number === row.number)}
           <li>
             <div class="who" title={absoluteLine(row)}>
               <label for="wake-{row.number}" class="truncate">{nameOf(row)}</label>
@@ -182,6 +185,10 @@
                   · <span class:fail={failed}>{wakeResultText(row.lastResult)}</span>{/if}
               </span>
             </div>
+            {#if acct && canRelogin(acct) && !isShared(acct) && (needsRelogin(acct) || wakeFailedSignedOut(row.lastResult))}
+              <!-- The wake failed signed out: the fix, here. -->
+              <button class="mini" onclick={() => actions.signIn(acct)}>Sign in again</button>
+            {/if}
             <input
               id="wake-{row.number}"
               type="checkbox"

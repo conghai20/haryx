@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hookSummary, liveUsageCaption, middleTruncate, relativeTime, tildePath, wakeResultText, wakeStatusLine } from "./text";
+import { hookSummary, liveUsageCaption, middleTruncate, relativeTime, tildePath, wakeFailedSignedOut, wakeResultText, wakeStatusLine } from "./text";
 
 describe("text", () => {
   it("shows the home folder as ~", () => {
@@ -58,5 +58,13 @@ describe("liveUsageCaption", () => {
     expect(liveUsageCaption({ installed: true, command: "x", previous: null })).toBe("The statusline shows 5-hour and weekly use.");
     expect(liveUsageCaption({ installed: false, command: "mine", previous: null })).toBe("Keeps your statusline (mine) showing.");
     expect(liveUsageCaption({ installed: false, command: null, previous: null })).toBe("Adds a statusline with 5-hour and weekly use.");
+  });
+});
+
+describe("wake failures", () => {
+  it("offers sign-in for a signed-out failure only", () => {
+    expect(wakeFailedSignedOut("failed:http 401")).toBe(true);
+    expect(wakeFailedSignedOut("failed:timeout")).toBe(false);
+    expect(wakeFailedSignedOut("woke")).toBe(false);
   });
 });

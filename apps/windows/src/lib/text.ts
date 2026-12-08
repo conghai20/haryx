@@ -98,3 +98,9 @@ export function liveUsageCaption(
   if (s.command) return `Keeps your statusline (${s.command}) showing.`;
   return "Adds a statusline with 5-hour and weekly use.";
 }
+
+/** A wake that failed because the login no longer works (`failed:http 401`): Sign in again fixes it (macOS `WakeStatus.failedSignedOut`). */
+export function wakeFailedSignedOut(result: string | null | undefined): boolean {
+  const r = result?.toLowerCase() ?? "";
+  return r.startsWith("failed") && /401|signed|relogin|unauthorized/.test(r);
+}

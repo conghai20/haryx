@@ -86,11 +86,18 @@ struct WakePane: View {
             .disabled(store.accounts.isEmpty || store.busy != nil)
             ForEach(store.accounts) { a in
                 let row = wake.account(a.number)
-                Toggle(isOn: Binding(get: { row?.on ?? false }, set: { on in Task { await store.setWake(a, on) } })) {
-                    Text(a.displayName).lineLimit(1).truncationMode(.middle)
-                    if let row { statusLine(row) }
+                HStack {
+                    Toggle(isOn: Binding(get: { row?.on ?? false }, set: { on in Task { await store.setWake(a, on) } })) {
+                        Text(a.displayName).lineLimit(1).truncationMode(.middle)
+                        if let row { statusLine(row) }
+                    }
+                    .help(row.map(absoluteLine) ?? "")
+                    // A wake that failed signed out (401) or an account that needs a login: the fix, here.
+                    if a.canRelogin, a.needsRelogin || row.map(WakeStatus.failedSignedOut) == true {
+                        Spacer()
+                        SignInAgainButton(account: a)
+                    }
                 }
-                .help(row.map(absoluteLine) ?? "")
             }
         } header: {
             Text("Accounts")

@@ -26,6 +26,14 @@ antigravity`, one agy profile per account, with quota. Both share one Google tab
 Shipped in 0.3.12. Still to do: syncing Antigravity account names, and a hand test on Windows. Plan:
 [gemini-plan.md](gemini-plan.md).
 
+## Codex CLI accounts
+OpenAI Codex CLI accounts (ChatGPT sign-ins and OpenAI API keys): `haryx ai --provider codex` with
+add (browser or device code), import, switch of the live sign-in (file, keyring or encrypted file
+store), repair, 5-hour and weekly limits with alerts, opt-in auto-switch, run, sessions and handoff,
+usage history, and end-to-end encrypted sync of the sign-ins with one refresher per account. A Codex
+tab in both apps. Built; not yet released. Still to do: a hand test with real ChatGPT accounts, and
+a hand test on Windows. Plan: [codex-plan.md](codex-plan.md).
+
 ## HaryX account and sync
 Sign in with a WeCoAp ID (GitHub, Google, Apple, or email and password; `haryx login`) and sync
 settings, app preferences, account metadata, setup profiles and a monthly usage summary between your

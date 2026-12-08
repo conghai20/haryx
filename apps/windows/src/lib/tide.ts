@@ -257,6 +257,21 @@ export function weekTide(readings: [number, number][], resetsAt: string, pct: nu
   return out.filter((s) => s.points.length > 1);
 }
 
+/** Readings a Week Tide needs before it draws a curve; with fewer it says "Not enough readings yet". */
+export const MIN_WEEK_READINGS = 2;
+
+/**
+ * The week has enough readings (inside the current week, up to `now` in epoch ms) to draw its tide,
+ * as macOS `WeekTide.hasEnoughReadings`. No reset time means no week to place them in.
+ */
+export function weekHasEnoughReadings(readings: [number, number][], resetsAt: string | null | undefined, now: number): boolean {
+  const reset = resetsAt ? Date.parse(resetsAt) / 1000 : NaN;
+  if (Number.isNaN(reset)) return false;
+  const start = reset - SEVEN_DAY_S;
+  const nowS = now / 1000;
+  return readings.filter(([t]) => t >= start && t <= nowS).length >= MIN_WEEK_READINGS;
+}
+
 /** "The week lasts" or "Runs dry Sat 10:28". */
 export function rotationHeadline(r: Rotation): string {
   const dry = !r.lasts && r.runsDryAt ? runOutLabel(r.runsDryAt) : null;

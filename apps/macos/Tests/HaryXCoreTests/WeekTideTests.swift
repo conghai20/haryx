@@ -7,6 +7,18 @@ import Testing
     private var start: Date { reset.addingTimeInterval(-WeekTide.period) }
     private func at(hours: Double) -> Date { start.addingTimeInterval(hours * 3600) }
 
+    @Test func needsTwoReadingsInsideThisWeek() {
+        let now = at(hours: 84)
+        #expect(!WeekTide.hasEnoughReadings([], resetsAt: reset, now: now))
+        #expect(!WeekTide.hasEnoughReadings([(at: at(hours: 10), pct: 5)], resetsAt: reset, now: now))
+        #expect(!WeekTide.hasEnoughReadings([(at: start.addingTimeInterval(-3600), pct: 90),
+                                             (at: at(hours: 10), pct: 5)], resetsAt: reset, now: now))
+        #expect(!WeekTide.hasEnoughReadings([(at: at(hours: 10), pct: 5),
+                                             (at: at(hours: 90), pct: 50)], resetsAt: reset, now: now))
+        #expect(WeekTide.hasEnoughReadings([(at: at(hours: 10), pct: 5),
+                                            (at: at(hours: 20), pct: 9)], resetsAt: reset, now: now))
+    }
+
     @Test func noReadingsDrawsTheAverageAsOneEstimatedLine() {
         let now = at(hours: 84)
         let segments = WeekTide.segments(readings: [], resetsAt: reset, pct: 40, now: now)

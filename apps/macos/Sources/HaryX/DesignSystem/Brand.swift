@@ -205,7 +205,8 @@ struct WeekStaff: View {
     /// The week is the tighter limit right now: its label turns amber below the 85% step too, so
     /// the 5-hour figure above it does not hide it (the menu bar panel).
     var tighter = false
-    /// The week's readings: draws the Week Tide in place of the thin staff. Empty draws the average.
+    /// The week's readings: draws the Week Tide in place of the thin staff. Fewer than two this
+    /// week says "Not enough readings yet" instead.
     var readings: [(at: Date, pct: Double)]?
 
     var body: some View {
@@ -233,7 +234,8 @@ struct WeekStaff: View {
 
 /// The Week Tide (DESIGN.md): the week so far as a filled curve over a quaternary track, coloured by
 /// the Three-Step Fill Rule, against a 1 pt diagonal that is the linear pace. Stretches with no
-/// readings are an estimated straight line, dashed and lighter. Nothing animates.
+/// readings are an estimated straight line, dashed and lighter. Nothing animates. With fewer than
+/// two readings this week it says "Not enough readings yet" in the same footprint.
 struct WeekTideView: View {
     let window: UsageWindow?
     let readings: [(at: Date, pct: Double)]
@@ -241,8 +243,26 @@ struct WeekTideView: View {
     var height: CGFloat = 16
 
     var body: some View {
+        if hasEnoughReadings {
+            tide
+        } else {
+            Text("Not enough readings yet")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        }
+    }
+
+    /// Fewer than two readings this week (or no reset time) is a sentence, not an empty track.
+    private var hasEnoughReadings: Bool {
+        guard let resetsAt = window?.resetsAt else { return false }
+        return WeekTide.hasEnoughReadings(readings, resetsAt: resetsAt, now: Date())
+    }
+
+    private var tide: some View {
         let fill = Brand.usageFill(window, off: off)
-        Canvas { ctx, size in
+        return Canvas { ctx, size in
             let track = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 1.5)
             ctx.fill(track, with: .style(.quaternary))
             ctx.clip(to: track)

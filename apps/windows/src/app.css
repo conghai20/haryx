@@ -219,6 +219,12 @@ button.destructive:hover:not(:disabled) {
   border-top: 1px solid var(--separator);
 }
 
+/* A row whose name is a bare <label> (no description): it takes the left column. */
+.setting > label:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 .setting.indent {
   padding-left: 24px;
 }

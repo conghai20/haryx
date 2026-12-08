@@ -72,7 +72,7 @@
     text-align: right;
   }
   .unit {
-    width: 24px;
+    min-width: 24px;
   }
   .plain {
     display: inline-flex;

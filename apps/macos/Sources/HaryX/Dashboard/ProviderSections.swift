@@ -34,6 +34,7 @@ struct ProviderFilterRow: View {
             .fixedSize()
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Provider")
+            .help("One filter for Accounts, Usage and Sessions")
         }
     }
 

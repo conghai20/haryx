@@ -36,6 +36,7 @@
     warning: "M8 2.25 14.25 13.25H1.75zM8 6.5v3M8 11.25h.01",
     key: "M5.25 13.25a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5ZM7.6 7.75l5.65-5.5M11 4.4l1.75 1.75M9.5 5.9l1.25 1.25",
     window: "M2.25 3.25h11.5v9.5H2.25zM2.25 5.75h11.5",
+    folder: "M1.75 4.25v8h12.5v-6.5H7.5L6 4.25zM11 8v3.5M9.25 9.75h3.5",
   } as const;
 
   // Each provider's mark, one colour, on a 24px grid (macOS ProviderLogo draws the same paths):

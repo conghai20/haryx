@@ -38,6 +38,8 @@ class Store {
   exportSelection = $state<number[] | null>(null);
   /** The flyout's Add Setup Token: Accounts opens its token dialog and clears this. */
   addTokenRequested = $state(false);
+  /** The Accounts header's New group…: Claude's section opens its dialog and clears this. */
+  newGroupRequested = $state(false);
   busy = $state<string | null>(null);
   /** True while the backend reads the accounts list; spins the refresh icons, as macOS `isRefreshing`. */
   refreshing = $state(false);

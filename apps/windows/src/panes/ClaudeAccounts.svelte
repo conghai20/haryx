@@ -39,6 +39,9 @@
   import Icon from "../components/Icon.svelte";
   import MenuButton from "../components/MenuButton.svelte";
 
+  /** Past this many accounts the Status and Group filters earn their row. */
+  const FILTER_FROM = 6;
+
   let { selected: selectedNumber, onselect: showDetails }: { selected: number | null; onselect: (n: number | null) => void } = $props();
 
   /** The right-click menu: which card, and where the pointer was. */
@@ -97,6 +100,13 @@
     store.addTokenRequested = false;
   });
 
+  // The page header's New group….
+  $effect(() => {
+    if (!store.newGroupRequested) return;
+    newGroup = [];
+    store.newGroupRequested = false;
+  });
+
   // The flyout's Info: select the account it named.
   $effect(() => {
     if (store.revealSlot == null) return;
@@ -107,7 +117,7 @@
 
 <div class="cards">
     <ClaudeSetupBanner />
-    {#if store.accounts.length > 0}
+    {#if store.accounts.length > FILTER_FROM || filterActive(filter)}
       <div class="filters" role="group" aria-label="Filter accounts">
         {#if grouped}
           <label>
@@ -203,13 +213,12 @@
           </div>
         </div>
       {:else}
+      <!-- One action, as macOS: the other adds (current login, setup token) are in Add Account. -->
       <div class="empty">
-        <p>No accounts yet.</p>
-        <p class="secondary">Sign in to Claude Code, then add that login. Or sign in a new account here.</p>
+        <p>No accounts yet</p>
+        <p class="secondary">Sign in with your Claude account to add it, or add another AI tool's account with Add Account.</p>
         <div class="actions">
-          <button class="primary" onclick={() => actions.addCurrent()}>Add current login</button>
-          <button onclick={() => actions.signIn(null)}>Sign in an account</button>
-          <button onclick={() => (addingToken = true)}>Add setup token…</button>
+          <button class="primary" onclick={() => actions.signIn(null)}>Sign in…</button>
         </div>
       </div>
       {/if}
@@ -233,15 +242,6 @@
       {/each}
     </ul>
   </section>
-{/if}
-
-{#if store.accounts.length > 0}
-  <div class="footer">
-    <button onclick={() => actions.addCurrent()}>Add current login</button>
-    <button onclick={() => actions.signIn(null)}>Sign in another account</button>
-    <button title="Register a setup token or API key" onclick={() => (addingToken = true)}>Add setup token…</button>
-    <button title="Make a group and choose its accounts" onclick={() => (newGroup = [])}>New group…</button>
-  </div>
 {/if}
 
 {#if menu}
@@ -391,10 +391,5 @@
   }
   .others .who {
     font-size: 12px;
-  }
-  .footer {
-    display: flex;
-    gap: 8px;
-    margin-top: 16px;
   }
 </style>

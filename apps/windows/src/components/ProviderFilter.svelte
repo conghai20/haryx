@@ -12,7 +12,7 @@
 </script>
 
 {#if ids.length > 1}
-  <div class="filter" role="group" aria-label="Show providers">
+  <div class="filter" role="group" aria-label="Show providers" title="One filter for Accounts, Usage and Sessions">
     {#each ["all", ...ids] as id (id)}
       <button class="seg" class:on={feed.current === id} aria-pressed={feed.current === id} onclick={() => feed.setFilter(id)}>
         {#if id === "all"}All{:else}

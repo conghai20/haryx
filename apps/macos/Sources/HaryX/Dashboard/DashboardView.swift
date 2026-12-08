@@ -388,6 +388,16 @@ struct AccountsPane: View {
     @State private var filter = AccountFilter()
     @AppStorage(Prefs.providerFilter) private var pick = ""
 
+    private var shownIDs: [String] { store.filteredProviders(pick) }
+    private var claudeShown: Bool { shownIDs.contains("claude") }
+
+    private func dropHiddenSelection() {
+        if router.selectedSlot != nil, !claudeShown { router.showDetails(nil) }
+        if let id = router.selectedOther, let a = store.feed.account(id: id), !shownIDs.contains(a.provider) {
+            router.showDetails(nil)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
@@ -407,9 +417,10 @@ struct AccountsPane: View {
         .inspector(isPresented: Binding(get: { router.selectedSlot != nil || router.selectedOther != nil },
                                         set: { if !$0 { router.showDetails(nil) } })) {
             Group {
-                if let slot = router.selectedSlot, let a = store.account(slot: slot) {
+                // Only an account the provider filter shows: the details never outlive the filter.
+                if let slot = router.selectedSlot, claudeShown, let a = store.account(slot: slot) {
                     AccountInspector(account: a)
-                } else if let id = router.selectedOther, let a = store.feed.account(id: id) {
+                } else if let id = router.selectedOther, let a = store.feed.account(id: id), shownIDs.contains(a.provider) {
                     FeedInspector(account: a)
                 } else {
                     ContentUnavailableView("Select an account", systemImage: "person.crop.square")
@@ -427,16 +438,19 @@ struct AccountsPane: View {
                     if ids.contains("claude") { SignInMenuSection(showsNewAccount: false) }
                 } label: { Label("Add Account", systemImage: "plus") }
                     .help("Add an account for any AI tool")
-                FilterMenu(filter: $filter)
-                Button { router.newGroup() } label: { Label("New Group…", systemImage: "folder.badge.plus") }
-                    .help("Make a group of Claude accounts and choose them")
-                    .disabled(store.accounts.isEmpty)
-                Menu {
-                    ForEach(AppStore.SwitchMode.allCases) { mode in
-                        Button(mode.title) { Task { await store.switchNext(mode) } }
-                    }
-                } label: { Label("Switch", systemImage: "arrow.left.arrow.right") }
-                    .help("Switch to another Claude account (⌘] next, ⇧⌘] most headroom)")
+                // Claude's own tools (its filter, groups, switch strategies) only while Claude is shown.
+                if claudeShown {
+                    FilterMenu(filter: $filter)
+                    Button { router.newGroup() } label: { Label("New Group…", systemImage: "folder.badge.plus") }
+                        .help("Make a group of Claude accounts and choose them")
+                        .disabled(store.accounts.isEmpty)
+                    Menu {
+                        ForEach(AppStore.SwitchMode.allCases) { mode in
+                            Button(mode.title) { Task { await store.switchNext(mode) } }
+                        }
+                    } label: { Label("Switch", systemImage: "arrow.left.arrow.right") }
+                        .help("Switch to another Claude account (⌘] next, ⇧⌘] most headroom)")
+                }
                 Button { Task { await store.refreshAll() } } label: {
                     Label("Refresh", systemImage: "arrow.clockwise").spinning(store.isRefreshing || store.feed.isLoading)
                 }
@@ -445,6 +459,9 @@ struct AccountsPane: View {
             }
         }
         .task { await store.openedAccounts() }
+        // A filter that leaves the selected account out closes its details.
+        .onChange(of: shownIDs) { dropHiddenSelection() }
+        .onAppear { dropHiddenSelection() }
         .providerSheets()
         .sheet(item: $router.addSheet) { AddAccountSheet(mode: $0) }
         .sheet(isPresented: Binding(get: { router.replacingWithToken != nil },

@@ -222,9 +222,19 @@
             <MenuButton sections={addMenu()} ariaLabel="Add an account" title="Add an account to any provider">
               <Icon name="plus" />Add Account
             </MenuButton>
-            <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another Claude account (Ctrl+] next, Ctrl+Shift+] most headroom)" disabled={!!store.busy}>
-              <Icon name="switch" />Switch
-            </MenuButton>
+            <!-- Claude's own tools only while the provider filter shows Claude (macOS toolbar). -->
+            {#if feed.passes("claude")}
+              <button
+                class="icon-only"
+                aria-label="New group"
+                title="Make a group of Claude accounts and choose them"
+                disabled={store.accounts.length === 0}
+                onclick={() => (store.newGroupRequested = true)}><Icon name="folder" /></button
+              >
+              <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another Claude account (Ctrl+] next, Ctrl+Shift+] most headroom)" disabled={!!store.busy}>
+                <Icon name="switch" />Switch
+              </MenuButton>
+            {/if}
             <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title={store.refreshing || feed.loading ? "Refreshing…" : "Refresh (Ctrl+R)"} disabled={store.refreshing} onclick={refresh}><Icon name="refresh" spinning={store.refreshing || feed.loading} /></button>
           </div>
         {/if}

@@ -261,7 +261,7 @@
   {:else if store.error}
     <div class="banner error" role="alert">{store.error}</div>
   {:else}
-    <p class="secondary empty">No accounts yet. Sign in to Claude Code, then add the current login.</p>
+    <p class="secondary empty">No accounts yet. Sign in with your Claude account to add it, or add another AI tool's account with ＋.</p>
   {/if}
 
   <div class="hairline"></div>

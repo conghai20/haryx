@@ -14,6 +14,8 @@
   --ink-3: #5b6a80;
   --rule: rgb(16 24 39 / 0.14);
   --rule-strong: rgb(16 24 39 / 0.32);
+  /* Field borders carry 3:1 against the ground (WCAG 1.4.11); --rule-strong alone is ~2.2:1. */
+  --field: rgb(16 24 39 / 0.48);
   --track: rgb(16 24 39 / 0.08);
   --live: #0891b2;
   --live-text: #0e7490;
@@ -40,7 +42,7 @@
   --accent-foreground: var(--ink);
   --destructive: var(--red-fill);
   --border: var(--rule);
-  --input: var(--rule-strong);
+  --input: var(--field);
   --ring: var(--live);
   --radius: 2px;
   color-scheme: light;
@@ -53,6 +55,7 @@
   --ink-3: #8a98ad;
   --rule: rgb(241 245 249 / 0.12);
   --rule-strong: rgb(241 245 249 / 0.3);
+  --field: rgb(241 245 249 / 0.42);
   --track: rgb(241 245 249 / 0.1);
   --live: #22d3ee;
   --live-text: #22d3ee;
@@ -174,6 +177,24 @@
     font-weight: 700;
     letter-spacing: 0.11em;
   }
+}
+
+/* The phone tab bar scrolls sideways: the edge with more tabs past it fades out, so a clipped tab
+   reads as "there is more" rather than as a cut word. No scrollbar; the fade is the hint. */
+.tab-scroller {
+  scrollbar-width: none;
+}
+.tab-scroller::-webkit-scrollbar {
+  display: none;
+}
+.tab-scroller.more-end {
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+}
+.tab-scroller.more-start {
+  mask-image: linear-gradient(to right, transparent, #000 3rem);
+}
+.tab-scroller.more-start.more-end {
+  mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
 }
 
 /* bits-ui renders a few wrappers as <div style="display: contents;">. The CSP (style-src 'self')

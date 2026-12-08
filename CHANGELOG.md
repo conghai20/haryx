@@ -119,6 +119,27 @@ cannot be released without one. Sections, in this order, only when they have ent
   `terms_unconfirmed` error and its warning; `--accept-risk` is still accepted, hidden and ignored,
   so older scripts and apps keep working. The macOS share sheet and the Windows share dialog drop
   the confirm step and stop passing the flag. CLI, macOS and Windows.
+- HaryX web, from a design critique:
+  - Phones: the full hero shows on Accounts, and on Usage and Profiles while they wait on it
+    (locked, Sync off, a failed load); other tabs get one line (dot, name, 5h % · week %). The
+    tab bar fades at the edge with more tabs past it and keeps the current tab in view.
+  - A locked, Sync-off or failed state is said once: the hero has the headline and its one action,
+    the section one muted line that points to it. "Could not reach HaryX." is now "Couldn't load
+    your settings."
+  - Team: requests to join come first as their own list; the invite form opens from "Invite
+    people" and picks expiry (1, 7, 14, 30 days) and uses (1, 5, 10, 25, 50) from menus; Rename,
+    Leave and Delete team move into a "Manage team" menu; Revoke asks first.
+  - Revoke, approve, decline, role changes, renames, Allow and Withdraw, and signing out a machine
+    say they worked.
+  - Readings older than a day are drawn in tertiary and marked "Stale"; a Week Tide with fewer than
+    two readings says "Not enough readings yet"; empty Highest 5h and Highest week cells show "—".
+  - The desktop hero's cyan dot is back in the left gutter, as DESIGN.md has it.
+  - Accessibility: account rows and the hero name keep a short name and describe their figures,
+    machines and read time; input and select borders reach 3:1; the start screen says "Checking
+    your WeCoAp sign-in…" after a second.
+  - Web only: the CLI has no UI, and the macOS and Windows apps have their own layouts for these
+    screens. The Windows app already confirms Revoke; the macOS app revokes an invite at once
+    (`TeamSections.swift`) and is left for its own change.
 
 ### Fixed
 

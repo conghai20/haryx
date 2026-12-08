@@ -152,6 +152,9 @@ export const isJoinPath = (pathname: string, base = "/platform/") => pathname.re
 
 export const INVITE_DAYS = { min: 1, max: 30, fallback: 7 } as const;
 export const INVITE_USES = { min: 1, max: 50, fallback: 10 } as const;
+/** The expiry and use counts the invite form offers; each inside the server's range (invites.go). */
+export const INVITE_DAY_PRESETS = [1, 7, 14, 30] as const;
+export const INVITE_USE_PRESETS = [1, 5, 10, 25, 50] as const;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** The invite request the form describes, or why it can't be sent. An email invite has one use. */

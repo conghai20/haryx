@@ -4,6 +4,7 @@
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { vault } from "../lib/vault.svelte";
+  import { Notice } from "../lib/notice.svelte";
   import { api } from "../lib/auth.svelte";
   import { ApiError } from "../lib/api";
   import { accountConsoleUrl } from "../lib/config";
@@ -16,6 +17,7 @@
   let withdrawing = $state<ConsentPurpose | null>(null);
   let busy = $state(false);
   let actionError = $state("");
+  const notice = new Notice();
   let exportError = $state("");
 
   async function load() {
@@ -38,6 +40,7 @@
       vault.setConsents(consents);
       if (purpose === "machines") void vault.loadMachines();
       withdrawing = null;
+      notice.show(`${PURPOSES[purpose].title} ${grant ? "allowed" : "withdrawn"}.`);
     } catch {
       actionError = "Could not save that change. Nothing was changed. Try again.";
     } finally {
@@ -67,6 +70,7 @@
   <State kind="error" title="Could not load your consents" onAction={load} />
 {:else}
   {#if actionError && !withdrawing}<p class="text-red-text mb-4 text-sm" role="alert">{actionError}</p>{/if}
+  <p class="text-ink-2 text-sm empty:mb-0 mb-4" role="status">{notice.text}</p>
   <div class="max-w-3xl">
     {#each consents! as c (c.purpose)}
       <section class="border-rule grid gap-3 border-t py-8 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="consent-{c.purpose}">

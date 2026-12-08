@@ -10,6 +10,7 @@
   import { endSession } from "../lib/keycloak";
   import { exactTime, lastSeen, signOutMachine, signOutMessage, validateName } from "../lib/machines";
   import type { HaryxMachine } from "../lib/types";
+  import { Notice } from "../lib/notice.svelte";
 
   // The API sends each machine's `sessionId`, which names its Keycloak session for step 1 of
   // sign-out (A7). Without one (an older API), sign-out is refused with a message, never guessed.
@@ -36,6 +37,7 @@
   }
   onMount(load);
 
+  const notice = new Notice();
   const patch = (m: Machine, next: Partial<Machine>) => (machines = machines!.map((x) => (x.machineId === m.machineId ? { ...x, ...next } : x)));
 
   function startEdit(m: Machine) { editing = m.machineId; draft = m.name; nameError = ""; }
@@ -47,6 +49,7 @@
       await api(`/machines/${m.machineId}`, { method: "PATCH", body: JSON.stringify({ name: v.name }) });
       patch(m, { name: v.name });
       editing = null;
+      notice.show(`Renamed to ${v.name}.`);
     } catch {
       nameError = "Could not rename. Try again.";
     }
@@ -72,7 +75,7 @@
       { skipKeycloak: sessionEnded },
     );
     busy = false;
-    if (r.ok) { patch(m, { signedIn: false }); confirming = null; return; }
+    if (r.ok) { patch(m, { signedIn: false }); confirming = null; notice.show(`${m.name} signed out.`); return; }
     sessionEnded = r.failedAt === "haryx";
     signOutError = signOutMessage(r.failedAt);
   }
@@ -118,6 +121,7 @@
       </li>
     {/each}
   </ul>
+  <p class="text-ink-2 mt-4 text-sm" role="status">{notice.text}</p>
 {/if}
 
 <AlertDialog.Root open={confirming !== null} onOpenChange={(open) => { if (!open && !busy) confirming = null; }}>

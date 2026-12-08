@@ -1,7 +1,8 @@
 <script lang="ts">
   // The last seven days of an account's weekly readings (DESIGN.md, Week Tide): the filled curve in
   // the fill colour over a track. No pace diagonal: sync carries no week start or reset, so the web
-  // makes no pace claim. Drawn at its rendered width so strokes never scale.
+  // makes no pace claim. Drawn at its rendered width so strokes never scale. With fewer than two
+  // readings there is no curve to draw, so it says so in words, at the tide's height.
   import { fillOf, weekPath, type WeekPoint } from "../lib/overview";
   let { points, now, height = 22, label }: { points: WeekPoint[]; now: number; height?: number; label: string } = $props();
   let width = $state(0);
@@ -12,6 +13,9 @@
   const line = $derived(step === "red" ? "stroke-red" : step === "amber" ? "stroke-amber" : "stroke-ink-2");
 </script>
 
+{#if points.length < 2}
+  <p class="text-ink-3 flex items-center text-xs {height >= 64 ? 'h-16' : 'h-[22px]'}">Not enough readings yet</p>
+{:else}
 <div class="w-full" bind:clientWidth={width}>
   <svg class="block w-full rounded-[1.5px] bg-track" {height} viewBox="0 0 {Math.max(width, 1)} {height}" role="img" aria-label={label}>
     {#if path}
@@ -20,3 +24,4 @@
     {/if}
   </svg>
 </div>
+{/if}

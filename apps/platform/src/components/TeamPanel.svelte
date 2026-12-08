@@ -1,16 +1,20 @@
 <script lang="ts">
   // One team, as an active member sees it: its members with role, status and fingerprint, and for
-  // admins the approvals, roles, invites, rename and delete. Fingerprints are recomputed here from
+  // admins the approvals (first, as their own list), roles, invites, and a "Manage team" menu with
+  // rename and delete. Fingerprints are recomputed here from
   // each member's recipient; a server value that differs is shown as an error, never trusted.
   import { onMount } from "svelte";
   import State from "./State.svelte";
   import TeamInvites from "./TeamInvites.svelte";
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { api, auth } from "../lib/auth.svelte";
   import { ApiError } from "../lib/api";
   import { exactTime, validateName } from "../lib/machines";
+  import { Notice } from "../lib/notice.svelte";
   import { checkFingerprint, createTeamsApi, teamErrorMessage, type FingerprintCheck, type TeamDetail, type TeamMember } from "../lib/teams";
 
   let { teamId, onChanged, onLeft }: { teamId: string; onChanged: () => void; onLeft: () => void } = $props();
@@ -27,10 +31,14 @@
   let renaming = $state(false);
   let draft = $state("");
   let renameError = $state("");
+  const notice = new Notice();
 
   const me = $derived(team?.members.find((m) => m.userId === auth.userId) ?? null);
   const isAdmin = $derived(team?.role === "admin");
   const mine = $derived(me ? prints[me.userId] : undefined);
+  // Admins see requests to join as their own short list above the members.
+  const waiting = $derived(isAdmin ? (team?.members.filter((m) => m.status === "pending" && m.userId !== auth.userId) ?? []) : []);
+  const listed = $derived(team?.members.filter((m) => !waiting.includes(m)) ?? []);
 
   async function load() {
     failed = false;
@@ -66,6 +74,8 @@
       else await teams.remove(teamId);
       confirming = null;
       if (p.kind === "leave" || p.kind === "delete") { onLeft(); return; }
+      const done = { approve: "approved", remove: p.member?.status === "pending" ? "declined" : "removed", promote: "is now an admin", demote: "is now a member" } as const;
+      notice.show(`${p.member?.label ?? "Member"} ${done[p.kind]}.`);
       await load();
       onChanged();
     } catch (e) {
@@ -83,6 +93,7 @@
       await teams.rename(teamId, v.name);
       team = { ...team!, name: v.name };
       renaming = false;
+      notice.show(`Renamed to ${v.name}.`);
       onChanged();
     } catch (err) {
       renameError = teamErrorMessage(err, "Could not rename. Try again.");
@@ -143,13 +154,23 @@
       {:else}
         <div class="flex flex-wrap items-center justify-between gap-4">
           <h3 id="team-h" class="text-2xl font-semibold">{team.name}</h3>
-          <div class="flex flex-wrap gap-2">
-            {#if isAdmin}
-              <Button variant="ghost" onclick={() => { renaming = true; draft = team!.name; renameError = ""; }}>Rename</Button>
-              <Button variant="destructive-outline" onclick={() => ask("delete")}>Delete team</Button>
-            {/if}
-            {#if me}<Button variant="destructive-outline" onclick={() => ask("leave")}>Leave</Button>{/if}
-          </div>
+          {#if isAdmin}
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger>
+                {#snippet child({ props })}
+                  <Button {...props} variant="outline">Manage team <ChevronDown class="size-4" aria-hidden="true" /></Button>
+                {/snippet}
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content align="end" class="w-48">
+                <DropdownMenu.Item onSelect={() => { renaming = true; draft = team!.name; renameError = ""; }}>Rename team</DropdownMenu.Item>
+                {#if me}<DropdownMenu.Item onSelect={() => ask("leave")}>Leave team</DropdownMenu.Item>{/if}
+                <DropdownMenu.Separator />
+                <DropdownMenu.Item class="text-red-text data-highlighted:text-red-text" onSelect={() => ask("delete")}>Delete team…</DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
+          {:else if me}
+            <Button variant="destructive-outline" onclick={() => ask("leave")}>Leave</Button>
+          {/if}
         </div>
       {/if}
       <p class="text-ink-2 text-sm">
@@ -157,12 +178,35 @@
         {#if mine?.state === "ok"}<span class="text-ink font-mono text-[15px]">{mine.value}</span>{:else if me}{@render print(me)}{:else}<span class="text-ink-3">not shown</span>{/if}.
         Admins compare it with you before they approve you.
       </p>
+      <p class="text-ink-2 text-sm" role="status">{notice.text}</p>
     </section>
 
+    {#if waiting.length > 0}
+      <section aria-labelledby="team-waiting-h" class="grid gap-3">
+        <h3 id="team-waiting-h" class="text-lg font-semibold">Waiting for approval <span class="text-ink-3 ml-1 font-normal">{waiting.length}</span></h3>
+        <p class="text-ink-2 max-w-[40rem] text-sm">Approve only after the person reads you the fingerprint from their HaryX app and it matches the one here.</p>
+        <ul class="border-rule border-b">
+          {#each waiting as m (m.userId)}
+            <li class="border-rule flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t py-4">
+              <div class="grid min-w-0 flex-[1_1_18rem] gap-1">
+                <p class="text-[17px] font-semibold break-words">{m.label}</p>
+                <p class="text-sm">{@render print(m)}</p>
+                <p class="text-ink-3 text-sm">Asked <time datetime={m.joinedAt}>{exactTime(m.joinedAt)}</time></p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <Button onclick={() => ask("approve", m)} disabled={blocked(m)} title={blocked(m) ? "The fingerprint can't be checked" : undefined}>Approve</Button>
+                <Button variant="destructive-outline" onclick={() => ask("remove", m)}>Decline</Button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
     <section aria-labelledby="team-members-h" class="grid gap-3">
-      <h3 id="team-members-h" class="text-lg font-semibold">Members <span class="text-ink-3 ml-1 font-normal">{team.members.length}</span></h3>
+      <h3 id="team-members-h" class="text-lg font-semibold">Members <span class="text-ink-3 ml-1 font-normal">{listed.length}</span></h3>
       <ul class="border-rule border-b">
-        {#each team.members as m (m.userId)}
+        {#each listed as m (m.userId)}
           <li class="border-rule flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t py-5">
             <div class="grid min-w-0 flex-[1_1_18rem] gap-1">
               <p class="flex flex-wrap items-baseline gap-x-3 text-[17px] font-semibold">

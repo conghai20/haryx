@@ -99,8 +99,8 @@
                       </Table.Cell>
                       <Table.Cell class="text-right font-medium" title={exact(d.total)}>{shortTokens(d.total)}</Table.Cell>
                       <Table.Cell class="text-ink-2 text-right">{d.replies}</Table.Cell>
-                      <Table.Cell class="hidden text-right sm:table-cell {tone(d.fiveHourPct)}">{d.fiveHourPct === null ? "" : `${Math.round(d.fiveHourPct)}%`}</Table.Cell>
-                      <Table.Cell class="hidden text-right sm:table-cell {tone(d.sevenDayPct)}">{d.sevenDayPct === null ? "" : `${Math.round(d.sevenDayPct)}%`}</Table.Cell>
+                      <Table.Cell class="hidden text-right sm:table-cell {tone(d.fiveHourPct)}">{#if d.fiveHourPct === null}<span class="text-ink-3" aria-hidden="true">—</span><span class="sr-only">no reading</span>{:else}{Math.round(d.fiveHourPct)}%{/if}</Table.Cell>
+                      <Table.Cell class="hidden text-right sm:table-cell {tone(d.sevenDayPct)}">{#if d.sevenDayPct === null}<span class="text-ink-3" aria-hidden="true">—</span><span class="sr-only">no reading</span>{:else}{Math.round(d.sevenDayPct)}%{/if}</Table.Cell>
                       <Table.Cell class="text-ink-2 hidden max-w-56 truncate pr-0 lg:table-cell">
                         {d.models[0]?.model ?? "Readings only"}{#if d.models.length > 1}<span class="text-ink-3"> +{d.models.length - 1}</span>{/if}
                       </Table.Cell>

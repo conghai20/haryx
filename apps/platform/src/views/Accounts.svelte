@@ -9,7 +9,7 @@
   let { view, onOpen }: { view: Overview | null; onOpen: (id: string) => void } = $props();
 </script>
 
-<SyncGate what="Your accounts">
+<SyncGate what="your accounts">
   {#snippet children()}
     {#if !view || view.accounts.length === 0}
       <State kind="empty" title="No synced accounts yet" detail="Accounts appear here after a Mac or PC with Sync turned on runs a sync." />

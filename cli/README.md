@@ -61,6 +61,20 @@ Account, usage and session commands live in the `ai` section. The cswap spelling
 since their top-level names are kept for HaryX itself. Profiles are described in
 [docs/ai-profile-plan.md](../docs/ai-profile-plan.md), wake in [docs/ai-wake-plan.md](../docs/ai-wake-plan.md).
 
+Other coding agents' accounts have their own command set behind `--provider`:
+
+```sh
+haryx ai --provider gemini list      # Gemini CLI: API keys and Vertex AI projects
+haryx ai --provider antigravity list # Antigravity CLI: Google sign-ins, quota per model
+haryx ai --provider codex list       # Codex CLI: ChatGPT sign-ins and OpenAI API keys, 5-hour and weekly limits
+haryx ai --provider codex add        # sign in to ChatGPT (--device for a device code), without signing out the current one
+haryx ai --provider codex switch 2   # the account a plain `codex`, the IDE extension and the Codex app use
+haryx ai --provider codex sessions   # recent sessions; `handoff <session> <account>` resumes one on another account
+haryx ai --provider codex --help     # every Codex command
+```
+
+See [Codex CLI accounts](../docs/user-guide.md#codex-cli-accounts) in the user guide.
+
 Data lives in `~/Library/Application Support/HaryX` on macOS and `$XDG_DATA_HOME/haryx` on Linux;
 set `HARYX_HOME` to choose another folder. Windows is on the roadmap.
 

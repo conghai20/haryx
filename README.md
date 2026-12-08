@@ -29,7 +29,10 @@ setup (skills, hooks, MCP servers, plugins, history) from one machine to another
 
 It also keeps Google Gemini CLI accounts (API keys and Vertex AI projects) under
 `haryx ai --provider gemini` and in the apps' Gemini tab; see the
-[user guide](docs/user-guide.md#gemini-cli-accounts).
+[user guide](docs/user-guide.md#gemini-cli-accounts). And it keeps OpenAI Codex CLI accounts
+(ChatGPT sign-ins and API keys) under `haryx ai --provider codex` and in the apps' Codex tab:
+5-hour and weekly limits, switching, auto-switch, handoff of a session to another account, usage
+history and sync; see [Codex CLI accounts](docs/user-guide.md#codex-cli-accounts).
 
 A team view and native mobile apps are on the [roadmap](docs/roadmap.md).
 

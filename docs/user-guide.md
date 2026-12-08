@@ -5,6 +5,9 @@ usage, picks which account Claude Code is signed in as, signs expired accounts b
 as a given account per folder or per terminal window, and carries your Claude Code setup (skills,
 hooks, MCP servers, plugins, history) from one machine to another.
 
+It also keeps accounts for other coding agents: [Gemini CLI](#gemini-cli-accounts),
+[Antigravity CLI](#antigravity-cli-accounts) and [Codex CLI](#codex-cli-accounts).
+
 HaryX comes in four parts that share the same data:
 
 | Part | What it's for | Runs on |
@@ -483,6 +486,79 @@ haryx ai --provider antigravity remove personal      # the account and its profi
   storage), tested with agy 1.5.23; `doctor` names the oldest version known to work. Antigravity
   accounts do not sync between machines yet.
 
+### Codex CLI accounts
+
+HaryX keeps accounts for OpenAI's Codex CLI: **ChatGPT sign-ins** (each with its plan's 5-hour and
+weekly limits) and **OpenAI API keys** (billed per token, no plan limits). As with Claude Code, a
+switch changes the sign-in Codex itself uses, so a plain `codex`, the IDE extension and the Codex
+app all follow the active account.
+
+```sh
+haryx ai --provider codex add --alias home          # sign in to ChatGPT in the browser
+haryx ai --provider codex add --device --alias work # sign in with a device code (SSH, no browser here)
+haryx ai --provider codex add-key --alias api       # an OpenAI API key (asks for it, or '-' reads stdin)
+haryx ai --provider codex import                    # save the sign-in Codex uses now
+haryx ai --provider codex list                      # accounts, with 5-hour and weekly limits
+haryx ai --provider codex switch work               # the account a plain `codex` uses
+haryx ai --provider codex run home -- --model gpt-5-codex # switch, then start codex here
+haryx ai --provider codex sessions --limit 5        # recent sessions, their account, limit reached
+haryx ai --provider codex handoff <session-id> work # switch, then `codex resume <session-id>`
+haryx ai --provider codex usage --by model --since 7d # tokens and estimated API cost
+haryx ai --provider codex auto on --threshold 95    # auto-switch (off until you turn it on)
+haryx ai --provider codex repair                    # put the active account back (see below)
+haryx ai --provider codex doctor                    # Codex installed, and how it stores its sign-in
+haryx ai --provider codex alias 2 work              # rename (--unset clears the name)
+haryx ai --provider codex remove work               # HaryX's copy only; the live sign-in stays
+```
+
+- **Adding never signs you out.** `add` runs `codex login` in an empty staging folder, so the
+  sign-in Codex uses now is left alone while you add another. `add --again <account>` signs an
+  account that was signed out in again; it keeps its number and name. `import` saves the account
+  Codex is signed in to now (you signed in with `codex login` yourself before HaryX knew of it).
+- **Switching** saves the tokens Codex rotated for the outgoing account first, then installs the
+  new one. Sessions already running keep the account they started with: HaryX warns when Codex is
+  running, and new sessions use the new account.
+- **Repair.** A Codex session that was running during a switch can write its old account's
+  refreshed sign-in back. HaryX notices (on every `list`, and within seconds while an app is
+  open, which watches Codex's sign-in), keeps those tokens for that account, puts the active
+  account back and tells you to restart that session. A sign-in HaryX doesn't know is never
+  overwritten: the apps show a banner with **Save as New Account**.
+- **Limits.** The active account's 5-hour and weekly readings come from Codex's own session log;
+  the others' from OpenAI's usage service, which HaryX reaches with each account's saved sign-in.
+  An account whose saved sign-in was revoked shows **Signed out**, with **Sign In Again**. Alerts
+  work as for Claude: the 80% and 95% levels, "may run out early", a window's reset and an account
+  that was signed out, each under the same notification switches.
+- **Auto-switch** is off until you turn it on (`auto on`, or the **Auto-switch** switch on the
+  Codex tab). When the active account's 5-hour or weekly window reaches the threshold (95% by
+  default), HaryX switches to the signed-in ChatGPT account with the most left. API keys join only
+  with `auto --api-keys on`, and only when every ChatGPT account is spent, because they cost money.
+  `run` without an account lets auto-switch pick.
+- **Sessions and handoff.** `sessions` lists recent Codex sessions with the account that ran them
+  and whether they hit a limit. In the apps, the Codex tab's **Recent sessions** marks those with
+  **Limit reached**; **Continue on Another Account** switches and resumes the session in a
+  terminal.
+- **Usage history** is read from Codex's session logs and stays on this machine. The cost is an
+  estimate at OpenAI's API prices: ChatGPT plans are not billed per token. Sessions from before
+  HaryX knew an account show as an unknown account.
+- **Sync.** With sync on, Codex accounts travel between your machines end-to-end encrypted, ChatGPT
+  sign-ins included, as setup tokens do. A ChatGPT sign-in changes every time it refreshes and the
+  old copy stops working, so only one of your machines refreshes each account and passes the new
+  sign-in on; a machine that receives a newer sign-in for its active account installs it into
+  Codex once no `codex` is running there. Signing an account in again on one machine fixes it on
+  all of them. **Known limit:** two machines both running Codex on the **same** account at the
+  same time each refresh it themselves, and one of them is signed out (within about 8 days). Use
+  one account per machine at a time, or **Sign In Again** when it happens.
+- **Where Codex keeps the sign-in.** HaryX follows Codex's `cli_auth_credentials_store` setting:
+  `file` (`~/.codex/auth.json`, the default), `keyring` (the system keyring: Keychain on macOS,
+  Credential Manager on Windows; or Codex's encrypted `secrets/codex_auth.age` file) and `auto`.
+  `ephemeral` keeps no sign-in to switch, so HaryX refuses it; set it to one of the others in
+  `~/.codex/config.toml`. `CODEX_HOME` is honoured.
+- In the apps, pick **Codex** in the Dashboard: account cards with **Switch**, **Run…**,
+  **Rename…** and **Remove…**, **Sign In with ChatGPT…**, **Sign In with a Device Code…**,
+  **Add API Key…** and **Save Current Sign-In**, the Auto-switch switch, Recent sessions, and the
+  usage history. The menu bar panel (tray flyout on Windows) has a Codex section with the active
+  account's limits.
+
 ### Teams: share token accounts
 
 A team admin shares **setup-token** or **API-key** accounts with members. Browser logins are never
@@ -523,6 +599,9 @@ haryx team rotate work@example.com             # send a new token to everyone ho
 | No `haryx` command in the terminal | macOS: **Preferences › Terminal command**. Windows: open a new terminal after installing; reinstall HaryX if it is still missing. |
 | Sign in or setup token says Claude Code is missing | Click **Install Claude Code**, or run `haryx ai doctor --fix`. |
 | The web shows no accounts | Check that you ran `haryx login`, granted the sync consent, ran `haryx sync`, and unlocked with the right passphrase. |
+| A Codex account says "Signed out" | **Sign In Again** on its card, or `haryx ai --provider codex add --again <n>`. If two machines ran Codex on it at once, use it on one at a time. |
+| Codex went back to the old account after a switch | A session that was running signed it back in. HaryX repairs it; restart that session to use the new account. |
+| Codex says the sign-in store is `ephemeral` | Set `cli_auth_credentials_store` to `file`, `keyring` or `auto` in `~/.codex/config.toml`. |
 | General check | `haryx ai doctor` |
 
 Full docs: [haryx.wecoap.com/docs](https://haryx.wecoap.com/docs/) and the

@@ -8,11 +8,12 @@
   import Mascot from "./Mascot.svelte";
   import WeekTide from "./WeekTide.svelte";
   import { clock } from "../lib/clock.svelte";
-  import { ago, fillOf, type AccountOverview } from "../lib/overview";
+  import { age, ago, fillOf, isStale, type AccountOverview } from "../lib/overview";
   import { aggregate, monthsOf, normEmail } from "../lib/usagestats";
   import { machineName, vault } from "../lib/vault.svelte";
 
-  let { account, onClose }: { account: AccountOverview | null; onClose: () => void } = $props();
+  // isLast: the account read most recently, whose staffs fill cyan (the Last-Used Cyan Rule).
+  let { account, isLast = false, onClose }: { account: AccountOverview | null; isLast?: boolean; onClose: () => void } = $props();
 
   const pct = (v: number | null) => (v === null ? "No reading" : `${Math.round(v)}%`);
   const tone = (v: number | null) => (fillOf(v) === "red" ? "text-red-text" : fillOf(v) === "amber" ? "text-amber-text" : "");
@@ -41,15 +42,16 @@
 
       <div class="grid gap-8 px-6 py-8 sm:px-8">
         {#if r}
+          {@const old = isStale(r.at, clock.now)}
           <section class="grid gap-6" aria-labelledby="sheet-readings">
             <h3 id="sheet-readings" class="sr-only">Newest readings</h3>
             <div class="grid gap-2">
-              <div class="flex items-baseline justify-between"><span class="text-ink-2 text-sm">5-hour window</span><span class="figure text-[32px] {tone(r.fiveHourPct)}">{pct(r.fiveHourPct)}</span></div>
-              <TideStaff pct={r.fiveHourPct} size="lg" label="5-hour window, {pct(r.fiveHourPct)}" />
+              <div class="flex items-baseline justify-between"><span class="text-ink-2 text-sm">5-hour window{#if old}<span class="text-ink-3">{` · ${age(r.at, clock.now)}`}</span>{/if}</span><span class="figure text-[32px] {tone(r.fiveHourPct)}">{pct(r.fiveHourPct)}</span></div>
+              <TideStaff pct={r.fiveHourPct} size="lg" live={isLast && !old} label="5-hour window, {pct(r.fiveHourPct)}" />
             </div>
             <div class="grid gap-2">
               <div class="flex items-baseline justify-between"><span class="text-ink-2 text-sm">Week</span><span class="figure text-[32px] {tone(r.sevenDayPct)}">{pct(r.sevenDayPct)}</span></div>
-              <TideStaff pct={r.sevenDayPct} size="md" label="Week, {pct(r.sevenDayPct)}" />
+              <TideStaff pct={r.sevenDayPct} size="md" live={isLast && !old} label="Week, {pct(r.sevenDayPct)}" />
             </div>
             <p class="text-ink-3 text-sm">Read <time datetime={new Date(r.at * 1000).toISOString()}>{ago(r.at, clock.now)}</time> on {machineName(r.machineId, vault.machines)}.</p>
           </section>

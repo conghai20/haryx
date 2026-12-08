@@ -51,10 +51,28 @@ cannot be released without one. Sections, in this order, only when they have ent
   `terms_unconfirmed` error and its warning; `--accept-risk` is still accepted, hidden and ignored,
   so older scripts and apps keep working. The macOS share sheet and the Windows share dialog drop
   the confirm step and stop passing the flag. CLI, macOS and Windows.
+- HaryX web on phones: the large account block now shows on Accounts only; Usage, Profiles, Team,
+  Machines and Privacy show it as one line ("Work · 5-hour 57% · read 2 hr ago") so the section
+  starts near the top. Tabs that do not fit fade at the edge, and the current tab scrolls into view,
+  so Privacy is no longer hidden off-screen. Web only: the CLI has no UI, and the macOS and Windows
+  apps have no section tabs or phone layout.
+- HaryX web: a reading older than a day now looks old. Its age shows beside the figure ("12 days
+  old") in the hero, the account rows and the account sheet, and its bars turn grey instead of cyan.
+  Accounts explains what the 5-hour and week figures measure, Privacy names the privacy policy and
+  its date instead of "policy of 2026-11-01", and Usage marks days with readings but no tokens with a
+  dash and says what the "Not attributed to an account" row is. Web only: the macOS and Windows apps
+  fetch usage themselves and already say how old it is beside it ("Usage fetched … ago").
 
 ### Fixed
 
 - Windows: the "may run out early" notice gave its time in UTC; it now uses local time, as macOS.
+- HaryX web: on a phone the Profiles page scrolled sideways, because the import command pushed the
+  page wider than the screen; the command now scrolls inside its own field. An account row with
+  fewer than two weekly readings says so in words instead of an empty bar, and the account sheet
+  colours the last-used account's bars cyan, as the hero and rows do. Web only, for the same
+  reasons as above.
+- HaryX web: a locked section said "Your usage are end-to-end encrypted"; it now reads correctly for
+  every section. Web only.
 
 ### Removed
 

@@ -110,6 +110,12 @@ export function overview(synced: Synced, now: number): Overview {
 /** "2 min ago", "3 hr ago", "2 days ago": the same wording as Machines (`lastSeen`). */
 export const ago = (at: number, now: number): string => relativeTime(at * 1000, now * 1000);
 
+/** A reading older than this is drawn as old: its age beside the figure, its staff in secondary ink. */
+export const STALE_AFTER_S = 86_400;
+export const isStale = (at: number, now: number): boolean => now - at > STALE_AFTER_S;
+/** "12 days old": the age a stale reading shows beside its figure. */
+export const age = (at: number, now: number): string => ago(at, now).replace(/ ago$/, " old");
+
 /** An email split for display: the part before "@" leads, "@domain" follows. Null for a non-email. */
 export function splitEmail(title: string): { local: string; domain: string } | null {
   const at = title.lastIndexOf("@");

@@ -3,6 +3,13 @@ import type { Consent, ConsentPurpose } from "./types";
 /** The policy version the web grants. ponytail: constant until the realm publishes one to read. */
 export const POLICY_VERSION = "2026-11-01";
 
+/** A policy version in words: "privacy policy of 1 Nov 2026" for a date, else the version as sent. */
+export function policyText(version: string): string {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(version) ? new Date(`${version}T00:00:00`) : null;
+  if (!date || Number.isNaN(date.getTime())) return `privacy policy ${version}`;
+  return `privacy policy of ${date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
+}
+
 export const PURPOSES: Record<ConsentPurpose, { title: string; grants: string; erases: string }> = {
   sync: {
     title: "Sync",

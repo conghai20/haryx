@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, breakable, fillOf, overview, splitEmail, weekPath, WEEK_S } from "./overview";
+import { age, ago, breakable, isStale, fillOf, overview, splitEmail, weekPath, WEEK_S } from "./overview";
 import type { Synced, SyncedAccount } from "./synced";
 import type { UsageSync } from "./types";
 
@@ -107,6 +107,15 @@ describe("ago", () => {
     expect(ago(NOW - 120, NOW)).toBe("2 min ago");
     expect(ago(NOW - 7_200, NOW)).toBe("2 hr ago");
     expect(ago(NOW - 3 * 86_400, NOW)).toBe("3 days ago");
+  });
+});
+
+describe("isStale and age", () => {
+  it("calls a reading old after a day, and says how old", () => {
+    expect(isStale(NOW - 86_400, NOW)).toBe(false);
+    expect(isStale(NOW - 86_401, NOW)).toBe(true);
+    expect(age(NOW - 12 * 86_400, NOW)).toBe("12 days old");
+    expect(age(NOW - 2 * 86_400, NOW)).toBe("2 days old");
   });
 });
 

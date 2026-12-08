@@ -7,7 +7,7 @@
   import TideStaff from "./TideStaff.svelte";
   import WeekTide from "./WeekTide.svelte";
   import { clock } from "../lib/clock.svelte";
-  import { ago, fillOf, type Overview } from "../lib/overview";
+  import { age, ago, fillOf, isStale, type Overview } from "../lib/overview";
   import { machineName, vault } from "../lib/vault.svelte";
 
   let { view, onOpen }: { view: Overview; onOpen: (id: string) => void } = $props();
@@ -43,6 +43,7 @@
     {#each shown as a (a.id)}
       {@const r = a.reading}
       {@const isLast = view.lastUsed?.id === a.id}
+      {@const old = r !== null && isStale(r.at, clock.now)}
       <li class="border-rule border-t">
         <button
           class="group hover:bg-muted grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 gap-y-1.5 py-4 text-left transition-colors sm:py-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_minmax(0,0.9fr)_1rem] xl:gap-6"
@@ -66,7 +67,8 @@
               <span class="figure text-[28px] {tone(r?.fiveHourPct ?? null)}">{pct(r?.fiveHourPct ?? null)}</span>
               <span class="text-ink-3 text-xs xl:hidden">5h</span>
             </span>
-            <TideStaff pct={r?.fiveHourPct ?? null} live={isLast} label="5-hour window, {pct(r?.fiveHourPct ?? null)}" />
+            {#if old}<span class="text-ink-2 -mt-1 text-right text-xs xl:text-left">{age(r!.at, clock.now)}</span>{/if}
+            <TideStaff pct={r?.fiveHourPct ?? null} live={isLast && !old} label="5-hour window, {pct(r?.fiveHourPct ?? null)}" />
           </span>
 
           <span class="col-span-2 grid gap-1.5 xl:col-span-1">
@@ -74,12 +76,16 @@
               <span class="text-ink-3 hidden sm:inline xl:hidden">Last 7 days</span>
               <span class="font-medium {tone(r?.sevenDayPct ?? null)}">{r?.sevenDayPct == null ? "No week reading" : `Week ${pct(r.sevenDayPct)}`}</span>
             </span>
-            <span class="hidden sm:block"><WeekTide points={a.week} now={clock.now} label="Week readings over the last 7 days, now {pct(r?.sevenDayPct ?? null)}" /></span>
+            {#if a.week.length >= 2}
+              <span class="hidden sm:block"><WeekTide points={a.week} now={clock.now} label="Week readings over the last 7 days, now {pct(r?.sevenDayPct ?? null)}" /></span>
+            {:else}
+              <span class="text-ink-3 hidden h-[22px] items-center text-xs sm:flex">Not enough readings this week to draw it</span>
+            {/if}
           </span>
 
           <span class="text-ink-2 col-span-2 hidden text-sm sm:block xl:col-span-1">
             {machinesText(a.machineIds)}
-            {#if r}<span class="text-ink-3 block text-xs">read {ago(r.at, clock.now)}</span>{/if}
+            {#if r && !old}<span class="text-ink-3 block text-xs">read {ago(r.at, clock.now)}</span>{/if}
           </span>
 
           <ChevronRight class="text-ink-3 group-hover:text-ink col-start-3 row-start-1 size-4 transition-transform group-hover:translate-x-0.5 xl:col-start-auto xl:row-start-auto" aria-hidden="true" />

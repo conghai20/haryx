@@ -65,11 +65,11 @@
           >
             <span class="min-w-0">
               <span class="block truncate text-[17px] font-semibold">{title}</span>
-              <span class="text-ink-3 block truncate text-sm">{acc.account && title !== acc.account ? acc.account : `${acc.machineIds.length} ${acc.machineIds.length === 1 ? "machine" : "machines"}`}</span>
+              <span class="text-ink-3 block text-sm {acc.account ? 'truncate' : ''}">{acc.account === null ? "Sessions your machines could not match to a synced account" : title !== acc.account ? acc.account : `${acc.machineIds.length} ${acc.machineIds.length === 1 ? "machine" : "machines"}`}</span>
             </span>
             <span class="figure text-right text-[28px] md:text-left" title={exact(acc.total)}>{shortTokens(acc.total)}</span>
             <span class="text-ink-2 col-span-2 text-sm md:col-span-1">
-              {#if acc.latest}<span class="whitespace-nowrap {tone(acc.latest.fiveHourPct)}">5h {acc.latest.fiveHourPct === null ? "no reading" : `${Math.round(acc.latest.fiveHourPct)}%`}</span><span class="text-ink-3 mx-1.5" aria-hidden="true">·</span><span class="whitespace-nowrap {tone(acc.latest.sevenDayPct)}">Week {acc.latest.sevenDayPct === null ? "no reading" : `${Math.round(acc.latest.sevenDayPct)}%`}</span>{:else}No readings{/if}
+              {#if acc.latest}<span class="whitespace-nowrap {tone(acc.latest.fiveHourPct)}">5h {acc.latest.fiveHourPct === null ? "no reading" : `${Math.round(acc.latest.fiveHourPct)}%`}</span><span class="text-ink-3 mx-1.5" aria-hidden="true">·</span><span class="whitespace-nowrap {tone(acc.latest.sevenDayPct)}">Week {acc.latest.sevenDayPct === null ? "no reading" : `${Math.round(acc.latest.sevenDayPct)}%`}</span>{:else}{acc.account === null ? "" : "No quota readings"}{/if}
             </span>
             <ChevronDown class="text-ink-3 col-start-3 row-start-1 size-4 transition-transform md:col-start-auto md:row-start-auto {expanded ? 'rotate-180' : ''}" aria-hidden="true" />
           </button>
@@ -90,6 +90,7 @@
                 <Table.Body>
                   {#each acc.days as d (d.day)}
                     {@const dayKey = `${keyOf(acc)}|${d.day}`}
+                    {@const readingsOnly = d.total === 0 && d.models.length === 0}
                     <Table.Row class="border-rule">
                       <Table.Cell class="pl-0">
                         <button class="hover:text-ink-2 flex items-center gap-2 text-left" aria-expanded={openDay === dayKey} onclick={() => (openDay = openDay === dayKey ? null : dayKey)} disabled={d.models.length === 0}>
@@ -97,8 +98,8 @@
                           <time datetime={d.day}>{dayLabel(d.day)}</time>
                         </button>
                       </Table.Cell>
-                      <Table.Cell class="text-right font-medium" title={exact(d.total)}>{shortTokens(d.total)}</Table.Cell>
-                      <Table.Cell class="text-ink-2 text-right">{d.replies}</Table.Cell>
+                      <Table.Cell class="text-right font-medium {readingsOnly ? 'text-ink-3' : ''}" title={readingsOnly ? "No tokens this day: only quota readings synced" : exact(d.total)}>{readingsOnly ? "—" : shortTokens(d.total)}</Table.Cell>
+                      <Table.Cell class="text-ink-2 text-right">{readingsOnly ? "—" : d.replies}</Table.Cell>
                       <Table.Cell class="hidden text-right sm:table-cell {tone(d.fiveHourPct)}">{d.fiveHourPct === null ? "" : `${Math.round(d.fiveHourPct)}%`}</Table.Cell>
                       <Table.Cell class="hidden text-right sm:table-cell {tone(d.sevenDayPct)}">{d.sevenDayPct === null ? "" : `${Math.round(d.sevenDayPct)}%`}</Table.Cell>
                       <Table.Cell class="text-ink-2 hidden max-w-56 truncate pr-0 lg:table-cell">
@@ -130,5 +131,8 @@
         </li>
       {/each}
     </ul>
+    {#if report.some((a) => a.days.some((d) => d.total === 0 && d.models.length === 0))}
+      <p class="text-ink-3 mt-6 max-w-2xl text-sm">A dash means no tokens that day: only quota readings synced.</p>
+    {/if}
   {/if}
 {/if}

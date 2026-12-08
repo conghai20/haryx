@@ -138,6 +138,11 @@
     outline: 2px solid var(--live);
     outline-offset: 2px;
   }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
   a {
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
@@ -162,6 +167,22 @@
 
 @layer components {
   /* Large figures and the hero account name: the only places Space Grotesk appears. */
+  /* Section tabs that scroll sideways: an edge fades out while more tabs sit past it. */
+  .tab-scroller {
+    scrollbar-width: none;
+    --fade-l: 0px;
+    --fade-r: 0px;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  }
+  .tab-scroller::-webkit-scrollbar {
+    display: none;
+  }
+  .tab-scroller[data-more-left] {
+    --fade-l: 2rem;
+  }
+  .tab-scroller[data-more-right] {
+    --fade-r: 3rem;
+  }
   .figure {
     font-family: var(--font-display);
     font-weight: 500;

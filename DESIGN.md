@@ -666,7 +666,7 @@ Same role tokens as `apps/landing/` (`--ground`, `--ink`, `--ink-2`, `--ink-3`, 
 
 Text selection is the quiet live wash, not the 45% Electric Cyan of `apps/landing/`.
 
-**The Last-Used Cyan Rule (platform).** Cyan marks the one account read most recently (a cyan dot before its name in the hero and in its row, and a cyan fill on its Tide Staffs), keyboard focus and the input caret, the `$` prompt of a command, and a small set of in-text states: a consent that is "On", and inline links into another section (Privacy center, Download my data). Every other account's staff fills in secondary ink. Cyan is never a button fill and never a heading.
+**The Last-Used Cyan Rule (platform).** Cyan marks the one account read most recently (a cyan dot before its name in the hero and in its row, and a cyan fill on its Tide Staffs while its reading is fresh; see the Stale Reading Rule), keyboard focus and the input caret, the `$` prompt of a command, and a small set of in-text states: a consent that is "On", and inline links into another section (Privacy center, Download my data). Every other account's staff fills in secondary ink. Cyan is never a button fill and never a heading.
 
 **The Three Readings Rule (platform).** Unlike `apps/landing/`, where no red ships, amber and red readings ship here because the readings are real: a figure and its staff turn amber at 85% and red at 100%, in table cells too. Under 85% a figure stays ink. The web has no pace, so there is no "ahead of pace" amber.
 
@@ -691,7 +691,7 @@ Same three faces as `apps/landing/`: Space Grotesk 500 (tracking -0.04em, tabula
 
 Desktop (1024px and wider) is a split: the hero column at 40% (never under 26rem) on the left, sticky and full viewport height, with a 1px rule on its right edge; the sections column fills the rest. The sections column opens with an 80px tab bar (tabs left, a "Jump to ⌘K" field right) that stays at the top of the page, then the section heading and content. Gutters are 56px on desktop, 32px from 640px, 16px on phones. Rows are 24px top and bottom (16px on phones).
 
-On phones the hero becomes a compact block above the tabs (name on one line, 5-hour and week figures side by side), the tide line runs between them in flow, and the tabs scroll sideways under a hairline. The account list gains its week tide and machines from 640px, the "Jump to" button from 768px, and its five fixed columns with a column-head row (Account, 5-hour, Last 7 days, Machines, chevron) from 1280px.
+On phones the hero becomes a compact block above the tabs (name on one line, 5-hour and week figures side by side), the tide line runs between them in flow, and the tabs scroll sideways under a hairline. The compact block is for Accounts only: on every other section it shrinks to one line under the wordmark (cyan dot, name, "5-hour N%", "read N ago", linking back to Accounts), so the section starts near the top of the screen. The one exception is a locked section that needs the passphrase (Usage, Profiles): the passphrase form lives in the hero, so the hero stays whole there. The account list gains its week tide and machines from 640px, the "Jump to" button from 768px, and its five fixed columns with a column-head row (Account, 5-hour, Last 7 days, Machines, chevron) from 1280px.
 
 **The Tide Line Seat Rule.** On desktop the tide line sits fixed just under the tab bar (top at 80px + 16px, 24px tall), full viewport width, so it crosses both halves of the split in the band where the sections column's header meets its content. It is behind interaction (no pointer events) and over the hero's rule.
 
@@ -706,7 +706,7 @@ Square-cut: every shadcn radius token resolves to 2px (buttons, inputs, menus, d
 ### Components (platform)
 
 #### Hero (signature)
-The left half of the split, the homepage hero turned console. Top row: the drawn HARYX wordmark (17px tall) and the account menu (a 28px ink square with the email's initial, the email, a chevron). Then, 12vh down on desktop, one of: the last-used account (cyan dot hanging in the left gutter, Hero Name, email domain, then a definition list of "5-hour window" with Hero Figure and a 6px Tide Staff, and "Week" with its figure and a 3px staff), the passphrase form, or a state headline with one action. Under the readings, one tertiary line says where and when they were read ("Read 10 hr ago on <machine>, the newest reading of any account.") with the account and machine counts on desktop. Clicking the name opens the account's sheet.
+The left half of the split, the homepage hero turned console. Top row: the drawn HARYX wordmark (17px tall) and the account menu (a 28px ink square with the email's initial, the email, a chevron). Then, 12vh down on desktop, one of: the last-used account (on desktop its pixel mascot at 64px above the name; on phones a cyan dot inline before the name, since a 16px gutter has no room to hang it; Hero Name, email domain, then a definition list of "5-hour window" with Hero Figure and a 6px Tide Staff, and "Week" with its figure and a 3px staff, both staffs cyan), the passphrase form, or a state headline with one action. Under the readings, one tertiary line says where and when they were read ("Read 10 hr ago on <machine>, the newest reading of any account.") with the account and machine counts on desktop. Clicking the name opens the account's sheet.
 
 The X mark (the Wing H halves, upper half Electric Cyan, lower half ink) is a watermark at 14% opacity in the hero's bottom-left corner on desktop, cropped by the column (up to 46vh, 420px max), behind the copy. The signed-out page shows it at full strength on the right (up to 64vh, 680px max), and on phones as a small mark at the bottom right.
 
@@ -720,10 +720,10 @@ A flat bar on the track at 1.5px corners: 6px in the hero and for the 5-hour rea
 The last 7 days of an account's weekly readings, from 7 days ago to now (not the week from start to reset, as in the app). A filled curve (fill at 16%, 1.25px stroke, round joins) on the track at 1.5px corners, coloured by the latest reading: secondary ink, amber at 85%, red at 100%. **No pace diagonal** and no dashed estimates. 22px tall in rows, 64px in the sheet with "7 days ago" and "Now" in tertiary under its ends. Drawn at its rendered width so strokes never scale. With fewer than two readings it says so in words instead.
 
 #### Account Row (signature)
-One account per row between 1px rules, the whole row a button that opens the sheet, a muted wash on hover and a chevron that nudges 2px right. Name in Row Name (with the cyan dot when last used), the email or organisation in tertiary under it, "Held out of rotation" in secondary when it applies; then the 5-hour figure (28px) over its staff; "Week N%" over the Week Tide; machine names (or "N machines") with "read N ago" in tertiary. A filter field appears above the list from 7 accounts. Profile, machine, usage and consent lists use the same hairline row.
+One account per row between 1px rules, the whole row a button that opens the sheet, a muted wash on hover and a chevron that nudges 2px right. The account's pixel mascot (36px, the one the HaryX app gives it) leads the row; then the name in Row Name (with the cyan dot when last used), the email or organisation in tertiary under it, "Held out of rotation" in secondary when it applies; then the 5-hour figure (28px) over its staff; "Week N%" over the Week Tide (or "Not enough readings this week to draw it" in tertiary at the tide's height, when fewer than two readings exist); machine names (or "N machines") with "read N ago" in tertiary. A filter field appears above the list from 7 accounts. Profile, machine, usage and consent lists use the same hairline row.
 
 #### Account Sheet
-A right side sheet (full width on phones, 448px max) on the ground colour, not the popover colour. Header between rules: Sheet Title name, email, then organisation, switch order and rotation state in tertiary. Body: the newest 5-hour and week figures (32px) with staffs and a "Read N ago on <machine>." line, the Week Tide at 64px, the machines as hairline rows (the one that took the newest reading marked "newest reading"), and this month's tokens as a figure with an outline "Open usage" button.
+A right side sheet (full width on phones, 448px max) on the ground colour, not the popover colour. Header between rules: the account's mascot (56px), Sheet Title name, email, then organisation, switch order and rotation state in tertiary. Body: the newest 5-hour and week figures (32px) with staffs (cyan when this is the last-used account, per the Last-Used Cyan Rule) and a "Read N ago on <machine>." line, the Week Tide at 64px, the machines as hairline rows (the one that took the newest reading marked "newest reading"), and this month's tokens as a figure with an outline "Open usage" button.
 
 #### Buttons
 - **Primary:** ink fill with ground text (navy on Soft White in light, Soft White on navy in dark), 2px corners, 40px tall with 16px sides, Geist 500 at 14px; 80% ink on hover. Large is 48px with 20px sides and 15px text (sign in). Cyan is never a button fill.
@@ -734,22 +734,25 @@ A right side sheet (full width on phones, 448px max) on the ground colour, not t
 - **Focus:** the border turns cyan with a 3px cyan ring at 50%; everything else focuses with a 2px cyan outline at 2px offset. Disabled is 45% opacity.
 
 #### Inputs
-40px tall (48px with 16px text for the passphrase), 1px strong-rule border, transparent fill, 2px corners, tertiary placeholder, cyan caret; on focus the border turns cyan with a 3px cyan ring at 50%; invalid turns the border red. While unlocking, a 3px cyan bar slides along an 80px track (1.1s, looping) beside "Unlocking" text.
+40px tall (48px with 16px text for the passphrase; the command palette's search field is the same 40px input with a search icon), 1px strong-rule border, transparent fill, 2px corners, tertiary placeholder, cyan caret; on focus the border turns cyan with a 3px cyan ring at 50%; invalid turns the border red. While unlocking, a 3px cyan bar slides along an 80px track (1.1s, looping) beside "Unlocking" text.
 
 #### Command Field (platform)
 A runnable command on an empty state: 1px strong rule, 2px corners, Geist Mono 13px, a cyan `$` that is not selectable, and an ink Copy button beside it that becomes an outline "Copied" for 1.8s ("Selected" if the clipboard is blocked). Unlike `apps/landing/`, Copy never turns cyan.
 
 #### Section Tabs and Jump To
-Plain text links in Tab type, tertiary ink, ink on hover; the current one in ink with a 2px ink underline on the bar's bottom edge. "Jump to" is a 36px ruled field with a search icon and a `⌘ K` (or `Ctrl K`) key cap in Geist Mono 11px; it and ⌘K/Ctrl K open a command palette of sections, accounts and Lock synced data.
+Six sections, in order: Accounts, Usage, Profiles, Team, Machines, Privacy (Team holds shared accounts and invitations; it and the last two work without the sync passphrase). Plain text links in Tab type, tertiary ink, ink on hover; the current one in ink with a 2px ink underline on the bar's bottom edge. When the tabs do not fit (phones, and the 1024 to 1100px split), they scroll sideways with no scrollbar: an edge fades out over 2rem (left) or 3rem (right) while more tabs sit past it, and the current tab is always scrolled into view. "Jump to" is a 36px ruled field with a search icon and a `⌘ K` (or `Ctrl K`) key cap in Geist Mono 11px; it and ⌘K/Ctrl K open a command palette of sections, accounts and Lock synced data.
 
 #### States
 Loading, empty, error, locked and consent-needed are plain text on the page under a rule (Geist 600 at 20px, a secondary sentence, one outline action), never a boxed card. Loading is skeleton bars on the muted wash between rules.
 
 **The Synced, Not Live Rule.** Every reading on the web is history carried by sync, never live: no "in use now", no rotation verdict, no pace and no reset time. Every figure carries when it was read and on which machine, next to it in plain words ("Read 10 hr ago on <machine>", "read N ago" in each row, "newest reading" in the sheet).
 
+**The Stale Reading Rule.** A reading older than 24 hours is drawn as old, so staleness shows at the figure rather than only in the line under it. The figure keeps its size and colour step (amber and red still apply); beside it, in secondary Small, its age ("12 days old"): after the hero's 5-hour figure, under the row's 5-hour figure (which then drops its "read N ago" line, as the age already says it), and after "5-hour window" in the sheet. Its Tide Staffs fill in secondary ink, not cyan, even for the last-used account, whose cyan dot stays.
+
 ### Do's and Don'ts (platform)
 
 #### Do:
+- **Do** give every account its pixel mascot (the HaryX app's, restyled to the palette) in the row, the sheet and, on desktop, above the hero name; it is identity, never decoration added for its own sake.
 - **Do** set the last-used account at Hero Name size on the left and every account as a hairline row on the right, with the cyan dot marking the last-used one in both places.
 - **Do** say when and on which machine every reading was taken, beside the figure.
 - **Do** colour a reading amber at 85% and red at 100%, in figures, staffs and table cells.

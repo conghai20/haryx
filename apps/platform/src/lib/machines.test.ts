@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { lastSeen, signOutMachine, signOutMessage, validateName } from "./machines";
-import { consentRequest, withdrawWarning, POLICY_VERSION } from "./consents";
+import { consentRequest, policyText, withdrawWarning, POLICY_VERSION } from "./consents";
 
 describe("validateName", () => {
   it("trims", () => expect(validateName("  Home PC ")).toEqual({ ok: true, name: "Home PC" }));
@@ -50,5 +50,13 @@ describe("lastSeen", () => {
     expect(lastSeen("2026-11-27T10:00:00Z", now)).toBe("2 hr ago");
     expect(lastSeen("2026-11-27T11:59:50Z", now)).toBe("just now");
     expect(lastSeen("2026-11-24T12:00:00Z", now)).toBe("3 days ago");
+  });
+});
+
+describe("policyText", () => {
+  it("says a dated policy version in words and keeps any other version as sent", () => {
+    expect(policyText("2026-11-01")).toMatch(/^privacy policy of .*2026$/);
+    expect(policyText("2026-11-01")).not.toContain("2026-11-01");
+    expect(policyText("v3")).toBe("privacy policy v3");
   });
 });

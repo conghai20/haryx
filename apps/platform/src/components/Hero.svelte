@@ -14,11 +14,12 @@
   import { auth } from "../lib/auth.svelte";
   import { accountConsoleUrl } from "../lib/config";
   import { clock } from "../lib/clock.svelte";
-  import { ago, breakable, fillOf, splitEmail, type Overview } from "../lib/overview";
+  import { age, ago, breakable, fillOf, isStale, splitEmail, type Overview } from "../lib/overview";
   import { syncLock } from "../lib/synclock";
   import { machineName, vault } from "../lib/vault.svelte";
 
-  let { view, onOpenAccount }: { view: Overview | null; onOpenAccount: (id: string) => void } = $props();
+  // compact: below the desktop split, show one line instead of the full block (App decides when).
+  let { view, compact = false, onOpenAccount }: { view: Overview | null; compact?: boolean; onOpenAccount: (id: string) => void } = $props();
 
   const last = $derived(view?.lastUsed ?? null);
   const pct = (v: number | null) => (v === null ? "No reading" : `${Math.round(v)}%`);
@@ -26,7 +27,7 @@
   const machineCount = $derived(new Set(view?.accounts.flatMap((a) => a.machineIds) ?? []).size);
 </script>
 
-<header class="relative isolate flex flex-col overflow-hidden px-4 pt-5 pb-6 sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:px-14 lg:pt-10 lg:pb-12">
+<header class="relative isolate flex flex-col overflow-hidden px-4 pt-5 {compact ? 'pb-3' : 'pb-6'} sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:px-14 lg:pt-10 lg:pb-12">
   <div class="flex items-center justify-between gap-4">
     <a href="https://haryx.wecoap.com" class="text-ink text-[17px] no-underline" aria-label="HaryX home page"><Wordmark /></a>
     <DropdownMenu.Root>
@@ -53,7 +54,16 @@
     </DropdownMenu.Root>
   </div>
 
-  <div class="relative z-10 mt-8 flex flex-1 flex-col lg:mt-[12vh]">
+  {#if compact && vault.state === "ready" && last?.reading}
+    {@const r = last.reading}
+    <a href="#accounts" class="text-ink-2 hover:text-ink mt-4 flex min-w-0 items-center gap-2 text-sm no-underline lg:hidden">
+      <span class="bg-live size-2 shrink-0 rounded-full" aria-hidden="true"></span>
+      <span class="text-ink truncate font-semibold">{last.title}</span>
+      <span class="shrink-0">· {r.fiveHourPct === null ? "No 5-hour reading" : `5-hour ${pct(r.fiveHourPct)}`} · read {ago(r.at, clock.now)}</span>
+    </a>
+  {/if}
+
+  <div class="relative z-10 mt-8 flex-1 flex-col lg:mt-[12vh] {compact ? 'hidden lg:flex' : 'flex'}">
     {#if vault.state === "loading" || vault.state === "decoding"}
       <div class="grid max-w-md gap-4" role="status" aria-label="Loading">
         <Skeleton class="h-16 w-3/4" />
@@ -80,10 +90,11 @@
     {:else if last && last.reading}
       {@const r = last.reading}
       {@const email = splitEmail(last.title)}
+      {@const old = isStale(r.at, clock.now)}
       <Mascot style={last.mascot} class="mb-4 hidden size-16 lg:block" />
-      <h1 class="figure relative">
-        <span class="bg-live absolute top-[0.42em] -left-3 size-2 rounded-full lg:hidden" aria-hidden="true"></span>
-        <button class="hover:text-ink-2 line-clamp-1 w-full text-left text-[clamp(2rem,9vw,2.5rem)] leading-[1.02] transition-colors lg:line-clamp-2 lg:text-[clamp(3rem,6vw,5.5rem)]" onclick={() => onOpenAccount(last.id)} aria-label="{last.title}: details">{#each breakable(email ? email.local : last.title) as part, k (k)}<wbr />{part}{/each}</button>
+      <h1 class="figure flex items-center gap-2.5 lg:block">
+        <span class="bg-live size-2 shrink-0 rounded-full lg:hidden" aria-hidden="true"></span>
+        <button class="hover:text-ink-2 line-clamp-1 w-full min-w-0 text-left text-[clamp(2rem,9vw,2.5rem)] leading-[1.02] transition-colors lg:line-clamp-2 lg:text-[clamp(3rem,6vw,5.5rem)]" onclick={() => onOpenAccount(last.id)} aria-label="{last.title}: details">{#each breakable(email ? email.local : last.title) as part, k (k)}<wbr />{part}{/each}</button>
       </h1>
       {#if email || last.account.alias}
         <p class="text-ink-2 mt-2 truncate text-base lg:mt-3 lg:text-lg">{email ? email.domain : last.account.email}</p>
@@ -92,13 +103,16 @@
       <dl class="mt-6 grid max-w-md grid-cols-2 gap-x-8 gap-y-6 lg:mt-[clamp(1.75rem,5vh,3.5rem)] lg:grid-cols-1 lg:gap-7">
         <div class="grid gap-2 lg:gap-3">
           <dt class="text-ink-2 text-sm">5-hour window</dt>
-          <dd class="figure {r.fiveHourPct === null ? 'text-ink-3 text-lg tracking-normal' : 'text-[32px] lg:text-[clamp(2.75rem,4.6vw,4rem)]'} {fillOf(r.fiveHourPct) === 'red' ? 'text-red-text' : fillOf(r.fiveHourPct) === 'amber' ? 'text-amber-text' : ''}">{pct(r.fiveHourPct)}</dd>
-          <dd><TideStaff pct={r.fiveHourPct} size="lg" live label="5-hour window, {pct(r.fiveHourPct)}" /></dd>
+          <dd class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span class="figure {r.fiveHourPct === null ? 'text-ink-3 text-lg tracking-normal' : 'text-[32px] lg:text-[clamp(2.75rem,4.6vw,4rem)]'} {fillOf(r.fiveHourPct) === 'red' ? 'text-red-text' : fillOf(r.fiveHourPct) === 'amber' ? 'text-amber-text' : ''}">{pct(r.fiveHourPct)}</span>
+            {#if old}<span class="text-ink-2 text-sm">{age(r.at, clock.now)}</span>{/if}
+          </dd>
+          <dd><TideStaff pct={r.fiveHourPct} size="lg" live={!old} label="5-hour window, {pct(r.fiveHourPct)}" /></dd>
         </div>
         <div class="grid gap-2">
           <dt class="text-ink-2 text-sm">Week</dt>
           <dd class="figure {r.sevenDayPct === null ? 'text-ink-3 text-lg tracking-normal' : 'text-[32px] lg:text-[28px]'} {fillOf(r.sevenDayPct) === 'red' ? 'text-red-text' : fillOf(r.sevenDayPct) === 'amber' ? 'text-amber-text' : ''}">{pct(r.sevenDayPct)}</dd>
-          <dd><TideStaff pct={r.sevenDayPct} size="sm" label="Week, {pct(r.sevenDayPct)}" /></dd>
+          <dd><TideStaff pct={r.sevenDayPct} size="sm" live={!old} label="Week, {pct(r.sevenDayPct)}" /></dd>
         </div>
       </dl>
       <p class="text-ink-3 mt-5 max-w-md text-sm lg:mt-8">
@@ -107,7 +121,7 @@
       </p>
       <p class="text-ink-3 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" role="status">
         Unlocked in this tab. Locks after 15 minutes idle.
-        <button class="text-ink hover:text-live-text font-medium underline underline-offset-3" onclick={() => syncLock.lock()}>Lock now</button>
+        <button class="text-ink hover:text-live-text inline-flex min-h-6 items-center font-medium underline underline-offset-3" onclick={() => syncLock.lock()}>Lock now</button>
       </p>
     {:else}
       <h1 class="figure text-[clamp(2.5rem,5vw,4.5rem)]">No readings yet.</h1>

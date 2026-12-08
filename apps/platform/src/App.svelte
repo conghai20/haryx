@@ -37,10 +37,23 @@
   let openId = $state<string | null>(null);
   let searching = $state(false);
   let heading = $state<HTMLHeadingElement>();
+  // The tabs scroll sideways on phones. A fade on an edge says more tabs sit past it, and the
+  // current tab is always scrolled into view (a #privacy link must not open on a hidden tab).
+  let tabs = $state<HTMLElement>();
+  let moreLeft = $state(false);
+  let moreRight = $state(false);
+  function measureTabs() {
+    if (!tabs) return;
+    moreLeft = tabs.scrollLeft > 1;
+    moreRight = tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1;
+  }
 
   const view = $derived(vault.synced ? overview(vault.synced, clock.now) : null);
   const opened = $derived(view?.accounts.find((a) => a.id === openId) ?? null);
   const active = $derived(SECTIONS.find((s) => s.id === current)!);
+  // On phones the full hero belongs to Accounts. Elsewhere it shrinks to one line, unless this
+  // section is locked and the passphrase form (which lives in the hero) is the way in.
+  const heroCompact = $derived(current !== "accounts" && !(active.needsUnlock && (vault.state === "locked" || vault.state === "unlocking")));
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   $effect(() => {
@@ -71,6 +84,19 @@
   });
 
   $effect(() => {
+    if (!tabs) return;
+    const observer = new ResizeObserver(measureTabs);
+    observer.observe(tabs);
+    return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    if (!tabs || !current) return;
+    tabs.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    measureTabs();
+  });
+
+  $effect(() => {
     if (auth.status !== "signedIn") return;
     void vault.loadConsents().then(() => vault.loadMachines());
   });
@@ -85,7 +111,7 @@
 {:else}
   <a href="#content" class="bg-ink text-background sr-only z-50 px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
   <div class="relative min-h-dvh [--bar:5rem] lg:grid lg:grid-cols-[minmax(26rem,40%)_1fr]">
-    <div class="border-rule lg:border-r"><Hero {view} onOpenAccount={(id) => (openId = id)} /></div>
+    <div class="border-rule lg:border-r"><Hero {view} compact={heroCompact} onOpenAccount={(id) => (openId = id)} /></div>
     <div class="pointer-events-none -my-3 h-10 lg:hidden" aria-hidden="true"><TideLine class="h-10" /></div>
 
     <div class="pointer-events-none fixed inset-x-0 top-[calc(var(--bar)+1rem)] z-30 hidden h-6 lg:block" aria-hidden="true"><TideLine class="h-6" /></div>
@@ -93,7 +119,14 @@
     <div class="relative z-10 min-w-0">
       <div class="bg-background border-rule sticky top-0 z-20 border-b px-4 sm:px-8 lg:border-b-0 lg:px-14 lg:pb-10">
         <div class="flex items-end justify-between gap-6 lg:h-(--bar)">
-          <nav aria-label="Sections" class="-mb-px flex min-w-0 gap-6 overflow-x-auto pt-4 sm:gap-8 lg:mb-0 lg:pt-0">
+          <nav
+            bind:this={tabs}
+            onscroll={measureTabs}
+            aria-label="Sections"
+            class="tab-scroller -mb-px flex min-w-0 scroll-px-10 gap-6 overflow-x-auto pt-4 sm:gap-8 lg:mb-0 lg:pt-0"
+            data-more-left={moreLeft || undefined}
+            data-more-right={moreRight || undefined}
+          >
             {#each SECTIONS as s (s.id)}
               <a
                 href="#{s.id}"
@@ -134,6 +167,6 @@
     </div>
   </div>
 
-  <AccountSheet account={opened} onClose={() => (openId = null)} />
+  <AccountSheet account={opened} isLast={opened !== null && opened.id === view?.lastUsed?.id} onClose={() => (openId = null)} />
   <CommandMenu bind:open={searching} sections={SECTIONS} {view} onOpenAccount={(id) => { location.hash = "#accounts"; openId = id; }} />
 {/if}

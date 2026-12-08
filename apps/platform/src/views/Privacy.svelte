@@ -7,7 +7,7 @@
   import { api } from "../lib/auth.svelte";
   import { ApiError } from "../lib/api";
   import { accountConsoleUrl } from "../lib/config";
-  import { consentRequest, PURPOSES, withdrawWarning } from "../lib/consents";
+  import { consentRequest, policyText, PURPOSES, withdrawWarning } from "../lib/consents";
   import { exactTime } from "../lib/machines";
   import type { Consent, ConsentPurpose } from "../lib/types";
 
@@ -76,13 +76,13 @@
             <span class="text-sm font-medium {c.granted ? 'text-live-text' : 'text-ink-3'}">{c.granted ? "On" : "Off"}</span>
           </h3>
           <p class="text-ink-2 max-w-xl">{PURPOSES[c.purpose].grants}</p>
-          {#if c.at}<p class="text-ink-3 text-sm">{c.granted ? "Allowed" : "Withdrawn"} <time datetime={c.at}>{exactTime(c.at)}</time> · policy of {c.version}</p>{/if}
+          {#if c.at}<p class="text-ink-3 text-sm">{c.granted ? "Allowed" : "Withdrawn"} <time datetime={c.at}>{exactTime(c.at)}</time>{#if c.version}{` · ${policyText(c.version)}`}{/if}</p>{/if}
           {#if c.history.length}
             <details class="text-ink-3 mt-1 text-sm">
               <summary class="hover:text-ink cursor-pointer">History ({c.history.length})</summary>
               <ol class="mt-2 grid gap-1 pl-4">
                 {#each [...c.history].reverse() as e}
-                  <li>{e.action === "grant" ? "Allowed" : "Withdrawn"} · policy of {e.version} · from {e.source} · <time datetime={e.at}>{exactTime(e.at)}</time></li>
+                  <li>{e.action === "grant" ? "Allowed" : "Withdrawn"} · {policyText(e.version)} · from {e.source} · <time datetime={e.at}>{exactTime(e.at)}</time></li>
                 {/each}
               </ol>
             </details>

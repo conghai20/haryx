@@ -166,7 +166,32 @@ impl AuthJson {
 
     /// When the access token expires (its `exp` claim), unix seconds.
     pub fn access_expires_at(&self) -> Option<i64> {
-        decode_jwt(self.access_token()?)?.get("exp")?.as_i64()
+        self.access_claim("exp")
+    }
+
+    fn access_claim(&self, claim: &str) -> Option<i64> {
+        decode_jwt(self.access_token()?)?.get(claim)?.as_i64()
+    }
+
+    /// Which of two copies of a sign-in holds the newer tokens: by `last_refresh` when both have
+    /// one, else by the access token's `iat`, else its `exp`. `None` when nothing compares; callers
+    /// then treat neither as newer.
+    pub fn age_cmp(&self, other: &AuthJson) -> Option<std::cmp::Ordering> {
+        let both = |f: &dyn Fn(&AuthJson) -> Option<i64>| Some(f(self)?.cmp(&f(other)?));
+        both(&|a| a.last_refresh())
+            .or_else(|| both(&|a| a.access_claim("iat")))
+            .or_else(|| both(&|a| a.access_claim("exp")))
+    }
+
+    /// Whether these tokens are strictly newer than `other`'s ([`Self::age_cmp`]).
+    pub fn is_newer_than(&self, other: &AuthJson) -> bool {
+        self.age_cmp(other) == Some(std::cmp::Ordering::Greater)
+    }
+
+    /// When these tokens were issued, for ranking copies of one sign-in: `last_refresh`, else the
+    /// access token's `iat`.
+    pub fn issued_at(&self) -> Option<i64> {
+        self.last_refresh().or_else(|| self.access_claim("iat"))
     }
 
     /// Who the sign-in belongs to. An error for a document HaryX does not manage.

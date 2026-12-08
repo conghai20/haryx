@@ -300,3 +300,58 @@ fn a_live_sign_in_haryx_cannot_keep_is_backed_up_before_a_switch() {
         assert_eq!(s.list().unwrap().1, Some(a.num));
     }
 }
+
+fn without_last_refresh(a: &AuthJson, iat: i64) -> AuthJson {
+    let mut v: Value = serde_json::from_str(&a.to_compact()).unwrap();
+    v.as_object_mut().unwrap().remove("last_refresh");
+    v["tokens"]["access_token"] = Value::String(crate::provider::codex::auth::tests::jwt(
+        &serde_json::json!({"iat": iat, "exp": iat + 3600}),
+    ));
+    AuthJson::parse(&v.to_string()).unwrap()
+}
+
+#[test]
+fn sync_live_prefers_the_sealed_copy_on_a_tie() {
+    let (_sb, s) = store();
+    synced_over_live(&s, "2026-12-05T00:00:00Z", "2026-12-05T00:00:00Z");
+    assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Installed);
+    let live = s.live().unwrap().read().unwrap().unwrap();
+    assert_eq!(live.refresh_token(), Some("rt-a9"));
+}
+
+#[test]
+fn without_last_refresh_the_access_token_iat_decides() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    // Sealed: issued at 2000. Live without last_refresh, issued earlier: the sealed copy wins.
+    let sealed = without_last_refresh(&auth("a@x.com", "sealed"), 2000);
+    s.store_rotation(a.num, &sealed).unwrap();
+    let older_live = without_last_refresh(&auth("a@x.com", "old"), 1000);
+    s.live().unwrap().write(&older_live).unwrap();
+    assert_eq!(repair(&s).unwrap(), Repair::Clean);
+    let slot = s.resolve("home").unwrap();
+    assert_eq!(s.sealed(&slot).unwrap().refresh_token(), Some("rt-sealed"));
+    assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Installed);
+    // A live copy issued later is captured.
+    let newer_live = without_last_refresh(&auth("a@x.com", "new"), 3000);
+    s.live().unwrap().write(&newer_live).unwrap();
+    assert_eq!(sync_live(&s, false).unwrap(), LiveSync::Captured);
+    let slot = s.resolve("home").unwrap();
+    assert_eq!(s.sealed(&slot).unwrap().refresh_token(), Some("rt-new"));
+}
+
+#[test]
+fn a_live_copy_without_last_refresh_and_equal_token_times_keeps_the_sealed_one() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    let mut v: Value = serde_json::from_str(&auth("a@x.com", "x").to_compact()).unwrap();
+    v.as_object_mut().unwrap().remove("last_refresh");
+    s.live()
+        .unwrap()
+        .write(&AuthJson::parse(&v.to_string()).unwrap())
+        .unwrap();
+    repair(&s).unwrap();
+    assert_eq!(s.sealed(&a).unwrap().refresh_token(), Some("rt-a1"));
+}

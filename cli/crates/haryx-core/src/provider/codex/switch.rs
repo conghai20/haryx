@@ -133,18 +133,15 @@ fn capture(store: &CodexStore, live: Option<AuthJson>, now: i64) -> Result<Captu
     }
 }
 
-/// Seal `live` into `slot` when its tokens differ and are not older than the slot's copy. A copy
-/// HaryX refreshed after the live one was written is newer: the live refresh token is then the
-/// revoked one.
+/// Seal `live` into `slot` only when its tokens are strictly newer than the slot's copy (or the
+/// slot has no readable copy). A tie, or ages that can't be compared, keep the sealed copy: it may
+/// be a refresh HaryX or another machine made, and the live refresh token the revoked one.
 fn keep_newer(store: &CodexStore, slot: &Account, live: &AuthJson) -> Result<bool> {
     let sealed = store.sealed(slot).ok();
     if sealed.as_ref() == Some(live) {
         return Ok(false);
     }
-    let older = sealed.as_ref().is_some_and(
-        |s| matches!((s.last_refresh(), live.last_refresh()), (Some(a), Some(b)) if b < a),
-    );
-    if older {
+    if sealed.as_ref().is_some_and(|s| !live.is_newer_than(s)) {
         return Ok(false);
     }
     store.store_rotation(slot.num, live)?;
@@ -220,17 +217,10 @@ pub fn sync_live(store: &CodexStore, codex_running: bool) -> Result<LiveSync> {
     if sealed == live {
         return Ok(LiveSync::Idle);
     }
-    let sealed_newer = match (sealed.last_refresh(), live.last_refresh()) {
-        (Some(s), Some(l)) => s > l,
-        (Some(_), None) => true,
-        _ => false,
-    };
-    if !sealed_newer {
-        return Ok(if keep_newer(store, &slot, &live)? {
-            LiveSync::Captured
-        } else {
-            LiveSync::Idle
-        });
+    // The sealed copy wins unless the live one is strictly newer.
+    if live.is_newer_than(&sealed) {
+        store.store_rotation(slot.num, &live)?;
+        return Ok(LiveSync::Captured);
     }
     if codex_running {
         return Ok(LiveSync::Waiting);

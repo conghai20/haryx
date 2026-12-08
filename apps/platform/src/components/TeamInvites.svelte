@@ -18,6 +18,8 @@
   let busy = $state(false);
   let made = $state<NewInvite | null>(null);
   let revokeError = $state("");
+  let open = $state(false);
+  let revoking = $state<string | null>(null);
 
   async function create(e: SubmitEvent) {
     e.preventDefault();
@@ -28,6 +30,7 @@
     try {
       made = await teams.invite(teamId, r.body);
       email = "";
+      open = false;
       onChanged();
     } catch (err) {
       error = teamErrorMessage(err, "Could not create the invite. Try again.");
@@ -40,6 +43,7 @@
     revokeError = "";
     try {
       await teams.revokeInvite(teamId, i.inviteId);
+      revoking = null;
       if (made?.inviteId === i.inviteId) made = null;
       onChanged();
     } catch (err) {
@@ -49,8 +53,13 @@
 </script>
 
 <section aria-labelledby="team-inv-h" class="grid gap-4">
-  <h3 id="team-inv-h" class="text-lg font-semibold">Invites</h3>
-  <form class="border-rule grid max-w-xl gap-3 border-t pt-5" onsubmit={create}>
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h4 id="team-inv-h" class="text-lg font-semibold">Invites</h4>
+    {#if !open}<Button variant="outline" onclick={() => { open = true; error = ""; }}>New invite</Button>{/if}
+  </div>
+  {#if open}
+  <!-- novalidate: inviteRequest says what is wrong in the product's words, not the browser's. -->
+  <form class="border-rule grid gap-3 border-t pt-5" onsubmit={create} novalidate>
     <label for="inv-email" class="text-sm font-medium">Email <span class="text-ink-3 font-normal">(leave empty for a link anyone with it can use)</span></label>
     <Input id="inv-email" type="email" class="max-w-sm" bind:value={email} autocomplete="off" />
     <div class="flex flex-wrap gap-6">
@@ -66,8 +75,12 @@
       {/if}
     </div>
     {#if error}<p class="text-red-text text-sm" role="alert">{error}</p>{/if}
-    <div><Button type="submit" disabled={busy}>{busy ? "Creating…" : email.trim() ? "Send invite" : "Create link"}</Button></div>
+    <div class="flex gap-2">
+      <Button type="submit" disabled={busy}>{busy ? "Creating…" : email.trim() ? "Send invite" : "Create link"}</Button>
+      <Button variant="ghost" onclick={() => (open = false)} disabled={busy}>Cancel</Button>
+    </div>
   </form>
+  {/if}
 
   {#if made}
     <div class="grid gap-2" role="status">
@@ -84,11 +97,18 @@
     <ul class="border-rule border-b">
       {#each invites as i (i.inviteId)}
         <li class="border-rule flex flex-wrap items-center justify-between gap-4 border-t py-4">
-          <p class="text-sm">
+          <p class="min-w-0 flex-[1_1_16rem] text-sm [overflow-wrap:anywhere]">
             <span class="font-medium">{i.email ?? "Link"}</span>
             <span class="text-ink-3">· {i.uses} of {i.maxUses} used · expires <time datetime={i.expiresAt}>{exactTime(i.expiresAt)}</time></span>
           </p>
-          <Button variant="destructive-outline" size="sm" onclick={() => revoke(i)}>Revoke</Button>
+          {#if revoking === i.inviteId}
+            <div class="flex gap-2">
+              <Button variant="ghost" onclick={() => (revoking = null)}>Keep it</Button>
+              <Button variant="destructive" onclick={() => revoke(i)}>Revoke invite</Button>
+            </div>
+          {:else}
+            <Button variant="destructive-outline" onclick={() => { revoking = i.inviteId; revokeError = ""; }} aria-label="Revoke the invite for {i.email ?? 'the link'}">Revoke</Button>
+          {/if}
         </li>
       {/each}
     </ul>

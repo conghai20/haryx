@@ -2,7 +2,7 @@
 // crypto.rs). A row body is base64 of an age file encrypted to the account's X25519 sync key. A row
 // key is lowercase hex HMAC-SHA256(label) under the subkey SHA-256("haryx-sync-row-key-v1" ‖ secret),
 // where secret is the key's `AGE-SECRET-KEY-1…` text. The key lives in memory only.
-import { Decrypter } from "age-encryption";
+import { Decrypter, identityToRecipient } from "age-encryption";
 
 const HMAC_CONTEXT = "haryx-sync-row-key-v1";
 /** The row-key label the keyring check is derived from; no row is ever named by it. */
@@ -31,6 +31,8 @@ export interface SyncDocument {
 export interface SyncKey {
   readonly decrypter: Decrypter;
   readonly hmac: CryptoKey;
+  /** The key's public half (`age1…`), the recipient HaryX publishes and teams encrypt to. */
+  readonly recipient: string;
 }
 
 export async function importSyncKey(secret: string): Promise<SyncKey> {
@@ -46,7 +48,8 @@ export async function importSyncKey(secret: string): Promise<SyncKey> {
   joined.set(text, context.length);
   const subkey = await crypto.subtle.digest("SHA-256", joined);
   const hmac = await crypto.subtle.importKey("raw", subkey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return Object.freeze({ decrypter, hmac });
+  const recipient = await identityToRecipient(identity);
+  return Object.freeze({ decrypter, hmac, recipient });
 }
 
 /** The opaque row key for `label` (for example `account:you@example.com|org`): lowercase hex. */

@@ -19,6 +19,8 @@
   let detail = $derived(teams.detail!);
   let admin = $derived(teams.isAdmin);
   let myId = $derived(teams.me?.userId ?? null);
+  // The server refuses to let a team's last admin leave; say so before the dialog, not after it.
+  let soleAdmin = $derived(myId !== null && isLastAdmin(detail, myId));
   let checks = $state<Record<string, { shown: string | null; matches: boolean }>>({});
   let inviteEmail = $state("");
   let created = $state<InviteCreated | null>(null);
@@ -245,9 +247,10 @@
   {/if}
   <div class="row">
     {#if admin && renaming == null}<button onclick={() => (renaming = detail.name)}>Rename…</button>{/if}
-    <button disabled={teams.working} onclick={leave}>Leave team…</button>
+    <button disabled={teams.working || soleAdmin} onclick={leave} aria-describedby={soleAdmin ? "team-sole-admin" : undefined}>Leave team…</button>
     {#if admin}<button class="danger" disabled={teams.working} onclick={deleteTeam}>Delete team…</button>{/if}
   </div>
+  {#if soleAdmin}<p id="team-sole-admin" class="caption tertiary">You're the only admin, so you can't leave yet: make someone else admin first, or delete the team.</p>{/if}
 </section>
 
 <style>

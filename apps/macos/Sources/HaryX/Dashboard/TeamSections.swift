@@ -118,6 +118,7 @@ struct InvitesSection: View {
     @State private var email = ""
     @State private var created: InviteCreated?
     @State private var error: String?
+    @State private var revoking: TeamInvite?
 
     var body: some View {
         Section {
@@ -128,7 +129,7 @@ struct InvitesSection: View {
                         Text(note(invite)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Revoke") { Task { error = await teams.revoke(invite) } }
+                    Button("Revoke…") { revoking = invite }
                         .controlSize(.small)
                         .disabled(teams.working)
                 }
@@ -149,6 +150,11 @@ struct InvitesSection: View {
             Text("Invites")
         } footer: {
             Text("An email invite works once, for that address. A link works for 7 days, up to 10 people. Everyone who joins waits for your approval.")
+        }
+        .alert("Revoke this invite?", isPresented: present($revoking), presenting: revoking) { invite in
+            Button("Revoke", role: .destructive) { Task { error = await teams.revoke(invite) } }
+        } message: { _ in
+            Text("The code or link stops working.")
         }
     }
 
@@ -269,15 +275,21 @@ struct TeamActionsSection: View {
     @State private var confirmDelete = false
     @State private var error: String?
 
+    private var soleAdmin: Bool { teams.me.map { detail.isLastAdmin($0.userId) } ?? false }
+
     var body: some View {
         Section {
             HStack {
                 if detail.isAdmin { Button("Rename…") { renaming = true } }
                 Spacer()
-                Button("Leave Team…") { confirmLeave = true }
+                Button("Leave Team…") { confirmLeave = true }.disabled(soleAdmin)
                 if detail.isAdmin { Button("Delete Team…", role: .destructive) { confirmDelete = true } }
             }
             .disabled(teams.working)
+            if soleAdmin {
+                Text("You're the only admin, so you can't leave yet: make someone else admin first, or delete the team.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let error { Text(error).foregroundStyle(Brand.limit) }
         }
         .sheet(isPresented: $renaming) {

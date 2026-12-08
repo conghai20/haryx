@@ -10,7 +10,8 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { api, auth } from "../lib/auth.svelte";
   import { ApiError } from "../lib/api";
-  import { exactTime, validateName } from "../lib/machines";
+  import { clock } from "../lib/clock.svelte";
+  import { exactTime, lastSeen, validateName } from "../lib/machines";
   import { checkFingerprint, createTeamsApi, teamErrorMessage, type FingerprintCheck, type TeamDetail, type TeamMember } from "../lib/teams";
 
   let { teamId, onChanged, onLeft }: { teamId: string; onChanged: () => void; onLeft: () => void } = $props();
@@ -31,6 +32,8 @@
   const me = $derived(team?.members.find((m) => m.userId === auth.userId) ?? null);
   const isAdmin = $derived(team?.role === "admin");
   const mine = $derived(me ? prints[me.userId] : undefined);
+  // The server refuses to let a team's last admin leave; say so before the dialog, not after it.
+  const soleAdmin = $derived(isAdmin && team !== null && team.members.filter((m) => m.role === "admin" && m.status === "active").length === 1);
 
   async function load() {
     failed = false;
@@ -89,7 +92,11 @@
     }
   }
 
-  const blocked = (m: TeamMember) => prints[m.userId]?.state !== "ok";
+  const blockedReason = (m: TeamMember) => {
+    const c = prints[m.userId];
+    if (c?.state === "ok") return null;
+    return c?.state === "mismatch" ? "Can't approve: the fingerprint doesn't match" : "Can't approve yet: they have no key published";
+  };
 
   const dialog = $derived.by(() => {
     const p = confirming;
@@ -98,7 +105,7 @@
     const name = team?.name ?? "this team";
     switch (p.kind) {
       case "approve":
-        return { title: `Approve ${who}?`, body: `Ask ${who} to read you the fingerprint in their HaryX app's Team pane, by a channel you trust, and approve only if it matches the one below. Shared accounts are then encrypted to this key.`, action: "Approve", danger: false };
+        return { title: `Approve ${who}?`, body: `Ask ${who} to read you their fingerprint by a channel you trust, in person or on a call. They see it in this Team section, the HaryX app's Team pane or with "haryx team". Approve only if it matches the one below: shared accounts are then encrypted to this key.`, action: "Approve", danger: false };
       case "promote":
         return { title: `Make ${who} an admin?`, body: "Admins can invite, approve and remove members, share accounts and delete the team.", action: "Make admin", danger: false };
       case "demote":
@@ -118,9 +125,9 @@
   {#if !c || c.state === "missing"}
     <span class="text-ink-3">no key published yet</span>
   {:else if c.state === "mismatch"}
-    <span class="text-red-text" role="alert">Fingerprint mismatch: HaryX says <span class="font-mono">{c.claimed}</span>, the key gives <span class="font-mono">{c.value}</span>. Don't approve or share until this is explained.</span>
+    <span class="text-red-text">Fingerprint mismatch: the server says <span class="font-mono">{c.claimed}</span>, the key gives <span class="font-mono">{c.value}</span>. Don't approve or share until this is explained.</span>
   {:else}
-    <span class="font-mono">{c.value}</span>
+    <span class="font-mono {m.status === 'pending' ? 'text-ink text-[15px]' : 'text-ink-3'}">{c.value}</span>
   {/if}
 {/snippet}
 
@@ -142,15 +149,16 @@
         {#if renameError}<p class="text-red-text text-sm" role="alert">{renameError}</p>{/if}
       {:else}
         <div class="flex flex-wrap items-center justify-between gap-4">
-          <h3 id="team-h" class="text-2xl font-semibold">{team.name}</h3>
+          <h3 id="team-h" class="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere] [text-wrap:balance]">{team.name}</h3>
           <div class="flex flex-wrap gap-2">
             {#if isAdmin}
               <Button variant="ghost" onclick={() => { renaming = true; draft = team!.name; renameError = ""; }}>Rename</Button>
               <Button variant="destructive-outline" onclick={() => ask("delete")}>Delete team</Button>
             {/if}
-            {#if me}<Button variant="destructive-outline" onclick={() => ask("leave")}>Leave</Button>{/if}
+            {#if me}<Button variant="destructive-outline" onclick={() => ask("leave")} disabled={soleAdmin} aria-describedby={soleAdmin ? "team-sole-admin" : undefined}>Leave</Button>{/if}
           </div>
         </div>
+        {#if me && soleAdmin}<p id="team-sole-admin" class="text-ink-3 -mt-2 text-sm">You're the only admin, so you can't leave yet: make someone else admin first, or delete the team.</p>{/if}
       {/if}
       <p class="text-ink-2 text-sm">
         Your fingerprint:
@@ -160,25 +168,26 @@
     </section>
 
     <section aria-labelledby="team-members-h" class="grid gap-3">
-      <h3 id="team-members-h" class="text-lg font-semibold">Members <span class="text-ink-3 ml-1 font-normal">{team.members.length}</span></h3>
+      <h4 id="team-members-h" class="text-lg font-semibold">Members <span class="text-ink-3 ml-1 font-normal">{team.members.length}</span></h4>
       <ul class="border-rule border-b">
         {#each team.members as m (m.userId)}
           <li class="border-rule flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t py-5">
             <div class="grid min-w-0 flex-[1_1_18rem] gap-1">
               <p class="flex flex-wrap items-baseline gap-x-3 text-[17px] font-semibold">
-                <span class="break-words">{m.label}</span>
+                <span class="min-w-0 [overflow-wrap:anywhere]">{m.label}</span>
                 {#if m.userId === auth.userId}<span class="text-ink-3 text-sm font-normal">You</span>{/if}
                 <span class="text-ink-3 text-sm font-normal">{m.role === "admin" ? "Admin" : "Member"}</span>
-                {#if m.status === "pending"}<span class="text-amber-text text-sm font-normal">Waiting for approval</span>{/if}
-                {#if m.status === "active" && !m.hasKey}<span class="text-ink-3 text-sm font-normal">waiting for an admin's app to add them</span>{/if}
+                {#if m.status === "pending"}<span class="text-ink-2 text-sm font-medium">Waiting for approval</span>{/if}
+                {#if m.status === "active" && !m.hasKey}<span class="text-ink-3 text-sm font-normal">Can't receive shared accounts until an admin opens HaryX</span>{/if}
               </p>
               <p class="text-sm">{@render print(m)}</p>
-              <p class="text-ink-3 text-sm">Joined <time datetime={m.joinedAt}>{exactTime(m.joinedAt)}</time></p>
+              <p class="text-ink-3 text-sm"><time datetime={m.joinedAt} title={exactTime(m.joinedAt)}>{m.status === "pending" ? "Asked" : "Joined"} {lastSeen(m.joinedAt, clock.now * 1000)}</time></p>
             </div>
             {#if isAdmin && m.userId !== auth.userId}
               <div class="flex flex-wrap gap-2">
                 {#if m.status === "pending"}
-                  <Button onclick={() => ask("approve", m)} disabled={blocked(m)} title={blocked(m) ? "The fingerprint can't be checked" : undefined}>Approve</Button>
+                  {@const reason = blockedReason(m)}
+                  {#if reason}<span class="text-ink-2 self-center text-sm">{reason}</span>{:else}<Button onclick={() => ask("approve", m)}>Approve</Button>{/if}
                 {:else if m.role === "member"}
                   <Button variant="ghost" onclick={() => ask("promote", m)}>Make admin</Button>
                 {:else}
@@ -204,8 +213,8 @@
   <AlertDialog.Content>
     {#if confirming && dialog}
       <AlertDialog.Header>
-        <AlertDialog.Title>{dialog.title}</AlertDialog.Title>
-        <AlertDialog.Description>{dialog.body}</AlertDialog.Description>
+        <AlertDialog.Title class="[overflow-wrap:anywhere]">{dialog.title}</AlertDialog.Title>
+        <AlertDialog.Description class="[overflow-wrap:anywhere]">{dialog.body}</AlertDialog.Description>
       </AlertDialog.Header>
       {#if confirming.kind === "approve" && confirming.member}
         {@const c = prints[confirming.member.userId]}

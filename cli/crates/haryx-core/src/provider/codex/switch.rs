@@ -52,7 +52,10 @@ pub enum Repair {
 pub fn switch(store: &CodexStore, target: &str, now: i64) -> Result<Switched> {
     let _lock = store.switch_lock()?;
     let live = store.live()?;
-    let account = store.resolve(target)?;
+    let num = store.resolve(target)?.num;
+    // Waits out a refresh of the target in flight, then reads what it sealed.
+    let _slot = store.slot_lock(num)?;
+    let account = store.resolve(&num.to_string())?;
     let auth = store.sealed(&account)?;
     let (accounts, active) = store.list()?;
     let previous = accounts

@@ -88,8 +88,16 @@ pub fn needs_refresh(auth: &AuthJson, now: i64) -> bool {
     expiring || stale
 }
 
+/// How often sealing rotated tokens is tried before the refresh reports failure.
+const SEAL_ATTEMPTS: u32 = 3;
+const SEAL_RETRY_DELAY: Duration = Duration::from_millis(200);
+
 /// The slot's sign-in, refreshed first when Codex would refresh it. Refuses the active slot and
 /// API keys. A permanent failure marks the slot signed out.
+///
+/// The refresh runs under the slot's lock ([`CodexStore::slot_lock`]), which a switch to the slot
+/// also takes: the slot and its sealed copy are read again once the lock is held, so a refresh
+/// another process finished meanwhile is used rather than repeated with a spent token.
 pub fn fresh_sign_in(
     store: &CodexStore,
     account: &Account,
@@ -99,20 +107,32 @@ pub fn fresh_sign_in(
     let transient = |e: Error| RefreshError::Transient(e.to_string());
     let auth = store.sealed(account).map_err(transient)?;
     if !account.signed_in {
-        return Err(RefreshError::Permanent(format!(
-            "Codex account {} is signed out; sign in again",
-            account.display()
-        )));
+        return Err(signed_out(account));
     }
     if !needs_refresh(&auth, now) {
         return Ok(auth);
     }
-    if store.list().map_err(transient)?.1 == Some(account.num) {
+    let _lock = store.slot_lock(account.num).map_err(transient)?;
+    let (accounts, active) = store.list().map_err(transient)?;
+    let account = accounts
+        .into_iter()
+        .find(|a| a.num == account.num)
+        .ok_or_else(|| {
+            RefreshError::Transient(format!("Codex account #{} is gone", account.num))
+        })?;
+    let auth = store.sealed(&account).map_err(transient)?;
+    if !account.signed_in {
+        return Err(signed_out(&account));
+    }
+    if !needs_refresh(&auth, now) {
+        return Ok(auth);
+    }
+    if active == Some(account.num) {
         return Err(RefreshError::Transient(
             "the active Codex account is refreshed by Codex, not HaryX".into(),
         ));
     }
-    if !super::lease::may_refresh(store, account, now) {
+    if !super::lease::may_refresh(store, &account, now) {
         return Err(RefreshError::Transient(
             "another of your machines refreshes this Codex account; its sync brings the new sign-in"
                 .into(),
@@ -125,12 +145,19 @@ pub fn fresh_sign_in(
         Ok(rotation) => {
             let rotated = auth.rotated(&rotation, now).map_err(transient)?;
             // Sealed before use: the old refresh token is already revoked.
-            store
-                .store_rotation(account.num, &rotated)
-                .map_err(transient)?;
+            seal_rotation(store, &account, &rotated)?;
             Ok(rotated)
         }
         Err(RefreshError::Permanent(why)) => {
+            // A writer outside the lock (sync, or a capture of the live sign-in) may have sealed
+            // newer tokens while the request ran: those are not the spent ones.
+            if let Some(newer) = store
+                .sealed(&account)
+                .ok()
+                .filter(|s| s.refresh_token() != Some(refresh_token))
+            {
+                return Ok(newer);
+            }
             if let Err(e) = store.set_signed_in(account.num, false) {
                 log::warn!(
                     "could not mark Codex account {} signed out: {e}",
@@ -141,6 +168,42 @@ pub fn fresh_sign_in(
         }
         Err(e) => Err(e),
     }
+}
+
+fn signed_out(account: &Account) -> RefreshError {
+    RefreshError::Permanent(format!(
+        "Codex account {} is signed out; sign in again",
+        account.display()
+    ))
+}
+
+/// Seal rotated tokens, retrying: the refresh token used is already revoked, so failing here
+/// loses the sign-in. The final failure is reported, never swallowed.
+fn seal_rotation(
+    store: &CodexStore,
+    account: &Account,
+    rotated: &AuthJson,
+) -> std::result::Result<(), RefreshError> {
+    let mut last = None;
+    for attempt in 0..SEAL_ATTEMPTS {
+        if attempt > 0 {
+            std::thread::sleep(SEAL_RETRY_DELAY);
+        }
+        match store.store_rotation(account.num, rotated) {
+            Ok(_) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+    }
+    let e = last.map_or_else(String::new, |e| e.to_string());
+    log::error!(
+        "Codex account {} was refreshed but its new tokens could not be saved: {e}",
+        account.num
+    );
+    Err(RefreshError::Transient(format!(
+        "Codex account {} was refreshed but its new tokens could not be saved ({e}); \
+         if it shows signed out, sign in again",
+        account.display()
+    )))
 }
 
 /// One refresh request. Never logs the tokens or the response body.

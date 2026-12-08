@@ -138,3 +138,96 @@ fn only_the_leaseholder_refreshes_an_account() {
     assert!(stub.requests().is_empty(), "no refresh request was sent");
     assert_eq!(s.resolve("1").unwrap().rev, a.rev);
 }
+
+#[test]
+fn a_refresh_waits_for_the_slot_lock_and_uses_what_the_holder_sealed() {
+    let stub = Stub::start(|_| Reply::json(500, "{}"));
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    let mut newer = expiring("a@x.com", NOW + 3600);
+    newer = newer
+        .rotated(
+            &Rotation {
+                id_token: None,
+                access_token: Some(jwt(&json!({"exp": NOW + 3600}))),
+                refresh_token: Some("rt-other-process".into()),
+            },
+            NOW,
+        )
+        .unwrap();
+    let held = s.slot_lock(a.num).unwrap();
+    let got = std::thread::scope(|scope| {
+        let waiter = scope.spawn(|| fresh_sign_in(&s, &a, &endpoints(&stub), NOW));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        // Another process finishes its refresh while holding the lock.
+        s.store_rotation(a.num, &newer).unwrap();
+        drop(held);
+        waiter.join().unwrap()
+    });
+    assert_eq!(got.unwrap().refresh_token(), Some("rt-other-process"));
+    assert!(stub.requests().is_empty(), "the spent token was not sent");
+}
+
+#[test]
+fn a_reused_token_with_a_newer_sealed_copy_keeps_the_slot_signed_in() {
+    use std::sync::Arc;
+    let (_sb, s) = store();
+    let s = Arc::new(s);
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    let newer = expiring("a@x.com", NOW + 3600)
+        .rotated(
+            &Rotation {
+                id_token: None,
+                access_token: None,
+                refresh_token: Some("rt-synced".into()),
+            },
+            NOW,
+        )
+        .unwrap();
+    let (in_stub, num) = (Arc::clone(&s), a.num);
+    let stub = Stub::start(move |_| {
+        // A sync lands the other machine's rotation while the request is in flight.
+        in_stub.store_rotation(num, &newer).unwrap();
+        Reply::json(
+            401,
+            r#"{"error":{"code":"refresh_token_reused","message":"x"}}"#,
+        )
+    });
+    let got = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap();
+    assert_eq!(got.refresh_token(), Some("rt-synced"));
+    assert!(s.resolve("1").unwrap().signed_in, "not marked signed out");
+}
+
+#[test]
+fn a_switch_waits_for_a_refresh_of_its_target() {
+    use crate::provider::codex::switch::switch;
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    let rotated = expiring("a@x.com", NOW + 3600)
+        .rotated(
+            &Rotation {
+                id_token: None,
+                access_token: None,
+                refresh_token: Some("rt-rotated".into()),
+            },
+            NOW,
+        )
+        .unwrap();
+    let held = s.slot_lock(a.num).unwrap();
+    std::thread::scope(|scope| {
+        let switching = scope.spawn(|| switch(&s, "1", NOW));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert!(!switching.is_finished(), "the switch waits for the lock");
+        s.store_rotation(a.num, &rotated).unwrap();
+        drop(held);
+        switching.join().unwrap().unwrap();
+    });
+    let live = s.live().unwrap().read().unwrap().unwrap();
+    assert_eq!(live.refresh_token(), Some("rt-rotated"));
+}

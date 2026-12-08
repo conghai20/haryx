@@ -20,6 +20,8 @@ use crate::{Error, Result};
 /// The second half of each sealed copy's name, after the account number.
 const SECRET_LABEL: &str = "codex";
 const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
+/// A slot lock can be held across one token request (20 s timeout), so wait a little longer.
+const SLOT_LOCK_TIMEOUT: Duration = Duration::from_secs(45);
 /// Auto-switch moves off an account once a window reaches this percentage.
 pub const DEFAULT_THRESHOLD: f64 = 95.0;
 
@@ -540,6 +542,15 @@ impl CodexStore {
     }
 
     /// A lock for a whole switch or repair, separate from the registry's own.
+    /// Held across a slot's refresh (re-read, active check, token request, seal) and by a switch to
+    /// that slot, so a slot never turns active mid-refresh and two processes never spend the same
+    /// refresh token. Taken after [`Self::switch_lock`] when both are held.
+    pub(crate) fn slot_lock(&self, num: i64) -> Result<FileLock> {
+        let dir = self.root.join("locks");
+        std::fs::create_dir_all(&dir)?;
+        FileLock::lock(dir.join(format!("slot-{num}.lock")), SLOT_LOCK_TIMEOUT)
+    }
+
     pub(crate) fn switch_lock(&self) -> Result<FileLock> {
         std::fs::create_dir_all(&self.root)?;
         FileLock::lock(self.root.join("switch.lock"), LOCK_TIMEOUT)

@@ -235,7 +235,7 @@
   }
 
   .link {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 11px;
     overflow-wrap: anywhere;
     display: -webkit-box;
@@ -254,7 +254,7 @@
   .code {
     flex: 1;
     min-width: 0;
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
   }
 
   .outcome {
@@ -279,7 +279,7 @@
     overflow: auto;
     border-radius: var(--radius-control);
     background: var(--fill);
-    font: 11px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font: 11px/1.4 var(--font-mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

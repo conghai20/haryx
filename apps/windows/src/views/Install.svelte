@@ -167,7 +167,7 @@
     overflow: auto;
     border-radius: var(--radius-control);
     background: var(--fill);
-    font: 11px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font: 11px/1.4 var(--font-mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
@@ -185,7 +185,7 @@
   .answer {
     flex: 1;
     min-width: 0;
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
   }
 
   .spacer {

@@ -56,7 +56,7 @@ private struct ProvidersSection: View {
         } header: {
             Text("Providers")
         } footer: {
-            Text("A provider shows once it has an account. Hiding one only hides it here: its accounts, and its auto-switch, keep working.")
+            Text("A provider shows once it has an account. Hiding one only hides it here, in the dashboard and the menu bar panel: its accounts, and its auto-switch, keep working.")
         }
     }
 }

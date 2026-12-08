@@ -12,6 +12,7 @@
 :root {
   color-scheme: light dark;
   --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", ui-monospace, Consolas, monospace;
   --font-display: "Space Grotesk", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 
   /* Live cyan: a deeper swatch on light backgrounds keeps contrast. */

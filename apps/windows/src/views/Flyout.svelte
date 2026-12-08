@@ -32,7 +32,8 @@
   } from "../lib/tide";
   import type { Account } from "../lib/types";
   import Icon from "../components/Icon.svelte";
-  import MenuButton from "../components/MenuButton.svelte";
+  import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
+  import { sectionMenu } from "../lib/dashboardSections";
   import ProviderPanelBody from "../components/ProviderPanelBody.svelte";
   import { addItems } from "../lib/addActions";
   import { addRoute } from "../lib/addMenu";
@@ -67,6 +68,23 @@
 
   // The ＋ menu: the open provider's ways in. A dialog opens on the dashboard: typing a key or
   // running a sign-in would hide the flyout (it hides when it loses focus).
+  /** The header's More menu (macOS MenuBarPanel): the dashboard, Claude's switch strategies, Quit. */
+  let moreMenu = $derived<MenuSection[]>([
+    { heading: null, items: [{ label: "Open dashboard", onpick: () => api.openDashboard() }] },
+    ...(open === "claude"
+      ? [
+          {
+            heading: "Switch",
+            items: [
+              { label: "Next account", onpick: () => actions.next(), disabled: !!store.busy },
+              { label: "Most headroom", onpick: () => actions.next("best"), disabled: !!store.busy },
+              { label: "Next available", onpick: () => actions.next("next-available"), disabled: !!store.busy },
+            ],
+          },
+        ]
+      : []),
+    { heading: null, items: [{ label: "Quit HaryX", onpick: () => api.quit() }] },
+  ]);
   let addMenu = $derived([{ heading: null, items: addItems(open, (r) => api.openDashboard(addRoute(r))) }]);
   import Lockup from "../components/Lockup.svelte";
   import Mascot from "../components/Mascot.svelte";
@@ -403,7 +421,14 @@
     <button class="plain" title={refreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={14} spinning={refreshing} /></button>
     {#if addMenu[0]?.items.length}<MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add a {providerName(open, feed.feed)} account"><Icon name="plus" size={14} /></MenuButton>{/if}
     <!-- Beside refresh and add, so the footer's Switch has the room to name its account. -->
-    <button class="plain" title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}><Icon name="dashboard" size={14} /></button>
+    <!-- macOS: click opens the dashboard, hold picks a section; here a split button with a chevron. -->
+    <span class="split">
+      <button class="plain" title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}><Icon name="dashboard" size={14} /></button>
+      <MenuButton sections={sectionMenu((id) => api.openDashboard(id))} plain ariaLabel="Open the dashboard at a section" title="Open the dashboard at a section"
+        ><Icon name="chevronUp" size={10} /></MenuButton
+      >
+    </span>
+    <MenuButton sections={moreMenu} plain ariaLabel="More" title="More"><Icon name="more" size={14} /></MenuButton>
   </header>
 
   <div class="hairline"></div>
@@ -516,6 +541,13 @@
   }
   .auto.on {
     color: var(--cyan-text);
+  }
+  .split {
+    display: inline-flex;
+    align-items: center;
+  }
+  .split :global(button) {
+    padding-inline: 3px;
   }
   .auto.placeholder {
     visibility: hidden;

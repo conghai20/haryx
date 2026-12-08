@@ -93,7 +93,7 @@
     flex: none;
   }
   .mono {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
   }
   .line {
     display: flex;

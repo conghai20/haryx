@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from "../components/Icon.svelte";
   // The app's own preferences, as on macOS: starting with Windows and its look, the tray, and the
   // haryx command (which one runs, its upgrade, data folder and log, and its own settings). Everything
   // about AI accounts is in AI settings.
@@ -89,7 +90,7 @@
   <section aria-labelledby="p-general">
     <h2 id="p-general">General</h2>
     <label class="check">
-      <input type="checkbox" checked={prefs.launchAtLogin} onchange={(e) => store.savePrefs({ launchAtLogin: e.currentTarget.checked })} />
+      <input type="checkbox" role="switch" class="switch" checked={prefs.launchAtLogin} onchange={(e) => store.savePrefs({ launchAtLogin: e.currentTarget.checked })} />
       Start HaryX when you sign in to Windows
     </label>
     <div class="field">
@@ -113,10 +114,11 @@
           checked={!(prefs.providersHidden ?? []).includes(p.id)}
           onchange={(e) => showProvider(p.id, e.currentTarget.checked)}
         />
+        <Icon name={p.id} size={14} />
         Show {p.name}
       </label>
     {/each}
-    <p class="caption secondary">Hidden providers leave the AI pages and the tray flyout. Their accounts and auto-switch keep working.</p>
+    <p class="caption secondary">A provider shows once it has an account. Hiding one only hides it here, in the AI pages and the tray flyout: its accounts, and its auto-switch, keep working.</p>
   </section>
 
   <div class="hairline"></div>
@@ -134,7 +136,7 @@
       </select>
     </div>
     <label class="check" title="Replaces the HaryX mark with the active account's mascot, which walks while Claude runs.">
-      <input type="checkbox" checked={prefs.trayMascot} onchange={(e) => store.savePrefs({ trayMascot: e.currentTarget.checked })} />
+      <input type="checkbox" role="switch" class="switch" checked={prefs.trayMascot} onchange={(e) => store.savePrefs({ trayMascot: e.currentTarget.checked })} />
       Show animated mascot in the tray
     </label>
   </section>

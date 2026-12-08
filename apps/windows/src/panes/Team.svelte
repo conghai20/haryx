@@ -218,7 +218,7 @@
     color: var(--label-2);
   }
   .fingerprint {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 15px;
     font-weight: 600;
     letter-spacing: 0.04em;

@@ -180,7 +180,7 @@
     width: fit-content;
   }
   code {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
   }
 </style>

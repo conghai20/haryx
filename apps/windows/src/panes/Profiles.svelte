@@ -379,7 +379,7 @@
   .panel { display: flex; flex-direction: column; gap: 8px; background: var(--fill); border-radius: var(--radius-card); padding: 14px; margin-bottom: 12px; }
   .panel p { margin: 0; }
   fieldset { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  code { font-family: var(--font-mono); }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   td { padding: 4px 6px 4px 0; border-top: 1px solid var(--separator); }
   .act { width: 110px; font-weight: 600; }

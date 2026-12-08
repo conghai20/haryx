@@ -311,7 +311,7 @@
     flex-direction: column;
   }
   .fingerprint {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
     color: var(--label-2);
     user-select: text;

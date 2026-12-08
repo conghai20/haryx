@@ -370,7 +370,7 @@
     flex-wrap: wrap;
   }
   .mono {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
   }
   ul {
     list-style: none;

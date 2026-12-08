@@ -9,8 +9,10 @@
 //! Two things are not left to the three-way merge's "later change wins":
 //!
 //! - **The sign-in** (`token`, `rev`, `lastRefresh`, `signedIn`, `email`, `plan`) moves as one: the
-//!   copy with the higher `rev` wins, then the later `lastRefresh`. A rotation made on any machine
-//!   (a refresh, or tokens captured from the live Codex) bumps `rev`.
+//!   copy with the newer tokens wins (`lastRefresh`, else the access token's `iat`, else its `exp`),
+//!   then the higher `rev`. A machine changing the sign-in (new tokens, or signed in or out) bumps
+//!   `rev`, so a sign-out with the same tokens still spreads; saving the same sign-in again does
+//!   not. A synced copy never replaces a sealed one with strictly newer tokens.
 //! - **The refresh lease** (`leaseBy`, `leaseUntil`, ChatGPT slots only): a live lease another
 //!   machine holds is kept; a lapsed one is claimed. Both machines writing at once is settled by
 //!   the server's compare-and-swap on the row version: the loser starts the pass over and then
@@ -233,11 +235,27 @@ fn item<'f>(
     }
 }
 
-/// The order of two copies of a sign-in: `rev`, then `lastRefresh`.
-fn rank(v: &Values) -> (u64, i64) {
-    let rev = v.get("rev").and_then(Value::as_u64).unwrap_or(0);
-    let at = v.get("lastRefresh").and_then(Value::as_i64).unwrap_or(0);
-    (rev, at)
+/// The order of two copies of a sign-in: the newer tokens ([`AuthJson::age_cmp`], or the rows'
+/// `lastRefresh` when a token can't be read), then `rev`. `rev` alone used to decide, so a machine
+/// that only re-saved an old sign-in could outrank a real refresh.
+fn rank(a: &Values, b: &Values) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let token = |v: &Values| {
+        v.get("token")
+            .and_then(Value::as_str)
+            .and_then(|t| AuthJson::parse(t).ok())
+    };
+    let last_refresh = |v: &Values| v.get("lastRefresh").and_then(Value::as_i64);
+    let rev = |v: &Values| v.get("rev").and_then(Value::as_u64).unwrap_or(0);
+    let by_tokens = match (token(a), token(b)) {
+        (Some(x), Some(y)) => x.age_cmp(&y),
+        _ => None,
+    };
+    let by_age = by_tokens.or_else(|| Some(last_refresh(a)?.cmp(&last_refresh(b)?)));
+    match by_age {
+        Some(o) if o != Ordering::Equal => o,
+        _ => rev(a).cmp(&rev(b)),
+    }
 }
 
 fn copy_sign_in(from: &Values, to: &mut Values) {
@@ -264,7 +282,7 @@ fn pick_lease(theirs: &Values, me: &str, now: i64) -> (String, i64) {
 /// Both copies as the merge should see them: the newer sign-in on both sides, and one lease.
 pub(super) fn resolve(mine: &Values, theirs: &Values, me: &str, now: i64) -> (Values, Values) {
     let (mut mine, mut theirs) = (mine.clone(), theirs.clone());
-    match rank(&mine).cmp(&rank(&theirs)) {
+    match rank(&mine, &theirs) {
         std::cmp::Ordering::Greater => copy_sign_in(&mine, &mut theirs),
         std::cmp::Ordering::Less => copy_sign_in(&theirs, &mut mine),
         std::cmp::Ordering::Equal => {}

@@ -325,6 +325,11 @@ impl CodexStore {
         if let Some(alias) = &alias {
             ensure_alias_free(&reg, alias, existing.map(|i| reg.accounts[i].num))?;
         }
+        // Only a real change bumps `rev`: sync ranks copies by it after their age.
+        let unchanged = existing.is_some_and(|i| {
+            let a = &reg.accounts[i];
+            a.signed_in && self.sealed(a).ok().as_ref() == Some(auth)
+        });
         let (index, saved) = match existing {
             Some(i) => (i, Saved::Updated),
             None => {
@@ -350,12 +355,16 @@ impl CodexStore {
         account.email = identity.email.clone();
         account.plan = identity.plan.clone();
         account.signed_in = true;
-        account.rev += 1;
+        if !unchanged {
+            account.rev += 1;
+        }
         if alias.is_some() {
             account.alias = alias;
         }
         let account = account.clone();
-        self.seal(account.num, auth)?;
+        if !unchanged {
+            self.seal(account.num, auth)?;
+        }
         self.write(&reg)?;
         Ok((account, saved))
     }
@@ -377,6 +386,9 @@ impl CodexStore {
                 account.display()
             )));
         }
+        if account.signed_in && self.sealed(account).ok().as_ref() == Some(auth) {
+            return Ok(account.clone());
+        }
         account.rev += 1;
         account.signed_in = true;
         let account = account.clone();
@@ -387,7 +399,8 @@ impl CodexStore {
 
     /// Take a sign-in another machine synced: the slot holding its identity (else a new one)
     /// gets its sealed copy, its `rev` and its signed-in state exactly as synced. Rotations made
-    /// here bump `rev` instead ([`Self::store_rotation`]).
+    /// here bump `rev` instead ([`Self::store_rotation`]). Refused when the slot's sealed copy is
+    /// strictly newer: its refresh token is the live one, and the synced one is revoked.
     pub fn take_synced(&self, synced: &Synced, now: i64) -> Result<Account> {
         let identity = synced.auth.identity()?;
         let key = identity.key();
@@ -414,6 +427,14 @@ impl CodexStore {
                 reg.accounts.len() - 1
             }
         };
+        if let Ok(sealed) = self.sealed(&reg.accounts[index])
+            && sealed.is_newer_than(&synced.auth)
+        {
+            return Err(Error::Validation(format!(
+                "Codex account {} here has newer tokens than the synced copy",
+                reg.accounts[index].display()
+            )));
+        }
         let account = &mut reg.accounts[index];
         account.email = identity.email.clone();
         account.plan = identity.plan.clone();
@@ -450,10 +471,16 @@ impl CodexStore {
             .write_account_credentials(&num.to_string(), SECRET_LABEL, &auth.to_compact())
     }
 
+    /// Mark a slot signed in or out. A change bumps `rev`, so sync spreads it.
     pub fn set_signed_in(&self, num: i64, signed_in: bool) -> Result<()> {
         self.update(|reg| {
-            if let Some(a) = reg.accounts.iter_mut().find(|a| a.num == num) {
+            if let Some(a) = reg
+                .accounts
+                .iter_mut()
+                .find(|a| a.num == num && a.signed_in != signed_in)
+            {
                 a.signed_in = signed_in;
+                a.rev += 1;
             }
             Ok(())
         })

@@ -205,18 +205,15 @@ fn the_running_warning_names_the_old_account() {
     );
 }
 
-/// Account A active and live at `live_at`; then a synced copy for A, refreshed at `synced_at`.
+/// Account A active and live at `live_at`; then the slot's copy of A replaced by one refreshed at
+/// `synced_at` (as a sync, or a refresh made here, would leave it).
 fn synced_over_live(s: &CodexStore, live_at: &str, synced_at: &str) -> Account {
     let (a, _) = two_accounts(s);
     let live = refreshed_at(&auth("a@x.com", "a1"), live_at);
     s.save(&live, None, Some(a.num), 2).unwrap();
     switch(s, "home", 100).unwrap();
-    let synced = crate::provider::codex::Synced {
-        auth: refreshed_at(&auth("a@x.com", "a9"), synced_at),
-        rev: 9,
-        signed_in: true,
-    };
-    s.take_synced(&synced, 200).unwrap()
+    let slot_copy = refreshed_at(&auth("a@x.com", "a9"), synced_at);
+    s.store_rotation(a.num, &slot_copy).unwrap()
 }
 
 #[test]

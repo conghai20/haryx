@@ -132,3 +132,51 @@ fn a_synced_sign_in_keeps_its_rev_and_signed_in_state() {
     let added = s.take_synced(&other, 3).unwrap();
     assert_eq!((added.num, added.rev, added.added_at), (a.num + 1, 3, 3));
 }
+
+fn refreshed(email: &str, tag: &str, iso: &str) -> AuthJson {
+    let mut v: serde_json::Value = serde_json::from_str(&auth(email, tag).to_compact()).unwrap();
+    v["last_refresh"] = serde_json::Value::String(iso.into());
+    AuthJson::parse(&v.to_string()).unwrap()
+}
+
+#[test]
+fn rev_moves_only_when_the_sign_in_or_signed_in_changes() {
+    let (_sb, s) = store();
+    let (a, _) = s.save(&auth("a@x.com", "a1"), None, None, 1).unwrap();
+    let (again, _) = s.save(&auth("a@x.com", "a1"), None, None, 2).unwrap();
+    assert_eq!(again.rev, a.rev, "the same sign-in saved again");
+    assert_eq!(
+        s.store_rotation(a.num, &auth("a@x.com", "a1")).unwrap().rev,
+        a.rev
+    );
+    let rotated = s.store_rotation(a.num, &auth("a@x.com", "a2")).unwrap();
+    assert_eq!(rotated.rev, a.rev + 1);
+    s.set_signed_in(a.num, false).unwrap();
+    assert_eq!(s.resolve("1").unwrap().rev, a.rev + 2, "a sign-out spreads");
+    s.set_signed_in(a.num, false).unwrap();
+    assert_eq!(s.resolve("1").unwrap().rev, a.rev + 2);
+    let (back, _) = s.save(&auth("a@x.com", "a2"), None, None, 3).unwrap();
+    assert_eq!(
+        (back.rev, back.signed_in),
+        (a.rev + 3, true),
+        "signing in again spreads"
+    );
+}
+
+#[test]
+fn a_synced_copy_never_replaces_strictly_newer_sealed_tokens() {
+    let (_sb, s) = store();
+    let newer = refreshed("a@x.com", "new", "2026-12-05T00:00:00Z");
+    let (a, _) = s.save(&newer, None, None, 1).unwrap();
+    let stale = Synced {
+        auth: refreshed("a@x.com", "old", "2026-12-01T00:00:00Z"),
+        rev: 99,
+        signed_in: true,
+    };
+    assert!(s.take_synced(&stale, 2).is_err());
+    let kept = s.resolve("1").unwrap();
+    assert_eq!(
+        (kept.rev, s.sealed(&kept).unwrap().refresh_token()),
+        (a.rev, Some("rt-new"))
+    );
+}

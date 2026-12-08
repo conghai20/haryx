@@ -97,11 +97,31 @@ fn the_server_never_sees_a_token_in_the_clear() {
 }
 
 #[test]
-fn the_higher_rev_wins_even_when_the_other_side_changed_later() {
+fn the_later_refresh_wins_even_against_a_higher_rev() {
     let (w, a, b) = shared_account();
-    // A refreshes (rev + 1) with an older `last_refresh` than B's copy would suggest.
+    // A refreshes once, later; B rotates twice (rev + 2) to an older refresh.
+    let rotate = |m: &Machine, tag: &str, iso: &str| {
+        let s = store(&w, m);
+        let num = s.resolve("home").unwrap().num;
+        s.store_rotation(num, &signed("a@x.com", tag, iso)).unwrap()
+    };
+    let on_a = rotate(&a, "a-late", "2026-12-03T00:00:00Z");
+    rotate(&b, "b-1", "2026-12-02T00:00:00Z");
+    let on_b = rotate(&b, "b-2", "2026-12-02T01:00:00Z");
+    assert!(on_b.rev > on_a.rev);
+    w.sync(&b);
+    w.sync(&a);
+    w.sync(&b);
+    assert_eq!(refresh_token(&store(&w, &a), "home"), "rt-a-late");
+    assert_eq!(refresh_token(&store(&w, &b), "home"), "rt-a-late");
+}
+
+#[test]
+fn the_higher_rev_settles_copies_of_the_same_age() {
+    let (w, a, b) = shared_account();
+    // A refreshes (rev + 1) to tokens of the same age as the shared copy.
     let num = store(&w, &a).resolve("home").unwrap().num;
-    let rotated = signed("a@x.com", "a2", "2026-12-02T00:00:00Z");
+    let rotated = signed("a@x.com", "a2", "2026-12-01T00:00:00Z");
     let on_a = store(&w, &a).store_rotation(num, &rotated).unwrap();
     w.sync(&a);
     // B renames the slot afterwards, at the same old rev: its alias goes through, its sign-in not.
@@ -112,6 +132,17 @@ fn the_higher_rev_wins_even_when_the_other_side_changed_later() {
     assert_eq!(b_store.resolve("main").unwrap().rev, on_a.rev);
     w.sync(&a);
     assert_eq!(refresh_token(&store(&w, &a), "main"), "rt-a2");
+}
+
+#[test]
+fn saving_the_same_sign_in_again_publishes_nothing_new() {
+    let (w, a, b) = shared_account();
+    let before = store(&w, &b).resolve("home").unwrap().rev;
+    let same = signed("a@x.com", "a1", "2026-12-01T00:00:00Z");
+    store(&w, &b).save(&same, None, None, 5).unwrap();
+    w.sync(&b);
+    w.sync(&a);
+    assert_eq!(store(&w, &a).resolve("home").unwrap().rev, before);
 }
 
 #[test]

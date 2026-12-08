@@ -23,6 +23,9 @@ public enum UsageHistory {
         public let approximate: Bool
         public let lastActive: Int?
         public let accounts: [Int]
+        /// Codex only: input tokens read from the cache, and reasoning tokens (both within `tokens`).
+        public let cachedInput: Int?
+        public let reasoning: Int?
         public var id: String { key ?? "total" }
         public var lastActiveDate: Date? { lastActive.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
     }
@@ -34,8 +37,10 @@ public enum UsageHistory {
         public let rows: [Row]
         public let total: Row
         public let history: Status?
-        /// "gemini" on `ai --provider gemini usage`; absent on Claude's report.
+        /// "gemini" or "codex" on `ai --provider … usage`; absent on Claude's report.
         public let provider: String?
+        /// True when the cost is an estimate at API prices (Codex: plans aren't billed per token).
+        public let estimate: Bool?
     }
 
     public struct Reading: Decodable, Equatable, Sendable, Identifiable {

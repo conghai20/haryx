@@ -76,6 +76,8 @@ final class AppStore {
     let gemini = GeminiStore()
     /// AI › Accounts and Usage when the sidebar's provider is Antigravity.
     let antigravity = AntigravityStore()
+    /// AI › Accounts and Usage when the sidebar's provider is Codex; also polled for repair and alerts.
+    let codex = CodexStore()
     let styles = MascotStyles()
     let notifier = Notifier()
     @ObservationIgnored private let widget = WidgetPublisher()
@@ -104,6 +106,7 @@ final class AppStore {
         usage.cliProvider = { [weak self] in self?.cli }
         gemini.cliProvider = { [weak self] in self?.cli }
         antigravity.cliProvider = { [weak self] in self?.cli }
+        wireCodex()
         updates.onError = { [weak self] message in self?.flash(message, error: true) }
         wireAccountSync()
     }
@@ -116,6 +119,7 @@ final class AppStore {
         loops.append(Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
+                await self?.codex.poll()
                 let seconds = max(15, Prefs.d.double(forKey: Prefs.refreshSeconds))
                 try? await Task.sleep(for: .seconds(seconds))
             }
@@ -134,6 +138,7 @@ final class AppStore {
             self?.notifier.post(Notice(key: "weekly:\(Date().timeIntervalSince1970)", category: .usage, title: title, body: body))
         }, name: { [weak self] n in self?.account(slot: n)?.displayName ?? "Account \(n)" })
         Task { await loadExtras() }
+        Task { await codex.start() }
         Task { await defaultLiveUsage() }
         if Prefs.d.bool(forKey: Prefs.autoOnLaunch) || Prefs.d.bool(forKey: Prefs.autoWasOn) { startAuto() }
         DispatchQueue.main.async { [weak self] in self?.offerCLIInstallIfNeeded() }
@@ -271,6 +276,11 @@ final class AppStore {
         } catch {
             refreshError = error.localizedDescription
         }
+    }
+
+    /// The widget falls back to the active Codex account when no Claude account is active.
+    func publishCodexWidget(_ accounts: [Codex.Account]) {
+        widget.publish(codex: accounts)
     }
 
     /// `haryx ai usage quota --since 7d`: a file read, cheap enough for every refresh. nil on a

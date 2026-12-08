@@ -119,6 +119,7 @@ Commands:
   {ai} usage [report|quota|summary]  usage history: tokens and API-price cost
   {ai} --provider gemini <command>  Gemini CLI accounts: API keys and Vertex AI projects
   {ai} --provider antigravity <command>  Antigravity CLI accounts: personal Google sign-ins
+  {ai} --provider codex <command>  Codex CLI accounts: ChatGPT sign-ins and API keys
   {ai} tui                        interactive dashboard (also: bare {prog})
   {ai} watch                      dashboard, opened on the live watch page
   {ai} purge                      remove all {prog} data

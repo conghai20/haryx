@@ -13,6 +13,37 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- Codex CLI accounts: OpenAI's Codex CLI next to Claude Code, Gemini CLI and Antigravity CLI.
+  - CLI, `haryx ai --provider codex`: ChatGPT sign-ins (`add`, a `codex login` in an empty staging
+    home, so the current sign-in is never revoked; `--device` for a device code; `--again` to sign
+    a signed-out account in again) and API keys (`add-key`), `import` of the sign-in Codex uses
+    now, `switch` (swaps the live sign-in in `auth.json`, the `Codex Auth` keyring entry or the
+    encrypted `secrets/codex_auth.age`, as Codex's `cli_auth_credentials_store` says; tokens Codex
+    rotated are kept first; a live sign-in HaryX can't keep in an account, unreadable or of
+    another kind, is first copied to `backup/auth-<time>.json` in the Codex store, owner-only, and
+    the switch says where; `ephemeral` is refused), a warning when Codex is running, `repair`
+    (also on every `list`) when a running session signs the old account back in, 5-hour and weekly
+    limits (the active account from Codex's session logs, the others from the usage service,
+    refreshing their tokens), auto-switch (off by default; `auto on`, API keys only with
+    `--api-keys on`), `run`, `sessions` (recent sessions, their account, limit reached),
+    `handoff <session> <account>` (switch, then `codex resume`), `usage` history from the session
+    logs with estimated OpenAI API cost, and `doctor`. JSON: `accounts-codex.json`,
+    `usage-report-codex.json`.
+  - macOS and Windows apps: a Codex tab with account cards and limits, Sign In with ChatGPT, Sign
+    In with a Device Code, Add API Key, Save Current Sign-In, a banner offering Save as New Account
+    for a sign-in HaryX doesn't know, Switch, Run, Rename, Remove, Sign In Again, the Auto-switch
+    switch, Recent sessions with Continue on Another Account, and usage history; a Codex section in
+    the menu bar panel and the tray flyout; alerts (80% / 95%, may run out early, reset, signed
+    out) under the existing switches; a watcher on Codex's sign-in, so repair runs within seconds.
+    The macOS widget shows the active Codex account when no Claude account is active.
+  - Sync: Codex accounts, ChatGPT sign-ins included, sync end-to-end encrypted as
+    `provider-credential` rows. Only one machine refreshes each ChatGPT sign-in (a lease in the
+    row, no server change) and passes the new one on; a machine installs a newer sign-in for its
+    active account once no `codex` runs there; signed-out state syncs. Known limit, in the user
+    guide: two machines running Codex on the same account at once can get one signed out.
+  - HaryX web: not applicable — the web shows no provider accounts, and Codex sync rows are
+    end-to-end encrypted.
+  - Not yet hand-tested with real ChatGPT accounts, or on Windows (`docs/roadmap.md`).
 - macOS desktop widget, "Claude usage": the active account's 5-hour and weekly usage with reset
   times (small), or two accounts (medium), for the desktop and Notification Center. The app writes
   a usage snapshot to `~/Library/Application Support/HaryX/widget.json` after each reading; the

@@ -52,12 +52,13 @@ public struct LoginTranscript: Sendable, Equatable {
     }
 
     /// The line haryx printed on success ("Signed in Account 3: …" / "Added Account 4: …" /
-    /// "Replaced the setup token in Account 5; …").
+    /// "Replaced the setup token in Account 5; …" / "Updated Codex account 2 (…)").
     public var successMessage: String? {
         text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .last {
                 $0.hasPrefix("Signed in") || $0.hasPrefix("Added") || $0.hasPrefix("Replaced")
                     || $0.hasPrefix("Updated credentials")
+                    || $0.hasPrefix("Updated Codex account")
             }
     }
 

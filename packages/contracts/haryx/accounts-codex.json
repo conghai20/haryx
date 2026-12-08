@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "provider": "codex",
+  "active": 1,
+  "accounts": [
+    {
+      "num": 1,
+      "alias": "home",
+      "active": true,
+      "provider": "codex",
+      "credential": "chatgpt",
+      "email": "alice@example.com",
+      "plan": "plus",
+      "keyHint": null,
+      "signedIn": true,
+      "usage": {
+        "fiveHour": {
+          "utilization": 40.0,
+          "resetsAt": "2026-11-29T06:13:20Z",
+          "source": "log",
+          "readAt": "2026-11-29T03:26:40Z",
+          "expectedPct": 44.4,
+          "projectedExhaustionAt": null,
+          "willLastToReset": true
+        },
+        "sevenDay": {
+          "utilization": 10.0,
+          "resetsAt": "2026-12-03T21:20:00Z",
+          "source": "log",
+          "readAt": "2026-11-29T03:26:40Z",
+          "expectedPct": 31.4,
+          "projectedExhaustionAt": null,
+          "willLastToReset": true
+        }
+      }
+    },
+    {
+      "num": 2,
+      "alias": null,
+      "active": false,
+      "provider": "codex",
+      "credential": "api_key",
+      "email": null,
+      "plan": null,
+      "keyHint": "abcd",
+      "signedIn": true,
+      "usage": null
+    }
+  ]
+}

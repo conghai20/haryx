@@ -396,7 +396,7 @@ extension AppStore {
 
     /// Runs `session` in its own window (one window per title: a second click brings it forward),
     /// and calls `ended` when the run ends, however it ends.
-    private func startInWindow(_ session: LoginSession, _ executable: URL, _ arguments: [String],
+    func startInWindow(_ session: LoginSession, _ executable: URL, _ arguments: [String],
                                ended: @escaping @MainActor (LoginSession) async -> Void) {
         if let running = windowSessions.first(where: { $0.title == session.title }) {
             return LoginWindow.show(running, store: self)

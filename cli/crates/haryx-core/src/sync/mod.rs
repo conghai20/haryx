@@ -11,6 +11,7 @@
 //! does not open is replaced by this machine's copy; it never locks sync. Only the `keyring` row's
 //! key check decides that the key changed.
 
+mod codex;
 pub mod crypto;
 pub mod merge;
 pub mod profiles;
@@ -407,6 +408,12 @@ pub type Skipped = Vec<(String, String)>;
 
 /// How a merged document is applied to this machine; returns what it could not take.
 type Apply<'f> = Box<dyn FnOnce(&Values) -> Result<Skipped, SyncError> + 'f>;
+type Settled<'f> = Box<dyn FnOnce(&Values) -> Result<(), SyncError> + 'f>;
+
+/// Settles fields the three-way merge must not decide by time, given this machine's copy and the
+/// server's: returns both as the merge should see them (`sync/codex.rs`: the newest `rev` wins,
+/// and a live lease is kept).
+type Resolve<'f> = Box<dyn Fn(&Values, &Values) -> (Values, Values) + 'f>;
 
 /// One document to sync: what it is called, this machine's copy, and how to apply a merge here.
 struct Item<'f> {
@@ -418,6 +425,10 @@ struct Item<'f> {
     values: Values,
     changed_at: i64,
     apply: Apply<'f>,
+    resolve: Option<Resolve<'f>>,
+    /// Told what the server holds once the row is written or found current there, whether or not
+    /// anything changed here (`sync/codex.rs`: a refresh lease counts only once the server has it).
+    settled: Option<Settled<'f>>,
 }
 
 /// One pass over every document. `Ok(None)`: another machine wrote first; start over.
@@ -499,6 +510,15 @@ fn pass(
         }
     }
 
+    let codex = codex::codex_store(ctx);
+    let codex_items =
+        codex::codex_items(ctx, &codex, key, state, &remote.docs, &mut report.skipped);
+    for item in codex_items {
+        if !sync_item(ctx, key, state, &remote, item, &mut report)? {
+            return Ok(None);
+        }
+    }
+
     let (settings, settings_at) = sources::read_settings(ctx.root)?;
     let settings_item = Item {
         kind: KIND_SETTINGS,
@@ -508,6 +528,8 @@ fn pass(
         values: settings,
         changed_at: settings_at,
         apply: Box::new(|wanted| sources::write_settings(ctx.root, wanted)),
+        resolve: None,
+        settled: None,
     };
     if !sync_item(ctx, key, state, &remote, settings_item, &mut report)? {
         return Ok(None);
@@ -523,6 +545,8 @@ fn pass(
         apply: Box::new(|wanted| {
             sources::write_app_prefs(ctx.root, wanted).map(|()| Skipped::new())
         }),
+        resolve: None,
+        settled: None,
     };
     if !sync_item(ctx, key, state, &remote, prefs_item, &mut report)? {
         return Ok(None);
@@ -550,6 +574,8 @@ fn account_item<'f>(
                 .apply_synced_settings(&num, &settings)
                 .map_err(|e| SyncError::Local(e.to_string()))
         }),
+        resolve: None,
+        settled: None,
     }
 }
 
@@ -660,6 +686,8 @@ fn credential_item<'f>(
                 .map(|_| Skipped::new())
                 .map_err(|e| SyncError::Local(e.to_string()))
         }),
+        resolve: None,
+        settled: None,
     }
 }
 
@@ -726,21 +754,32 @@ fn sync_item(
     let theirs = remote.docs.get(&at);
     let local = view(&item.values);
     let their_values = theirs.map(|r| view(&r.doc.values));
+    // What the merge sees: the two copies, after the item settled what time must not decide.
+    let resolved = match (&item.resolve, theirs) {
+        (Some(resolve), Some(r)) => Some(resolve(&item.values, &r.doc.values)),
+        _ => None,
+    };
+    let (mine_in, theirs_in) = match &resolved {
+        Some((l, t)) => (l, Some(t)),
+        None => (&item.values, theirs.map(|r| &r.doc.values)),
+    };
+    let local_in = view(mine_in);
+    let their_in = theirs_in.map(&view);
     let merged = merge::merge(
         Doc {
-            values: &local,
+            values: &local_in,
             changed_at: item.changed_at,
         },
         state.rows.get(&id).map(|r| &r.base),
-        theirs.zip(their_values.as_ref()).map(|(r, values)| Doc {
+        theirs.zip(their_in.as_ref()).map(|(r, values)| Doc {
             values,
             changed_at: r.doc.changed_at,
         }),
     );
-    let wanted = match (item.secret, theirs) {
+    let wanted = match (item.secret, theirs_in) {
         (false, _) => merged.values.clone(),
-        (true, Some(r)) => restored(key, &merged.values, &[&item.values, &r.doc.values]),
-        (true, None) => restored(key, &merged.values, &[&item.values]),
+        (true, Some(t)) => restored(key, &merged.values, &[mine_in, t]),
+        (true, None) => restored(key, &merged.values, &[mine_in]),
     };
 
     // There first: if another machine got in between, nothing has changed here yet.
@@ -782,6 +821,9 @@ fn sync_item(
             });
         }
         report.changed(item.kind);
+    }
+    if let Some(settled) = item.settled {
+        settled(&wanted)?;
     }
     report
         .overwritten
@@ -833,5 +875,7 @@ pub fn status(root: &Path, vault: &Vault, signed_in_as: Option<(&str, &str)>) ->
 mod api_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_codex;
 #[cfg(test)]
 mod tests_providers;

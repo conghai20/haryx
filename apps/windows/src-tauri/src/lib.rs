@@ -5,6 +5,7 @@ mod account;
 mod autostart;
 mod autoswitch;
 mod cli;
+mod codex;
 mod commands;
 mod desktop;
 mod install;
@@ -59,6 +60,7 @@ pub fn run() {
             app.manage(account::AccountLogin::default());
             app.manage(sync::Syncer::default());
             app.manage(desktop::Desktops::default());
+            app.manage(codex::CodexWatch::default());
             tray::build(&handle)?;
             state::start_loops(&handle, tray::update);
             tray::start_animation(&handle);
@@ -68,6 +70,7 @@ pub fn run() {
             autostart::apply(&handle, &prefs);
             updater::start_loop(&handle);
             weekly::start_loop(&handle);
+            codex::start(&handle);
             sync::start_loop(&handle);
             if !prefs.live_usage_defaulted {
                 default_live_usage(Arc::clone(&state));

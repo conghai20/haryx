@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Each provider's mark, drawn in one colour like the text beside it: Claude's starburst, Google's
-/// four-point sparkle (Gemini's). Geometry in a 24-unit square, the same paths Windows draws
+/// four-point sparkle (Gemini's), Codex's prompt (a chevron and a cursor). Geometry in a 24-unit square, the same paths Windows draws
 /// (`Icon.svelte`).
 struct ProviderLogo: View {
     let provider: AIProvider
@@ -14,6 +14,8 @@ struct ProviderLogo: View {
                 Starburst().stroke(style: stroke(2.4))
             case .google:
                 Sparkle().fill()
+            case .codex:
+                Prompt().stroke(style: stroke(2.4))
             }
         }
         .frame(width: size, height: size)
@@ -37,6 +39,21 @@ private struct Starburst: Shape {
             path.move(to: centre)
             path.addLine(to: CGPoint(x: centre.x + length * cos(angle), y: centre.y + length * sin(angle)))
         }
+        return path
+    }
+}
+
+/// A terminal prompt: `>` and `_`.
+private struct Prompt: Shape {
+    func path(in rect: CGRect) -> Path {
+        let u = rect.width / 24
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * u, y: rect.minY + y * u) }
+        var path = Path()
+        path.move(to: p(4, 6))
+        path.addLine(to: p(11, 12))
+        path.addLine(to: p(4, 18))
+        path.move(to: p(13, 19))
+        path.addLine(to: p(20, 19))
         return path
     }
 }

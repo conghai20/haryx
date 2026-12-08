@@ -32,6 +32,11 @@ const LINES = [
     cmd: ["haryx ai --provider antigravity list", "haryx ai --provider gemini switch work"],
   },
   {
+    say: "Keep your ChatGPT accounts for Codex CLI.",
+    caption: "ChatGPT sign-ins and OpenAI API keys with 5-hour and weekly limits. A switch moves plain codex, the IDE extension and the Codex app; a session that hits its limit continues on another account.",
+    cmd: ["haryx ai --provider codex switch work", "haryx ai --provider codex handoff <session> home"],
+  },
+  {
     say: "Carry your Claude Code setup to another machine.",
     caption: "Settings, hooks, skills, MCP servers, plugins and history, with secrets redacted or encrypted, a dry run before apply and one-step rollback.",
     cmd: ["haryx ai profile export work.haryx-profile"],

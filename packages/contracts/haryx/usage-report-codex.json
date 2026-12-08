@@ -1,0 +1,12 @@
+{
+  "by": "account",
+  "since": 1793145600,
+  "pricesAsOf": "2026-12-07",
+  "rows": [
+    {"key": "1", "replies": 412, "input": 18234000, "output": 612000, "cacheRead": 15120000, "cacheWrite": 0, "tokens": 33966000, "cost": 6.79, "unpricedTokens": 0, "share": 91.2, "approximate": false, "lastActive": 1796464800, "accounts": [1], "cachedInput": 15120000, "reasoning": 241000},
+    {"key": "unknown", "replies": 30, "input": 2100000, "output": 60000, "cacheRead": 1100000, "cacheWrite": 0, "tokens": 3260000, "cost": null, "unpricedTokens": 3260000, "share": 8.8, "approximate": false, "lastActive": 1795000000, "accounts": [], "cachedInput": 1100000, "reasoning": 22000}
+  ],
+  "total": {"key": null, "replies": 442, "input": 20334000, "output": 672000, "cacheRead": 16220000, "cacheWrite": 0, "tokens": 37226000, "cost": 6.79, "unpricedTokens": 3260000, "share": 100.0, "approximate": false, "lastActive": 1796464800, "accounts": [1], "cachedInput": 16220000, "reasoning": 263000},
+  "provider": "codex",
+  "estimate": true
+}

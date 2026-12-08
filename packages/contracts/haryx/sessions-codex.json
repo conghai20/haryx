@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "provider": "codex",
+  "sessions": [
+    {
+      "id": "0199a1b2-0000-7000-8000-00000000cafe",
+      "startedAt": "2026-12-05T09:30:05Z",
+      "updatedAt": "2026-12-05T10:00:05Z",
+      "cwd": "/Users/alice/code/app",
+      "project": "app",
+      "account": {
+        "num": 1,
+        "alias": "home",
+        "email": "alice@example.com"
+      },
+      "approximate": false,
+      "model": "gpt-5.5-codex",
+      "limits": {
+        "fiveHour": {
+          "utilization": 100.0,
+          "resetsAt": "2026-12-05T13:10:00Z",
+          "source": "log",
+          "readAt": "2026-12-05T10:00:05Z",
+          "expectedPct": 82.3,
+          "projectedExhaustionAt": "2026-12-05T10:00:05Z",
+          "willLastToReset": false
+        },
+        "sevenDay": {
+          "utilization": 12.0,
+          "resetsAt": "2026-12-09T19:46:40Z",
+          "source": "log",
+          "readAt": "2026-12-05T10:00:05Z",
+          "expectedPct": 94.2,
+          "projectedExhaustionAt": "2027-01-22T18:18:28Z",
+          "willLastToReset": true
+        },
+        "plan": "plus"
+      },
+      "limitReached": true
+    },
+    {
+      "id": "0199b2c3-0000-7000-8000-00000000beef",
+      "startedAt": "2026-12-05T08:00:05Z",
+      "updatedAt": "2026-12-05T09:00:05Z",
+      "cwd": "/Users/alice/code/api",
+      "project": "api",
+      "account": null,
+      "approximate": false,
+      "model": "gpt-5.5-codex",
+      "limits": null,
+      "limitReached": false
+    }
+  ]
+}

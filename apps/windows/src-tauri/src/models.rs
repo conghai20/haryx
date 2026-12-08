@@ -150,6 +150,84 @@ pub fn parse_mappings(text: &str) -> Vec<Mapping> {
     out
 }
 
+/// `haryx ai --provider codex list --json` (`packages/contracts/haryx/accounts-codex.json`).
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CodexList {
+    pub active: Option<i64>,
+    #[serde(default)]
+    pub accounts: Vec<CodexAccount>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CodexAccount {
+    pub num: i64,
+    pub alias: Option<String>,
+    #[serde(default)]
+    pub active: bool,
+    /// `chatgpt` or `api_key`.
+    #[serde(default)]
+    pub credential: String,
+    pub email: Option<String>,
+    pub plan: Option<String>,
+    pub key_hint: Option<String>,
+    #[serde(default = "signed_in_default")]
+    pub signed_in: bool,
+    pub usage: Option<CodexUsage>,
+}
+
+fn signed_in_default() -> bool {
+    true
+}
+
+impl CodexAccount {
+    /// Stable across slot moves: the sign-in's email, else (API keys) the key's last characters.
+    pub fn identity_key(&self) -> String {
+        match (&self.email, &self.key_hint) {
+            (Some(email), _) if !email.is_empty() => email.clone(),
+            (_, Some(hint)) => format!("key-{hint}"),
+            _ => format!("slot-{}", self.num),
+        }
+    }
+
+    /// The alias, else the email, else "Account N" (the cards' title).
+    pub fn display_name(&self) -> String {
+        self.alias
+            .as_deref()
+            .filter(|a| !a.is_empty())
+            .or(self.email.as_deref().filter(|e| !e.is_empty()))
+            .map_or_else(|| format!("Account {}", self.num), str::to_owned)
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CodexUsage {
+    pub five_hour: Option<CodexWindow>,
+    pub seven_day: Option<CodexWindow>,
+}
+
+/// One limit window: `utilization` is percent used; the forecast fields come from the CLI's pace.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CodexWindow {
+    pub utilization: Option<f64>,
+    pub resets_at: Option<jiff::Timestamp>,
+    pub expected_pct: Option<f64>,
+    pub projected_exhaustion_at: Option<jiff::Timestamp>,
+    pub will_last_to_reset: Option<bool>,
+}
+
+/// `haryx ai --provider codex repair --json`'s `repair` object.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct CodexRepair {
+    pub result: String,
+    pub intruder: Option<i64>,
+    pub active: Option<i64>,
+    pub email: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,5 +294,30 @@ mod tests {
         assert_eq!(m[1].email, "b@x.com");
         assert!(parse_mappings("{not json").is_empty());
         assert!(parse_mappings(r#"{"mappings":[]}"#).is_empty());
+    }
+
+    #[test]
+    fn codex_list_reads_the_contract_fixture() {
+        let text = include_str!("../../../../packages/contracts/haryx/accounts-codex.json");
+        let list: CodexList = serde_json::from_str(text).unwrap();
+        assert_eq!(list.active, Some(1));
+        let home = &list.accounts[0];
+        assert_eq!(home.display_name(), "home");
+        assert_eq!(home.identity_key(), "alice@example.com");
+        let five = home.usage.as_ref().unwrap().five_hour.as_ref().unwrap();
+        assert_eq!(five.utilization, Some(40.0));
+        assert_eq!(five.will_last_to_reset, Some(true));
+        let key = &list.accounts[1];
+        assert_eq!(key.credential, "api_key");
+        assert_eq!(key.identity_key(), "key-abcd");
+        assert_eq!(key.display_name(), "Account 2");
+        assert!(key.usage.is_none());
+    }
+
+    #[test]
+    fn codex_account_defaults_to_signed_in_when_the_field_is_missing() {
+        let a: CodexAccount = serde_json::from_str(r#"{"num":3}"#).unwrap();
+        assert!(a.signed_in);
+        assert_eq!(a.identity_key(), "slot-3");
     }
 }

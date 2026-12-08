@@ -30,7 +30,7 @@ From `openai/codex` at 7d6f047 (paths under `codex-rs/`). Task 0 confirms them w
 - **Home.** `CODEX_HOME` (default `~/.codex`, `%USERPROFILE%\.codex`; if set it must already
   exist) holds `config.toml`, `auth.json`, `sessions/`, `archived_sessions/` and `history.jsonl`.
 - **`auth.json`** (`login/src/auth/storage.rs:51`), written pretty-printed through a temp file and
-  rename, with `auth.json.lock` held only around the write:
+  rename, with `auth.lock` held only around the write:
   `{"auth_mode": "chatgpt"|"apikey"|…, "OPENAI_API_KEY": str|null, "tokens": {"id_token": <raw JWT>,
   "access_token", "refresh_token", "account_id"}, "last_refresh": RFC3339}`. An `id_token` that
   isn't a decodable JWT makes Codex reject the whole file.
@@ -91,6 +91,7 @@ haryx ai --provider codex list [--json]    # slots, active mark, plan, 5h/weekly
 haryx ai --provider codex switch <num|alias>
 haryx ai --provider codex run [<num>] [-- codex args]   # switch, then exec codex
 haryx ai --provider codex usage [--json]   # history: tokens and API-price cost by account/project/model
+haryx ai --provider codex sessions [--json] [--limit N] # recent sessions, account, limit reached
 haryx ai --provider codex handoff <session-id> <num>    # switch, then `codex resume <id>`
 haryx ai --provider codex remove <num> | alias <num> <name>
 ```
@@ -123,7 +124,10 @@ Additive. `schemaVersion` stays 1, and the Claude, Gemini and Antigravity output
       from `pace.rs`.
 - `usage --json`: the shape of `usage-report-gemini.json`, with token kinds `input`,
   `cachedInput`, `output` and `reasoning`.
-- Fixtures: `packages/contracts/haryx/accounts-codex.json` and `usage-report-codex.json`.
+- `sessions --json`: recent sessions from the rollouts, each with its account (or `null`), last
+  model, newest `rate_limits` reading and `limitReached`.
+- Fixtures: `packages/contracts/haryx/accounts-codex.json`, `usage-report-codex.json` and
+  `sessions-codex.json`.
 
 ## Design
 
@@ -164,12 +168,13 @@ an account that's already in a slot updates that slot.
   The user's live sign-in is never touched while adding.
 - API key: write `{"OPENAI_API_KEY": …}`; nothing to refresh.
 
-**Live backend.** Resolve the store as Codex does: `requirements.toml` override, then
-`cli_auth_credentials_store` in `config.toml`, default `file`; for `keyring`/`auto`, the backend is
+**Live backend.** Resolve the store as Codex does: the managed `requirements.toml` (`/etc/codex/` or
+`%ProgramData%\OpenAI\Codex\`), then `config.toml` in `CODEX_HOME`, then the system
+`config.toml` beside `requirements.toml`, default `file`; for `keyring`/`auto`, the backend is
 Secrets when `[features] secret_auth_storage` is on (default on Windows), else Direct.
 
 - `file`: the live sign-in is `auth.json`, replaced atomically (temp file + rename, mode 0600),
-  taking `auth.json.lock` as Codex does.
+  taking `auth.lock` as Codex does.
 - `keyring`/`auto` + Direct: the generic password `Codex Auth` / `cli|<hash>` (`keychain.rs` on
   macOS, Credential Manager on Windows, Secret Service on Linux). Delete `auth.json` afterwards, as
   Codex does.
@@ -210,7 +215,7 @@ runs within seconds and not only at the next poll.
   task 0). Seal the rotated tokens **before** using the access token.
 - Never refresh the active slot: Codex owns its live tokens, and HaryX captures them instead.
 - `invalid_grant` or reuse marks the slot `signedIn: false`, with a "Sign in again" action that
-  runs the add flow into the same slot.
+  runs `add --again <num>`: the add flow, saved into the same slot.
 
 **Limits.**
 
@@ -242,9 +247,9 @@ it.
 
 1. `handoff <session-id> <num>` switches to that account.
 2. It then execs `codex resume <session-id>`.
-3. The apps' running-session list gains a "Continue on another account" action for Codex sessions
-   that have hit their limit. They're detected from a `rate_limits` reading at 100% in the newest
-   rollout.
+3. The apps' Codex tab lists recent sessions (`sessions --json`), each with a "Continue on
+   another account" action; sessions that have hit their limit are highlighted. They're detected
+   from a `rate_limits` reading at 100% in the session's rollout.
 
 **Sync (everything, including ChatGPT tokens).**
 
@@ -317,6 +322,15 @@ Model tags follow the Model Selection Strategy; `[gate]` marks a go/no-go point.
      migration and a deploy;
    - tests with two simulated machines, covering the lease, a captured rotation and the
      signed-out spread.
+   - **Built (2026-12-08), with one change to the plan:** the lease is not a `usage_share` row
+     and needs no server change, migration or deploy. Each slot is a `provider-credential` row
+     (provider `codex`, end-to-end encrypted, the sign-in merged as a digest) whose body also
+     carries `rev`, `lastRefresh`, `signedIn` and, for ChatGPT slots, `leaseBy`/`leaseUntil`
+     (6 h, renewed at half). The row's version CAS settles two machines claiming at once.
+     `sync/codex.rs` (merge rules), `provider/codex/lease.rs` (refresh gate),
+     `switch::sync_live` (capture / install into the live Codex), tests in
+     `sync/tests_codex.rs`. Install waits while `codex` runs and happens at the next sync after
+     it exits (not on process exit itself).
 9. `[depends: 1-7][sonnet]` macOS app:
    - Codex tab and cards, menu bar section, alerts in `NotificationRules`;
    - repair notifications and the live-file watcher;

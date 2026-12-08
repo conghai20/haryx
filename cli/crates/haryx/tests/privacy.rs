@@ -235,3 +235,29 @@ fn a_sign_out_from_the_web_says_so_and_how_to_sign_in_again() {
     let status = &json_lines(&s.haryx(&["whoami", "--json"], ""))[0];
     assert_eq!(status["signedIn"], false);
 }
+
+#[test]
+fn a_codex_key_given_in_argv_is_warned_about_and_stdin_is_not() {
+    let s = Sandbox::new(200);
+    let codex = |key: &str| {
+        let mut cmd = s.command(&["ai", "--provider", "codex", "add-key", key], "");
+        cmd.env("CODEX_HOME", s.home().join(".codex"))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let mut child = cmd.spawn().unwrap();
+        use std::io::Write;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"sk-proj-fromstdin00001111\n")
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    };
+    let argv = codex("sk-proj-inargv00001111");
+    assert!(argv.contains("add-key -"), "{argv}");
+    let stdin = codex("-");
+    assert!(!stdin.contains("command line"), "{stdin}");
+}

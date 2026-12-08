@@ -64,6 +64,7 @@ struct MenuBarPanel: View {
         switch router.provider {
         case .claude: store.isRefreshing
         case .google: store.gemini.busy || store.antigravity.busy || store.antigravity.usageLoading
+        case .codex: store.codex.busy
         }
     }
 
@@ -90,6 +91,15 @@ struct MenuBarPanel: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(agy.autoSwitch ? Brand.cyanText : .secondary)
                     .help("Run without an account starts as the one with the most quota left")
+            }
+            if router.provider == .codex, let auto = store.codex.auto {
+                let codex = store.codex
+                Toggle("Auto-switch", isOn: Binding(get: { auto.autoSwitch }, set: { on in Task { await codex.setAutoSwitch(on) } }))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(auto.autoSwitch ? Brand.cyanText : .secondary)
+                    .help("Switch Codex to the ChatGPT account with the most left when the one in use passes \(Int(auto.threshold))%")
             }
             if router.provider == .claude {
                 // A switch, so it reads as a control and its state at once (a text button read as a label).

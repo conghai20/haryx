@@ -238,6 +238,11 @@ pub fn open_terminal(
     terminal: Option<Terminal>,
     folder: Option<String>,
 ) -> Result<(), String> {
+    if let Job::CodexHandoff { session, .. } = &job
+        && !terminals::valid_session_id(session)
+    {
+        return Err(format!("not a Codex session id: {session:?}"));
+    }
     let prefs = state.prefs();
     let terminal = terminal
         .or(prefs.terminal)

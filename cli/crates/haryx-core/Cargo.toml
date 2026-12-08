@@ -28,9 +28,17 @@ tar = "0.4.46"
 flate2 = "1.1.11"
 regex = "1.13.2"
 age = "0.12.1"
+toml = "0.5"
+
+# Codex sign-in staging homes (provider/codex/login.rs).
+tempfile.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Writes Keychain items too large for `security -i` without putting the secret in argv (keychain.rs).
+security-framework = "3.7"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true

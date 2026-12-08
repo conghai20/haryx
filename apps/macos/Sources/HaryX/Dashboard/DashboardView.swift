@@ -100,10 +100,10 @@ enum DashboardSection: String, CaseIterable, Identifiable {
 }
 
 /// Which AI tool's accounts the AI section and the menu bar panel show (one choice for both). Google
-/// (sign-ins in Antigravity CLI, keys in Gemini CLI) has Accounts and Usage only; the menu bar icon
-/// and its % stay Claude's.
+/// (sign-ins in Antigravity CLI, keys in Gemini CLI) and Codex (ChatGPT sign-ins and OpenAI keys in
+/// Codex CLI) have Accounts and Usage only; the menu bar icon and its % stay Claude's.
 enum AIProvider: String, CaseIterable, Identifiable {
-    case claude, google
+    case claude, google, codex
     var id: String { rawValue }
 
     /// The remembered pick; the separate Gemini and Antigravity tabs of 0.3.11 are now Google.
@@ -118,6 +118,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         switch self {
         case .claude: "Claude"
         case .google: "Google"
+        case .codex: "Codex"
         }
     }
 
@@ -278,11 +279,13 @@ struct DashboardView: View {
                     switch router.provider {
                     case .claude: AccountsPane()
                     case .google: GoogleAccountsPane()
+                    case .codex: CodexAccountsPane()
                     }
                 case .usage:
                     switch router.provider {
                     case .claude: UsagePane()
                     case .google: GoogleUsagePane()
+                    case .codex: CodexUsagePane()
                     }
                 case .sessions: SessionsPane()
                 case .autoSwitch: AutoSwitchPane()

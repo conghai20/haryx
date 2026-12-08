@@ -9,7 +9,8 @@ import os
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private var fired: Set<String> = []
-    private var seeded = false
+    /// Each source (Claude's list, Codex's list) seeds its own keys on its first snapshot.
+    private var seeded: Set<NotificationRules.Scope> = []
     private let log = Logger(subsystem: "dev.haryx.app", category: "notify")
 
     /// UNUserNotificationCenter crashes outside an app bundle (e.g. `swift run`).
@@ -56,16 +57,18 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         NSWorkspace.shared.open(url)
     }
 
-    func handle(_ notices: [Notice]) {
-        guard seeded else {
+    /// `notices` is one source's whole snapshot: only that source's time-less keys re-arm here.
+    func handle(_ notices: [Notice], scope: NotificationRules.Scope = .claude) {
+        guard seeded.contains(scope) else {
             fired.formUnion(notices.map(\.key))
-            seeded = true
+            seeded.insert(scope)
             return
         }
         // Time-less keys (re-login, expired plan) re-arm once their condition clears.
         let current = Set(notices.map(\.key))
         fired = fired.filter { key in
-            current.contains(key) || !NotificationRules.rearmingPrefixes.contains(where: key.hasPrefix)
+            current.contains(key) || NotificationRules.scope(of: key) != scope
+                || !NotificationRules.rearmingPrefixes.contains(where: key.hasPrefix)
         }
         for notice in notices where !fired.contains(notice.key) {
             fired.insert(notice.key)

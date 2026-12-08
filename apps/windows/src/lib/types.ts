@@ -213,7 +213,13 @@ export type Job =
   | { kind: "login"; slot: number | null }
   | { kind: "continue"; pid: number; to: number | null }
   /** `haryx ai --provider antigravity run <slot>`: Antigravity CLI as that account here only. */
-  | { kind: "antigravity-run-as"; slot: number };
+  | { kind: "antigravity-run-as"; slot: number }
+  /** `haryx ai --provider codex run <slot>`: switch Codex to that account, then start it here. */
+  | { kind: "codex-run-as"; slot: number }
+  /** `haryx ai --provider codex add [--device] [--again <slot>]`: the ChatGPT sign-in. */
+  | { kind: "codex-add"; again: number | null; device?: boolean }
+  /** `haryx ai --provider codex handoff <session> <slot>`: switch, then `codex resume`. */
+  | { kind: "codex-handoff"; session: string; slot: number };
 
 /** `haryx ai doctor --json`: whether Claude Code is installed and signed in, and how to fix it. */
 export interface ClaudeSetup {

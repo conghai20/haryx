@@ -8,6 +8,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { api } from "../lib/auth.svelte";
+  import { vault } from "../lib/vault.svelte";
   import { ApiError } from "../lib/api";
   import { exactTime } from "../lib/machines";
   import { validateName } from "../lib/machines";
@@ -65,6 +66,10 @@
 
 {#if list === null && !failed}
   <State kind="loading" />
+{:else if failed === "consent" && vault.state === "syncOff"}
+  <p class="text-ink-3 border-rule max-w-xl border-t py-6" role="status">
+    Teams use your sync key, so they need Sync, which is off. Open the Privacy center <span class="lg:hidden">above</span><span class="hidden lg:inline">on the left</span>.
+  </p>
 {:else if failed === "consent"}
   <State kind="consentMissing" detail="Teams use your sync key, so they need Sync allowed in the Privacy center." onAction={() => (location.hash = "#privacy")} />
 {:else if failed}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, breakable, fillOf, overview, splitEmail, weekPath, WEEK_S } from "./overview";
+import { ago, breakable, fillOf, isStale, overview, splitEmail, weekPath, WEEK_S } from "./overview";
 import type { Synced, SyncedAccount } from "./synced";
 import type { UsageSync } from "./types";
 
@@ -117,5 +117,13 @@ describe("splitEmail and breakable", () => {
   });
   it("offers breaks before dots, dashes and @", () => {
     expect(breakable("a.b-c@d.e")).toEqual(["a", ".b", "-c", "@d", ".e"]);
+  });
+});
+
+describe("isStale", () => {
+  it("calls a reading older than a day stale", () => {
+    expect(isStale(NOW - 24 * 3600 - 1, NOW)).toBe(true);
+    expect(isStale(NOW - 24 * 3600, NOW)).toBe(false);
+    expect(isStale(NOW - 60, NOW)).toBe(false);
   });
 });

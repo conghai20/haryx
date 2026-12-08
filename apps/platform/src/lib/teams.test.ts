@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApi, ApiError } from "./api";
-import { checkFingerprint, createTeamsApi, fingerprint, inviteRequest, isJoinPath, parseJoinLink, teamErrorMessage } from "./teams";
+import { checkFingerprint, createTeamsApi, fingerprint, inviteRequest, isJoinPath, parseJoinLink, teamErrorMessage, INVITE_DAY_PRESETS, INVITE_DAYS, INVITE_USE_PRESETS, INVITE_USES } from "./teams";
 import show from "../../../../packages/contracts/haryx/team-show.json";
 
 const reply = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -121,5 +121,14 @@ describe("invite form", () => {
     [{ email: "", days: Number.NaN, uses: 1 }],
   ])("rejects %o", (form) => {
     expect(inviteRequest(form).ok).toBe(false);
+  });
+});
+
+describe("invite presets", () => {
+  it("stay inside the server's ranges and include the defaults", () => {
+    for (const d of INVITE_DAY_PRESETS) expect(d >= INVITE_DAYS.min && d <= INVITE_DAYS.max).toBe(true);
+    for (const u of INVITE_USE_PRESETS) expect(u >= INVITE_USES.min && u <= INVITE_USES.max).toBe(true);
+    expect(INVITE_DAY_PRESETS).toContain(INVITE_DAYS.fallback);
+    expect(INVITE_USE_PRESETS).toContain(INVITE_USES.fallback);
   });
 });

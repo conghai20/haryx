@@ -112,6 +112,12 @@ pub fn fresh_sign_in(
             "the active Codex account is refreshed by Codex, not HaryX".into(),
         ));
     }
+    if !super::lease::may_refresh(store, account, now) {
+        return Err(RefreshError::Transient(
+            "another of your machines refreshes this Codex account; its sync brings the new sign-in"
+                .into(),
+        ));
+    }
     let refresh_token = auth
         .refresh_token()
         .ok_or_else(|| RefreshError::Permanent("this Codex sign-in has no refresh token".into()))?;

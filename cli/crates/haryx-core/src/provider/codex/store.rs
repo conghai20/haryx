@@ -125,6 +125,14 @@ struct Registry {
     settings: Settings,
 }
 
+/// A sign-in as sync carries it ([`CodexStore::take_synced`]).
+#[derive(Clone, Debug)]
+pub struct Synced {
+    pub auth: AuthJson,
+    pub rev: u64,
+    pub signed_in: bool,
+}
+
 /// What [`CodexStore::save`] did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Saved {
@@ -153,6 +161,25 @@ impl CodexStore {
         tunables: Tunables,
     ) -> Result<Self> {
         let store_root = paths::store_root_in(env)?;
+        Ok(Self::at(
+            &store_root,
+            env,
+            codex_home,
+            keychain,
+            live_keyring,
+            tunables,
+        ))
+    }
+
+    /// The store under a known haryx store root (sync, which already has it).
+    pub fn at(
+        store_root: &Path,
+        env: &PathEnv,
+        codex_home: PathBuf,
+        keychain: Arc<dyn KeychainBackend>,
+        live_keyring: Arc<dyn KeychainBackend>,
+        tunables: Tunables,
+    ) -> Self {
         let root = store_root.join("providers").join("codex");
         let host = StoreHost {
             platform: env.os,
@@ -162,14 +189,14 @@ impl CodexStore {
             keychain_account: keychain::keychain_account_name(),
             env: env.clone(),
         };
-        Ok(CodexStore {
+        CodexStore {
             root,
             codex_home,
             system_dir: super::live::system_dir(),
             secrets: CredentialStore::with_keychain(host, keychain, tunables),
             live_keyring,
             codex_bin: None,
-        })
+        }
     }
 
     /// `CODEX_HOME` when set, else `~/.codex`.
@@ -352,6 +379,46 @@ impl CodexStore {
         account.signed_in = true;
         let account = account.clone();
         self.seal(num, auth)?;
+        self.write(&reg)?;
+        Ok(account)
+    }
+
+    /// Take a sign-in another machine synced: the slot holding its identity (else a new one)
+    /// gets its sealed copy, its `rev` and its signed-in state exactly as synced. Rotations made
+    /// here bump `rev` instead ([`Self::store_rotation`]).
+    pub fn take_synced(&self, synced: &Synced, now: i64) -> Result<Account> {
+        let identity = synced.auth.identity()?;
+        let key = identity.key();
+        let _lock = self.lock()?;
+        let mut reg = self.read()?;
+        let index = match reg.accounts.iter().position(|a| a.identity_key() == key) {
+            Some(i) => i,
+            None => {
+                let num = reg.accounts.iter().map(|a| a.num).max().unwrap_or(0) + 1;
+                reg.accounts.push(Account {
+                    num,
+                    alias: None,
+                    credential: identity.kind,
+                    email: None,
+                    plan: None,
+                    account_id: identity.account_id.clone(),
+                    user_id: identity.user_id.clone(),
+                    key_hint: identity.key_hint.clone(),
+                    key_fingerprint: identity.key_fingerprint.clone(),
+                    signed_in: true,
+                    rev: 0,
+                    added_at: now,
+                });
+                reg.accounts.len() - 1
+            }
+        };
+        let account = &mut reg.accounts[index];
+        account.email = identity.email.clone();
+        account.plan = identity.plan.clone();
+        account.signed_in = synced.signed_in;
+        account.rev = synced.rev;
+        let account = account.clone();
+        self.seal(account.num, &synced.auth)?;
         self.write(&reg)?;
         Ok(account)
     }

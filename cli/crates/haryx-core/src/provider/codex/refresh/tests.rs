@@ -118,3 +118,23 @@ fn classifies_like_codex() {
     assert!(!perm(400, r#"{"error":"invalid_request"}"#));
     assert!(!perm(500, "not json"));
 }
+
+#[test]
+fn only_the_leaseholder_refreshes_an_account() {
+    use crate::provider::codex::lease::{self, Lease};
+    let stub = Stub::start(|_| Reply::json(500, "{}"));
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    let theirs = Lease {
+        by: "other-machine".into(),
+        mine: false,
+        until: NOW + 60,
+    };
+    lease::record(&s, &a.identity_key(), Some(theirs)).unwrap();
+    let err = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap_err();
+    assert!(matches!(err, RefreshError::Transient(m) if m.contains("another of your machines")));
+    assert!(stub.requests().is_empty(), "no refresh request was sent");
+    assert_eq!(s.resolve("1").unwrap().rev, a.rev);
+}

@@ -17,7 +17,7 @@
 
 <div class="bar">
   <div class="bar-label caption">
-    <span class="secondary">{label}{#if cue}<span class="cue" class:warn={cueTier === "warn"} class:limit={cueTier === "limit"}> · {cue}</span>{/if}</span>
+    <span class="secondary">{label}{#if cue}<span class="cue" class:warn={cueTier === "warn"} class:limit={cueTier === "limit"}>{" · "}{cue}</span>{/if}</span>
     {#if resetLabel(w.resetsAt)}<span class="tertiary reset">resets {resetLabel(w.resetsAt)}</span>{/if}
   </div>
   <div class="bar-row">

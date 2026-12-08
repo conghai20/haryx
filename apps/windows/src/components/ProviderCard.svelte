@@ -83,7 +83,7 @@
   <div class="reading">
     <div class="figure-row">
       <span class="display figure" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>{pctLabel(lead?.pct)}</span>
-      <span class="caption secondary span" title={lead?.label}>{leadSpan}{#if readingCue(lead?.pct, false)}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}> · {readingCue(lead?.pct, false)}</span>{/if}</span>
+      <span class="caption secondary span" title={lead?.label}>{leadSpan}{#if readingCue(lead?.pct, false)}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}>{" · "}{readingCue(lead?.pct, false)}</span>{/if}</span>
       {#if resetLabel(lead?.resetsAt ?? null)}<span class="caption secondary reset">resets {resetLabel(lead?.resetsAt ?? null)}</span>{/if}
     </div>
     <TideStaff window={leadW} windowS={leadS} now={store.now} height={5} label="{lead?.label ?? 'Usage'} usage" off={a.disabled} />
@@ -92,7 +92,7 @@
     </div>
     <div class="caption line">
       {#if other}
-        <span class:warn-text={(other.pct ?? 0) >= HIGH_PCT}>{other.label} {pctLabel(other.pct)}{#if readingCue(other.pct, false)} · {readingCue(other.pct, false)}{/if}</span>
+        <span class:warn-text={(other.pct ?? 0) >= HIGH_PCT}>{other.label} {pctLabel(other.pct)}{#if readingCue(other.pct, false)}{" · "}{readingCue(other.pct, false)}{/if}</span>
         {#if resetsIn(other.resetsAt, store.now)}<span class="tertiary"> · resets {resetsIn(other.resetsAt, store.now)}</span>{/if}
       {:else}&nbsp;{/if}
     </div>

@@ -126,7 +126,7 @@
   <div class="reading">
     <div class="figure-row">
       <span class="display figure" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>{pctLabel(lead?.pct)}</span>
-      <span class="caption secondary">{leadSpan}{#if leadCue}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}> · {leadCue}</span>{/if}</span>
+      <span class="caption secondary">{leadSpan}{#if leadCue}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}>{" · "}{leadCue}</span>{/if}</span>
       {#if leadClock}<span class="caption secondary reset">resets {leadClock}</span>{/if}
     </div>
     <TideStaff window={lead} windowS={leadS} now={store.now} height={5} label="{leadSpan} usage" {off} />
@@ -134,7 +134,7 @@
       {#if pace && pace.text !== "on pace"}<span class:warn-text={pace.warn}>{pace.text}</span>{:else}&nbsp;{/if}
     </div>
     <div class="caption line">
-      <span class:warn-text={(other?.pct ?? 0) >= HIGH_PCT}>{weekLeads ? "5-hour" : "Week"} {pctLabel(other?.pct)}{#if readingCue(other?.pct, false)} · {readingCue(other?.pct, false)}{/if}</span>
+      <span class:warn-text={(other?.pct ?? 0) >= HIGH_PCT}>{weekLeads ? "5-hour" : "Week"} {pctLabel(other?.pct)}{#if readingCue(other?.pct, false)}{" · "}{readingCue(other?.pct, false)}{/if}</span>
       {#if other?.countdown}<span class="tertiary"> · resets in {other.countdown}</span>{/if}
     </div>
     {#if weekLeads}

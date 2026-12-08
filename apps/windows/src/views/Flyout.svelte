@@ -249,7 +249,7 @@
         </span>
         <span class="secondary figure"
           >{weekLeads ? "of weekly limit" : "of 5-hour window"}{#if readingCue(lead?.pct, false)}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}
-              > · {readingCue(lead?.pct, false)}</span
+              >{" · "}{readingCue(lead?.pct, false)}</span
             >{/if}</span
         >
         <span class="spacer"></span>

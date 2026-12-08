@@ -236,7 +236,7 @@
     {#each [{ label: "5-hour", w: a.usage?.fiveHour, s: FIVE_HOUR_S }, { label: "Week", w: a.usage?.sevenDay, s: SEVEN_DAY_S }] as bar (bar.label)}
       <div class="bar">
         <div class="bar-label caption">
-          <span class="secondary">{bar.label}{#if readingCue(bar.w?.pct, isAheadOfPace(bar.w, bar.s, store.now))}<span class:note={tier(bar.w, bar.s, store.now) === "warn"} class:limit-text={tier(bar.w, bar.s, store.now) === "limit"}> · {readingCue(bar.w?.pct, isAheadOfPace(bar.w, bar.s, store.now))}</span>{/if}</span>
+          <span class="secondary">{bar.label}{#if readingCue(bar.w?.pct, isAheadOfPace(bar.w, bar.s, store.now))}<span class:note={tier(bar.w, bar.s, store.now) === "warn"} class:limit-text={tier(bar.w, bar.s, store.now) === "limit"}>{" · "}{readingCue(bar.w?.pct, isAheadOfPace(bar.w, bar.s, store.now))}</span>{/if}</span>
           {#if bar.w?.countdown}<span class="tertiary">resets in {bar.w.countdown}</span>{/if}
         </div>
         <div class="bar-row">

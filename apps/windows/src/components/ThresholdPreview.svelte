@@ -82,10 +82,18 @@
     clip-path: inset(50%);
   }
   @media (forced-colors: active) {
+    .staff,
+    .fill,
+    .line {
+      forced-color-adjust: none;
+    }
     .staff {
+      background: Canvas;
       border: 1px solid CanvasText;
     }
-    .fill {
+    .fill.live,
+    .fill.warn,
+    .fill.limit {
       background: Highlight;
     }
     .line {

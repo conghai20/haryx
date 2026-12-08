@@ -401,6 +401,11 @@ fn repair_message(r: &Repair) -> Option<String> {
 }
 
 /// A key from the argument, stdin (`-`), or a hidden prompt.
+/// A key given on the command line is visible to other local users (`ps`) and kept in shell history.
+const ARGV_KEY_WARNING: &str = "Warning: an API key on the command line can be seen by other \
+     users of this computer and stays in your shell history. Next time, pipe it in: \
+     `haryx ai --provider codex add-key -`, or run add-key with no key to be asked for it.";
+
 fn read_key(given: Option<&str>) -> Result<String, CommandError> {
     let key = match given {
         Some("-") => {
@@ -411,7 +416,10 @@ fn read_key(given: Option<&str>) -> Result<String, CommandError> {
                 .map_err(|e| fail(Error::Io(e)))?;
             line.trim().to_owned()
         }
-        Some(k) => k.trim().to_owned(),
+        Some(k) => {
+            eprintln!("{ARGV_KEY_WARNING}");
+            k.trim().to_owned()
+        }
         None => prompt_secret("OpenAI API key: ")
             .unwrap_or_default()
             .trim()

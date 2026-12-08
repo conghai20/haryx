@@ -505,6 +505,8 @@ The labelled form of the Tide Staff, used in the account inspector: a sentence-c
 ### Week Tide (signature)
 The week a weekly window has been, drawn on account cards (in place of the 3pt Week Staff; the menu bar panel keeps the staff) and in the Usage page's week rows. x runs from the week's start (its reset minus seven days) to its reset, y from 0 to 100%. A quaternary track at the Tide Staff's 1.5pt radius; the observed use as a filled curve (fill at 32% and a 1.25pt stroke) coloured by the Three-Step Fill Rule (secondary grey in place of cyan for an Off account); a 1pt secondary diagonal from the bottom left to the top right is the linear pace. A stretch with no readings (history started mid-week, a gap, or usage history off) is an estimated straight line: dashed 2/2, fill at 14%. 16pt tall on cards, 22pt in the Usage rows. Drawn at its rendered size, so strokes never scale with the window; nothing animates. Geometry: `WeekTide.segments` (macOS) and `weekTide` (Windows).
 
+Under two readings in the current week (just after a reset, or a new account) there is nothing to draw: the row says "Not enough readings yet" in tertiary caption text at the tide's height instead of an empty track or a lone pace diagonal, which read as a broken image.
+
 ### Rotation Verdict
 The Usage page's first line, from the CLI's `rotation` in `list --json`: will the accounts auto-switch can use carry you to their resets. "The week lasts" in primary or "Runs dry Sat 10:28" in amber, title-sized, with one secondary line naming the accounts that count and the next reset. Below it, one almanac row per subscription account in switch order: name (middle-truncated, with "Out of rotation" or "Signed out" in secondary caption), Week Tide, weekly %, pace text and reset. A row opens the account's details. Usage's per-account charts give each account one fixed colour from `UsageChartSupport.palette` (deeper `lightPalette` on light backgrounds); none of them is a reading colour (cyan, amber, yellow, lime, red), and no account is recoloured for being active.
 
@@ -519,6 +521,15 @@ Quitting a running Desktop is confirmed with a standard alert, "Claude Desktop w
 ### Brand Lockup
 Wing H mark on its Midnight Navy tile (upper half Electric Cyan, lower half Soft White), followed by "HARYX" in the wordmark style. In the status bar the mark is a 16pt template image, with a 4pt dot added while sessions are running.
 
+### Settings Row
+Every settings-style page (Auto-switch, Wake, Folder mappings, Setup profiles, AI settings, Backup & maintenance, HaryX account, Team, App preferences, About & updates) is one column, aligned to the leading edge under the page title and at most 680pt (680px on Windows) wide; it is never centred in a wide window. Sections stack 28pt apart, each under a heading in SF Pro semibold (headline; Segoe UI Variable 600 14px on Windows), sentence case. Inside a section each setting is one row: its name in body text and, under it, at most one line of description in secondary caption on the left; its control on the right, trailing-aligned; a 1pt hairline (system separator) above every row; minimum height 44pt. A row's reset-to-default button sits before its control, so controls keep the column's trailing edge. A section's footer note is secondary caption text under its last row. On/off settings are switches on both apps (macOS: Toggle in the switch style; Windows: the app's switch, never a native checkbox). Pickers are native on macOS; on Windows a select is a flat fill (the quaternary fill), no border, a 4px radius and a drawn chevron. A row of actions sits under a hairline: neutral buttons first, at most one prominent (primary) button per page; destructive actions (Leave team, Delete team, Delete account, Purge, Unmap, Remove, Revoke, Unshare) are red text on no fill, pushed to the far end of the row or into their own section, and each asks for confirmation before it runs. Implemented as `TideFormStyle` (`.formStyle(.tide)` through `paneFrame()`), `SettingRow`, `SettingActions` and `.buttonStyle(.destructive)` on macOS (`DesignSystem/SettingsLayout.swift`), and as `.settings-section`, `.settings-head`, `.setting`, `.setting-actions`, `button.destructive` with `Setting.svelte` and `SettingSwitch.svelte` on Windows.
+
+### Auto-switch Rule
+One block per provider on the Auto-switch page, identical in words and controls for every provider (macOS `AutoSwitchRule`, Windows `AutoSwitchRule.svelte`): under the provider's section header, an "Auto-switch" switch row with a one-line caption of what it moves; the provider's live status (Claude's loop: "Running" in cyan with its last check, or "Off" in secondary); "Switch away at" with a stepper and "%", its caption ending in the range the CLI accepts ("50–99.9%" for Claude's `autoswitch.threshold`, "50–100%" for Codex, steps of 5); the Threshold Preview; the provider's other everyday rows (Claude: Pick the next account by, Always start when HaryX launches, Check Once Now); then an "Advanced" disclosure, closed by default and remembered per provider on this machine, holding the less-used options (Claude: weekly switch line, headroom margin, check interval, wait between switches, failed checks before quarantine, include API-key accounts, model limits, dry run; Codex: include API-key accounts). A provider with no threshold (Antigravity: "Run picks most quota") shows only the switch row and its footer. Every option keeps its CLI config key; a new `autoswitch.*` key lands under Advanced by default. The stepper saves once it rests, so a run of clicks is one `config set`.
+
+### Threshold Preview
+A Tide Staff from 0 to 100% (6pt, 1.5pt radius, quaternary track) filled with the account in use's 5-hour reading (Wake: its weekly reading), and a 1pt primary-colour line at the threshold that overhangs the staff by 3pt, labelled "switches here" (Wake's "Skip at weekly use": "skips here") in caption text beside it, flipped to the line's left once it passes 60% so it never runs off the end. The fill follows the Three-Step Fill Rule against the line: cyan below it, amber at or past it (or past 85%), red at 100%. One secondary caption under it says the same in words: "Now 42% on Work · switches at 90%", or "No reading yet · …". It is an illustration; the stepper is the control, and the staff is hidden from VoiceOver/Narrator behind that caption.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -527,12 +538,14 @@ Wing H mark on its Midnight Navy tile (upper half Electric Cyan, lower half Soft
 - **Do** use tabular figures for every percentage, clock and countdown.
 - **Do** divide panel sections with 1pt system-separator rules and 10pt of space on each side.
 - **Do** use the system label tiers for all neutral text, keep content on flat system fills, and show selection as the accent fill at 18%.
+- **Do** lay out every settings page as Settings Rows in one leading-aligned column, with switches for on/off settings and the less-used options behind a remembered "Advanced" disclosure.
 
 ### Don't:
 - **Don't** set labels, buttons, headings or table text in Space Grotesk; it is reserved for the wordmark, large figures and clocks.
 - **Don't** use cyan for anything that is not live, active or on pace, and don't use red before a window is at its limit.
 - **Don't** put content on glass or add gradients and authored shadows; cards are flat system fills and glass is for controls, navigation and floating notices.
 - **Don't** put borders or rings on containers, including for selection; selection is the accent fill at 18%.
+- **Don't** centre a settings form in a wide window, use inset grouped cards for settings, or put a destructive action between neutral buttons in the same grey.
 - **Don't** draw a usage reading as a capsule progress bar or label it in uppercase; use the Tide Staff and sentence case.
 - **Don't** use Midnight Navy as a surface or text colour; it exists as the mark's tile.
 

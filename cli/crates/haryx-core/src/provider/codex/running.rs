@@ -48,7 +48,13 @@ fn process_paths() -> Vec<String> {
 #[cfg(windows)]
 fn process_paths() -> Vec<String> {
     let _ = PS_TIMEOUT;
-    win::exe_names()
+    processes().into_iter().map(|(_, exe)| exe).collect()
+}
+
+/// Every process this user can see: `(pid, executable name)`.
+#[cfg(windows)]
+pub(crate) fn processes() -> Vec<(u32, String)> {
+    win::processes()
 }
 
 #[cfg(windows)]
@@ -59,7 +65,7 @@ mod win {
         TH32CS_SNAPPROCESS,
     };
 
-    pub fn exe_names() -> Vec<String> {
+    pub fn processes() -> Vec<(u32, String)> {
         let mut names = Vec::new();
         // SAFETY: a snapshot handle is checked before use and closed once; the entry is sized as
         // the API requires before the first call.
@@ -77,7 +83,10 @@ mod win {
                     .iter()
                     .position(|&c| c == 0)
                     .unwrap_or(entry.szExeFile.len());
-                names.push(String::from_utf16_lossy(&entry.szExeFile[..len]));
+                names.push((
+                    entry.th32ProcessID,
+                    String::from_utf16_lossy(&entry.szExeFile[..len]),
+                ));
                 ok = Process32NextW(snapshot, &mut entry) != 0;
             }
             CloseHandle(snapshot);

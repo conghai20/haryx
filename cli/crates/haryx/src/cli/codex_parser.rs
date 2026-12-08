@@ -59,6 +59,7 @@ pub enum CodexAction {
         api_keys: Option<bool>,
     },
     Repair,
+    RestartServer,
     Doctor,
 }
 
@@ -197,12 +198,14 @@ enum Action {
     },
     /// Put the active account back if a running Codex session signed in as another one
     Repair,
+    /// Restart Codex's background server so new sessions use the active account (stops sessions on it)
+    RestartServer,
     /// Check Codex CLI and how it stores its sign-in
     Doctor,
 }
 
 const SUPPORTED: &str = "list, add, add-key, import, switch, run, handoff, sessions, alias, \
-                         remove, usage, auto, repair, doctor";
+                         remove, usage, auto, repair, restart-server, doctor";
 
 pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
     if let Some(first) = rest.first()
@@ -269,6 +272,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             api_keys: api_keys.map(OnOff::on),
         },
         Action::Repair => CodexAction::Repair,
+        Action::RestartServer => CodexAction::RestartServer,
         Action::Doctor => CodexAction::Doctor,
     };
     Ok(Invocation {

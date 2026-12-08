@@ -13,6 +13,7 @@
 
 pub mod auth;
 pub mod autoswitch;
+pub mod helper;
 pub mod history;
 pub mod keyring;
 pub mod lease;

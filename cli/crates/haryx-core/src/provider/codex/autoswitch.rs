@@ -6,7 +6,9 @@
 
 use std::collections::BTreeMap;
 
-use super::limits::Reading;
+use super::helper::{self, Settle};
+use super::limits::{self, Reading};
+use super::refresh::Endpoints;
 use super::store::{Account, Settings};
 use super::switch::{self, Switched};
 use super::{CodexStore, Kind};
@@ -92,6 +94,45 @@ pub fn message(d: &Decision) -> String {
         d.from.name(),
         d.to.name()
     )
+}
+
+/// How often the background agent reads Codex's limits while auto-switch is on.
+pub const BACKGROUND_EVERY_S: i64 = 300;
+const BACKGROUND_MARK: &str = "autoswitch-checked-at";
+
+/// Whether the background check is due, by the time the last one recorded.
+pub fn background_due(last: Option<i64>, now: i64) -> bool {
+    last.is_none_or(|at| now - at >= BACKGROUND_EVERY_S || at > now)
+}
+
+/// One background pass, for the wake agent's minute: while auto-switch is on, every
+/// [`BACKGROUND_EVERY_S`] read the limits and switch as `list` does; every time, bring Codex's
+/// background server up to the live account when that stops no session. Returns what to tell the user.
+pub fn background(store: &CodexStore, endpoints: &Endpoints, now: i64) -> Result<Vec<String>> {
+    let mut notes = Vec::new();
+    if store.list()?.0.is_empty() {
+        return Ok(notes);
+    }
+    let mark = store.root().join(BACKGROUND_MARK);
+    let last = std::fs::read_to_string(&mark)
+        .ok()
+        .and_then(|t| t.trim().parse().ok());
+    let mut switched_from = None;
+    if store.settings()?.auto_switch && background_due(last, now) {
+        std::fs::write(&mark, now.to_string())?;
+        switch::repair(store)?;
+        let readings = limits::read_all(store, endpoints, now, true);
+        if let Some((decision, _)) = check(store, &readings, now)? {
+            notes.push(message(&decision));
+            switched_from = Some(decision.from.name());
+        }
+    }
+    let settled = helper::settle(store);
+    // A held restart is said once, by the switch that caused it, not every minute after.
+    let say = !matches!(settled, Settle::Waiting(_)) || switched_from.is_some();
+    let old = switched_from.unwrap_or_else(|| "the previous account".to_owned());
+    notes.extend(helper::message(&settled, &old).filter(|_| say));
+    Ok(notes)
 }
 
 #[cfg(test)]
@@ -186,5 +227,48 @@ mod tests {
         };
         let d = decide(&accounts, Some(1), &readings, &overflow).unwrap();
         assert_eq!(d.to.num, 2);
+    }
+
+    #[test]
+    fn the_background_check_runs_every_five_minutes() {
+        assert!(background_due(None, 1000));
+        assert!(!background_due(Some(1000), 1000 + BACKGROUND_EVERY_S - 1));
+        assert!(background_due(Some(1000), 1000 + BACKGROUND_EVERY_S));
+        // A clock set back never stops it for good.
+        assert!(background_due(Some(5000), 1000));
+    }
+
+    #[test]
+    fn the_background_pass_reads_limits_only_while_auto_switch_is_on() {
+        let (_sb, store) = crate::provider::codex::store::tests::store();
+        let nowhere = Endpoints {
+            auth: "http://127.0.0.1:9".into(),
+            chatgpt: "http://127.0.0.1:9".into(),
+        };
+        let mark = store.root().join(BACKGROUND_MARK);
+        assert!(background(&store, &nowhere, 1000).unwrap().is_empty());
+        assert!(!mark.exists(), "no accounts, nothing to do");
+
+        crate::provider::codex::login::add_api_key(
+            &store,
+            "sk-test-aaaaaaaaaaaaaaaaaaaa",
+            None,
+            900,
+        )
+        .unwrap();
+        background(&store, &nowhere, 1000).unwrap();
+        assert!(!mark.exists(), "auto-switch is off");
+
+        store.set_settings(on()).unwrap();
+        background(&store, &nowhere, 1000).unwrap();
+        assert_eq!(std::fs::read_to_string(&mark).unwrap(), "1000");
+        background(&store, &nowhere, 1100).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&mark).unwrap(),
+            "1000",
+            "not due yet"
+        );
+        background(&store, &nowhere, 1000 + BACKGROUND_EVERY_S).unwrap();
+        assert_eq!(std::fs::read_to_string(&mark).unwrap(), "1300");
     }
 }

@@ -181,6 +181,38 @@ fn save_current_adds_the_live_sign_in_and_marks_it_active() {
 }
 
 #[test]
+fn an_account_added_while_codex_is_signed_out_becomes_live() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    let done = activate_added(&s, &a, 100).unwrap().expect("activated");
+    assert_eq!(done.captured, Capture::Empty);
+    assert_eq!(live_email(&s).as_deref(), Some("a@x.com"));
+    assert_eq!(s.list().unwrap().1, Some(a.num));
+}
+
+#[test]
+fn an_added_account_never_replaces_another_live_sign_in() {
+    let (_sb, s) = store();
+    let (a, b) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    assert!(activate_added(&s, &b, 200).unwrap().is_none());
+    assert_eq!(live_email(&s).as_deref(), Some("a@x.com"));
+    assert_eq!(s.list().unwrap().1, Some(a.num));
+}
+
+#[test]
+fn signing_the_active_account_in_again_installs_its_fresh_tokens() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    let fresh = refreshed_at(&auth("a@x.com", "a9"), "2026-12-08T00:00:00Z");
+    s.save(&fresh, None, Some(a.num), 200).unwrap();
+    assert!(activate_added(&s, &a, 200).unwrap().is_some());
+    let live = s.live().unwrap().read().unwrap().unwrap();
+    assert_eq!(live.refresh_token(), Some("rt-a9"));
+}
+
+#[test]
 fn ephemeral_store_refuses_to_switch() {
     let (_sb, s) = store();
     two_accounts(&s);

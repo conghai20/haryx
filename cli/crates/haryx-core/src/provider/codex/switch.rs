@@ -245,6 +245,19 @@ pub fn save_current(store: &CodexStore, alias: Option<&str>, now: i64) -> Result
     Ok((account, saved))
 }
 
+/// Make a just-added `account` the live sign-in when that loses nothing: Codex is signed out, or
+/// `account` is already the active slot (its fresh sign-in replaces the tokens it had). Otherwise the
+/// live sign-in is left alone and `None` returned. Without this, `codex` in a terminal still asks
+/// for a sign-in after one was added in HaryX.
+pub fn activate_added(store: &CodexStore, account: &Account, now: i64) -> Result<Option<Switched>> {
+    let signed_out = store.live()?.read_raw()?.is_none();
+    let is_active = store.list()?.1 == Some(account.num);
+    if !signed_out && !is_active {
+        return Ok(None);
+    }
+    switch(store, &account.num.to_string(), now).map(Some)
+}
+
 /// The message for a running Codex after a switch.
 pub fn running_warning(previous: Option<&Account>, running: &[String]) -> Option<String> {
     if running.is_empty() {

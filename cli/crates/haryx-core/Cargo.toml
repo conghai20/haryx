@@ -30,6 +30,9 @@ regex = "1.13.2"
 age = "0.12.1"
 toml = "0.5"
 
+# Codex sign-in staging homes (provider/codex/login.rs).
+tempfile.workspace = true
+
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 

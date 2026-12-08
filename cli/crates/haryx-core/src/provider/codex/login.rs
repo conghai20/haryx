@@ -49,29 +49,37 @@ pub fn codex_version(bin: &Path) -> Option<String> {
     crate::provider::gemini::home::parse_version(&out.stdout)
 }
 
-/// An empty, private staging `CODEX_HOME`, deleted when dropped.
-struct Staging(PathBuf);
+/// An empty, private staging `CODEX_HOME` with a random name in the store, deleted when dropped.
+/// Only a folder this process created is ever deleted.
+struct Staging(Option<tempfile::TempDir>);
 
 impl Staging {
     fn new(store: &CodexStore) -> Result<Staging> {
-        let dir = store.root().join(format!("staging-{}", std::process::id()));
-        if dir.exists() {
-            std::fs::remove_dir_all(&dir)?;
-        }
-        std::fs::create_dir_all(&dir)?;
+        std::fs::create_dir_all(store.root())?;
+        // A name no other process holds, created owner-only on Unix.
+        let mut builder = tempfile::Builder::new();
+        builder.prefix("staging-");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+            builder.permissions(std::fs::Permissions::from_mode(0o700));
         }
-        Ok(Staging(dir))
+        let dir = builder.tempdir_in(store.root())?;
+        Ok(Staging(Some(dir)))
+    }
+
+    fn path(&self) -> &Path {
+        self.0.as_ref().expect("held until dropped").path()
     }
 }
 
 impl Drop for Staging {
     fn drop(&mut self) {
-        if let Err(e) = std::fs::remove_dir_all(&self.0) {
-            log::warn!("could not delete {}: {e}", self.0.display());
+        if let Some(dir) = self.0.take() {
+            let path = dir.path().to_path_buf();
+            if let Err(e) = dir.close() {
+                log::warn!("could not delete {}: {e}", path.display());
+            }
         }
     }
 }
@@ -93,7 +101,7 @@ pub fn add_chatgpt(
     }
     let status = std::process::Command::new(&bin)
         .args(&args)
-        .env("CODEX_HOME", &staging.0)
+        .env("CODEX_HOME", staging.path())
         .status()
         .map_err(|e| Error::Session(format!("Could not start Codex CLI: {e}")))?;
     if !status.success() {
@@ -101,9 +109,12 @@ pub fn add_chatgpt(
             "codex login did not finish ({status}); nothing was saved"
         )));
     }
-    let text = std::fs::read_to_string(staging.0.join(super::live::AUTH_FILE)).map_err(|_| {
-        Error::Session("codex login finished without writing a sign-in; nothing was saved".into())
-    })?;
+    let text =
+        std::fs::read_to_string(staging.path().join(super::live::AUTH_FILE)).map_err(|_| {
+            Error::Session(
+                "codex login finished without writing a sign-in; nothing was saved".into(),
+            )
+        })?;
     let auth = AuthJson::parse(&text)?;
     if auth.kind() != super::Kind::ChatGpt {
         return Err(Error::Validation(
@@ -175,6 +186,31 @@ mod tests {
             store.sealed(&account).unwrap().refresh_token(),
             Some("rt-1")
         );
+    }
+
+    #[test]
+    fn staging_never_touches_a_folder_it_did_not_create() {
+        let (_sb, store) = store();
+        let other = store.root().join(format!("staging-{}", std::process::id()));
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("keep"), "x").unwrap();
+        let path = {
+            let staging = Staging::new(&store).unwrap();
+            assert_ne!(staging.path(), other);
+            assert!(staging.path().starts_with(store.root()));
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = std::fs::metadata(staging.path())
+                    .unwrap()
+                    .permissions()
+                    .mode();
+                assert_eq!(mode & 0o777, 0o700);
+            }
+            staging.path().to_path_buf()
+        };
+        assert!(!path.exists(), "its own folder is deleted");
+        assert!(other.join("keep").exists(), "another folder is left alone");
     }
 
     #[test]

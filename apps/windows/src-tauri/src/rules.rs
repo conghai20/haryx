@@ -70,7 +70,7 @@ pub fn evaluate(previous: &[Account], current: &[Account], now: Timestamp) -> Ve
                 key: format!("relogin:{id}"),
                 category: Category::Login,
                 title: format!("{name} needs a re-login"),
-                body: "Open HaryX and choose Sign In Again for this account.".into(),
+                body: "Open HaryX and choose Sign in again for this account.".into(),
             });
         }
         if let Some(exp) = account.login_expires_at {
@@ -369,7 +369,7 @@ pub fn codex_notices(
                 key: format!("codex:{id}:signed-out"),
                 category: Category::Login,
                 title: format!("{} is signed out of Codex", account.display_name()),
-                body: "Open HaryX and choose Sign In Again on its Codex card.".into(),
+                body: "Open HaryX and choose Sign in again on its Codex card.".into(),
             });
             continue;
         }

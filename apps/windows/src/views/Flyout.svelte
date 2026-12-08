@@ -179,7 +179,7 @@
       <button role="menuitem" onclick={() => rowAction(() => api.openDashboard("accounts", a.number))}>Info</button>
       {#if canRelogin(a)}
         <div class="sep" role="separator"></div>
-        <button role="menuitem" onclick={() => rowAction(() => actions.signIn(a))}>Sign In Again…</button>
+        <button role="menuitem" onclick={() => rowAction(() => actions.signIn(a))}>Sign in again…</button>
       {/if}
       <div class="sep" role="separator"></div>
       <button role="menuitem" disabled={a.active || !!store.busy} onclick={() => rowAction(() => actions.use(a))}>Switch</button>
@@ -256,7 +256,7 @@
         <div class="caption note">{statusNote(active)}</div>
       {/if}
       {#if needsRelogin(active)}
-        <button class="primary sign-in" onclick={() => actions.signIn(active)}>Sign In Again</button>
+        <button class="primary sign-in" onclick={() => actions.signIn(active)}>Sign in again</button>
       {/if}
     </section>
   {:else if store.error}

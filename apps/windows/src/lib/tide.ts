@@ -180,11 +180,11 @@ export function statusNote(a: Account): string | null {
     case "api_key":
       return "API key (no quota)";
     case "relogin_required":
-      return "Re-login needed: use Sign In Again";
+      return "Re-login needed: use Sign in again";
     case "foreign_credential":
       return "Credential belongs to another account";
     case "no_credentials":
-      return "No stored credentials: use Sign In Again";
+      return "No stored credentials: use Sign in again";
     default:
       return "Usage unavailable";
   }

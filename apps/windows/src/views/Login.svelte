@@ -86,7 +86,7 @@
   <header>
     {#if running}<span class="spinner" aria-hidden="true"></span>{/if}
     <div>
-      <h1>{run?.title ?? "Sign In"}</h1>
+      <h1>{run?.title ?? "Sign in"}</h1>
       <p class="secondary">
         {#if run?.antigravity}
           Antigravity CLI is signing you in with Google. Your browser should open; sign in there with

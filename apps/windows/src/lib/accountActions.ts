@@ -62,7 +62,7 @@ export function offersSignIn(a: FeedAccount): boolean {
 /** The card's and side panel's sign-in button; null when nothing signs it in again. */
 export function signInLabel(a: FeedAccount): string | null {
   if (!offersSignIn(a)) return null;
-  return a.provider === "antigravity" && !a.signedIn ? "Sign In" : "Sign In Again";
+  return a.provider === "antigravity" && !a.signedIn ? "Sign in" : "Sign in again";
 }
 
 /** Providers with their own store rename (macOS `renameSheet`); others offer no Rename. */
@@ -82,7 +82,7 @@ export function cardMenu(a: FeedAccount, on: CardMenuHandlers): MenuSection[] {
   const items: MenuItem[] = [];
   if (switchLabel(a)) items.push({ label: "Switch", disabled: !!store.busy, onpick: () => switchTo(a).catch(fail) });
   if (canRun(a)) items.push({ label: "Run…", disabled: !a.signedIn, onpick: () => runInFolder(a).catch(fail) });
-  if (offersSignIn(a)) items.push({ label: a.signedIn ? "Sign In Again…" : "Sign In…", onpick: () => signIn(a).catch(fail) });
+  if (offersSignIn(a)) items.push({ label: a.signedIn ? "Sign in again…" : "Sign in…", onpick: () => signIn(a).catch(fail) });
   if (a.provider === "codex" && a.signedIn && codexOf(a)) items.push({ label: "Continue a Session Here…", onpick: on.handoff });
   if (canRename(a)) items.push({ label: "Rename…", onpick: on.rename });
   items.push({ label: "Show Details", onpick: on.details });

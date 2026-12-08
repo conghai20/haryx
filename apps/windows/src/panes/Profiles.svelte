@@ -294,7 +294,7 @@
         {/each}
         <div><button onclick={addDir}>Add folder…</button></div>
       </fieldset>
-      {#if mode === "export" && credentials}<p class="warn">Logins rotate: using one login on two machines can sign the other out (fix with Sign In Again).</p>{/if}
+      {#if mode === "export" && credentials}<p class="warn">Logins rotate: using one login on two machines can sign the other out (fix with Sign in again).</p>{/if}
     {/if}
     {#if mode === "apply"}
       <label class="line"><input type="checkbox" bind:checked={history} onchange={loadPlan} /> Include history</label>

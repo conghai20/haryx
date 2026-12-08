@@ -208,6 +208,7 @@ pub fn classify(args: &str) -> Option<(String, bool)> {
     Some((name, !independent))
 }
 
+#[cfg(any(unix, test))]
 impl Running {
     fn from_args<'a>(lines: impl IntoIterator<Item = &'a str>) -> Running {
         let mut running = Running::default();

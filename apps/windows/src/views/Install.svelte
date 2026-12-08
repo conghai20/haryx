@@ -1,22 +1,27 @@
 <script lang="ts">
   // The install window: one tool's installer on the backend's pseudo-terminal (the sign-in
-  // window's runs, `login.rs`), its live output, a field for an answer it asks for, and Cancel.
+  // window's runs, `login.rs`), the step it is on over a progress staff, a field for an answer it
+  // asks for, and Cancel. Its output sits behind "Show details", opened by a failure.
   // Closing the window cancels the run.
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api } from "../lib/api";
-  import { installingText } from "../lib/install";
+  import { hasDetails, installProgress } from "../lib/runProgress";
   import type { LoginView } from "../lib/types";
+  import Lockup from "../components/Lockup.svelte";
+  import RunProgress from "../components/RunProgress.svelte";
+  import RunDetails from "../components/RunDetails.svelte";
 
   const id = Number(new URLSearchParams(location.search).get("id"));
 
   let run = $state<LoginView | null>(null);
   let input = $state("");
   let error = $state<string | null>(null);
-  let outputEl = $state<HTMLPreElement | null>(null);
+  let detailsOpen = $state(false);
 
   let running = $derived(!run || run.state === "running");
+  let progress = $derived(installProgress(run));
 
   onMount(() => {
     const off = listen<LoginView>("login", (e) => {
@@ -31,10 +36,8 @@
     };
   });
 
-  // Keep the newest output in view.
   $effect(() => {
-    void run?.text;
-    tick().then(() => outputEl?.scrollTo({ top: outputEl.scrollHeight }));
+    if (run?.state === "failed") detailsOpen = true;
   });
 
   async function attempt(action: () => Promise<unknown>) {
@@ -61,22 +64,15 @@
 </script>
 
 <main class="install">
-  <header>
-    {#if running}<span class="spinner" aria-hidden="true"></span>{/if}
-    <h1>{run?.title ?? "Install"}</h1>
-  </header>
+  <div class="brand"><Lockup size={20} /></div>
 
-  {#if !run || running}
-    <p class="status" role="status">{run?.install ? installingText(run.install) : "Starting…"}</p>
-  {:else if run.state === "succeeded"}
-    <p class="outcome ok" role="status">✓ {run.message}</p>
-  {:else if run.state === "failed"}
-    <p class="outcome failed" role="alert">⚠ {run.message}</p>
-  {:else}
-    <p class="outcome secondary" role="status">{run.message}</p>
+  <h1>{run?.title ?? "Install"}</h1>
+
+  <RunProgress {progress} />
+
+  {#if run && hasDetails(run)}
+    <RunDetails text={run.text} label="Installer output" bind:open={detailsOpen} />
   {/if}
-
-  <pre bind:this={outputEl} aria-label="Installer output">{run?.text || "Starting…"}</pre>
 
   {#if running}
     <form class="row" onsubmit={submit}>
@@ -94,7 +90,7 @@
       <button onclick={() => attempt(() => api.loginCancel(id))}>Cancel</button>
     {:else}
       {#if run?.state !== "succeeded"}
-        <button onclick={() => copy(run?.text ?? "")}>Copy Output</button>
+        <button onclick={() => copy(run?.text ?? "")}>Copy output</button>
       {/if}
       <button class="primary" onclick={close}>Close</button>
     {/if}
@@ -107,68 +103,19 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 20px;
+    padding: 16px 20px;
     user-select: text;
   }
 
-  header {
-    display: flex;
-    gap: 10px;
-    align-items: center;
+  .brand {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--separator);
   }
 
   h1 {
     margin: 0;
     font-size: 16px;
     font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
-  .status {
-    margin: 0;
-    color: var(--cyan-text);
-  }
-
-  .spinner {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--track);
-    border-top-color: var(--cyan);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  .outcome {
-    margin: 0;
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
-
-  .outcome.ok {
-    color: var(--cyan-text);
-  }
-
-  .outcome.failed {
-    color: var(--amber-text);
-  }
-
-  pre {
-    flex: 1;
-    min-height: 80px;
-    margin: 0;
-    padding: 8px;
-    overflow: auto;
-    border-radius: var(--radius-control);
-    background: var(--fill);
-    font: 11px/1.4 var(--font-mono);
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 
@@ -186,6 +133,10 @@
     flex: 1;
     min-width: 0;
     font-family: var(--font-mono);
+  }
+
+  footer {
+    margin-top: auto;
   }
 
   .spacer {

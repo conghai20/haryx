@@ -73,9 +73,9 @@ impl Tool {
 pub fn failed_message(code: Option<u32>) -> String {
     match code {
         Some(code) => {
-            format!("The installer stopped (exit code {code}). Its output above says why.")
+            format!("The installer stopped (exit code {code}). Its output below says why.")
         }
-        None => "The installer stopped. Its output above says why.".to_string(),
+        None => "The installer stopped. Its output below says why.".to_string(),
     }
 }
 
@@ -134,11 +134,11 @@ mod tests {
         assert_eq!(Tool::Gemini.succeeded_message(), "Gemini CLI is installed.");
         assert_eq!(
             failed_message(Some(1)),
-            "The installer stopped (exit code 1). Its output above says why."
+            "The installer stopped (exit code 1). Its output below says why."
         );
         assert_eq!(
             failed_message(None),
-            "The installer stopped. Its output above says why."
+            "The installer stopped. Its output below says why."
         );
     }
 }

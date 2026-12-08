@@ -18,6 +18,18 @@ keeps decoding haryx output as well as cswap's (`../cswap`).
   `utilization`, `resetsAt`, `source` (`api` for `wham/usage`, `log` for Codex's own session logs),
   `readAt` and the forecast fields `expectedPct`, `projectedExhaustionAt`, `willLastToReset`. No token
   is ever in it.
+- `accounts-all.json` — `haryx ai accounts --json`: every provider's accounts in one shape, built
+  from the provider fixtures here (`cswap/list.json` with an alias, `antigravity-list.json` plus
+  `antigravity-usage.json`, `accounts-codex.json`, and Gemini failing to read). `providers`: `id`,
+  `name`, `active`, `autoSwitch` (`{on, threshold}` or `null`), `supports` (`switch`, `sessions`,
+  `autoSwitch`, `wake`, `mappings`, `profiles`), `error` (`{message}` when that provider could not
+  be read; its accounts are then absent) and `extras` (its list envelope without the accounts).
+  `accounts`: `id` (`provider:num`), `provider`, `num`, `alias`, `email`, `label` (alias, email,
+  `Key …hint` or `Account N`), `plan`, `credential`, `keyHint`, `active`, `signedIn`, `disabled`,
+  `windows` (each `kind` `fiveHour`/`sevenDay`/`other`, `label`, used `pct`, `resetsAt`,
+  `expectedPct`, `projectedExhaustionAt`, `willLastToReset`, `readAt`, `stale`; Antigravity adds
+  `group`), `usageError` and `extras` (the provider's own account object). Regenerate with
+  `UPDATE_CONTRACTS=1 cargo test -p haryx-core feed`.
 - `usage-report-codex.json` — `haryx ai --provider codex usage --json`: `usage-report.json`'s shape plus
   `cachedInput` (= `cacheRead`) and `reasoning` (already inside `output`) per row and in `total`, and
   top-level `provider: "codex"` and `estimate: true` (OpenAI API prices; ChatGPT plans are not billed per

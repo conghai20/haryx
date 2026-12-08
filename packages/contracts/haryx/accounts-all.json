@@ -1,0 +1,416 @@
+{
+  "schemaVersion": 1,
+  "providers": [
+    {
+      "id": "claude",
+      "name": "Claude",
+      "active": 3,
+      "autoSwitch": null,
+      "supports": {
+        "switch": true,
+        "sessions": true,
+        "autoSwitch": true,
+        "wake": true,
+        "mappings": true,
+        "profiles": true
+      },
+      "error": null,
+      "extras": {
+        "activeAccountNumber": 3
+      }
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "active": null,
+      "autoSwitch": null,
+      "supports": {
+        "switch": true,
+        "sessions": false,
+        "autoSwitch": false,
+        "wake": false,
+        "mappings": false,
+        "profiles": false
+      },
+      "error": {
+        "message": "Gemini CLI is not installed"
+      },
+      "extras": null
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "active": null,
+      "autoSwitch": {
+        "on": true,
+        "threshold": null
+      },
+      "supports": {
+        "switch": false,
+        "sessions": false,
+        "autoSwitch": true,
+        "wake": false,
+        "mappings": false,
+        "profiles": false
+      },
+      "error": null,
+      "extras": {
+        "active": null,
+        "autoSwitch": true
+      }
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "active": 1,
+      "autoSwitch": null,
+      "supports": {
+        "switch": true,
+        "sessions": true,
+        "autoSwitch": true,
+        "wake": false,
+        "mappings": false,
+        "profiles": false
+      },
+      "error": null,
+      "extras": {
+        "active": 1
+      }
+    }
+  ],
+  "accounts": [
+    {
+      "id": "claude:1",
+      "provider": "claude",
+      "num": 1,
+      "alias": "work",
+      "email": "a@x.com",
+      "label": "work",
+      "plan": "Team",
+      "credential": null,
+      "keyHint": null,
+      "active": false,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [
+        {
+          "kind": "fiveHour",
+          "label": "5-hour",
+          "pct": 0.0,
+          "resetsAt": null,
+          "expectedPct": null,
+          "projectedExhaustionAt": null,
+          "willLastToReset": null,
+          "readAt": null,
+          "stale": false
+        },
+        {
+          "kind": "sevenDay",
+          "label": "Week",
+          "pct": 50.0,
+          "resetsAt": "2026-11-25T11:00:00.497815+00:00",
+          "expectedPct": 30.8,
+          "projectedExhaustionAt": "2026-11-22T18:19:28Z",
+          "willLastToReset": false,
+          "readAt": null,
+          "stale": false
+        }
+      ],
+      "usageError": null,
+      "extras": {
+        "number": 1,
+        "email": "a@x.com",
+        "organizationName": "Org",
+        "organizationUuid": "o1",
+        "isOrganization": true,
+        "active": false,
+        "usageStatus": "ok",
+        "usage": {
+          "fiveHour": {
+            "pct": 0.0
+          },
+          "sevenDay": {
+            "pct": 50.0,
+            "resetsAt": "2026-11-25T11:00:00.497815+00:00",
+            "countdown": "4d 20h",
+            "clock": "Nov 25 18:00",
+            "expectedPct": 30.8,
+            "aheadOfPace": true,
+            "projectedExhaustionAt": "2026-11-22T18:19:28Z",
+            "willLastToReset": false
+          }
+        },
+        "loginExpiresAt": "2026-12-14T03:30:48Z",
+        "plan": {
+          "label": "Team",
+          "expired": false
+        },
+        "usageAgeSeconds": 158.8,
+        "alias": "work"
+      }
+    },
+    {
+      "id": "claude:3",
+      "provider": "claude",
+      "num": 3,
+      "alias": "work",
+      "email": "c@x.com",
+      "label": "work",
+      "plan": null,
+      "credential": "setup_token",
+      "keyHint": null,
+      "active": true,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [
+        {
+          "kind": "fiveHour",
+          "label": "5-hour",
+          "pct": 88.0,
+          "resetsAt": "2026-11-20T15:29:59.930003+00:00",
+          "expectedPct": null,
+          "projectedExhaustionAt": null,
+          "willLastToReset": null,
+          "readAt": null,
+          "stale": false
+        },
+        {
+          "kind": "sevenDay",
+          "label": "Week",
+          "pct": 77.0,
+          "resetsAt": null,
+          "expectedPct": null,
+          "projectedExhaustionAt": null,
+          "willLastToReset": null,
+          "readAt": null,
+          "stale": false
+        }
+      ],
+      "usageError": null,
+      "extras": {
+        "number": 3,
+        "email": "c@x.com",
+        "organizationUuid": "o1",
+        "active": true,
+        "usageStatus": "ok",
+        "alias": "work",
+        "credential": "setup_token",
+        "usage": {
+          "fiveHour": {
+            "pct": 88.0,
+            "resetsAt": "2026-11-20T15:29:59.930003+00:00",
+            "countdown": "47m"
+          },
+          "sevenDay": {
+            "pct": 77.0
+          }
+        }
+      }
+    },
+    {
+      "id": "claude:4",
+      "provider": "claude",
+      "num": 4,
+      "alias": null,
+      "email": "d@x.com",
+      "label": "d@x.com",
+      "plan": null,
+      "credential": null,
+      "keyHint": null,
+      "active": false,
+      "signedIn": false,
+      "disabled": true,
+      "windows": [],
+      "usageError": "relogin_required",
+      "extras": {
+        "number": 4,
+        "email": "d@x.com",
+        "active": false,
+        "usageStatus": "relogin_required",
+        "usage": null,
+        "disabled": true
+      }
+    },
+    {
+      "id": "antigravity:1",
+      "provider": "antigravity",
+      "num": 1,
+      "alias": "personal",
+      "email": "someone@gmail.com",
+      "label": "personal",
+      "plan": null,
+      "credential": "google",
+      "keyHint": null,
+      "active": false,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [
+        {
+          "kind": "sevenDay",
+          "label": "Gemini Models · Week",
+          "pct": 9.0,
+          "resetsAt": "2026-12-08T06:15:37Z",
+          "expectedPct": null,
+          "projectedExhaustionAt": null,
+          "willLastToReset": null,
+          "group": "Gemini Models",
+          "readAt": null,
+          "stale": false
+        },
+        {
+          "kind": "fiveHour",
+          "label": "Gemini Models · 5-hour",
+          "pct": 0.0,
+          "resetsAt": null,
+          "expectedPct": null,
+          "projectedExhaustionAt": null,
+          "willLastToReset": null,
+          "group": "Gemini Models",
+          "readAt": null,
+          "stale": false
+        }
+      ],
+      "usageError": null,
+      "extras": {
+        "num": 1,
+        "alias": "personal",
+        "provider": "antigravity",
+        "credential": "google",
+        "keyHint": null,
+        "vertex": null,
+        "active": false,
+        "email": "someone@gmail.com",
+        "signedIn": true,
+        "profile": "/Users/someone/.gemini/haryx-agy-1",
+        "quota": null
+      }
+    },
+    {
+      "id": "antigravity:2",
+      "provider": "antigravity",
+      "num": 2,
+      "alias": null,
+      "email": null,
+      "label": "Account 2",
+      "plan": null,
+      "credential": "google",
+      "keyHint": null,
+      "active": false,
+      "signedIn": false,
+      "disabled": false,
+      "windows": [],
+      "usageError": "not signed in",
+      "extras": {
+        "num": 2,
+        "alias": null,
+        "provider": "antigravity",
+        "credential": "google",
+        "keyHint": null,
+        "vertex": null,
+        "active": false,
+        "email": null,
+        "signedIn": false,
+        "profile": "/Users/someone/.gemini/haryx-agy-2",
+        "quota": null
+      }
+    },
+    {
+      "id": "codex:1",
+      "provider": "codex",
+      "num": 1,
+      "alias": "home",
+      "email": "alice@example.com",
+      "label": "home",
+      "plan": "plus",
+      "credential": "chatgpt",
+      "keyHint": null,
+      "active": true,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [
+        {
+          "kind": "fiveHour",
+          "label": "5-hour",
+          "pct": 40.0,
+          "resetsAt": "2026-11-29T06:13:20Z",
+          "expectedPct": 44.4,
+          "projectedExhaustionAt": null,
+          "willLastToReset": true,
+          "readAt": "2026-11-29T03:26:40Z",
+          "stale": false
+        },
+        {
+          "kind": "sevenDay",
+          "label": "Week",
+          "pct": 10.0,
+          "resetsAt": "2026-12-03T21:20:00Z",
+          "expectedPct": 31.4,
+          "projectedExhaustionAt": null,
+          "willLastToReset": true,
+          "readAt": "2026-11-29T03:26:40Z",
+          "stale": false
+        }
+      ],
+      "usageError": null,
+      "extras": {
+        "num": 1,
+        "alias": "home",
+        "active": true,
+        "provider": "codex",
+        "credential": "chatgpt",
+        "email": "alice@example.com",
+        "plan": "plus",
+        "keyHint": null,
+        "signedIn": true,
+        "usage": {
+          "fiveHour": {
+            "utilization": 40.0,
+            "resetsAt": "2026-11-29T06:13:20Z",
+            "source": "log",
+            "readAt": "2026-11-29T03:26:40Z",
+            "expectedPct": 44.4,
+            "projectedExhaustionAt": null,
+            "willLastToReset": true
+          },
+          "sevenDay": {
+            "utilization": 10.0,
+            "resetsAt": "2026-12-03T21:20:00Z",
+            "source": "log",
+            "readAt": "2026-11-29T03:26:40Z",
+            "expectedPct": 31.4,
+            "projectedExhaustionAt": null,
+            "willLastToReset": true
+          }
+        }
+      }
+    },
+    {
+      "id": "codex:2",
+      "provider": "codex",
+      "num": 2,
+      "alias": null,
+      "email": null,
+      "label": "Key …abcd",
+      "plan": null,
+      "credential": "api_key",
+      "keyHint": "abcd",
+      "active": false,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [],
+      "usageError": null,
+      "extras": {
+        "num": 2,
+        "alias": null,
+        "active": false,
+        "provider": "codex",
+        "credential": "api_key",
+        "email": null,
+        "plan": null,
+        "keyHint": "abcd",
+        "signedIn": true,
+        "usage": null
+      }
+    }
+  ]
+}

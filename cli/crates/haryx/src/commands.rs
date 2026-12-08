@@ -10,6 +10,7 @@ mod desktop;
 #[cfg(any(target_os = "macos", windows))]
 mod desktop_open;
 mod doctor;
+mod feed;
 mod gemini;
 mod guard;
 mod listing;
@@ -126,6 +127,7 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         Command::Gemini { action, json } => gemini::run(&action, json),
         Command::Antigravity { action, json } => antigravity::run(&action, json),
         Command::Codex { action, json } => codex::run(&action, json),
+        Command::Accounts { only, json } => feed::run(&only, json, debug),
         Command::Tui => tui(false, debug),
         Command::Watch => tui(true, debug),
     }

@@ -28,6 +28,7 @@
 use haryx_core::provider::Provider;
 
 mod account_parser;
+mod accounts_parser;
 mod antigravity_parser;
 mod codex_parser;
 mod desktop_parser;
@@ -189,6 +190,8 @@ pub enum Command {
     },
     /// `ai --provider codex …`: Codex CLI accounts.
     Codex { action: CodexAction, json: bool },
+    /// `ai accounts [--only …] [--json]`: every provider's accounts in one list.
+    Accounts { only: Vec<Provider>, json: bool },
     /// `ai sessions continue SESSION [--to NUM|EMAIL|best] [--no-launch] [--json]`.
     SessionsContinue {
         session: String,
@@ -335,6 +338,7 @@ impl Command {
             Self::Desktop(_) => "desktop",
             Self::Sessions { .. } => "sessions",
             Self::SessionsContinue { .. } => "sessions continue",
+            Self::Accounts { .. } => "accounts",
             Self::Usage { .. } => "usage",
             Self::Account(AccountAction::Login { .. }) => "login",
             Self::Account(AccountAction::Logout { .. }) => "logout",
@@ -471,13 +475,18 @@ fn provider_flag(argv: &[String]) -> Result<Option<(Provider, &[String])>, Error
     match Provider::parse(name) {
         Some(provider) => Ok(Some((provider, rest))),
         None => Err(top::usage_error(&format!(
-            "--provider takes claude, gemini or antigravity, not '{name}'"
+            "--provider takes claude, gemini, antigravity or codex, not '{name}'"
         ))),
     }
 }
 
 /// The Claude commands of the `ai` section.
 fn parse_claude(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
+    if let Some((first, rest)) = argv.split_first()
+        && first == "accounts"
+    {
+        return accounts_parser::parse(rest);
+    }
     if let Some((first, rest)) = argv.split_first()
         && first == "profile"
     {

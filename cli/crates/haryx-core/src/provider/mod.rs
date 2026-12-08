@@ -6,6 +6,7 @@
 
 pub mod antigravity;
 pub mod codex;
+pub mod feed;
 pub mod gemini;
 
 /// A tool HaryX keeps accounts for. Claude is the default everywhere.
@@ -18,6 +19,14 @@ pub enum Provider {
 }
 
 impl Provider {
+    /// Every provider, in the order the apps list them.
+    pub const ALL: [Provider; 4] = [
+        Provider::Claude,
+        Provider::Gemini,
+        Provider::Antigravity,
+        Provider::Codex,
+    ];
+
     /// The name used on the command line and in JSON (`--provider gemini`, `"provider": "gemini"`).
     pub fn parse(name: &str) -> Option<Provider> {
         match name.trim().to_ascii_lowercase().as_str() {

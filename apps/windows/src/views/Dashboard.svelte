@@ -384,8 +384,7 @@
   }
   .top.framed {
     width: 100%;
-    max-width: calc(720px + 40px);
-    margin-inline: auto;
+    max-width: calc(680px + 40px);
   }
   .top > .banner {
     margin: 0 20px 8px;
@@ -399,11 +398,11 @@
   .dismiss {
     padding: 2px 4px;
   }
-  /* Form panes: the form at most 720px wide and centred in a full-width scroll area (same as
-     macOS paneFrame). Data panes (cards, charts, file lists) use the whole width. */
+  /* Settings panes: one left-aligned column at most 680px wide, under the pane title rather than
+     centred in a wide window (same as macOS paneFrame). Data panes (cards, charts, file lists) use
+     the whole width. */
   .frame {
-    max-width: 720px;
-    margin-inline: auto;
+    max-width: 680px;
   }
   .frame.wide {
     max-width: none;

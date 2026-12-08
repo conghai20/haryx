@@ -3,6 +3,12 @@
   // per-account opt-in, and the recent wake events. Every change saves at once and reloads
   // `ai wake status --json`.
   import { onMount } from "svelte";
+  import { feed } from "../lib/feed.svelte";
+  import { WAKE_CAP_RULE, rangeText } from "../lib/threshold";
+  import Setting from "../components/Setting.svelte";
+  import SettingSwitch from "../components/SettingSwitch.svelte";
+  import ThresholdPreview from "../components/ThresholdPreview.svelte";
+  import ThresholdStepper from "../components/ThresholdStepper.svelte";
   import { store } from "../lib/store.svelte";
   import { relativeTime, wakeFailedSignedOut, wakeResultText, wakeStatusLine } from "../lib/text";
   import { canRelogin, displayName, needsRelogin } from "../lib/tide";
@@ -20,6 +26,9 @@
   let quietEnd = $state("06:00");
   let cap = $state(90);
 
+  /** Claude's account in use and its week, for the cap's preview. */
+  let claudeInUse = $derived(feed.inUse("claude"));
+  let weekReading = $derived(claudeInUse?.windows.find((w) => w.kind === "sevenDay")?.pct ?? null);
   let onCount = $derived(wake?.accounts.filter((a) => a.on).length ?? 0);
   let allOn = $derived(!!wake && wake.accounts.length > 0 && onCount === wake.accounts.length);
   /** Some but not all on: the All accounts box shows a mixed state. */
@@ -97,62 +106,58 @@
 </script>
 
 {#if wake}
-  <section aria-labelledby="wake-task">
-    <div class="row">
-      <h2 id="wake-task">Background check</h2>
-      <span class="spacer"></span>
-      <span class="caption">{wake.agentInstalled ? "On, checks every minute" : "Off"}</span>
-      <button disabled={!!store.busy} onclick={() => setTask(!wake?.agentInstalled)}>
-        {wake.agentInstalled ? "Turn off" : "Turn on"}
-      </button>
-    </div>
-    <p class="caption">
-      A small background task that runs every minute, even while HaryX is closed. When an opted-in account's 5-hour
-      window resets, it sends one 1-token request to start the next window. Checks with nothing due read local files
-      only.
+  <section class="settings-section" aria-label="Background check">
+    <SettingSwitch
+      label="Background check"
+      caption={wake.agentInstalled ? "On, checks every minute, even while HaryX is closed." : "Off. Opted-in accounts are not checked."}
+      checked={wake.agentInstalled}
+      disabled={!!store.busy}
+      onchange={(on) => on !== wake?.agentInstalled && setTask(on)}
+    />
+    <p class="settings-note">
+      When an opted-in account's 5-hour window resets, it sends one 1-token request to start the next window. Checks
+      with nothing due read local files only.
     </p>
   </section>
 
-  <section aria-labelledby="wake-settings" class="settings">
-    <h2 id="wake-settings">Settings</h2>
-    <div class="line between">
-      <label for="quiet">Quiet hours</label>
-      <input
-        id="quiet"
-        type="checkbox"
-        role="switch"
-        class="switch"
-        bind:checked={quietOn}
-        disabled={!!store.busy}
-        onchange={saveSettings}
-      />
-    </div>
+  <section class="settings-section" aria-labelledby="wake-settings">
+    <div class="settings-head"><h2 id="wake-settings">Settings</h2></div>
+    <SettingSwitch
+      label="Quiet hours"
+      caption="No wakes between these times."
+      checked={quietOn}
+      disabled={!!store.busy}
+      onchange={(on) => {
+        quietOn = on;
+        saveSettings();
+      }}
+    />
     {#if quietOn}
-      <div class="line indent">
-        <label>From <input type="time" bind:value={quietStart} required onchange={saveSettings} /></label>
-        <label>Until <input type="time" bind:value={quietEnd} required onchange={saveSettings} /></label>
-      </div>
+      <Setting label="From" for="quiet-from" indent>
+        <input id="quiet-from" type="time" bind:value={quietStart} required onchange={saveSettings} />
+      </Setting>
+      <Setting label="Until" for="quiet-until" indent>
+        <input id="quiet-until" type="time" bind:value={quietEnd} required onchange={saveSettings} />
+      </Setting>
     {/if}
-    <div class="line between">
-      <label for="cap">Skip at weekly use</label>
-      <span class="line">
-        <input
-          id="cap"
-          type="range"
-          min="50"
-          max="100"
-          step="5"
-          bind:value={cap}
-          aria-valuetext="{cap}%"
-          onchange={saveSettings}
-        />
-        <span class="pct">{cap}%</span>
-      </span>
-    </div>
+    <Setting label="Skip at weekly use" caption="No wake for an account whose week is past this. {rangeText(WAKE_CAP_RULE)}." for="cap">
+      <ThresholdStepper
+        id="cap"
+        value={cap}
+        rule={WAKE_CAP_RULE}
+        label="Skip at weekly use"
+        disabled={!!store.busy}
+        onchange={(pct) => {
+          cap = pct;
+          saveSettings();
+        }}
+      />
+    </Setting>
+    <ThresholdPreview pct={weekReading} account={claudeInUse?.label ?? null} line={cap} verb="skips" />
   </section>
 
-  <section aria-labelledby="wake-accounts">
-    <h2 id="wake-accounts">Accounts</h2>
+  <section class="settings-section" aria-labelledby="wake-accounts">
+    <div class="settings-head"><h2 id="wake-accounts">Accounts</h2></div>
     {#if wake.accounts.length === 0}
       <p class="secondary">No accounts yet.</p>
     {:else}
@@ -181,8 +186,7 @@
             <div class="who" title={absoluteLine(row)}>
               <label for="wake-{row.number}" class="truncate">{nameOf(row)}</label>
               <span class="caption">
-                {statusLine(row)}{#if row.lastResult}
-                  · <span class:fail={failed}>{wakeResultText(row.lastResult)}</span>{/if}
+                {statusLine(row)}{#if row.lastResult}{" · "}<span class:fail={failed}>{wakeResultText(row.lastResult)}</span>{/if}
               </span>
             </div>
             {#if acct && canRelogin(acct) && !isShared(acct) && (needsRelogin(acct) || wakeFailedSignedOut(row.lastResult))}
@@ -208,8 +212,8 @@
     {/if}
   </section>
 
-  <section aria-labelledby="wake-events">
-    <h2 id="wake-events">Recent events</h2>
+  <section class="settings-section" aria-labelledby="wake-events">
+    <div class="settings-head"><h2 id="wake-events">Recent events</h2></div>
     {#if events.length === 0}
       <p class="secondary">No wakes yet.</p>
     {:else}
@@ -237,45 +241,8 @@
 {/if}
 
 <style>
-  section {
-    margin-bottom: 20px;
-  }
-  h2 {
-    margin: 0 0 6px;
-    font-size: 13px;
-    font-weight: 600;
-  }
   section p {
     margin: 4px 0;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .spacer {
-    flex: 1;
-  }
-  .settings {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .between {
-    justify-content: space-between;
-  }
-  .indent {
-    padding-left: 16px;
-    gap: 16px;
-  }
-  .pct {
-    width: 40px;
-    text-align: right;
   }
   ul {
     list-style: none;

@@ -430,7 +430,7 @@ One live hue against the system's neutrals, with the system's warning colours ca
 
 ### Hierarchy
 - **Display** (Space Grotesk 600, 44pt, tabular): the active account's 5-hour percentage in the menu bar panel. One per surface.
-- **Display Card** (Space Grotesk 600, 28pt, tabular): the 5-hour percentage on each dashboard account card.
+- **Display Card** (Space Grotesk 600, 28pt, tabular): on each dashboard account card, the percentage of its tightest window (the 5-hour, or the week once it has used more), labelled with that window.
 - **Clock** (Space Grotesk 500, 18pt, tabular): the reset time beside the display figure.
 - **Wordmark** (Space Grotesk 700, 0.72 × the tile size, tracking 0.08 × the tile size, uppercase "HARYX"): the lockup only.
 - **Headline** (SF Pro semibold, 13pt): account names.

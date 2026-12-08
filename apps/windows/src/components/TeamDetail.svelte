@@ -128,10 +128,11 @@
           <span class="truncate"
             >{m.label}{#if m.userId === myId}<span class="tertiary"> (you)</span>{/if}</span
           >
-          <span class="badge" class:live={m.role === "admin"}>{m.role === "admin" ? "Admin" : "Member"}</span>
+          <span class="badge">{m.role === "admin" ? "Admin" : "Member"}</span>
           {#if pending}<span class="badge">Pending</span>{/if}
         </div>
-        <code class="fingerprint" class:big={pending}>{check?.shown ?? m.fingerprint ?? "—"}</code>
+        <!-- Yours is at the top of the pane ("Your fingerprint"); once is enough. -->
+        {#if m.userId !== myId}<code class="fingerprint" class:big={pending}>{check?.shown ?? m.fingerprint ?? "—"}</code>{/if}
         {#if check && !check.matches}
           <p class="caption error-text" role="alert">Fingerprint doesn't match this member's key. Don't approve or share.</p>
         {/if}

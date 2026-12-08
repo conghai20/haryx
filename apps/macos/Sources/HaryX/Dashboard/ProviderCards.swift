@@ -32,7 +32,7 @@ struct CardMenu<Items: View>: View {
 /// does not work right now.
 struct AtLimitBadge: View {
     var body: some View {
-        PlanBadge(text: "AT LIMIT", tint: Brand.limit)
+        PlanBadge(text: "At limit", tint: Brand.limit)
             .help("This window is used up. The account works again after its reset.")
     }
 }

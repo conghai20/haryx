@@ -57,11 +57,12 @@ struct MembersSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(m.label)
-                    if m.userId == teams.me?.userId { PlanBadge(text: "YOU", tint: .secondary) }
-                    PlanBadge(text: m.role.label.uppercased(), tint: m.role == .admin ? Brand.cyan : .secondary)
-                    if m.status == .pending { PlanBadge(text: "PENDING", tint: Brand.warn) }
+                    if m.userId == teams.me?.userId { PlanBadge(text: "You", tint: .secondary) }
+                    PlanBadge(text: m.role.label, tint: .secondary)
+                    if m.status == .pending { PlanBadge(text: "Pending", tint: Brand.warn) }
                 }
-                fingerprint(m)
+                // Yours is at the top of the pane ("Your fingerprint"); once is enough.
+                if m.userId != teams.me?.userId { fingerprint(m) }
             }
             Spacer()
             if detail.isAdmin, m.userId != teams.me?.userId { actions(m) }

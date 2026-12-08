@@ -33,7 +33,7 @@ struct ActiveAccountCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .center, spacing: 8) {
                     Text(account.displayName).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    PlanBadge(text: "IN USE", tint: Brand.cyanText)
+                    PlanBadge(text: "In use", tint: Brand.cyanText)
                 }
                 CardMeta(account: account)
                 AccountBadges(account: account)

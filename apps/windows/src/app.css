@@ -164,10 +164,10 @@ select {
 
 .badge {
   display: inline-block;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  padding: 2px 6px;
+  /* Sentence case ("In use", "Plus", "Admin"), as macOS; no uppercase capsules. */
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
   border-radius: 999px;
   color: var(--label-2);
   background: color-mix(in srgb, var(--label-2) 18%, transparent);

@@ -349,7 +349,7 @@ func profileFixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
 
 @Test func credentialChipNamesTokensAndKeys() throws {
     let list = try decodeFixture()
-    #expect(list.accounts.first { $0.number == 3 }?.credentialLabel == "SETUP TOKEN")
+    #expect(list.accounts.first { $0.number == 3 }?.credentialLabel == "Setup token")
     #expect(list.accounts.first { $0.number == 1 }?.credentialLabel == nil)
 }
 

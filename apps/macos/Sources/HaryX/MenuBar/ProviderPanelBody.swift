@@ -134,7 +134,7 @@ private struct LeadAccount: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(account.label).font(.headline).lineLimit(1).truncationMode(.middle)
-                        if account.active { PlanBadge(text: "IN USE", tint: Brand.cyanText) }
+                        if account.active { PlanBadge(text: "In use", tint: Brand.cyanText) }
                     }
                     Text([account.active ? nil : account.provider == "antigravity" ? "Most quota left" : nil,
                           account.plan?.capitalized, store.kind(account)].compactMap { $0 }.joined(separator: " · "))

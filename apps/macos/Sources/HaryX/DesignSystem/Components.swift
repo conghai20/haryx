@@ -119,7 +119,7 @@ struct AccountBadges: View {
         HStack(spacing: 4) {
             // The account in use has its own card, and Off leads the name with a pause mark, so
             // neither needs a badge here.
-            if let plan = account.plan?.label { PlanBadge(text: plan.uppercased(), tint: .secondary) }
+            if let plan = account.plan?.label { PlanBadge(text: plan, tint: .secondary) }
             if let kind = account.credentialLabel {
                 PlanBadge(text: kind, tint: Brand.cyan)
                     .help(account.isAPIKey ? "Signs in with an API key" : "Signs in with a claude setup-token token, valid for one year")

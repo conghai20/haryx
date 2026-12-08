@@ -115,16 +115,19 @@ final class FeedStore {
         onRead(provider, sorted)
     }
 
+    /// A read that runs longer than this is stopped, so a stuck provider cannot spin its header forever.
+    static let readTimeout: Duration = .seconds(90)
+
     private func read(_ ids: [String], _ located: CSwapCLI) async throws -> Feed.Payload {
         if outdated { return try await legacy(ids, located) }
         let args = ["ai", "accounts", "--only", ids.joined(separator: ","), "--json"]
         var cli = bundled ?? located
-        var result = try await cli.run(args)
+        var result = try await cli.run(args, timeout: Self.readTimeout)
         if Feed.isUnknownCommand(status: result.status, stderr: result.stderr), bundled == nil,
            let app = Self.bundledCLI(besides: located) {
             bundled = app
             cli = app
-            result = try await cli.run(args)
+            result = try await cli.run(args, timeout: Self.readTimeout)
         }
         if Feed.isUnknownCommand(status: result.status, stderr: result.stderr) {
             outdated = true

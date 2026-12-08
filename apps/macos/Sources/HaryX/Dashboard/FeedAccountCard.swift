@@ -78,12 +78,12 @@ struct FeedBadges: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if account.active { PlanBadge(text: "IN USE", tint: Brand.cyanText) }
+            if account.active { PlanBadge(text: "In use", tint: Brand.cyanText) }
             if store.isNextRun(account) {
-                PlanBadge(text: "NEXT RUN", tint: Brand.cyanText).help("A run without an account starts as this one")
+                PlanBadge(text: "Next run", tint: Brand.cyanText).help("A run without an account starts as this one")
             }
-            if let plan = account.plan, !plan.isEmpty { PlanBadge(text: plan.uppercased(), tint: .secondary) }
-            if account.disabled { PlanBadge(text: "OFF", tint: .gray) }
+            if let plan = account.plan, !plan.isEmpty { PlanBadge(text: plan, tint: .secondary) }
+            if account.disabled { PlanBadge(text: "Off", tint: .gray) }
             if account.tightest?.pct ?? 0 >= ProviderRules.atLimit { AtLimitBadge() }
         }
     }

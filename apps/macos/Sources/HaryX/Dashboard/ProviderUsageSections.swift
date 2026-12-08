@@ -131,7 +131,7 @@ struct ProviderUsageContent: View {
     /// An account number's name, for rows grouped by account.
     let name: (Int) -> String?
 
-    private static func money(_ cost: Double?) -> String { cost.map { String(format: "$%.2f", $0) } ?? "—" }
+    private static func money(_ cost: Double?) -> String { cost.map { String(format: "$%.2f", $0) } ?? "Unknown price" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -166,7 +166,7 @@ struct ProviderUsageContent: View {
                 }
                 .padding(4)
             }
-            Text("Estimated API cost is what the tokens would cost at \(priceNote) as of \(report.pricesAsOf). Models missing from the price table show —. Read from \(toolName)'s session files on this Mac each time; HaryX keeps no copy.")
+            Text("Estimated API cost is what the tokens would cost at \(priceNote) as of \(report.pricesAsOf). Models missing from the price table show Unknown price. Read from \(toolName)'s session files on this Mac each time; HaryX keeps no copy.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

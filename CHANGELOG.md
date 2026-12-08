@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-12-09
+
 ### Added
 
 - One AI dashboard for every provider (plan: `docs/unified-ai-dashboard-plan.md`).
@@ -1242,7 +1244,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.12...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.13...HEAD
+[0.3.13]: https://github.com/conghai20/haryx/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/conghai20/haryx/compare/v0.3.11...v0.3.12
 [0.3.11]: https://github.com/conghai20/haryx/compare/v0.3.10...v0.3.11
 [0.3.10]: https://github.com/conghai20/haryx/compare/v0.3.9...v0.3.10

@@ -25,6 +25,8 @@ const SETTLE: Duration = Duration::from_millis(750);
 const RETRY: Duration = Duration::from_secs(60);
 /// The event the Codex pane and the flyout reload on: a new list, or a repair.
 pub const CODEX_EVENT: &str = "codex-changed";
+/// The event with each `repair --json` result, so the pane can offer to save an unknown sign-in.
+pub const CODEX_REPAIR_EVENT: &str = "codex-repair";
 
 /// The last Codex list and the notices already shown; separate from Claude's.
 #[derive(Default)]
@@ -114,6 +116,7 @@ fn repair(app: &AppHandle) -> bool {
     let Ok(repair) = serde_json::from_value::<CodexRepair>(value["repair"].clone()) else {
         return false;
     };
+    let _ = app.emit(CODEX_REPAIR_EVENT, value["repair"].clone());
     let watch = app.state::<CodexWatch>();
     let previous = watch
         .previous

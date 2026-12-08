@@ -216,8 +216,8 @@ export type Job =
   | { kind: "antigravity-run-as"; slot: number }
   /** `haryx ai --provider codex run <slot>`: switch Codex to that account, then start it here. */
   | { kind: "codex-run-as"; slot: number }
-  /** `haryx ai --provider codex add [--again <slot>]`: the ChatGPT browser sign-in. */
-  | { kind: "codex-add"; again: number | null }
+  /** `haryx ai --provider codex add [--device] [--again <slot>]`: the ChatGPT sign-in. */
+  | { kind: "codex-add"; again: number | null; device?: boolean }
   /** `haryx ai --provider codex handoff <session> <slot>`: switch, then `codex resume`. */
   | { kind: "codex-handoff"; session: string; slot: number };
 

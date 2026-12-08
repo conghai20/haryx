@@ -69,9 +69,13 @@ pub enum Job {
     AntigravityRunAs { slot: u32 },
     /// `haryx ai --provider codex run N`: switch Codex to the account, then start it here.
     CodexRunAs { slot: u32 },
-    /// `haryx ai --provider codex add [--again N]`: the browser sign-in, which needs a console for
-    /// `codex login`'s link and progress.
-    CodexAdd { again: Option<u32> },
+    /// `haryx ai --provider codex add [--device] [--again N]`: the browser (or device-code) sign-in,
+    /// which needs a console for `codex login`'s link and progress.
+    CodexAdd {
+        again: Option<u32>,
+        #[serde(default)]
+        device: bool,
+    },
     /// `haryx ai --provider codex handoff <session> N`: switch, then `codex resume <session>`.
     CodexHandoff { session: String, slot: u32 },
 }
@@ -228,8 +232,17 @@ fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
         }
         Job::AntigravityRunAs { slot } => Some(antigravity(exe, "run", Some(*slot))),
         Job::CodexRunAs { slot } => Some(codex(exe, &["run", &slot.to_string()])),
-        Job::CodexAdd { again: None } => Some(codex(exe, &["add"])),
-        Job::CodexAdd { again: Some(n) } => Some(codex(exe, &["add", "--again", &n.to_string()])),
+        Job::CodexAdd { again, device } => {
+            let again = again.map(|n| n.to_string());
+            let mut args = vec!["add"];
+            if *device {
+                args.push("--device");
+            }
+            if let Some(n) = again.as_deref() {
+                args.extend(["--again", n]);
+            }
+            Some(codex(exe, &args))
+        }
         Job::CodexHandoff { session, slot } => {
             Some(codex(exe, &["handoff", session, &slot.to_string()]))
         }
@@ -589,6 +602,14 @@ mod tests {
                 .last()
                 .unwrap()
                 .ends_with("'add' '--again' '3'")
+        );
+        let device: Job =
+            serde_json::from_str(r#"{"kind":"codex-add","again":null,"device":true}"#).unwrap();
+        assert!(
+            argv(Terminal::Powershell, device)
+                .last()
+                .unwrap()
+                .ends_with("'codex' 'add' '--device'")
         );
         let handoff: Job =
             serde_json::from_str(r#"{"kind":"codex-handoff","session":"0199a1b2-c3","slot":4}"#)

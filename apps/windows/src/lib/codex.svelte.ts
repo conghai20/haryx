@@ -13,18 +13,26 @@ import { aliasArgs } from "./gemini";
 import {
   CODEX,
   CODEX_EVENT,
+  CODEX_REPAIR_EVENT,
   addKeyArgs,
   codexName,
   parseCodexAccount,
   parseCodexList,
+  parseCodexSessions,
   parseDoctor,
   parseSwitched,
+  sessionsArgs,
   switchArgs,
+  unknownSignIn,
   type CodexAccount,
+  type CodexSession,
   type CodexDoctor,
   type CodexList,
 } from "./codex";
 import { store } from "./store.svelte";
+
+/** How many recent sessions the pane lists (macOS lists the same). */
+const SESSION_LIMIT = 10;
 
 class CodexStore {
   list = $state<CodexList | null>(null);
@@ -37,6 +45,11 @@ class CodexStore {
 
   /** `auto --json`: switch to the account with the most left when the active one runs low. */
   autoSwitch = $state(false);
+
+  /** `sessions --json`: recent Codex sessions; null until the first read. */
+  sessions = $state<CodexSession[] | null>(null);
+  /** Who the live sign-in is when HaryX doesn't know it (`repair --json` "unknown"). */
+  unknown = $state<string | null>(null);
 
   accounts = $derived(this.list?.accounts ?? []);
   active = $derived(this.accounts.find((a) => a.active) ?? null);
@@ -51,6 +64,33 @@ class CodexStore {
     } finally {
       this.loading = false;
     }
+  }
+
+  /** A failed read keeps the last sessions; the list's own error says what is wrong. */
+  async loadSessions() {
+    try {
+      this.sessions = parseCodexSessions(await api.json<unknown>(sessionsArgs(SESSION_LIMIT)));
+    } catch {
+      this.sessions ??= [];
+    }
+  }
+
+  /** `repair --json`, for the unknown-sign-in banner (the backend repairs on its own as well). */
+  async checkRepair() {
+    try {
+      const r = await api.json<{ repair?: unknown }>([...CODEX, "repair", "--json"]);
+      this.unknown = unknownSignIn(r.repair);
+    } catch {
+      // The list's own error says what is wrong.
+    }
+  }
+
+  /** `import`: save the sign-in Codex uses now as a new account. */
+  async importCurrent() {
+    const r = await this.#mutate<{ account: unknown }>("Saving the current sign-in", [...CODEX, "import", "--json"]);
+    if (!r) return;
+    this.unknown = null;
+    store.flash(`Saved ${codexName(parseCodexAccount(r.account))}`);
   }
 
   async loadAuto() {
@@ -80,8 +120,9 @@ class CodexStore {
   }
 
   /** Follow the backend's poll and repairs. Resolves to the unlisten. */
-  follow(): Promise<UnlistenFn> {
-    return listen<unknown>(CODEX_EVENT, (e) => {
+  async follow(): Promise<UnlistenFn> {
+    const lists = await listen<unknown>(CODEX_EVENT, (e) => {
+      if (this.sessions != null) void this.loadSessions(); // only once the pane has shown them
       if (e.payload == null) {
         void this.load();
         return;
@@ -92,6 +133,13 @@ class CodexStore {
         void this.load();
       }
     });
+    const repairs = await listen<unknown>(CODEX_REPAIR_EVENT, (e) => {
+      this.unknown = unknownSignIn(e.payload);
+    });
+    return () => {
+      lists();
+      repairs();
+    };
   }
 
   /** Run one mutating command; the CLI's error stays inline, success reloads the list. */
@@ -115,9 +163,9 @@ class CodexStore {
     }
   }
 
-  /** The ChatGPT browser sign-in (`add`, or `add --again N` for a signed-out account) in a terminal. */
-  async signIn(again: CodexAccount | null = null) {
-    await actions.terminal({ kind: "codex-add", again: again?.num ?? null });
+  /** The ChatGPT sign-in (`add`, `add --device`, or `add --again N` for a signed-out account) in a terminal. */
+  async signIn(again: CodexAccount | null = null, device = false) {
+    await actions.terminal({ kind: "codex-add", again: again?.num ?? null, device });
   }
 
   async addKey(alias: string, key: string): Promise<boolean> {
@@ -159,8 +207,8 @@ class CodexStore {
   }
 
   /** `handoff <session> N`: switch, then `codex resume <session>` in a terminal. */
-  async handoff(session: string, a: CodexAccount) {
-    await actions.terminal({ kind: "codex-handoff", session: session.trim(), slot: a.num });
+  async handoff(session: string, a: CodexAccount, folder: string | null = null) {
+    await actions.terminal({ kind: "codex-handoff", session: session.trim(), slot: a.num }, folder);
   }
 }
 

@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import listJson from "../../../../packages/contracts/haryx/accounts-codex.json";
 import usageJson from "../../../../packages/contracts/haryx/usage-report-codex.json";
+import sessionsJson from "../../../../packages/contracts/haryx/sessions-codex.json";
 import {
+  handoffTargets,
+  parseCodexSessions,
+  sessionDetail,
+  sessionOwner,
+  sessionsArgs,
+  sessionTitle,
+  unknownSignIn,
+  type CodexSession,
   addKeyArgs,
   asUsageWindow,
   codexIdentity,
@@ -167,5 +176,54 @@ describe("provider pick", () => {
     });
     saveProvider("codex");
     expect(loadProvider()).toBe("codex");
+  });
+});
+
+describe("Codex sessions", () => {
+  it("reads the contract fixture", () => {
+    const [stuck, other] = parseCodexSessions(sessionsJson) as [CodexSession, CodexSession];
+    expect(stuck.limitReached).toBe(true);
+    expect(stuck.account).toEqual({ num: 1, alias: "home", email: "alice@example.com" });
+    expect(stuck.model).toBe("gpt-5.5-codex");
+    expect(stuck.limits?.fiveHour?.utilization).toBe(100);
+    expect(sessionTitle(stuck)).toBe("app");
+    expect(sessionOwner(stuck)).toBe("home");
+    expect(other.limitReached).toBe(false);
+    expect(other.account).toBeNull();
+    expect(other.limits).toBeNull();
+    expect(sessionOwner(other)).toBe("Unknown account");
+  });
+
+  it("drops rows without an id and rejects a missing list", () => {
+    expect(parseCodexSessions({ sessions: [{}, { id: "0199-a" }] }).map((s) => s.id)).toEqual(["0199-a"]);
+    expect(sessionTitle(parseCodexSessions({ sessions: [{ id: "0199a1b2-0000-7000" }] })[0]!)).toBe("0199a1b2-0000");
+    expect(() => parseCodexSessions({})).toThrow();
+  });
+
+  it("continues only on other signed-in accounts", () => {
+    const accounts = parseCodexList(listJson).accounts;
+    const signedIn = accounts.filter((a) => a.signedIn).map((a) => a.num);
+    expect(handoffTargets({ account: null }, accounts).map((a) => a.num)).toEqual(signedIn);
+    const first = accounts[0]!;
+    expect(handoffTargets({ account: first }, accounts).map((a) => a.num)).not.toContain(first.num);
+  });
+
+  it("describes a row as macOS does", () => {
+    const [stuck] = parseCodexSessions(sessionsJson) as [CodexSession];
+    const now = Date.parse(stuck.updatedAt!) + 7_200_000;
+    expect(sessionDetail(stuck, now, () => "2 hr ago")).toBe("home · gpt-5.5-codex · 2 hr ago · /Users/alice/code/app");
+  });
+
+  it("asks the CLI for a bounded list", () => {
+    expect(sessionsArgs(10)).toEqual(["ai", "--provider", "codex", "sessions", "--limit", "10", "--json"]);
+  });
+});
+
+describe("unknown live sign-in", () => {
+  it("names it only for repair's unknown result", () => {
+    expect(unknownSignIn({ result: "unknown", email: "new@example.com" })).toContain("new@example.com");
+    expect(unknownSignIn({ result: "unknown" })).toContain("an account");
+    expect(unknownSignIn({ result: "clean" })).toBeNull();
+    expect(unknownSignIn(null)).toBeNull();
   });
 });

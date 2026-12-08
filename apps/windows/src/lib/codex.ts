@@ -9,6 +9,8 @@ import type { UsageReport } from "./usage";
 export const CODEX = ["ai", "--provider", "codex"] as const;
 /** The event the backend sends with a new `list --json` (its poll) or after a repair. */
 export const CODEX_EVENT = "codex-changed";
+/** The event with each `repair --json` result the backend's poll gets. */
+export const CODEX_REPAIR_EVENT = "codex-repair";
 
 /** One limit window as the CLI prints it: `utilization` is percent used. */
 export interface CodexWindow {
@@ -275,4 +277,85 @@ export function parseDoctor(value: unknown): CodexDoctor {
 export function isSessionId(id: string): boolean {
   const t = id.trim();
   return t.length > 0 && t.length <= 64 && /^[A-Za-z0-9-]+$/.test(t);
+}
+
+/** One session in `sessions --json` (contract: packages/contracts/haryx/sessions-codex.json). */
+export interface CodexSession {
+  id: string;
+  startedAt: string | null;
+  updatedAt: string | null;
+  cwd: string | null;
+  project: string | null;
+  /** Who ran it; null when HaryX can't tell. */
+  account: { num: number; alias: string | null; email: string | null } | null;
+  model: string | null;
+  limits: { fiveHour: CodexWindow | null; sevenDay: CodexWindow | null } | null;
+  /** Either window at 100%: offer "Continue on Another Account". */
+  limitReached: boolean;
+}
+
+function parseSession(row: unknown): CodexSession[] {
+  const r = (row ?? {}) as Record<string, unknown>;
+  const id = str(r.id);
+  if (!id) return [];
+  const a = r.account as Record<string, unknown> | null | undefined;
+  const l = r.limits as Record<string, unknown> | null | undefined;
+  const account = a && typeof a === "object" && typeof a.num === "number" ? { num: a.num, alias: str(a.alias), email: str(a.email) } : null;
+  const limits = l && typeof l === "object" ? { fiveHour: parseWindow(l.fiveHour), sevenDay: parseWindow(l.sevenDay) } : null;
+  return [
+    {
+      id,
+      startedAt: str(r.startedAt),
+      updatedAt: str(r.updatedAt),
+      cwd: str(r.cwd),
+      project: str(r.project),
+      account,
+      model: str(r.model),
+      limits,
+      limitReached: r.limitReached === true,
+    },
+  ];
+}
+
+/** `sessions --json`'s list; rows without an id are dropped. */
+export function parseCodexSessions(value: unknown): CodexSession[] {
+  const v = (value ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(v.sessions)) throw new Error("haryx ai --provider codex sessions --json did not print a session list");
+  return v.sessions.flatMap(parseSession);
+}
+
+/** `sessions --limit N --json`. */
+export function sessionsArgs(limit: number): string[] {
+  return [...CODEX, "sessions", "--limit", String(limit), "--json"];
+}
+
+/** The folder's last part, else the id's start. */
+export function sessionTitle(s: Pick<CodexSession, "id" | "project">): string {
+  return s.project ?? s.id.slice(0, 13);
+}
+
+export function sessionOwner(s: Pick<CodexSession, "account">): string {
+  return s.account ? codexName(s.account) : "Unknown account";
+}
+
+/** The accounts a session can continue on: signed in, and not the one it ran on. */
+export function handoffTargets(s: Pick<CodexSession, "account">, accounts: readonly CodexAccount[]): CodexAccount[] {
+  return accounts.filter((a) => a.signedIn && a.num !== s.account?.num);
+}
+
+/** `repair --json`'s `repair`: the banner for a live sign-in HaryX doesn't know (macOS's words), else null. */
+export function unknownSignIn(repair: unknown): string | null {
+  const r = (repair ?? {}) as Record<string, unknown>;
+  if (r.result !== "unknown") return null;
+  return `Codex is signed in as ${str(r.email) ?? "an account"} HaryX doesn't know. Save it to switch back to it later.`;
+}
+
+/** "home · gpt-5.5-codex · 2 hr ago · /Users/me/code/app" (macOS's row detail). */
+export function sessionDetail(s: CodexSession, now: number, ago: (at: number, now: number) => string): string {
+  const parts = [sessionOwner(s)];
+  if (s.model) parts.push(s.model);
+  const at = s.updatedAt ? Date.parse(s.updatedAt) : NaN;
+  if (Number.isFinite(at)) parts.push(ago(at, now));
+  if (s.cwd) parts.push(s.cwd);
+  return parts.join(" · ");
 }

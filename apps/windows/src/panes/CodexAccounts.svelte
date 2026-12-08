@@ -3,6 +3,7 @@
   // plain `codex` uses on a wide card, the others in a grid. Each card shows the kind (ChatGPT plan or
   // API key), the 5-hour and weekly readings with their resets and forecast, and Switch, Run, Continue
   // a session, Rename and Remove. A signed-out ChatGPT account offers Sign In Again (`add --again N`).
+  // Below the cards, recent sessions (CodexSessions) with Continue on Another Account.
   import { onMount } from "svelte";
   import { codexKind, codexLeft, codexName, codexProblem, type CodexAccount } from "../lib/codex";
   import { codex } from "../lib/codex.svelte";
@@ -13,6 +14,8 @@
   import Icon from "../components/Icon.svelte";
   import CodexDialog from "../components/CodexDialog.svelte";
   import CodexReading from "../components/CodexReading.svelte";
+  import CodexSessions from "../components/CodexSessions.svelte";
+  import MenuButton from "../components/MenuButton.svelte";
   import ProviderCard from "../components/ProviderCard.svelte";
 
   let dialog = $state<{ kind: "key" | "handoff"; account: CodexAccount | null } | null>(null);
@@ -25,6 +28,8 @@
     void codex.load();
     void codex.checkDoctor();
     void codex.loadAuto();
+    void codex.loadSessions();
+    void codex.checkRepair();
   });
 
   function startRename(a: CodexAccount) {
@@ -75,6 +80,23 @@
     >Add ChatGPT Account…</button
   >
   <button disabled={!!store.busy} onclick={() => (dialog = { kind: "key", account: null })}>Add API Key</button>
+  <MenuButton
+    plain
+    ariaLabel="More ways to add a Codex account"
+    title="More ways to add an account"
+    disabled={!!store.busy}
+    sections={[
+      {
+        heading: null,
+        items: [
+          { label: "Sign In with a Device Code…", onpick: () => codex.signIn(null, true) },
+          { label: "Save Current Sign-In", onpick: () => codex.importCurrent() },
+        ],
+      },
+    ]}
+  >
+    <Icon name="more" />
+  </MenuButton>
   <button
     class="plain icon-btn"
     aria-label="Refresh Codex accounts"
@@ -83,6 +105,7 @@
     onclick={() => {
       void codex.load();
       void codex.checkDoctor();
+      void codex.loadSessions();
     }}><Icon name="refresh" spinning={codex.loading} /></button
   >
 </div>
@@ -115,6 +138,13 @@
   </div>
 {/if}
 
+{#if codex.unknown}
+  <div class="banner" role="status">
+    <span>{codex.unknown}</span>
+    <button class="mini primary" disabled={!!store.busy} onclick={() => codex.importCurrent()}>Save as New Account</button>
+  </div>
+{/if}
+
 {#if !codex.list}
   {#if codex.loading}<p class="secondary" role="status">Reading your Codex accounts…</p>{/if}
 {:else if codex.accounts.length === 0}
@@ -135,6 +165,7 @@
     The account in use is the one a plain <code>codex</code>, the VS Code extension and the Codex app sign in as. Codex
     sessions already running stay on their account until restarted.
   </p>
+  <CodexSessions />
 {/if}
 
 {#snippet card(a: CodexAccount, wide: boolean)}

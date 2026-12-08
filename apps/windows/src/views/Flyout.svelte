@@ -11,6 +11,7 @@
   import { accountGroups, groupNames, groupSections, groupsInUse, isInGroup, listSections } from "../lib/groups";
   import { bestTarget, exhausted, resting } from "../lib/handoff";
   import { claudeLimitNote, readingCue } from "../lib/limit";
+  import { logClock } from "../lib/autoLog";
   import {
     FIVE_HOUR_S,
     HIGH_PCT,
@@ -313,7 +314,9 @@
     {/if}
   {/if}
   {#if store.lastAutoEvent}
-    <p class="caption event truncate" title={store.lastAutoEvent.summary}>{store.lastAutoEvent.summary}</p>
+    <p class="caption event truncate" title={store.lastAutoEvent.summary}>
+      {#if logClock(store.lastAutoEvent.ts)}{logClock(store.lastAutoEvent.ts)}&ensp;{/if}{store.lastAutoEvent.summary}
+    </p>
   {/if}
   <footer>
     <button

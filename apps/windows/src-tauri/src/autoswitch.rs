@@ -33,6 +33,10 @@ pub struct AutoEvent {
     pub notification_title: Option<String>,
     /// For a switch: the account it left (sessions still running there may need continuing).
     pub from_account: Option<i64>,
+    /// A check that changed nothing (a poll, or a no-switch with nothing to act on): the log folds it.
+    pub routine: bool,
+    /// For a below-threshold no-switch, the reading in words ("week 38%, switches at 50%").
+    pub reading: Option<String>,
 }
 
 impl AutoEvent {
@@ -44,6 +48,8 @@ impl AutoEvent {
             severity,
             notification_title: None,
             from_account: None,
+            routine: false,
+            reading: None,
         }
     }
 }
@@ -63,6 +69,47 @@ fn account_ref(obj: &Value, key: &str) -> String {
         .map(|e| format!(" ({e})"))
         .unwrap_or_default();
     format!("Account-{num}{email}")
+}
+
+/// A window's label in words: `5h` the 5-hour window, `7d` the week; a model window as it is.
+fn window_words(label: &str) -> String {
+    match label {
+        "5h" => "5-hour".to_owned(),
+        "7d" => "week".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+/// "7d 38% < 50%" (or "75% < 90%") as "week 38%, switches at 50%" (the CLI's `below_line_words`).
+pub fn below_line_words(detail: &str) -> Option<String> {
+    let (left, line) = detail.split_once(" < ")?;
+    let (label, pct) = match left.rsplit_once(' ') {
+        Some((label, pct)) => (window_words(label), pct),
+        None => ("usage".to_owned(), left),
+    };
+    Some(format!("{label} {pct}, switches at {line}"))
+}
+
+/// A no-switch in plain words, the same as the CLI and the macOS app; `None` keeps the raw form.
+pub fn no_switch_words(reason: &str, detail: &str) -> Option<String> {
+    Some(match reason {
+        "below-threshold" => format!("Stayed: {}", below_line_words(detail)?),
+        "cooldown" => "Stayed: just switched, waiting out the cooldown".to_owned(),
+        "already-active" => "Stayed: already on that account".to_owned(),
+        "active-api-key" => {
+            "Stayed: the account in use is an API key, with no quota to watch".to_owned()
+        }
+        "active-idle" => format!("Stayed: {detail}"),
+        _ => return None,
+    })
+}
+
+/// A no-switch with nothing to act on.
+pub fn is_routine_no_switch(reason: &str) -> bool {
+    matches!(
+        reason,
+        "below-threshold" | "cooldown" | "already-active" | "active-api-key" | "active-idle"
+    )
 }
 
 /// One stdout line as an event; `None` for non-JSON lines and for noise (`sleep`). Same wording as the
@@ -111,16 +158,14 @@ pub fn parse_line(line: &str) -> Option<AutoEvent> {
         }
         "no-switch" => {
             let detail = s("detail");
-            let detail = if detail.is_empty() {
-                String::new()
-            } else {
-                format!(" — {detail}")
-            };
-            (
-                format!("No switch: {}{detail}", s("reason")),
-                Severity::Info,
-                None,
-            )
+            let summary = no_switch_words(&s("reason"), &detail).unwrap_or_else(|| {
+                if detail.is_empty() {
+                    format!("No switch: {}", s("reason"))
+                } else {
+                    format!("No switch: {} — {detail}", s("reason"))
+                }
+            });
+            (summary, Severity::Info, None)
         }
         "account-quarantined" => (
             format!(
@@ -164,7 +209,14 @@ pub fn parse_line(line: &str) -> Option<AutoEvent> {
         }
         _ => (kind.clone(), Severity::Info, None),
     };
+    let reason = s("reason");
+    let routine = kind == "poll" || (kind == "no-switch" && is_routine_no_switch(&reason));
+    let reading = (kind == "no-switch" && reason == "below-threshold")
+        .then(|| below_line_words(&s("detail")))
+        .flatten();
     Some(AutoEvent {
+        routine,
+        reading,
         kind,
         ts: obj.get("ts").and_then(Value::as_str).map(str::to_owned),
         summary,
@@ -332,6 +384,26 @@ impl Drop for Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn says_a_no_switch_in_plain_words() {
+        let e = parse_line(
+            r#"{"event":"no-switch","reason":"below-threshold","detail":"7d 38% < 50%"}"#,
+        )
+        .unwrap();
+        assert_eq!(e.summary, "Stayed: week 38%, switches at 50%");
+        assert!(e.routine);
+        assert_eq!(e.reading.as_deref(), Some("week 38%, switches at 50%"));
+        let other =
+            parse_line(r#"{"event":"no-switch","reason":"no-candidates","detail":""}"#).unwrap();
+        assert_eq!(other.summary, "No switch: no-candidates");
+        assert!(!other.routine);
+        assert!(
+            parse_line(r#"{"event":"poll","headroom":{}}"#)
+                .unwrap()
+                .routine
+        );
+    }
 
     #[test]
     fn parses_the_event_kinds_like_the_macos_app() {

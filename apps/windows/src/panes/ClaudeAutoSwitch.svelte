@@ -7,12 +7,14 @@
   import { ruleEntries } from "../lib/settings";
   import { store } from "../lib/store.svelte";
   import type { AutoEvent, RunResult } from "../lib/types";
+  import { foldLog, logClock, logSummary } from "../lib/autoLog";
   import ConfigRow from "../components/ConfigRow.svelte";
   import Icon, { type IconName } from "../components/Icon.svelte";
 
   let log = $derived([...store.autoLog].reverse());
   let hidePolls = $state(true);
-  let shown = $derived(hidePolls ? log.filter((e) => e.kind !== "poll") : log);
+  // Routine checks (polls and no-switch decisions with nothing to act on) fold into one line each run.
+  let shown = $derived(hidePolls ? foldLog(log) : log.map((event) => ({ event, count: 1, since: event.ts })));
   let rules = $derived(ruleEntries(config.entries ?? []));
   let lastPoll = $derived([...store.autoLog].reverse().find((e) => e.kind === "poll") ?? null);
 
@@ -32,11 +34,6 @@
     }
   }
 
-  function time(ts: string | null): string {
-    if (!ts) return "";
-    const d = new Date(ts);
-    return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString();
-  }
 
   function ago(ts: string | null): string | null {
     if (!ts) return null;
@@ -125,12 +122,12 @@
       <p class="secondary empty">No events yet.</p>
     {:else}
       <ol class="log">
-        {#each shown as e, i (`${e.ts ?? ""}-${e.kind}-${i}`)}
-          <li class={e.severity}>
-            <span class="ev-icon"><Icon name={severityIcon[e.severity] ?? "refresh"} size={14} /></span>
+        {#each shown as line, i (`${line.event.ts ?? ""}-${line.event.kind}-${i}`)}
+          <li class={line.event.severity}>
+            <span class="ev-icon"><Icon name={severityIcon[line.event.severity] ?? "refresh"} size={14} /></span>
             <span class="ev-text">
-              <span>{e.summary}</span>
-              <span class="caption tertiary">{time(e.ts)}</span>
+              <span>{logSummary(line, logClock)}</span>
+              <span class="caption secondary">{logClock(line.event.ts)}</span>
             </span>
           </li>
         {/each}

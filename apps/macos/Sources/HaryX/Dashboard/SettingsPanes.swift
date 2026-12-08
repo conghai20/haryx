@@ -22,18 +22,23 @@ struct ConfigRow: View {
         let label: String
         var caption: String? = nil
         var unit: String? = nil
+        /// What a blank field means, in place of "default": another key's value, or fixed words.
+        var blankFrom: String? = nil
+        var blankText: String? = nil
     }
 
     static let copy: [String: Copy] = [
         "autoswitch.threshold": Copy(label: "Switch away at", caption: "When the active account's 5-hour window reaches this. 50–99.9.", unit: "%"),
-        "autoswitch.weeklyThreshold": Copy(label: "Weekly switch line", caption: "For weekly and per-model limits. Blank uses the line above.", unit: "%"),
+        "autoswitch.weeklyThreshold": Copy(label: "Weekly switch line", caption: "For weekly and per-model limits. Blank uses the line above.", unit: "%",
+                                           blankFrom: "autoswitch.threshold"),
         "autoswitch.intervalSeconds": Copy(label: "Check every", caption: "How often auto-switch reads usage. 15–3600.", unit: "s"),
         "autoswitch.cooldownSeconds": Copy(label: "Wait between switches", caption: "0–86400.", unit: "s"),
         "autoswitch.hysteresisPct": Copy(label: "Headroom margin", caption: "Only switch to an account with this many more points of headroom. 0–50.", unit: "pts"),
         "autoswitch.strategy": Copy(label: "Pick the next account by"),
         "autoswitch.includeApiKeyAccounts": Copy(label: "Include API-key accounts", caption: "They bill per token."),
         "autoswitch.unhealthyTicks": Copy(label: "Failed checks before quarantine"),
-        "autoswitch.model": Copy(label: "Also watch model limits", caption: "Per-model weekly limits to count, e.g. Fable, Fable,Opus or all."),
+        "autoswitch.model": Copy(label: "Also watch model limits", caption: "Per-model weekly limits to count, e.g. Fable, Fable,Opus or all.",
+                                 blankText: "none"),
         "usage.headerProbe": Copy(label: "Read setup-token usage with a 1-token request", caption: "Uses a little quota."),
         "usage.fableProbe": Copy(label: "Also read Fable's weekly limit", caption: "Needs the setting above. Uses a little Fable quota."),
         "usage.shareBetweenMachines": Copy(label: "Share usage readings with your other machines", caption: "Through HaryX sync, so each account spends one usage budget."),
@@ -81,7 +86,7 @@ struct ConfigRow: View {
                 .labelsHidden().toggleStyle(.switch)
         } else {
             HStack(spacing: 4) {
-                TextField("", text: $text, prompt: Text("default"))
+                TextField("", text: $text, prompt: Text(blankPrompt))
                     .frame(width: Self.copy[entry.key]?.unit == nil ? 140 : 80)
                     .multilineTextAlignment(.trailing)
                     .focused($focused)
@@ -92,6 +97,15 @@ struct ConfigRow: View {
                 if let unit = Self.copy[entry.key]?.unit, !text.isEmpty { Text(unit).foregroundStyle(.secondary) }
             }
         }
+    }
+
+    /// What a blank field means: the value it falls back to ("50% (as above)"), else "default".
+    private var blankPrompt: String {
+        let copy = Self.copy[entry.key]
+        if let key = copy?.blankFrom, let other = store.config.first(where: { $0.key == key }) {
+            return "\(other.value.description)\(Self.copy[key]?.unit ?? "") (as above)"
+        }
+        return copy?.blankText ?? "default"
     }
 
     /// The field differs from the stored value: an edit that `commit()` would send but hasn't yet.
@@ -193,11 +207,13 @@ struct AutoSwitchPane: View {
     @AppStorage(Prefs.autoDryRun) private var dryRun = false
     @AppStorage(Prefs.autoOnLaunch) private var onLaunch = false
     @State private var unsaved: Set<String> = []
-    /// Hides the `poll` events (a check that changed nothing), as the Windows app does.
+    /// Folds each run of routine checks (polls, no-switch decisions with nothing to act on) into
+    /// one line, as the Windows app does.
     @State private var hidePolls = true
 
-    private var shownEvents: [AutoEvent] {
-        hidePolls ? store.auto.events.filter { $0.kind != "poll" } : store.auto.events
+    private var shownEvents: [AutoLogLine] {
+        hidePolls ? AutoLogLine.fold(store.auto.events)
+                  : store.auto.events.map(AutoLogLine.init)
     }
 
     var body: some View {
@@ -221,12 +237,12 @@ struct AutoSwitchPane: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 Divider()
-                List(shownEvents) { event in
+                List(shownEvents) { line in
                     HStack(alignment: .firstTextBaseline) {
-                        Image(systemName: icon(event)).foregroundStyle(color(event))
+                        Image(systemName: icon(line.event)).foregroundStyle(color(line.event))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(event.summary).font(.callout)
-                            Text(event.date.formatted(date: .omitted, time: .standard)).font(.caption2).foregroundStyle(.tertiary)
+                            Text(line.summary { $0.formatted(date: .omitted, time: .shortened) }).font(.callout)
+                            Text(line.event.date.formatted(date: .omitted, time: .shortened)).font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                 }

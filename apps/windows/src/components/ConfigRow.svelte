@@ -3,7 +3,7 @@
   // picker for a fixed set, a number or text field otherwise. Saves on change (a field on Enter or
   // when focus leaves). The dotted key is in the tooltip.
   import { config } from "../lib/config.svelte";
-  import { settingText, type ConfigEntry } from "../lib/settings";
+  import { blankPrompt, settingText, type ConfigEntry } from "../lib/settings";
   import Icon from "./Icon.svelte";
 
   let { entry }: { entry: ConfigEntry } = $props();
@@ -47,7 +47,7 @@
         class="field"
         inputmode={text.unit ? "decimal" : "text"}
         value={current}
-        placeholder="default"
+        placeholder={blankPrompt(entry.key, config.entries ?? [])}
         onchange={commit}
         onkeydown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();

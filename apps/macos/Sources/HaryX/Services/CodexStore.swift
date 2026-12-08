@@ -152,7 +152,9 @@ final class CodexStore: TokenUsageSource {
     func setAutoSwitch(_ on: Bool) async { await setAuto([on ? "on" : "off"]) }
 
     /// The 5-hour or weekly percent at which auto-switch moves on.
-    func setThreshold(_ pct: Double) async { await setAuto(["--threshold", String(Int(pct.rounded()))]) }
+    func setThreshold(_ pct: Double) async {
+        await setAuto(["--threshold", String(Int(Codex.AutoSwitch.clampedThreshold(pct)))])
+    }
 
     /// Let API keys take over when every ChatGPT account is spent.
     func setAPIKeysAsOverflow(_ on: Bool) async { await setAuto(["--api-keys", on ? "on" : "off"]) }

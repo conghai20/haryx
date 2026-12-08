@@ -38,7 +38,8 @@ class GeminiStore {
   }
 
   /** `list --json`: an older haryx's way to list. */
-  async loadOwn() {
+  /** Resolves to the failure's text, or null. */
+  async loadOwn(): Promise<string | null> {
     this.loading = true;
     try {
       this.list = parseGeminiList(await api.json<unknown>([...GEMINI, "list", "--json"]));
@@ -48,13 +49,14 @@ class GeminiStore {
     } finally {
       this.loading = false;
     }
+    return this.error?.text ?? null;
   }
 
   async checkDoctor() {
     try {
       this.doctor = await api.json<GeminiDoctor>([...GEMINI, "doctor", "--json"]);
-    } catch (e) {
-      this.error = describeError(e, "Couldn't check Gemini CLI");
+    } catch {
+      // Quietly, as macOS: a failed check is no banner; the list's own error says what is wrong.
     }
   }
 

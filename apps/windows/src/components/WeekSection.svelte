@@ -30,8 +30,8 @@
 
   /** Why a row sits outside the verdict. */
   function note(a: Account): string | null {
-    if (a.disabled) return "Held out of rotation";
-    if (needsRelogin(a)) return "Signed out";
+    if (a.disabled) return "Out of rotation";
+    if (needsRelogin(a)) return "Sign-in needed";
     if (rotation && !rotation.accounts.includes(a.number) && a.usage?.sevenDay) return "Not used by auto-switch";
     return null;
   }

@@ -384,3 +384,13 @@ export function sessionDetail(s: CodexSession, now: number, ago: (at: number, no
   if (s.cwd) parts.push(s.cwd);
   return parts.join(" · ");
 }
+
+/** Codex auto-switch's threshold: the CLI takes 50–100; the control steps by 5. */
+export const THRESHOLD_MIN = 50;
+export const THRESHOLD_MAX = 100;
+export const THRESHOLD_STEP = 5;
+
+/** A threshold the CLI takes: a whole number from `THRESHOLD_MIN` to `THRESHOLD_MAX`. */
+export function validThreshold(n: number): boolean {
+  return Number.isInteger(n) && n >= THRESHOLD_MIN && n <= THRESHOLD_MAX;
+}

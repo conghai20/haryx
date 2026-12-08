@@ -135,6 +135,17 @@ fn repair(app: &AppHandle) -> bool {
     changed
 }
 
+/// `repair --json` for the pages, before their feed read of Codex: that read repairs too, but
+/// silently, so without this a put-back would never be announced.
+#[tauri::command]
+pub async fn codex_repair(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        repair(&app);
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// One poll: repair first (`list --json` repairs too, but silently), then the list and its alerts.
 fn tick(app: &AppHandle) {
     repair(app);

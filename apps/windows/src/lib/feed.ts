@@ -150,15 +150,36 @@ export function parseFeed(value: unknown): Feed {
   return { providers: v.providers.map(parseProvider), accounts: v.accounts.map(parseAccount) };
 }
 
-/** `fresh` (a read of `ids` only) laid over `old`: the other providers keep their last reading. */
+/**
+ * `fresh` (a read of `ids`, every provider when null) laid over `old`: the other providers keep their
+ * last reading, and a provider whose fresh read failed keeps its last accounts under its error (as
+ * macOS `FeedStore.apply`), so a passing failure leaves its cards with the error caption.
+ */
 export function mergeFeed(old: Feed | null, fresh: Feed, ids: readonly string[] | null): Feed {
-  if (!old || !ids) return fresh;
-  const keep = (provider: string) => !ids.includes(provider);
-  const providers = [...old.providers.filter((p) => keep(p.id)), ...fresh.providers];
+  if (!old) return fresh;
+  const failed = new Set(fresh.providers.filter((p) => p.error).map((p) => p.id));
+  const read = (id: string) => (ids ? ids.includes(id) : fresh.providers.some((p) => p.id === id));
+  const providers = [...old.providers.filter((p) => !read(p.id)), ...fresh.providers];
   return {
     providers: providers.sort((a, b) => providerOrder(a.id) - providerOrder(b.id)),
-    accounts: [...old.accounts.filter((a) => keep(a.provider)), ...fresh.accounts],
+    accounts: [
+      ...old.accounts.filter((a) => !read(a.provider) || failed.has(a.provider)),
+      ...fresh.accounts.filter((a) => !failed.has(a.provider)),
+    ],
   };
+}
+
+/**
+ * The whole read of `ids` failed (not one provider): each gets `message` as its error, keeping its
+ * last name, settings and accounts (macOS `FeedStore.refresh`). Providers not read are untouched.
+ */
+export function failFeed(old: Feed | null, ids: readonly string[], message: string): Feed {
+  const last = (id: string) => old?.providers.find((p) => p.id === id);
+  const failed: FeedProvider[] = ids.map((id) => {
+    const p = last(id);
+    return { id, name: p?.name ?? providerName(id), active: p?.active ?? null, autoSwitch: p?.autoSwitch ?? null, supports: p?.supports ?? NO_SUPPORT, error: message, extras: p?.extras ?? null };
+  });
+  return mergeFeed(old, { providers: failed, accounts: [] }, ids);
 }
 
 /** The window with the least left (the highest use): the one that stops the account first. */
@@ -224,9 +245,12 @@ export function providerName(id: string, feed?: Feed | null): string {
   return PROVIDERS.find((p) => p.id === id)?.name ?? feed?.providers.find((p) => p.id === id)?.name ?? id;
 }
 
-/** The provider badge's diameter on a mascot of `size` (DESIGN.md Provider Badge). */
+/** Below this a provider badge's logo stops reading, so even an 18px mascot's badge is this wide. */
+export const BADGE_MIN = 10;
+
+/** The provider badge's diameter on a mascot of `size` (DESIGN.md Provider Badge), floored at `BADGE_MIN`. */
 export function badgeDiameter(size: number): number {
-  return Math.max(8, Math.round(size * 0.42));
+  return Math.max(BADGE_MIN, Math.round(size * 0.42));
 }
 
 /** `ai accounts --only <ids> --json`; every feed provider when `ids` is null. */
@@ -281,14 +305,26 @@ export function antigravityQuota(feed: Feed): Map<number, AccountQuota> {
   return out;
 }
 
+/** The signed-in account with the most left by its tightest window, the first of a tie: the one
+ *  `haryx ai run` starts as with no account named (macOS `Feed.mostLeft`). Null with no reading. */
+export function mostLeft(accounts: readonly FeedAccount[]): FeedAccount | null {
+  let best: { a: FeedAccount; used: number } | null = null;
+  for (const a of accounts) {
+    const used = a.signedIn ? tightestWindow(a.windows)?.pct : null;
+    if (used != null && (!best || used < best.used)) best = { a, used };
+  }
+  return best?.a ?? null;
+}
+
+/** The account a provider stands for (macOS `FeedStore.inUse`): the active one, else the one with
+ *  the most left (Antigravity has none active), else the first signed in, else the first. */
+export function inUseOf(accounts: readonly FeedAccount[]): FeedAccount | null {
+  return accounts.find((a) => a.active) ?? mostLeft(accounts) ?? accounts.find((a) => a.signedIn) ?? accounts[0] ?? null;
+}
+
 /** The Antigravity account with the most quota left (what a run without an account starts as). */
 export function antigravityNext(feed: Feed): number | null {
-  let best: { num: number; used: number } | null = null;
-  for (const a of feed.accounts.filter((x) => x.provider === "antigravity" && x.signedIn)) {
-    const used = tightestWindow(a.windows)?.pct;
-    if (used != null && (!best || used < best.used)) best = { num: a.num, used };
-  }
-  return best?.num ?? null;
+  return mostLeft(feed.accounts.filter((x) => x.provider === "antigravity"))?.num ?? null;
 }
 
 // ---- An older haryx ----
@@ -326,14 +362,31 @@ function codexWindow(kind: string, label: string, w: CodexWindow | null): FeedWi
   return [{ kind, label, pct: utilization, stale: false, group: null, ...rest }];
 }
 
-/** What the old per-provider commands gave, in the feed's shape, so the AI pages draw it the same. */
-export function legacyFeed(parts: {
-  codex: CodexList | null;
-  gemini: GeminiList | null;
-  antigravity: { accounts: AntigravityAccount[] | null; autoSwitch: boolean; usage: Map<number, AccountQuota> | null };
-}): Feed {
+/**
+ * What the old per-provider commands gave, in the feed's shape, so the AI pages draw it the same. A
+ * provider whose own list failed (`errors`) is an entry with that error and no accounts, so its
+ * header says why (and `mergeFeed` keeps its last accounts).
+ */
+export function legacyFeed(
+  parts: {
+    codex: CodexList | null;
+    gemini: GeminiList | null;
+    antigravity: { accounts: AntigravityAccount[] | null; autoSwitch: boolean; usage: Map<number, AccountQuota> | null };
+  },
+  errors: Readonly<Record<string, string | null | undefined>> = {},
+): Feed {
   const providers: FeedProvider[] = [];
   const accounts: FeedAccount[] = [];
+  const failed = (id: string) => (errors[id] ? { ...legacyProvider(id, null, {}), error: errors[id] } : null);
+  for (const id of ["gemini", "antigravity", "codex"]) {
+    const p = failed(id);
+    if (p) providers.push(p);
+  }
+  parts = {
+    codex: errors.codex ? null : parts.codex,
+    gemini: errors.gemini ? null : parts.gemini,
+    antigravity: errors.antigravity ? { ...parts.antigravity, accounts: null } : parts.antigravity,
+  };
   if (parts.gemini) {
     providers.push(legacyProvider("gemini", parts.gemini.active, { switch: true }));
     for (const a of parts.gemini.accounts) {
@@ -366,14 +419,34 @@ export function legacyFeed(parts: {
 
 // ---- What is shown ----
 
-/** Providers shown on the AI pages, in order: not hidden, and with accounts or a read error. */
-export function shownProviders(feed: Feed | null, hidden: readonly string[], claudeAccounts: number): string[] {
-  const ids = new Set<string>();
-  if (claudeAccounts > 0) ids.add("claude");
+/**
+ * Providers the AI pages, the filter and the flyout show, in provider order (macOS
+ * `ProviderRules.shown`): Claude unless it is hidden (its own empty state takes a first run), any
+ * other with accounts or a failed read, so an error is never invisible. Claude when nothing else is
+ * left, so the flyout always has a row.
+ */
+export function shownProviders(feed: Feed | null, hidden: readonly string[]): string[] {
+  const ids = new Set<string>(["claude"]);
   for (const p of feed?.providers ?? []) {
     if (p.id !== "claude" && (p.error || feed?.accounts.some((a) => a.provider === p.id))) ids.add(p.id);
   }
-  return [...ids].filter((id) => !hidden.includes(id)).sort((a, b) => providerOrder(a) - providerOrder(b));
+  const shown = [...ids].filter((id) => !hidden.includes(id)).sort((a, b) => providerOrder(a) - providerOrder(b));
+  return shown.length ? shown : ["claude"];
+}
+
+/** At or over this the tightest window is "at limit"; from `NEAR_LIMIT_PCT` below it, "near limit". */
+export const AT_LIMIT_PCT = 100;
+export const NEAR_LIMIT_PCT = 90;
+
+/**
+ * A folded section header's summary, from each account's tightest window (% used): "2 at limit ·
+ * 1 near limit"; null when both counts are zero.
+ */
+export function foldedSummary(pcts: readonly (number | null | undefined)[]): string | null {
+  const at = pcts.filter((p) => p != null && p >= AT_LIMIT_PCT).length;
+  const near = pcts.filter((p) => p != null && p >= NEAR_LIMIT_PCT && p < AT_LIMIT_PCT).length;
+  const parts = [at ? `${at} at limit` : null, near ? `${near} near limit` : null].filter((x) => x != null);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 /** The saved flyout row (once the provider tab): shared by the dashboard and the flyout. */

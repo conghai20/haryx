@@ -1,13 +1,26 @@
 <script lang="ts">
-  // Antigravity usage (the AI section with Antigravity picked): quota left per account and window,
-  // from `haryx ai --provider antigravity usage`. Shares the Accounts pane's store, so it reads
-  // Google again only when nothing has been read yet or on Refresh.
+  // Antigravity usage (macOS QuotaSection): per account, its mascot and name, then each model group's
+  // windows as Usage Bars in % used, from the feed. Reads Google again only when nothing has been
+  // read yet or on Refresh.
   import { onMount } from "svelte";
-  import { antigravityName, percentLeft, resetLabel, windowLabel } from "../lib/antigravity";
+  import * as act from "../lib/accountActions";
+  import { feedStatus, shortLabel } from "../lib/feedCard";
+  import type { FeedWindow } from "../lib/feed";
   import { antigravity } from "../lib/antigravity.svelte";
+  import { feed } from "../lib/feed.svelte";
   import Icon from "../components/Icon.svelte";
+  import Mascot from "../components/Mascot.svelte";
+  import UsageBar from "../components/UsageBar.svelte";
 
-  let busy = $derived(antigravity.loading || antigravity.usageLoading);
+  let busy = $derived(antigravity.loading || antigravity.usageLoading || feed.isLoading("antigravity"));
+  let accounts = $derived(feed.accounts("antigravity"));
+
+  /** Windows by model group, the groups in name order. */
+  function byGroup(windows: FeedWindow[]): [string, FeedWindow[]][] {
+    const groups = new Map<string, FeedWindow[]>();
+    for (const w of windows) groups.set(w.group ?? "", [...(groups.get(w.group ?? "") ?? []), w]);
+    return [...groups].sort(([a], [b]) => a.localeCompare(b));
+  }
 
   onMount(() => {
     if (!antigravity.usage && !busy) void antigravity.refresh();
@@ -15,8 +28,9 @@
 </script>
 
 <div class="row controls">
-  <span class="spacer"></span>
-  {#if busy}<span class="caption secondary" role="status">Reading quota…</span>{/if}
+  <p class="secondary description">
+    Antigravity is billed by plan; it reports quota used per model group, read from Google when this page opens.
+  </p>
   <button
     class="plain icon-btn"
     aria-label="Refresh Antigravity quota"
@@ -33,56 +47,38 @@
   </div>
 {/if}
 
-{#if antigravity.accounts && antigravity.accounts.length === 0}
-  <p class="secondary">No Google accounts yet. Add one under Accounts.</p>
-{:else if antigravity.accounts}
-  <table>
-    <thead>
-      <tr class="caption tertiary">
-        <th>Account</th>
-        <th>Models</th>
-        <th class="narrow">Window</th>
-        <th class="num narrow">Left</th>
-        <th class="num reset">Resets</th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each antigravity.accounts as a (a.num)}
-        {@const usage = antigravity.usage?.get(a.num)}
-        {#if usage?.quota?.length}
-          {#each usage.quota as q, i (i)}
-            <tr>
-              <td class="truncate" title={a.email ?? ""}>{i === 0 ? antigravityName(a) : ""}</td>
-              <td class="truncate" title={q.group}>{q.group}</td>
-              <td class="narrow">{windowLabel(q.window)}</td>
-              <td class="num narrow">{percentLeft(q)}%</td>
-              <td class="num reset secondary" title={q.resetTime ?? undefined}>{resetLabel(q.resetTime) ?? "—"}</td>
-            </tr>
-          {/each}
-        {:else}
-          <tr>
-            <td class="truncate" title={a.email ?? ""}>{antigravityName(a)}</td>
-            <td colspan="4" class="secondary">
-              {#if usage?.error}{usage.error}{:else if antigravity.usageLoading}Reading…{:else}No quota reported{/if}
-            </td>
-          </tr>
+{#if accounts.length === 0}
+  <p class="secondary" role={busy ? "status" : undefined}>{busy ? "Reading your Antigravity accounts…" : "No Google accounts yet. Add one under Accounts."}</p>
+{:else}
+  <div class="accounts">
+    {#each accounts as a (a.id)}
+      <section class="account" aria-label={a.label}>
+        <header>
+          <Mascot seed={act.seedOf(a)} mood={act.moodOf(a)} provider="antigravity" size={18} />
+          <strong class="truncate">{a.label}</strong>
+          {#if a.email && a.email !== a.label}<span class="secondary truncate">{a.email}</span>{/if}
+        </header>
+        {#if a.windows.length === 0}
+          <p class="secondary">{feedStatus(a, null)?.text ?? "No reading yet"}</p>
         {/if}
-      {/each}
-    </tbody>
-  </table>
-  <p class="caption tertiary">Antigravity is billed by plan; it reports quota left, not tokens.</p>
-{:else if busy}
-  <p class="secondary" role="status">Reading your Antigravity accounts…</p>
+        {#each byGroup(a.windows) as [group, windows] (group)}
+          {#if group}<p class="caption secondary group">{group}</p>{/if}
+          {#each windows as w (w.label)}<UsageBar window={w} label={shortLabel(w)} off={a.disabled} />{/each}
+        {/each}
+      </section>
+    {/each}
+  </div>
 {/if}
 
 <style>
   .row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
   }
-  .spacer {
+  .description {
     flex: 1;
+    margin: 0;
   }
   .icon-btn {
     display: inline-flex;
@@ -96,28 +92,32 @@
   .banner span {
     flex: 1;
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
+  .accounts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
     margin-top: 12px;
   }
-  th {
-    text-align: left;
-    font-weight: 400;
-    padding: 4px 8px;
+  .account {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: var(--radius-card);
+    background: var(--fill);
+    --badge-ring: var(--surface-card);
   }
-  td {
-    padding: 4px 8px;
-    border-top: 1px solid var(--separator);
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
   }
-  .narrow {
-    width: 72px;
+  .group {
+    margin: 4px 0 0;
+    font-weight: 500;
   }
-  .num {
-    text-align: right;
-  }
-  .reset {
-    width: 110px;
+  p {
+    margin: 0;
   }
 </style>

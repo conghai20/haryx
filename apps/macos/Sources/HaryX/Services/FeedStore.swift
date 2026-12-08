@@ -16,7 +16,8 @@ final class FeedStore {
     private(set) var accounts: [String: [Feed.Account]] = [:]
     /// Reads in flight, by provider, for the spinners.
     private(set) var inFlight: [String: Int] = [:]
-    /// The located haryx has no `ai accounts` and there is no bundled one to read it with instead.
+    /// The located haryx has no `ai accounts` and there is no bundled one to read it with instead: the
+    /// providers are read through their old per-provider commands (`legacy`).
     private(set) var outdated = false
     /// Preferences › Providers, switched off (display only).
     private(set) var hidden = FeedStore.savedHidden()
@@ -30,7 +31,7 @@ final class FeedStore {
     /// The app's own haryx, used once the located one turned out too old for the feed.
     @ObservationIgnored private var bundled: CSwapCLI?
 
-    static let outdatedNotice = "This haryx is older than the app: update it to see Gemini, Antigravity and Codex accounts here"
+    static let outdatedNotice = "This haryx is older than the app: update it to see Gemini, Antigravity and Codex accounts here."
 
     func isLoading(_ id: String) -> Bool { (inFlight[id] ?? 0) > 0 }
     var isLoading: Bool { inFlight.values.contains { $0 > 0 } }
@@ -44,9 +45,7 @@ final class FeedStore {
     /// most left, which a run without an account starts as.
     func inUse(_ id: String) -> Feed.Account? {
         let list = list(id)
-        return list.first(where: \.active)
-            ?? list.filter(\.signedIn).min { ($0.tightest?.pct ?? 101) < ($1.tightest?.pct ?? 101) }
-            ?? list.first
+        return list.first(where: \.active) ?? Feed.mostLeft(list) ?? list.first(where: \.signedIn) ?? list.first
     }
 
     func account(id: String) -> Feed.Account? {
@@ -69,8 +68,9 @@ final class FeedStore {
     /// After a sync pull wrote the preference.
     func reloadHidden() { hidden = Self.savedHidden() }
 
-    /// A new CLI path: try the feed on it again.
-    func cliChanged() {
+    /// A new CLI path, or a manual Refresh (haryx may have been upgraded in place): try the feed on
+    /// the located haryx again before the old commands. The timer's polls keep the old commands.
+    func retryFeed() {
         bundled = nil
         outdated = false
     }
@@ -116,6 +116,7 @@ final class FeedStore {
     }
 
     private func read(_ ids: [String], _ located: CSwapCLI) async throws -> Feed.Payload {
+        if outdated { return try await legacy(ids, located) }
         let args = ["ai", "accounts", "--only", ids.joined(separator: ","), "--json"]
         var cli = bundled ?? located
         var result = try await cli.run(args)
@@ -127,7 +128,7 @@ final class FeedStore {
         }
         if Feed.isUnknownCommand(status: result.status, stderr: result.stderr) {
             outdated = true
-            throw CLIError.failed(command: args.joined(separator: " "), message: Self.outdatedNotice)
+            return try await legacy(ids, located)
         }
         outdated = false
         guard result.status == 0 else {
@@ -137,6 +138,51 @@ final class FeedStore {
             return try Feed.decode(result.stdout)
         } catch {
             throw CLIError.decode(command: args.joined(separator: " "), message: "\(error)")
+        }
+    }
+
+    /// A haryx without the feed: each provider's own `list --json` (and Antigravity's `usage --json`),
+    /// in the feed's shape. A provider whose list fails comes back with that error and no accounts, so
+    /// its header says why and its last accounts stay.
+    private func legacy(_ ids: [String], _ cli: CSwapCLI) async throws -> Feed.Payload {
+        func out(_ id: String, _ command: String) async -> Result<Data, CLIError>? {
+            guard ids.contains(id) else { return nil }
+            let args = ["ai", "--provider", id, command, "--json"]
+            do {
+                let result = try await cli.run(args)
+                guard result.status == 0 else {
+                    return .failure(.failed(command: args.joined(separator: " "), message: CSwapCLI.errorMessage(result)))
+                }
+                return .success(result.stdout)
+            } catch {
+                return .failure(.failed(command: args.joined(separator: " "), message: error.localizedDescription))
+            }
+        }
+        async let gemini = out("gemini", "list")
+        async let codex = out("codex", "list")
+        let antigravity = await out("antigravity", "list")
+        // Google's quota, one call per account: only once there is an account to read it for.
+        let agyList = try? antigravity?.get()
+        let hasAccounts = agyList.flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) }?["accounts"]?.array?.isEmpty == false
+        let usage = hasAccounts ? try? await out("antigravity", "usage")?.get() : nil
+        let lists = ["gemini": await gemini, "antigravity": antigravity, "codex": await codex]
+        var failed: [String: String] = [:]
+        for (id, result) in lists {
+            if case .failure(let error) = result { failed[id] = error.localizedDescription }
+        }
+        let parts = LegacyFeed.Parts(gemini: try? lists["gemini"]??.get(), antigravity: agyList, antigravityUsage: usage,
+                                     codex: try? lists["codex"]??.get(), failed: failed)
+        do {
+            let payload = try LegacyFeed.payload(parts)
+            // A failed list says nothing of what the provider supports: keep the last reading's.
+            let kept = payload.providers.map { p -> Feed.Provider in
+                guard p.error != nil, let last = providers[p.id] else { return p }
+                return Feed.Provider(id: p.id, name: last.name, active: last.active, autoSwitch: last.autoSwitch,
+                                     supports: last.supports, error: p.error)
+            }
+            return Feed.Payload(providers: kept, accounts: payload.accounts)
+        } catch {
+            throw CLIError.decode(command: "ai --provider … list --json", message: "\(error)")
         }
     }
 

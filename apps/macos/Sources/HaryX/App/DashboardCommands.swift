@@ -29,7 +29,7 @@ struct DashboardCommands: Commands {
                 .keyboardShortcut("]", modifiers: [.command, .shift])
             Button("Switch to Next Available") { Task { await store.switchNext(.nextAvailable) } }
             Divider()
-            Button("Refresh") { Task { await store.refresh(); await store.loadExtras() } }
+            Button("Refresh") { Task { await store.refreshAll() } }
                 .keyboardShortcut("r", modifiers: .command)
         }
     }

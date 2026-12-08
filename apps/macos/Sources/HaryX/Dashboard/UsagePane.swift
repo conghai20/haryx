@@ -33,7 +33,7 @@ struct UsagePane: View {
         case "gemini":
             TokenUsageSection(source: store.gemini, detail: "Tokens and an estimated cost at Google's API prices, from Gemini CLI's sessions.",
                               empty: "No API key or Vertex usage in this range.", priceNote: "Google's Gemini API prices",
-                              toolName: "Gemini CLI")
+                              toolName: "Gemini CLI", groupings: UsageGrouping.gemini)
         case "codex":
             TokenUsageSection(source: store.codex, detail: "Tokens and an estimated cost at OpenAI's API prices, from Codex's session logs. Sessions from before HaryX knew an account show as Unknown.",
                               empty: "No Codex sessions in this range.", priceNote: "OpenAI's API prices", toolName: "Codex")

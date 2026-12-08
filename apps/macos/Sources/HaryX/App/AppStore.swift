@@ -163,7 +163,7 @@ final class AppStore {
         let reviewCLI = args.firstIndex(of: "--cli").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
         cli = CSwapCLI.locate(override: reviewCLI ?? Prefs.d.string(forKey: Prefs.cswapPath)).map(CSwapCLI.init(executable:))
         refreshError = cli == nil ? CLIError.notFound.localizedDescription : nil
-        feed.cliChanged()
+        feed.retryFeed()
     }
 
     // MARK: derived

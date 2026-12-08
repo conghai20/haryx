@@ -11,7 +11,6 @@ import {
   percentLeft,
   quotaTier,
   resetsIn,
-  quotaLabel,
   resetLabel,
   tightest,
   windowLabel,
@@ -92,12 +91,13 @@ describe("antigravity", () => {
     expect(antigravitySignInTitle(two!)).toBe("Sign In to Antigravity (Account 2)");
   });
 
-  it("labels quota left and the local reset time", () => {
+  it("labels the local reset time and the quota left", () => {
     // Built from local parts, so the label is the same in every time zone.
     const monday = new Date(2026, 11, 7, 6, 15).toISOString();
     expect(new Date(monday).getDay()).toBe(1);
-    expect(quotaLabel(quota({ remainingFraction: 0.91, resetTime: monday }))).toBe("91% left · resets Mon 06:15");
-    expect(quotaLabel(quota({ remainingFraction: 1, resetTime: null }))).toBe("100% left");
+    expect(resetLabel(monday)).toBe("Mon 06:15");
+    expect(resetLabel(null)).toBeNull();
+    expect(percentLeft(quota({ remainingFraction: 0.91 }))).toBe(91);
     expect(resetLabel("not a date")).toBeNull();
     expect(percentLeft(quota({ remainingFraction: 1.4 }))).toBe(100);
     expect(percentLeft(quota({ remainingFraction: -0.2 }))).toBe(0);
@@ -108,8 +108,10 @@ describe("antigravity", () => {
 
   it("labels the fixture's quota", () => {
     const [weekly, hourly] = parseAntigravityUsage(usageJson).quota.get(1)!.quota!;
-    expect(quotaLabel(weekly!)).toMatch(/^91% left · resets (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d\d:\d\d$/);
-    expect(quotaLabel(hourly!)).toBe("100% left");
+    expect(percentLeft(weekly!)).toBe(91);
+    expect(resetLabel(weekly!.resetTime)).toMatch(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d\d:\d\d$/);
+    expect(percentLeft(hourly!)).toBe(100);
+    expect(resetLabel(hourly!.resetTime)).toBeNull();
   });
 
   it("builds argv", () => {

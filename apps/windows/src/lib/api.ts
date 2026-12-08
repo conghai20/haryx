@@ -13,6 +13,9 @@ export const api = {
   json: <T>(args: string[]) => invoke<T>("haryx_json", { args }),
   /** `json` with the haryx bundled with the app, when the one in use is another (older) copy. */
   jsonBundled: <T>(args: string[]) => invoke<T>("haryx_json_bundled", { args }),
+  /** `haryx ai --provider codex repair --json` in the backend, which posts its "switched back"
+   *  notification and sends the result as `codex-repair`: run before a feed read of Codex. */
+  codexRepair: () => invoke<void>("codex_repair"),
   setPrefs: (prefs: Prefs) => invoke<void>("set_prefs", { prefs }),
   autoStart: () => invoke<void>("auto_start"),
   desktopRows: () => invoke<DesktopRow[]>("desktop_rows"),

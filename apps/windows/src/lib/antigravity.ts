@@ -139,12 +139,6 @@ export function resetLabel(iso: string | null): string | null {
   return `${DAYS[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** "91% left · resets Mon 06:15", or "100% left" without a reset time. */
-export function quotaLabel(q: Quota): string {
-  const reset = resetLabel(q.resetTime);
-  return reset ? `${percentLeft(q)}% left · resets ${reset}` : `${percentLeft(q)}% left`;
-}
-
 /** `add --alias NAME --json`; no alias for an empty name. */
 export function addArgs(alias: string): string[] {
   const name = alias.trim();

@@ -13,12 +13,8 @@
     collapsible = false,
   }: { bodies: Record<string, Component>; filtered?: boolean; collapsible?: boolean } = $props();
 
-  /** Claude always has a section (its pages work before any account is added), unless hidden. */
-  let ids = $derived(
-    (feed.shown.includes("claude") || feed.hidden.includes("claude") ? feed.shown : ["claude", ...feed.shown]).filter(
-      (id) => bodies[id] && (!filtered || feed.passes(id)),
-    ),
-  );
+  /** Claude always has a section unless hidden (`feed.shown`): its pages work before any account. */
+  let ids = $derived(feed.shown.filter((id) => bodies[id] && (!filtered || feed.passes(id))));
 </script>
 
 {#if filtered}<ProviderFilter />{/if}

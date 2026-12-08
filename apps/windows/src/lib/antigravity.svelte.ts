@@ -56,7 +56,8 @@ class AntigravityStore {
   }
 
   /** `list --json`: an older haryx's way to list. */
-  async loadOwn() {
+  /** Resolves to the failure's text, or null. */
+  async loadOwn(): Promise<string | null> {
     this.loading = true;
     try {
       const list = parseAntigravityList(await api.json<unknown>([...ANTIGRAVITY, "list", "--json"]));
@@ -68,6 +69,7 @@ class AntigravityStore {
     } finally {
       this.loading = false;
     }
+    return this.error?.text ?? null;
   }
 
   /** Google's quota per account; up to ~30 s, so only on mount and Refresh, never polled. */
@@ -88,16 +90,18 @@ class AntigravityStore {
   }
 
   /** An older haryx: the list, then its quota. */
-  async refreshOwn() {
-    await this.loadOwn();
-    if (this.accounts?.length) await this.loadUsage();
+  /** Resolves to the list's failure text, or null. */
+  async refreshOwn(): Promise<string | null> {
+    const error = await this.loadOwn();
+    if (!error && this.accounts?.length) await this.loadUsage();
+    return error;
   }
 
   async checkDoctor() {
     try {
       this.doctor = await api.json<AntigravityDoctor>([...ANTIGRAVITY, "doctor", "--json"]);
-    } catch (e) {
-      this.error = describeError(e, "Couldn't check Antigravity CLI");
+    } catch {
+      // Quietly, as macOS: a failed check is no banner; the list's own error says what is wrong.
     }
   }
 

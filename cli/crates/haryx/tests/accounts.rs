@@ -1090,3 +1090,15 @@ fn the_accounts_feed_lists_every_provider_in_one_shape() {
     assert_eq!(codex["extras"]["keyHint"], "4444");
     assert!(!out.out.contains("sk-proj-feed"), "no key in the feed");
 }
+
+#[test]
+fn codex_auto_switch_threshold_must_be_between_50_and_100() {
+    let s = Sandbox::new();
+    let set = |t: &str| s.run(&["ai", "--provider", "codex", "auto", "--threshold", t]);
+
+    let low = set("10");
+    assert_ne!(low.code, 0, "{}", low.out);
+    assert!(low.err.contains("between 50 and 100"), "{}", low.err);
+    assert_eq!(set("100").code, 0);
+    assert_eq!(set("75").code, 0);
+}

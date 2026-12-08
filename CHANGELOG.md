@@ -37,8 +37,18 @@ cannot be released without one. Sections, in this order, only when they have ent
     it opens, on Refresh and after an action, never on the timer.
   - Upgrading: the saved provider tab becomes the panel's open row (Google becomes Antigravity
     when it has accounts, else Gemini). A custom `haryx` too old for `ai accounts` is retried with
-    the app's bundled copy; without one, a notice asks to update it. Windows then still shows the
-    other providers from their own commands; macOS shows Claude only.
+    the app's bundled copy; without one, a notice on every AI page asks to update it, and both apps
+    still show the other providers from their own commands.
+  - Every account, Claude's included, leads with its tightest window (the one with the most used),
+    labelled, on cards, the in-use card, the menu bar panel and the tray flyout; everything reads
+    "% used". A folded provider's header keeps its error and says how many accounts are at or near
+    their limit. A provider whose read fails shows its section with the error instead of
+    disappearing; Claude's section always shows unless hidden. Every card has the "…" and
+    right-click menu with its provider's actions. The tray flyout's open provider uses the same
+    layout as the macOS panel (in use, then Others with Use / Sign In / Run), with "+" for every
+    provider. Codex usage groups by session too. Account cards on macOS open from the keyboard and
+    VoiceOver. Copy is the same on both apps ("Out of rotation", "AT LIMIT", "Run: most quota
+    left").
 
 - Codex CLI accounts: OpenAI's Codex CLI next to Claude Code, Gemini CLI and Antigravity CLI.
   - CLI, `haryx ai --provider codex`: ChatGPT sign-ins (`add`, a `codex login` in an empty staging
@@ -52,7 +62,7 @@ cannot be released without one. Sections, in this order, only when they have ent
     (also on every `list`) when a running session signs the old account back in, 5-hour and weekly
     limits (the active account from Codex's session logs, the others from the usage service,
     refreshing their tokens), auto-switch (off by default; `auto on`, API keys only with
-    `--api-keys on`), `run`, `sessions` (recent sessions, their account, limit reached),
+    `--api-keys on`, `--threshold` 50–100), `run`, `sessions` (recent sessions, their account, limit reached),
     `handoff <session> <account>` (switch, then `codex resume`), `usage` history from the session
     logs with estimated OpenAI API cost, and `doctor`. JSON: `accounts-codex.json`,
     `usage-report-codex.json`.

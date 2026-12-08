@@ -7,11 +7,23 @@
   import { store } from "../lib/store.svelte";
   import { relativeTime } from "../lib/text";
   import type { MenuSection } from "./MenuButton.svelte";
+  import Icon from "./Icon.svelte";
   import MenuButton from "./MenuButton.svelte";
 
   /** Only this account's sessions (the details panel); every session without it (Sessions). */
   let { account = null }: { account?: number | null } = $props();
   let sessions = $derived(account == null ? codex.sessions : (codex.sessions?.filter((s) => s.account?.num === account) ?? null));
+
+  let reading = $state(false);
+
+  async function reload() {
+    reading = true;
+    try {
+      await codex.loadSessions();
+    } finally {
+      reading = false;
+    }
+  }
 
   $effect(() => {
     if (codex.sessions === null) void codex.loadSessions();
@@ -29,9 +41,14 @@
 
 <section class="sessions" aria-label="Recent Codex sessions">
   {#if account == null}
-    <p class="caption secondary">
-      Recent Codex sessions on this PC, newest first. A session that hit its limit can continue on another account.
-    </p>
+    <div class="head">
+      <p class="caption secondary">
+        Recent Codex sessions on this PC, newest first. A session that hit its limit can continue on another account.
+      </p>
+      <button class="plain icon-btn" aria-label="Refresh Codex sessions" title="Refresh" disabled={reading} onclick={reload}
+        ><Icon name="refresh" spinning={reading} /></button
+      >
+    </div>
   {/if}
   {#if sessions === null}
     <p class="caption secondary" role="status">Reading your Codex sessions…</p>
@@ -41,11 +58,11 @@
     <ul class="list">
       {#each sessions as s (s.id)}
         {@const targets = handoffTargets(s, codex.accounts)}
-        <li class:limit={s.limitReached}>
+        <li>
           <div class="text">
             <div class="title">
               <strong class="truncate" title={s.id}>{sessionTitle(s)}</strong>
-              {#if s.limitReached}<span class="caption badge">Limit reached</span>{/if}
+              {#if s.limitReached}<span class="caption limit"><Icon name="warning" size={12} />Limit reached</span>{/if}
             </div>
             <span class="caption secondary truncate" title={s.cwd ?? s.id}>{sessionDetail(s, store.now, relativeTime)}</span>
           </div>
@@ -82,9 +99,6 @@
   li + li {
     border-top: 1px solid var(--separator);
   }
-  li.limit {
-    box-shadow: inset 3px 0 0 var(--amber);
-  }
   .text {
     flex: 1;
     min-width: 0;
@@ -98,9 +112,24 @@
     gap: 8px;
     min-width: 0;
   }
-  .badge {
+  .limit {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     color: var(--amber);
     font-weight: 600;
     white-space: nowrap;
+  }
+  .head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .head p {
+    flex: 1;
+    margin: 0;
+  }
+  .icon-btn {
+    display: inline-flex;
   }
 </style>

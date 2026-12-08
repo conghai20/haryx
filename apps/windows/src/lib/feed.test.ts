@@ -20,6 +20,10 @@ import {
   providerName,
   secondWindow,
   shownProviders,
+  foldedSummary,
+  failFeed,
+  inUseOf,
+  mostLeft,
   tideWindow,
   tightestWindow,
   type Feed,
@@ -56,6 +60,13 @@ describe("windows", () => {
     expect(lead?.kind).toBe("fiveHour");
     expect(secondWindow(claude3.windows, lead)?.kind).toBe("sevenDay");
     expect(tightestWindow([])).toBeNull();
+  });
+
+  it("keeps the first window on a tie and skips windows without a reading", () => {
+    const w = (kind: string, pct: number | null) => ({ ...feed.accounts[0]!.windows[0]!, kind, pct });
+    expect(tightestWindow([w("fiveHour", 40), w("sevenDay", 40)])?.kind).toBe("fiveHour");
+    expect(tightestWindow([w("fiveHour", null), w("sevenDay", 3)])?.kind).toBe("sevenDay");
+    expect(tightestWindow([w("fiveHour", 20), w("sevenDay", 70)])?.kind).toBe("sevenDay");
   });
 
   it("drops the reset from a window of unknown length, so it has no linear pace", () => {
@@ -108,13 +119,57 @@ describe("mergeFeed", () => {
     expect(merged.accounts.some((a) => a.provider === "antigravity")).toBe(true);
     expect(mergeFeed(null, fresh, ["codex"])).toBe(fresh);
   });
+
+  it("keeps a provider's last accounts when its fresh read failed", () => {
+    const fresh: Feed = { providers: [{ ...feed.providers[3]!, error: "rate limited" }], accounts: [] };
+    const merged = mergeFeed(feed, fresh, ["codex"]);
+    expect(merged.providers[3]?.error).toBe("rate limited");
+    expect(merged.accounts.filter((a) => a.provider === "codex")).toEqual(feed.accounts.filter((a) => a.provider === "codex"));
+    expect(mergeFeed(feed, fresh, null).accounts.filter((a) => a.provider === "codex").length).toBeGreaterThan(0);
+  });
 });
 
 describe("providers", () => {
   it("shows providers with accounts or an error, in order, minus the hidden", () => {
-    expect(shownProviders(feed, [], 2)).toEqual(["claude", "gemini", "antigravity", "codex"]);
-    expect(shownProviders(feed, ["gemini"], 0)).toEqual(["antigravity", "codex"]);
-    expect(shownProviders(null, [], 0)).toEqual([]);
+    expect(shownProviders(feed, [])).toEqual(["claude", "gemini", "antigravity", "codex"]);
+    expect(shownProviders(feed, ["gemini"])).toEqual(["claude", "antigravity", "codex"]);
+  });
+
+  it("always shows Claude unless hidden, and Claude when nothing else is left", () => {
+    expect(shownProviders(null, [])).toEqual(["claude"]);
+    const codexOnly: Feed = { providers: feed.providers.filter((p) => p.id === "codex"), accounts: feed.accounts.filter((a) => a.provider === "codex") };
+    expect(shownProviders(codexOnly, [])).toEqual(["claude", "codex"]);
+    expect(shownProviders(codexOnly, ["claude"])).toEqual(["codex"]);
+    expect(shownProviders(codexOnly, ["claude", "codex"])).toEqual(["claude"]);
+  });
+
+  it("puts a whole failed read on the providers read only, keeping their accounts", () => {
+    const failed = failFeed(feed, ["codex"], "haryx failed");
+    expect(failed.providers.find((p) => p.id === "codex")?.error).toBe("haryx failed");
+    expect(failed.providers.find((p) => p.id === "codex")?.name).toBe("Codex");
+    expect(failed.providers.find((p) => p.id === "antigravity")?.error).toBeNull();
+    expect(failed.accounts.filter((a) => a.provider === "codex")).toEqual(feed.accounts.filter((a) => a.provider === "codex"));
+    expect(shownProviders(failFeed(null, ["gemini", "codex"], "x"), [])).toEqual(["claude", "gemini", "codex"]);
+  });
+
+  it("stands a provider for its active account, else the one with the most left", () => {
+    const codex = feed.accounts.filter((a) => a.provider === "codex");
+    expect(inUseOf(codex)?.active).toBe(true);
+    const w = (pct: number) => [{ ...codex[0]!.windows[0]!, pct }];
+    const idle = (num: number, pct: number | null, signedIn = true) => ({ ...codex[0]!, id: `x:${num}`, num, active: false, signedIn, windows: pct == null ? [] : w(pct) });
+    expect(inUseOf([idle(1, 80), idle(2, 30), idle(3, 30)])?.num).toBe(2);
+    expect(mostLeft([idle(1, 10, false), idle(2, 60)])?.num).toBe(2);
+    expect(inUseOf([idle(1, null, false), idle(2, null)])?.num).toBe(2);
+    expect(inUseOf([idle(1, null, false)])?.num).toBe(1);
+    expect(inUseOf([])).toBeNull();
+  });
+
+  it("sums up a folded section from each account's tightest window", () => {
+    expect(foldedSummary([100, 120, 95, 90, 89, null])).toBe("2 at limit · 2 near limit");
+    expect(foldedSummary([100])).toBe("1 at limit");
+    expect(foldedSummary([91, undefined])).toBe("1 near limit");
+    expect(foldedSummary([10, 89.9, null])).toBeNull();
+    expect(foldedSummary([])).toBeNull();
   });
 
   it("names and draws a provider it does not know from the feed", () => {
@@ -126,7 +181,8 @@ describe("providers", () => {
   });
 
   it("sizes the badge from the mascot", () => {
-    expect(badgeDiameter(18)).toBe(8);
+    expect(badgeDiameter(18)).toBe(10);
+    expect(badgeDiameter(12)).toBe(10);
     expect(badgeDiameter(72)).toBe(30);
     expect(badgeDiameter(96)).toBe(40);
   });
@@ -138,6 +194,9 @@ describe("providers", () => {
 
   it("knows an older haryx by clap's words", () => {
     expect(isUnknownCommand("error: unrecognized subcommand 'accounts'")).toBe(true);
+    expect(isUnknownCommand("error: unexpected argument '--only' found")).toBe(true);
+    expect(isUnknownCommand("error: invalid subcommand")).toBe(true);
+    expect(isUnknownCommand("Unknown command: accounts")).toBe(true);
     expect(isUnknownCommand("Gemini CLI is not installed")).toBe(false);
   });
 });

@@ -24,6 +24,7 @@ struct SessionsPane: View {
     var body: some View {
         let ids = store.filteredProviders(pick) { store.supports($0).sessions }
         List {
+            if store.feed.outdated { FeedOutdatedNotice().listRowSeparator(.hidden) }
             if store.shownProviders.count > 1 {
                 ProviderFilterRow().listRowSeparator(.hidden)
             }

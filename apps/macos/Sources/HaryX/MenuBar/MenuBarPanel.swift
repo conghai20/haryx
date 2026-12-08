@@ -93,7 +93,10 @@ struct MenuBarPanel: View {
             Spacer(minLength: 4)
             autoSwitch(open)
             Group {
-                Button { Task { await store.refresh(provider: open) } } label: {
+                Button {
+                    store.feed.retryFeed()
+                    Task { await store.refresh(provider: open) }
+                } label: {
                     Image(systemName: "arrow.clockwise").spinning(refreshing(open))
                 }
                     .disabled(refreshing(open))
@@ -156,14 +159,21 @@ struct MenuBarPanel: View {
             if let auto = store.codex.auto {
                 mini("Auto-switch", Binding(get: { auto.autoSwitch }, set: { on in Task { await store.codex.setAutoSwitch(on) } }),
                      help: "Switch Codex to the ChatGPT account with the most left when the one in use passes \(Int(auto.threshold))%. Checks every 5 minutes, even with HaryX closed.")
+            } else {
+                hiddenSwitch
             }
         case "antigravity":
             mini("Run picks most quota", Binding(get: { store.antigravity.autoSwitch },
                                                   set: { on in Task { await store.antigravity.setAutoSwitch(on) } }),
                  help: "Run without an account starts as the one with the most quota left")
         default:
-            EmptyView()
+            hiddenSwitch
         }
+    }
+
+    /// A provider without auto-switch keeps the switch's room, so the header does not shift as rows open.
+    private var hiddenSwitch: some View {
+        mini("Auto-switch", .constant(false), help: "").hidden().accessibilityHidden(true)
     }
 
     private func mini(_ title: String, _ isOn: Binding<Bool>, help: String) -> some View {
@@ -198,8 +208,8 @@ private struct Hairline: View {
 }
 
 /// The active account read like a tide table: observed use against the predicted pace, the
-/// next reset as the next low water. The 5-hour window leads; the week sits under it and turns amber
-/// when it is the tighter limit (`Usage.weekIsTighter`).
+/// next reset as the next low water. The tightest window leads (`Usage.weekLeads`); the other sits
+/// under it.
 private struct ActiveTide: View {
     @Environment(AppStore.self) private var store
     let account: Account
@@ -208,7 +218,7 @@ private struct ActiveTide: View {
         let five = account.usage?.fiveHour?.withPace(windowSeconds: UsageWindow.fiveHourSeconds)
         let week = account.usage?.sevenDay?.withPace(windowSeconds: UsageWindow.sevenDaySeconds)
         // The tighter limit leads: a week at 99% under a 46% figure read as plenty left.
-        let weekLeads = account.usage?.weekIsTighter ?? false
+        let weekLeads = account.usage?.weekLeads ?? false
         let lead = weekLeads ? week : five
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -380,7 +390,7 @@ private struct NextInLine: View {
                     if showsHeldOut { heldOut.forEach { rowBands[$0.number] = nil } }
                     showsHeldOut.toggle()
                 } label: {
-                    Label("Held out (\(heldOut.count))", systemImage: showsHeldOut ? "chevron.down" : "chevron.right")
+                    Label("Out of rotation (\(heldOut.count))", systemImage: showsHeldOut ? "chevron.down" : "chevron.right")
                         .labelStyle(.titleAndIcon)
                         .imageScale(.small)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -390,7 +400,7 @@ private struct NextInLine: View {
                 .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                 .padding(.top, 6).padding(.bottom, 2)
                 .gridCellColumns(5)
-                .help("Accounts held out of rotation: auto-switch and Switch never pick them")
+                .help("Auto-switch never moves to these accounts.")
                 .accessibilityValue(showsHeldOut ? "expanded" : "collapsed")
             }
             if showsHeldOut {

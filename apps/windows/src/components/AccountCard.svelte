@@ -1,15 +1,17 @@
 <script lang="ts">
   // One account card, as macOS AccountCard / ActiveAccountCard. `live` is the account in use: a
-  // wider card above the grid with a larger mascot and figure and a cyan "In use" by its name (cyan
-  // is the live colour). An Off account (held out of rotation) steps back: a lighter fill, a pause
+  // wider card above the grid with a larger mascot and figure and the IN USE pill by its name. The
+  // reading leads with the tightest window (the week once it is used more than the 5-hour), with
+  // the other window under it. The `.hit` button under the content is the card's one control. An Off account (held out of rotation) steps back: a lighter fill, a pause
   // mark before its name, a dimmed mascot and Turn On in place of Switch. Its usage is still tracked,
-  // so it keeps the full tide reading; "Off: held out of rotation" takes the note line.
+  // so it keeps the full tide reading; "Off: out of rotation" takes the note line.
   import { actions } from "../lib/actions";
   import { accountGroups, groupLabel, groupsInUse } from "../lib/groups";
   import { desktopAction, desktopHelp, desktopTarget } from "../lib/desktop";
   import { exhausted } from "../lib/handoff";
   import { store } from "../lib/store.svelte";
-  import { FIVE_HOUR_S, HIGH_PCT, SETUP_TOKEN_TIP, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, statusNote, tier } from "../lib/tide";
+  import { AT_LIMIT_HELP, OUT_OF_ROTATION, readingLabel } from "../lib/feedCard";
+  import { FIVE_HOUR_S, HIGH_PCT, SETUP_TOKEN_TIP, SEVEN_DAY_S, cardWeeklyPace, credentialLabel, displayName, middleEllipsis, needsRelogin, paceLine, pctLabel, runOutLabel, statusNote, tier, weekIsTighter } from "../lib/tide";
   import { isShared, parseShared, sharedBadge } from "../lib/team";
   import { teams } from "../lib/team.svelte";
   import type { Account } from "../lib/types";
@@ -41,28 +43,27 @@
   let five = $derived(a.usage?.fiveHour);
   let shared = $derived(parseShared(a.shared));
   let week = $derived(a.usage?.sevenDay);
-  let pace = $derived(paceLine(five, store.now));
+  let weekLeads = $derived(weekIsTighter(a.usage));
+  let lead = $derived(weekLeads ? week : five);
+  let leadS = $derived(weekLeads ? SEVEN_DAY_S : FIVE_HOUR_S);
+  let leadSpan = $derived(weekLeads ? "Week" : "5-hour");
+  let leadClock = $derived(lead?.clock ?? (weekLeads && week?.resetsAt ? runOutLabel(week.resetsAt) : null));
+  let leadTier = $derived(tier(lead, leadS, store.now));
+  let other = $derived(weekLeads ? five : week);
+  /** Only the 5-hour pace sits under the figure; the week's has its own line at the bottom. */
+  let pace = $derived(weekLeads ? null : paceLine(five, store.now));
   let weekPace = $derived(cardWeeklyPace(week, store.now));
   let running = $derived(store.runningFor(a));
   let note = $derived(statusNote(a));
   let desktopTargetFor = $derived(desktopTarget(a.number, store.desktops));
   let desktop = $derived(store.prefs?.desktopPerAccount ? desktopAction(desktopTargetFor) : null);
 
-  /**
-   * A click anywhere on the card opens its details, except on the card's own controls. The card's
-   * content sits above the `.hit` button, so the button alone only caught clicks at the edge;
-   * `.hit` stays as the keyboard route, and its click bubbles here.
-   */
-  function selectFromCard(e: MouseEvent) {
-    if (e.target instanceof Element && e.target.closest("button:not(.hit), a, input, select")) return;
-    onselect();
-  }
+  let summary = $derived(readingLabel(displayName(a), "Claude", lead?.pct, leadSpan, a.active));
 </script>
 
-<!-- Keyboard users select through the .hit button. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<article style:view-transition-name={transitionName} class="card" class:live class:off class:selected class:limit={!off && exhausted(a)} aria-label={displayName(a)} onclick={selectFromCard} {oncontextmenu}>
-  <button class="hit" aria-label="Inspect {displayName(a)}"></button>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<article style:view-transition-name={transitionName} class="card" class:live class:off class:selected class:limit={!off && exhausted(a)} aria-label={summary} {oncontextmenu}>
+  <button class="hit" aria-label="Show details: {summary}" onclick={onselect}></button>
   <div class="identity">
     <Mascot account={a} size={live ? 96 : 72} />
     <div class="who">
@@ -75,7 +76,7 @@
           </svg>
         {/if}
         <strong class="truncate" class:secondary={off} title={displayName(a)}>{middleEllipsis(displayName(a), live ? 40 : 24)}</strong>
-        {#if live}<span class="in-use"><span class="dot"></span>In use</span>{/if}
+        {#if live}<span class="badge live in-use">In use</span>{/if}
       </div>
       <span class="caption tertiary truncate">#{a.number} · {a.email}</span>
       <div class="badges">
@@ -90,7 +91,7 @@
         {#if shared}
           <span class="badge shared" title="{sharedBadge(shared)}. Only the team admin can change its token or email.">{sharedBadge(shared)}</span>
         {/if}
-        {#if !off && exhausted(a)}<span class="badge">Limit</span>{/if}
+        {#if !off && exhausted(a)}<span class="badge limit" title={AT_LIMIT_HELP}>At limit</span>{/if}
         {#if running > 0}
           <span class="caption running"><span class="dot"></span> {running === 1 ? "running" : `${running} running`}</span>
         {/if}
@@ -119,27 +120,27 @@
 
   <div class="reading">
     <div class="figure-row">
-      <span
-        class="display figure"
-        class:warn={tier(five, FIVE_HOUR_S, store.now) === "warn"}
-        class:limit={tier(five, FIVE_HOUR_S, store.now) === "limit"}>{pctLabel(five?.pct)}</span
-      >
-      <span class="caption secondary">5-hour</span>
-      {#if five?.clock}<span class="caption secondary reset">resets {five.clock}</span>{/if}
+      <span class="display figure" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>{pctLabel(lead?.pct)}</span>
+      <span class="caption secondary">{leadSpan}</span>
+      {#if leadClock}<span class="caption secondary reset">resets {leadClock}</span>{/if}
     </div>
-    <TideStaff window={five} windowS={FIVE_HOUR_S} now={store.now} height={5} label="5-hour usage" {off} />
+    <TideStaff window={lead} windowS={leadS} now={store.now} height={5} label="{leadSpan} usage" {off} />
     <div class="caption line">
       {#if pace && pace.text !== "on pace"}<span class:warn-text={pace.warn}>{pace.text}</span>{:else}&nbsp;{/if}
     </div>
     <div class="caption line">
-      <span class:warn-text={(week?.pct ?? 0) >= HIGH_PCT}>Week {pctLabel(week?.pct)}</span>
-      {#if week?.countdown}<span class="tertiary"> · resets in {week.countdown}</span>{/if}
+      <span class:warn-text={(other?.pct ?? 0) >= HIGH_PCT}>{weekLeads ? "5-hour" : "Week"} {pctLabel(other?.pct)}</span>
+      {#if other?.countdown}<span class="tertiary"> · resets in {other.countdown}</span>{/if}
     </div>
-    <div class="week-tide"><WeekTide window={week} readings={store.weekReadings[a.number] ?? []} now={store.now} {off} /></div>
+    {#if weekLeads}
+      <div class="week-tide"><TideStaff window={five} windowS={FIVE_HOUR_S} now={store.now} height={3} label="5-hour usage" {off} /></div>
+    {:else}
+      <div class="week-tide"><WeekTide window={week} readings={store.weekReadings[a.number] ?? []} now={store.now} {off} /></div>
+    {/if}
     <div class="caption line truncate" class:warn-text={weekPace?.warn} class:secondary={!weekPace?.warn} aria-label={weekPace ? `Weekly pace: ${weekPace.text}` : undefined}>
       {weekPace?.text ?? ""}&nbsp;
     </div>
-    <div class="caption note" class:secondary={!note}>{note ?? (off ? "Off: held out of rotation" : "")}&nbsp;</div>
+    <div class="caption note" class:secondary={!note}>{note ?? (off ? OUT_OF_ROTATION : "")}&nbsp;</div>
   </div>
 
   {#if !live}
@@ -224,6 +225,15 @@
   .actions {
     position: relative;
   }
+  /* Clicks on the content fall through to .hit; controls and tooltips keep their own. */
+  .identity,
+  .reading {
+    pointer-events: none;
+  }
+  .identity button,
+  .badges [title] {
+    pointer-events: auto;
+  }
   .identity {
     display: flex;
     align-items: flex-start;
@@ -258,18 +268,6 @@
   }
   .in-use {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-weight: 600;
-    /* The dot carries the live cyan; the words stay plain so they read at full contrast. */
-    color: var(--label);
-  }
-  .in-use .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--cyan);
   }
   /* Tinted like macOS's credential chip, apart from the grey plan badges. */
   .badge.credential {

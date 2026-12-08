@@ -204,7 +204,7 @@ struct WeekStaff: View {
                     .foregroundStyle(high ? AnyShapeStyle(Brand.usageFill(week, off: off))
                                      : tighter ? AnyShapeStyle(Brand.warn) : AnyShapeStyle(.secondary))
                 Spacer()
-                if let c = week?.countdown { Text("resets in \(c)").foregroundStyle(.secondary) }
+                if let c = week?.countdown { Text("resets in \(c)").foregroundStyle(.secondary).fixedSize() }
             }
             .font(.caption.monospacedDigit())
             if let readings {

@@ -3,7 +3,8 @@ import SwiftUI
 
 /// What a provider has to say above its accounts: its CLI missing or too old (with the install),
 /// Codex's running-session warning and a sign-in HaryX doesn't know, Gemini's switch warnings, and the
-/// last failed action. `compact` is the menu bar panel's: caption lines, no banners.
+/// last failed action. `compact` is the menu bar panel's: caption lines with their one button (Check
+/// Again, Save as New Account), no banners.
 struct ProviderNotices: View {
     @Environment(AppStore.self) private var store
     let id: String
@@ -13,7 +14,11 @@ struct ProviderNotices: View {
         VStack(alignment: .leading, spacing: compact ? 6 : 10) {
             if let problem {
                 if compact {
-                    line(problem, "exclamationmark.triangle.fill")
+                    HStack(spacing: 8) {
+                        line(problem, "exclamationmark.triangle.fill")
+                        Button("Check Again") { Task { await recheck() } }
+                            .buttonStyle(.glass).controlSize(.mini)
+                    }
                 } else {
                     InstallBanner(problem: problem, command: command, tool: tool) { await recheck() }
                 }

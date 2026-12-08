@@ -171,6 +171,12 @@ select {
   background: color-mix(in srgb, var(--cyan) 18%, transparent);
 }
 
+/* AT LIMIT: a window used up, in Limit Red (DESIGN.md: red only at the limit). */
+.badge.limit {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 18%, transparent);
+}
+
 .dot {
   display: inline-block;
   width: 6px;

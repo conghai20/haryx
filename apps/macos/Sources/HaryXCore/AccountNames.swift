@@ -25,16 +25,15 @@ public enum AccountNames {
 }
 
 extension Usage {
-    /// Below this the week is never flagged as the tighter limit: a fresh week at 3% beside an idle
-    /// 5-hour window is not a warning.
-    public static let tighterWeekFloor: Double = 50
-
-    /// The week has less left than the 5-hour window (and is past ``tighterWeekFloor``): the menu bar
-    /// panel leads with the 5-hour figure and marks the week line instead.
-    public var weekIsTighter: Bool {
-        guard let week = sevenDay?.pct, week >= Self.tighterWeekFloor else { return false }
-        return week > (fiveHour?.pct ?? 0)
+    /// The week leads a reading when it has used more than the 5-hour window: every account leads
+    /// with its tightest window. A tie, or no week reading, leads with the 5-hour.
+    public var weekLeads: Bool {
+        guard let week = sevenDay?.pct else { return false }
+        return week > (fiveHour?.pct ?? -1)
     }
+
+    /// The tightest window's % used; nil with no reading.
+    public var leadPct: Double? { weekLeads ? sevenDay?.pct : fiveHour?.pct }
 }
 
 extension AccountGroups {

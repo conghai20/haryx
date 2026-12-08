@@ -37,10 +37,14 @@ struct UsageBar: View {
     var body: some View {
         let pct = window?.pct
         VStack(alignment: .leading, spacing: 2) {
-            HStack {
+            // A long model label wraps to a second line; the reset is never cut.
+            HStack(alignment: .firstTextBaseline) {
                 Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                Spacer()
-                if let reset = resetText { Text(reset).font(.caption.monospacedDigit()).foregroundStyle(.tertiary) }
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 6)
+                if let reset = resetText {
+                    Text(reset).font(.caption.monospacedDigit()).foregroundStyle(.tertiary).fixedSize()
+                }
             }
             HStack(spacing: 8) {
                 TideStaff(window: window, height: 5, off: off)
@@ -116,7 +120,7 @@ struct AccountBadges: View {
                 PlanBadge(text: kind, tint: Brand.cyan)
                     .help(account.isAPIKey ? "Signs in with an API key" : "Signs in with a claude setup-token token, valid for one year")
             }
-            if !account.isDisabled, account.isExhausted { PlanBadge(text: "LIMIT", tint: .gray) }
+            if !account.isDisabled, account.isExhausted { AtLimitBadge() }
             if let shared = account.shared { SharedBadge(shared: shared) }
             if let n = store.sessions[account.number]?.count, n > 0 { RunningBadge(count: n) }
         }

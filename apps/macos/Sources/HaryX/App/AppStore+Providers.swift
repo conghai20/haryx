@@ -62,10 +62,14 @@ extension AppStore {
         _ = await (read, codexSettings, geminiCheck, agyCheck)
     }
 
+    /// Refresh and ⌘R: the feed, Claude, Codex's settings and both Sessions lists.
     func refreshAll() async {
+        feed.retryFeed()
         async let claude: Void = refresh()
         async let others: Void = openedAccounts()
         _ = await (claude, others)
+        // Only once Sessions has shown them; the app poll keeps them fresh from then on.
+        if codex.sessions != nil { await codex.reloadSessions() }
         await loadExtras()
     }
 
@@ -90,11 +94,17 @@ extension AppStore {
             : feed.providers[id]?.supports ?? Feed.Supports()
     }
 
-    /// The providers the AI pages and the panel show: switched on in Preferences, with accounts, in
-    /// provider order. Claude when nothing else is, so a first run has somewhere to sign in.
+    /// The providers the AI pages and the panel show (`ProviderRules.shown`): switched on in
+    /// Preferences; Claude always, the others with accounts or a failed read.
     var shownProviders: [String] {
-        let ids = (["claude"] + feed.shownIds).filter { !feed.hidden.contains($0) && accountCount($0) > 0 }
-        return ids.isEmpty ? ["claude"] : ids
+        ProviderRules.shown(hidden: feed.hidden,
+                            accounts: Dictionary(uniqueKeysWithValues: Feed.order.map { ($0, accountCount($0)) }),
+                            failed: Set(feed.providers.values.filter { $0.error != nil }.map(\.id)))
+    }
+
+    /// Each account's tightest window, % used, for a folded section's summary.
+    func tightestUsed(_ id: String) -> [Double?] {
+        id == "claude" ? accounts.map { $0.usage?.leadPct } : feed.list(id).map { $0.tightest?.pct }
     }
 
     /// The shown providers the filter row lets through (`Prefs.providerFilter`), for Accounts, Usage
@@ -115,7 +125,27 @@ extension AppStore {
     var menuBarPct: Double? {
         let row = panelRow
         if row != "claude", let pct = feed.inUse(row)?.tightest?.pct { return pct }
-        return active?.usage?.fiveHour?.pct ?? active?.usage?.sevenDay?.pct
+        return active?.usage?.leadPct
+    }
+
+    /// Antigravity's account `haryx ai run` starts as with no account named, while its auto mode is on.
+    func isNextRun(_ a: Feed.Account) -> Bool {
+        a.provider == "antigravity" && antigravity.autoSwitch && Feed.mostLeft(feed.list("antigravity"))?.id == a.id
+    }
+
+    /// What VoiceOver reads for a feed account's card.
+    func cardLabel(_ a: Feed.Account) -> String {
+        let lead = a.tightest
+        return ProviderRules.cardLabel(name: a.label, provider: providerName(a.provider), pct: lead?.pct,
+                                       span: lead?.label, inUse: a.active)
+    }
+
+    /// What VoiceOver reads for a Claude account's card.
+    func cardLabel(_ a: Account) -> String {
+        let usage = a.usage
+        let weekLeads = usage?.weekLeads ?? false
+        return ProviderRules.cardLabel(name: a.displayName, provider: "Claude", pct: usage?.leadPct,
+                                       span: weekLeads ? "Week" : "5-hour", inUse: a.active)
     }
 
     // MARK: actions on any provider's account

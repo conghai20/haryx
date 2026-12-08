@@ -16,7 +16,7 @@ public struct AccountFilter: Equatable, Sendable {
             switch self {
             case .all: "All"
             case .on: "On (in rotation)"
-            case .off: "Off (held out)"
+            case .off: "Off (out of rotation)"
             }
         }
     }

@@ -204,6 +204,7 @@ struct AutoSwitchPane: View {
         let ids = store.shownProviders.filter { store.supports($0).autoSwitch }
         HSplitView {
             Form {
+                if store.feed.outdated { Section { FeedOutdatedNotice() } }
                 if ids.contains("claude") { claude }
                 if ids.contains("codex") { CodexAutoSwitchSection() }
                 if ids.contains("antigravity") { AntigravityAutoSwitchSection() }
@@ -301,7 +302,7 @@ private struct CodexAutoSwitchSection: View {
             if let auto = codex.auto {
                 Toggle("Auto-switch", isOn: Binding(get: { auto.autoSwitch }, set: { on in Task { await codex.setAutoSwitch(on) } }))
                 LabeledContent("Switch at") {
-                    Stepper(value: Binding(get: { threshold ?? auto.threshold }, set: { threshold = $0 }), in: 50...100, step: 5) {
+                    Stepper(value: Binding(get: { threshold ?? auto.threshold }, set: { threshold = $0 }), in: Codex.AutoSwitch.thresholdRange, step: Codex.AutoSwitch.thresholdStep) {
                         Text("\(Int(threshold ?? auto.threshold))%").monospacedDigit()
                     } onEditingChanged: { editing in
                         if !editing, let threshold { Task { await codex.setThreshold(threshold); self.threshold = nil } }

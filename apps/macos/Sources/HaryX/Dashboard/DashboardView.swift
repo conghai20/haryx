@@ -310,6 +310,7 @@ struct DashboardView: View {
 }
 
 private struct AccountGrid: View {
+    @Environment(AppStore.self) private var store
     @Bindable private var router = DashboardRouter.shared
     let accounts: [Account]
 
@@ -317,7 +318,7 @@ private struct AccountGrid: View {
         CardFlow {
             ForEach(accounts) { a in
                 AccountCard(account: a, selected: router.selectedSlot == a.number)
-                    .onTapGesture { router.showDetails(a.number) }
+                    .opensDetails(store.cardLabel(a)) { router.showDetails(a.number) }
             }
         }
     }
@@ -419,10 +420,11 @@ struct AccountsPane: View {
         .toolbar {
             ToolbarItemGroup {
                 Menu {
-                    ForEach(Feed.order, id: \.self) { id in
+                    let ids = ProviderRules.addMenu(hidden: store.feed.hidden)
+                    ForEach(ids, id: \.self) { id in
                         Section(store.providerName(id)) { ProviderAddActions(id: id) }
                     }
-                    SignInMenuSection(showsNewAccount: false)
+                    if ids.contains("claude") { SignInMenuSection(showsNewAccount: false) }
                 } label: { Label("Add Account", systemImage: "plus") }
                     .help("Add an account for any AI tool")
                 FilterMenu(filter: $filter)
@@ -516,7 +518,7 @@ private struct ClaudeAccountsSection: View {
             } else {
                 if let active = shown.first(where: \.active) {
                     ActiveAccountCard(account: active, selected: router.selectedSlot == active.number)
-                        .onTapGesture { router.showDetails(active.number) }
+                        .opensDetails(store.cardLabel(active)) { router.showDetails(active.number) }
                 }
                 if AccountGroups.inUse(all) {
                     VStack(alignment: .leading, spacing: 20) {

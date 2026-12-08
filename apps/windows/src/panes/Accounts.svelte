@@ -1,23 +1,20 @@
 <script lang="ts">
   // AI › Accounts for every provider: the filter row, then one section per shown provider with
   // accounts, in provider order (Claude, Gemini, Antigravity, Codex). Each section has its header
-  // (logo, name, count, auto-switch state, Add menu); Claude's is its full page as before, the others
-  // the same cards, the account in use first, then by number. Any card opens the details panel.
+  // (logo, name, count, auto-switch state, ＋ menu); Claude's is its full page as before, the others
+  // the same cards, the account in use first, then by number. Any card opens the details panel; a
+  // card's Rename… opens it with the name field ready.
   import { flushSync, onMount } from "svelte";
-  import { addItems } from "../lib/addActions";
   import { antigravity } from "../lib/antigravity.svelte";
   import { codex } from "../lib/codex.svelte";
   import { feed } from "../lib/feed.svelte";
   import { gemini } from "../lib/gemini.svelte";
-  import { openPane } from "../lib/nav";
   import { store } from "../lib/store.svelte";
   import type { Account } from "../lib/types";
   import AddTokenDialog from "../components/AddTokenDialog.svelte";
   import AntigravityAddDialog from "../components/AntigravityAddDialog.svelte";
   import CodexDialog from "../components/CodexDialog.svelte";
   import GeminiAddDialog from "../components/GeminiAddDialog.svelte";
-  import Icon from "../components/Icon.svelte";
-  import MenuButton from "../components/MenuButton.svelte";
   import ProviderCard from "../components/ProviderCard.svelte";
   import ProviderFilter from "../components/ProviderFilter.svelte";
   import ProviderHeader from "../components/ProviderHeader.svelte";
@@ -30,21 +27,22 @@
   let selection = $state<{ provider: string; num: number } | null>(null);
   /** The Claude account the token dialog replaces, keeping its settings. */
   let replacing = $state<Account | null>(null);
+  /** Bumped by a card's Rename…: the details panel starts renaming. */
+  let renameRequest = $state(0);
 
   let claudeSelected = $derived(selection?.provider === "claude" ? (store.accounts.find((a) => a.number === selection?.num) ?? null) : null);
   let otherSelected = $derived(
     selection && selection.provider !== "claude" ? (feed.accounts(selection.provider).find((a) => a.num === selection?.num) ?? null) : null,
   );
-  /** Claude shows even with no accounts, so its empty state can offer the first one. */
-  let sections = $derived(
-    (feed.shown.includes("claude") || feed.hidden.includes("claude") ? feed.shown : ["claude", ...feed.shown]).filter((id) => feed.passes(id)),
-  );
+  /** Claude shows even with no accounts (`feed.shown`), so its empty state can offer the first one. */
+  let sections = $derived(feed.shown.filter((id) => feed.passes(id)));
 
   /**
    * Opens the details panel, or closes it with null. Through a view transition, so the cards move
    * with the panel instead of jumping; instant under Reduce Motion or without view transitions.
    */
   function show(next: { provider: string; num: number } | null) {
+    renameRequest = 0;
     if (next?.provider === selection?.provider && next?.num === selection?.num) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce || typeof document.startViewTransition !== "function") {
@@ -69,21 +67,10 @@
 
   onMount(() => {
     void codex.checkDoctor();
-    void codex.checkRepair();
     void gemini.checkDoctor();
     void antigravity.checkDoctor();
   });
 </script>
-
-{#snippet autoState(id: string)}
-  {@const on = id === "claude" ? store.autoRunning : id === "codex" ? codex.autoSwitch : id === "antigravity" ? antigravity.autoSwitch : null}
-  {#if on != null}
-    <button class="plain caption auto" class:on title="Open Auto-switch" onclick={() => openPane("auto")}>
-      {#if on}<span class="dot"></span>{/if}{id === "antigravity" ? "Run picks most quota" : "Auto-switch"}
-      {on ? "on" : "off"}
-    </button>
-  {/if}
-{/snippet}
 
 <!-- A click on empty space (not on a card, a control or the details panel) closes the details
      panel; keyboard users have its close button. -->
@@ -93,16 +80,7 @@
     <ProviderFilter />
     {#each sections as id (id)}
       <section class="provider" aria-labelledby="provider-{id}">
-        <ProviderHeader {id} collapsible>
-          {#snippet trailing()}
-            {@render autoState(id)}
-            {#if addItems(id).length}
-              <MenuButton plain ariaLabel="Add a {id} account" title="Add an account" sections={[{ heading: null, items: addItems(id) }]}>
-                <Icon name="plus" size={14} />Add
-              </MenuButton>
-            {/if}
-          {/snippet}
-        </ProviderHeader>
+        <ProviderHeader {id} collapsible showsAdd />
         {#if feed.collapsed.includes(id)}
           <!-- Folded: the header alone. -->
         {:else if id === "claude"}
@@ -113,9 +91,12 @@
             {#each ordered(id) as a (a.id)}
               <ProviderCard
                 account={a}
-                live={a.active}
                 selected={selection?.provider === id && selection.num === a.num}
                 onselect={() => show({ provider: id, num: a.num })}
+                onrename={() => {
+                  show({ provider: id, num: a.num });
+                  renameRequest += 1;
+                }}
               />
             {/each}
           </div>
@@ -127,7 +108,7 @@
   {#if claudeSelected}
     <Inspector account={claudeSelected} onclose={() => show(null)} onreplacetoken={(a) => (replacing = a)} />
   {:else if otherSelected}
-    <ProviderInspector account={otherSelected} onclose={() => show(null)} />
+    <ProviderInspector account={otherSelected} {renameRequest} onclose={() => show(null)} />
   {/if}
 </div>
 
@@ -180,15 +161,6 @@
     grid-template-columns: repeat(auto-fill, min(var(--card-width), 100%));
     gap: 16px;
     align-content: start;
-  }
-  .auto {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--label-2);
-  }
-  .auto.on {
-    color: var(--label);
   }
   .layout :global(.provider-head button) {
     display: inline-flex;

@@ -4,6 +4,10 @@ import usageJson from "../../../../packages/contracts/haryx/usage-report-codex.j
 import sessionsJson from "../../../../packages/contracts/haryx/sessions-codex.json";
 import {
   handoffTargets,
+  THRESHOLD_MAX,
+  THRESHOLD_MIN,
+  THRESHOLD_STEP,
+  validThreshold,
   parseCodexSessions,
   sessionDetail,
   sessionOwner,
@@ -222,5 +226,18 @@ describe("unknown live sign-in", () => {
     expect(unknownSignIn({ result: "unknown" })).toContain("an account");
     expect(unknownSignIn({ result: "clean" })).toBeNull();
     expect(unknownSignIn(null)).toBeNull();
+  });
+});
+
+describe("auto-switch threshold", () => {
+  it("takes whole numbers from 50 to 100, stepping by 5", () => {
+    expect([THRESHOLD_MIN, THRESHOLD_MAX, THRESHOLD_STEP]).toEqual([50, 100, 5]);
+    expect(validThreshold(50)).toBe(true);
+    expect(validThreshold(85)).toBe(true);
+    expect(validThreshold(100)).toBe(true);
+    expect(validThreshold(49)).toBe(false);
+    expect(validThreshold(101)).toBe(false);
+    expect(validThreshold(72.5)).toBe(false);
+    expect(validThreshold(Number.NaN)).toBe(false);
   });
 });

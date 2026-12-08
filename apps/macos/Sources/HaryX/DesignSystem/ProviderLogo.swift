@@ -100,7 +100,8 @@ private struct ProviderBadge: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottomTrailing) {
             if let provider {
-                let d = max(8, (size * 0.42).rounded())
+                // Scales with the mascot, but never under 10 pt: the 18 pt panel mascots' badge stays legible.
+                let d = max(10, (size * 0.42).rounded())
                 ProviderLogo(provider: provider, size: d * 0.7)
                     .foregroundStyle(.secondary)
                     .frame(width: d, height: d)

@@ -8,7 +8,9 @@
   import { teams } from "../lib/team.svelte";
   import { api } from "../lib/api";
   import { actions } from "../lib/actions";
-  import { ADD_TOKEN_ROUTE, OPEN_PANE_EVENT, REVEAL_ACCOUNT_EVENT, type PaneId } from "../lib/nav";
+  import { OPEN_PANE_EVENT, REVEAL_ACCOUNT_EVENT, type PaneId } from "../lib/nav";
+  import { parseAddRoute } from "../lib/addMenu";
+  import { codex } from "../lib/codex.svelte";
   import { dashboardShortcut, rovingTarget, slug } from "../lib/keys";
   import Icon, { type IconName } from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
@@ -76,8 +78,13 @@
     },
   ];
 
+  /** Refresh and Ctrl+R (macOS `refreshAll`): the feed (trying `ai accounts` again after an older
+   *  haryx), Claude, Codex's auto-switch settings and its recent sessions once shown (Claude's are
+   *  re-read every few seconds already). */
   async function refresh() {
-    void feed.refresh();
+    void feed.refresh(undefined, true);
+    void codex.loadAuto();
+    if (codex.sessions != null) void codex.loadSessions();
     try {
       await api.refresh();
     } catch (e) {
@@ -124,11 +131,14 @@
   let Component = $derived(current.component);
   let covered = $derived(coveredBy(current.id));
 
-  // The tray, the flyout and Usage open Claude's accounts: make sure the filter shows them.
+  // The tray and the flyout open a pane, or an add's dialog on Accounts (the flyout's ＋). Claude's
+  // setup-token dialog sits in its section: make sure the filter shows it.
   function openPane(id: string | null) {
-    if (id === ADD_TOKEN_ROUTE && !feed.passes("claude")) feed.setFilter("all");
-    if (id === ADD_TOKEN_ROUTE) {
+    const add = parseAddRoute(id);
+    if (add) {
       selected = "accounts";
+      if (add !== "claude-token") return void (feed.addRequest = add);
+      if (!feed.passes("claude")) feed.setFilter("all");
       store.addTokenRequested = true;
     } else if (panes.some((p) => p.id === id)) selected = id as PaneId;
   }
@@ -212,11 +222,9 @@
             <MenuButton sections={addMenu()} ariaLabel="Add an account" title="Add an account to any provider">
               <Icon name="plus" />Add Account
             </MenuButton>
-            {#if store.accounts.length > 0}
-            <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another account (Ctrl+])" disabled={!!store.busy}>
+            <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another Claude account (Ctrl+] next, Ctrl+Shift+] most headroom)" disabled={!!store.busy}>
               <Icon name="switch" />Switch
             </MenuButton>
-            {/if}
             <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title={store.refreshing || feed.loading ? "Refreshing…" : "Refresh (Ctrl+R)"} disabled={store.refreshing} onclick={refresh}><Icon name="refresh" spinning={store.refreshing || feed.loading} /></button>
           </div>
         {/if}

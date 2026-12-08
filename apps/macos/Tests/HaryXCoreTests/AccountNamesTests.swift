@@ -29,13 +29,16 @@ private func named(_ number: Int, _ email: String, alias: String? = nil, plan: S
     #expect(AccountNames.plansVary(team + [try named(3, "c@x", plan: "Pro")]))
 }
 
-@Test func weekIsTighterOnlyPastTheFloorAndAboveTheFiveHour() throws {
+@Test func theTightestWindowLeadsAndATieLeadsWithTheFiveHour() throws {
     let base = try decodeFixture().accounts[0]
-    #expect(try account(base, five: 26, seven: 75).usage?.weekIsTighter == true)
-    #expect(try account(base, five: nil, seven: 60).usage?.weekIsTighter == true)
-    #expect(try account(base, five: 90, seven: 75).usage?.weekIsTighter == false)
-    // A fresh week beside an idle 5-hour window is not a warning.
-    #expect(try account(base, five: 0, seven: 3).usage?.weekIsTighter == false)
+    #expect(try account(base, five: 26, seven: 75).usage?.weekLeads == true)
+    #expect(try account(base, five: nil, seven: 60).usage?.weekLeads == true)
+    #expect(try account(base, five: 90, seven: 75).usage?.weekLeads == false)
+    #expect(try account(base, five: 0, seven: 3).usage?.weekLeads == true)
+    #expect(try account(base, five: 40, seven: 40).usage?.weekLeads == false)
+    #expect(try account(base, five: 40, seven: nil).usage?.weekLeads == false)
+    #expect(try account(base, five: 0, seven: 3).usage?.leadPct == 3)
+    #expect(try account(base, five: 90, seven: 75).usage?.leadPct == 90)
 }
 
 @Test func listSectionsNameEachGroupOnceWithTheActiveGroupFirst() throws {

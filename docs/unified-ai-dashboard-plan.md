@@ -29,8 +29,8 @@ Owner's decisions (2026-12-08):
                 error: null | {message} }],
   accounts:  [{ id: "codex:1", provider, num, alias, email, label, plan, credential, keyHint,
                 active, signedIn, disabled, usageError,
-                windows: [{ kind, label, utilization, resetsAt, expectedPct,
-                            projectedExhaustionAt, willLastToReset, source }],
+                windows: [{ kind, label, pct, resetsAt, expectedPct, projectedExhaustionAt,
+                            willLastToReset, readAt, stale, group? }],
                 extras: { … } }] }
 ```
 

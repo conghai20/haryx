@@ -10,6 +10,7 @@
   import { describeError, type Described } from "../lib/errors";
   import { money, shortTokens } from "../lib/usage";
   import Icon from "../components/Icon.svelte";
+  import UsageStats from "../components/UsageStats.svelte";
 
   const groupings = [
     { id: "account", label: "Account" },
@@ -68,6 +69,8 @@
 
 </script>
 
+<p class="secondary description">Tokens and an estimated cost at OpenAI's API prices, from Codex's session logs. Sessions from before HaryX knew an account show as Unknown.</p>
+
 <div class="row controls">
   <label>Group by
     <select bind:value={by}>
@@ -97,11 +100,7 @@
   {#if report.rows.length === 0}
     <p class="secondary">No Codex usage in this range.</p>
   {:else}
-    <div class="stats">
-      <div><strong>{shortTokens(report.total.tokens)}</strong><span class="caption secondary">Tokens</span></div>
-      <div><strong>{money(report.total.cost)}</strong><span class="caption secondary">Estimated API cost</span></div>
-      <div><strong>{report.total.replies}</strong><span class="caption secondary">Replies</span></div>
-    </div>
+    <UsageStats total={report.total} />
     <table>
       <thead>
         <tr class="caption tertiary">
@@ -163,17 +162,8 @@
   .banner span {
     flex: 1;
   }
-  .stats {
-    display: flex;
-    gap: 28px;
-    margin: 12px 0;
-  }
-  .stats div {
-    display: flex;
-    flex-direction: column;
-  }
-  .stats strong {
-    font-size: 20px;
+  .description {
+    margin: 0 0 12px;
   }
   table {
     width: 100%;

@@ -112,6 +112,10 @@ struct ProviderSectionHeader: View {
             ProviderLogo(provider: id, size: 18)
             Text(store.providerName(id)).font(.title3.weight(.semibold))
             Text("\(store.accountCount(id))").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            // Folded, the cards are gone: say how many are at or near their limit.
+            if collapsed == true, let summary = ProviderRules.limitSummary(store.tightestUsed(id)) {
+                Text(summary).font(.subheadline).foregroundStyle(Brand.warn).monospacedDigit()
+            }
         }
         .contentShape(.rect)
     }
@@ -147,8 +151,8 @@ struct CollapsibleProviderSection<Content: View>: View {
     }
 }
 
-/// "Auto-switch on" beside a cyan dot (live), else "Auto-switch off" in tertiary. Antigravity's is the
-/// run picking the account with the most quota left.
+/// "Auto-switch on" beside a cyan dot (live), else "Auto-switch off", in secondary. Antigravity's says
+/// which account `haryx ai run` starts as.
 struct AutoSwitchState: View {
     @Environment(AppStore.self) private var store
     let id: String
@@ -157,11 +161,12 @@ struct AutoSwitchState: View {
         if let on = isOn {
             HStack(spacing: 4) {
                 if on { Circle().fill(Brand.cyan).frame(width: 6, height: 6) }
-                Text(id == "antigravity" ? (on ? "Run picks most quota" : "Run picks: off") : (on ? "Auto-switch on" : "Auto-switch off"))
+                Text(id == "antigravity" ? (on ? "Run: most quota left" : "Run: account you choose")
+                                         : (on ? "Auto-switch on" : "Auto-switch off"))
             }
             .font(.caption)
-            .foregroundStyle(on ? .secondary : .tertiary)
-            .help("Change it in Auto-switch")
+            .foregroundStyle(.secondary)
+            .help(id == "antigravity" ? "Which account `haryx ai run` starts Antigravity with." : "Change it in Auto-switch")
         }
     }
 
@@ -175,8 +180,9 @@ struct AutoSwitchState: View {
     }
 }
 
-/// A provider's add actions, as menu items: in its section header, the page's Add Account menu and
-/// the menu bar panel's ＋. A sheet opens on Accounts, through the router.
+/// A provider's add actions, as menu items: in its section header and the menu bar panel's ＋ (that
+/// provider's only), and the page's Add Account menu (a section per provider not hidden). A sheet
+/// opens on Accounts, through the router.
 struct ProviderAddActions: View {
     @Environment(AppStore.self) private var store
     let id: String
@@ -187,15 +193,15 @@ struct ProviderAddActions: View {
         case "claude":
             Button("Sign In New Account…") { store.signInNew() }.disabled(store.addLoginPending)
             Button("Add Current Claude Login…") { router.add(.current) }
-            Button("Add Setup Token / API Key…") { router.add(.token) }
+            Button("Add Setup Token or API Key…") { router.add(.token) }
         case "gemini":
             Button("Add Gemini API Key…") { router.open(.gemini(.addKey)) }
             Button("Add Vertex Project…") { router.open(.gemini(.addVertex)) }
         case "antigravity":
-            Button("Add Google Account (Antigravity)…") { router.open(.antigravity(.add)) }
+            Button("Add Google Account…") { router.open(.antigravity(.add)) }
         case "codex":
-            Button("Sign In to Codex with ChatGPT…") { store.signInCodex() }
-            Button("Sign In to Codex with a Device Code…") { store.signInCodex(deviceCode: true) }
+            Button("Sign In with ChatGPT…") { store.signInCodex() }
+            Button("Sign In with a Device Code…") { store.signInCodex(deviceCode: true) }
             Button("Add OpenAI API Key…") { router.open(.codex(.addKey)) }
             Button("Save Codex's Current Sign-In") { Task { _ = await store.codex.importCurrent() } }
         default:

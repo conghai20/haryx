@@ -89,6 +89,7 @@ pub fn run() {
             commands::haryx,
             commands::haryx_json,
             commands::haryx_json_bundled,
+            codex::codex_repair,
             commands::snapshot,
             commands::refresh,
             commands::set_prefs,

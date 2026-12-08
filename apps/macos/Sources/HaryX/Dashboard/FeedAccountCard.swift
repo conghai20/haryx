@@ -14,7 +14,7 @@ struct OtherAccountsSection: View {
             CardFlow {
                 ForEach(store.feed.list(id)) { a in
                     FeedAccountCard(account: a, selected: router.selectedOther == a.id)
-                        .onTapGesture { router.showDetails(other: a.id) }
+                        .opensDetails(store.cardLabel(a)) { router.showDetails(other: a.id) }
                 }
             }
         }
@@ -71,16 +71,20 @@ struct FeedAccountCard: View {
     }
 }
 
-/// In use, the plan, and the key or Off badges.
+/// In use (or Antigravity's next run), the plan, and the Off or At limit badges.
 struct FeedBadges: View {
+    @Environment(AppStore.self) private var store
     let account: Feed.Account
 
     var body: some View {
         HStack(spacing: 4) {
             if account.active { PlanBadge(text: "IN USE", tint: Brand.cyanText) }
+            if store.isNextRun(account) {
+                PlanBadge(text: "NEXT RUN", tint: Brand.cyanText).help("A run without an account starts as this one")
+            }
             if let plan = account.plan, !plan.isEmpty { PlanBadge(text: plan.uppercased(), tint: .secondary) }
             if account.disabled { PlanBadge(text: "OFF", tint: .gray) }
-            if account.tightest?.pct ?? 0 >= 100 { PlanBadge(text: "LIMIT", tint: .gray) }
+            if account.tightest?.pct ?? 0 >= ProviderRules.atLimit { AtLimitBadge() }
         }
     }
 }
@@ -98,7 +102,8 @@ struct FeedReading: View {
         // A model window's group goes on the status line: beside the figure only its span fits.
         let leadSpan = lead.map { $0.group == nil ? $0.label : $0.label.components(separatedBy: " · ").last ?? $0.label }
         CardReading(lead: lead?.usage(), leadLabel: leadSpan ?? (account.windows.isEmpty ? "No limits read" : "—"),
-                    other: other?.usage(), otherTitle: other?.label ?? "—",
+                    // The same model group is said once, on the status line.
+                    other: other?.usage(), otherTitle: (other?.group == lead?.group ? other?.shortLabel : other?.label) ?? "—",
                     otherSeconds: other?.seconds ?? UsageWindow.sevenDaySeconds,
                     readings: other?.kind == "sevenDay" ? [] : nil, weekPace: week?.usage(),
                     off: account.disabled, figureSize: figureSize)
@@ -118,10 +123,10 @@ struct FeedStatusLine: View {
     }
 
     static func status(_ a: Feed.Account) -> (String?, Bool) {
-        if !a.signedIn { return (a.isAPIKey ? "Signed out" : "Signed out: sign in again to read its limits", true) }
-        if a.disabled { return ("Off: held out of rotation", false) }
+        if !a.signedIn { return ("Sign-in needed", true) }
+        if a.disabled { return ("Off: out of rotation", false) }
         if let error = a.usageError { return (error, true) }
-        if a.windows.isEmpty { return (a.isAPIKey ? "API key: billed per token, no plan limits" : "No reading yet", false) }
+        if a.windows.isEmpty { return (a.isAPIKey ? "API key: billed per token, no 5-hour or weekly limit" : "No reading yet", false) }
         if let stale = a.windows.first(where: \.stale) { return ("\(stale.label): last reading shown", false) }
         if let group = a.tightest?.group { return ("Closest to its limit: \(group)", false) }
         return (nil, false)
@@ -163,7 +168,7 @@ struct FeedAccountMenu: View {
         if store.canSwitch(account) {
             Button("Switch") { Task { await store.switchTo(account) } }
         }
-        Button("Run in Terminal…") { store.run(account) }.disabled(!account.signedIn)
+        Button("Run…") { store.run(account) }.disabled(!account.signedIn)
         if store.offersSignIn(account) {
             Button(account.signedIn ? "Sign In Again…" : "Sign In…") { store.signIn(account) }
         }

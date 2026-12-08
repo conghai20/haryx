@@ -30,20 +30,20 @@
   } from "../lib/tide";
   import type { Account } from "../lib/types";
   import Icon from "../components/Icon.svelte";
-  import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
-  import { ADD_TOKEN_ROUTE } from "../lib/nav";
-  import ProviderFlyout from "../components/ProviderFlyout.svelte";
+  import MenuButton from "../components/MenuButton.svelte";
+  import ProviderPanelBody from "../components/ProviderPanelBody.svelte";
+  import { addItems } from "../lib/addActions";
+  import { addRoute } from "../lib/addMenu";
   import { antigravity } from "../lib/antigravity.svelte";
   import { codex } from "../lib/codex.svelte";
   import { gemini } from "../lib/gemini.svelte";
-  import CodexFlyout from "../components/CodexFlyout.svelte";
   import { feed } from "../lib/feed.svelte";
-  import { providerName, tightestWindow, type FeedAccount } from "../lib/feed";
+  import { providerName, tightestWindow } from "../lib/feed";
   import { resetLabel } from "../lib/antigravity";
   import { moodOf, seedOf } from "../lib/accountActions";
 
   /** One row per shown provider with accounts; Claude alone before there is anything to show. */
-  let rows = $derived(feed.shown.length ? feed.shown : ["claude"]);
+  let rows = $derived(feed.shown);
   let open = $derived(rows.includes(feed.openRow) ? feed.openRow : (rows[0] ?? "claude"));
 
   function toggle(id: string) {
@@ -56,31 +56,16 @@
     else if (id === "antigravity") void antigravity.checkDoctor();
   }
 
-  /** The account a row stands for: the one in use, or Antigravity's next run (it has none in use). */
-  function inUse(id: string): FeedAccount | null {
-    const list = feed.accounts(id);
-    if (id === "antigravity") return list.find((a) => a.num === antigravity.lead?.num) ?? list[0] ?? null;
-    return list.find((a) => a.active) ?? null;
-  }
-
   let refreshing = $derived(open === "claude" ? store.refreshing : feed.loading);
   function refresh() {
-    if (open === "claude") void api.refresh();
-    else void feed.refresh([open]);
+    if (open === "claude") return void api.refresh();
+    void feed.refresh([open], true);
+    if (open === "codex") void codex.loadAuto();
   }
 
-  // The ＋ menu, the dashboard's three ways in. The token dialog opens on the dashboard: it runs a
-  // terminal and a browser, which would hide the flyout (it hides when it loses focus).
-  const addMenu: MenuSection[] = [
-    {
-      heading: null,
-      items: [
-        { label: "Add current login", onpick: () => actions.addCurrent() },
-        { label: "Sign in new account", onpick: () => actions.signIn(null) },
-        { label: "Add setup token…", onpick: () => api.openDashboard(ADD_TOKEN_ROUTE) },
-      ],
-    },
-  ];
+  // The ＋ menu: the open provider's ways in. A dialog opens on the dashboard: typing a key or
+  // running a sign-in would hide the flyout (it hides when it loses focus).
+  let addMenu = $derived([{ heading: null, items: addItems(open, (r) => api.openDashboard(addRoute(r))) }]);
   import Lockup from "../components/Lockup.svelte";
   import Mascot from "../components/Mascot.svelte";
   import TideStaff from "../components/TideStaff.svelte";
@@ -139,7 +124,7 @@
 <svelte:window onkeydown={onKey} onfocus={() => open !== "claude" && void feed.refresh([open])} />
 
 {#snippet providerRow(id: string)}
-  {@const a = id === "claude" ? null : inUse(id)}
+  {@const a = id === "claude" ? null : feed.inUse(id)}
   {@const w = id === "claude" ? (weekLeads ? week : five) : tightestWindow(a?.windows ?? [])}
   {@const clock = id === "claude" ? leadClock ?? lead?.countdown : resetLabel(a?.windows ? (tightestWindow(a.windows)?.resetsAt ?? null) : null)}
   {@const name = id === "claude" ? (active ? rowName(active, store.accounts) : "") : (a?.label ?? "")}
@@ -292,11 +277,11 @@
         <button
           class="plain caption secondary held-toggle"
           aria-expanded={showHeldOut}
-          title="Accounts held out of rotation: auto-switch and Switch never pick them"
+          title="Auto-switch never moves to these accounts."
           onclick={() => (showHeldOut = !showHeldOut)}
         >
           <span class="chevron" class:open={showHeldOut} aria-hidden="true"><Icon name="chevronRight" size={12} /></span>
-          Held out ({heldOut.length})
+          Out of rotation ({heldOut.length})
         </button>
         {#if showHeldOut}
           {#each heldOut as a (a.number)}{@render accountRow(a)}{/each}
@@ -402,10 +387,13 @@
       disabled={!!store.busy}
       onclick={() => codex.setAutoSwitch(!codex.autoSwitch)}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
+    {:else}
+    <!-- No auto-switch: the switch keeps its room, so the header doesn't shift as rows open. -->
+    <span class="caption auto placeholder" aria-hidden="true"><span class="track"><span class="knob"></span></span>Auto-switch</span>
     {/if}
     <span class="spacer"></span>
     <button class="plain" title={refreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={14} spinning={refreshing} /></button>
-    {#if open === "claude"}<MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add an account"><Icon name="plus" size={14} /></MenuButton>{/if}
+    {#if addMenu[0]?.items.length}<MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add a {providerName(open, feed.feed)} account"><Icon name="plus" size={14} /></MenuButton>{/if}
     <!-- Beside refresh and add, so the footer's Switch has the room to name its account. -->
     <button class="plain" title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}><Icon name="dashboard" size={14} /></button>
   </header>
@@ -415,12 +403,10 @@
     {@render providerRow(id)}
     {#if id === open}
       <div class="body">
-        {#if id === "codex"}
-          <CodexFlyout />
-        {:else if id === "gemini" || id === "antigravity"}
-          <ProviderFlyout only={id} />
-        {:else if id === "claude"}
+        {#if id === "claude"}
           {@render claudeBody()}
+        {:else}
+          <ProviderPanelBody {id} />
         {/if}
       </div>
     {/if}
@@ -522,6 +508,9 @@
   }
   .auto.on {
     color: var(--cyan-text);
+  }
+  .auto.placeholder {
+    visibility: hidden;
   }
   .track {
     width: 22px;

@@ -1,8 +1,8 @@
 import HaryXCore
 import SwiftUI
 
-/// The account in use, above the grid: wider, a larger mascot and figure, and a cyan "In use" next to
-/// its name (cyan is the live colour). The grid below holds only accounts you can switch to.
+/// The account in use, above the grid: wider, a larger mascot and figure, and the IN USE pill next to
+/// its name, as every other card has (cyan is the live colour). The grid below holds only accounts you can switch to.
 struct ActiveAccountCard: View {
     @Environment(AppStore.self) private var store
     let account: Account
@@ -31,9 +31,9 @@ struct ActiveAccountCard: View {
         HStack(alignment: .top, spacing: 14) {
             MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 96, phase: store.phase(for: account), badge: "claude")
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .center, spacing: 8) {
                     Text(account.displayName).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    InUseLabel()
+                    PlanBadge(text: "IN USE", tint: Brand.cyanText)
                 }
                 CardMeta(account: account)
                 AccountBadges(account: account)
@@ -83,20 +83,9 @@ private struct GroupChips: View {
     }
 }
 
-/// "In use": the live account's marker, a cyan dot and label.
-private struct InUseLabel: View {
-    var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(Brand.cyan).frame(width: 7, height: 7)
-            Text("In use").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.cyanText)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// An account you can switch to. An Off account (held out of rotation) steps back: a lighter fill,
+/// An account you can switch to. An Off account (out of rotation) steps back: a lighter fill,
 /// a pause mark before its name, a dimmed mascot and Turn On in place of Switch. Its usage is still
-/// tracked, so it keeps the full tide reading; "Off: held out of rotation" takes the note line.
+/// tracked, so it keeps the full tide reading; "Off: out of rotation" takes the note line.
 struct AccountCard: View {
     @Environment(AppStore.self) private var store
     let account: Account
@@ -170,7 +159,7 @@ private struct CardMeta: View {
     }
 }
 
-/// The status note, else "Off" for an account held out of rotation, else the wake summary. A reserved
+/// The status note, else "Off" for an account out of rotation, else the wake summary. A reserved
 /// line either way, so cards in a row stay level.
 private struct CardNote: View {
     @Environment(AppStore.self) private var store
@@ -178,7 +167,7 @@ private struct CardNote: View {
 
     var body: some View {
         let fallback = account.isDisabled
-            ? "Off: held out of rotation"
+            ? "Off: out of rotation"
             : store.wake?.account(account.number)?.summary()
         Text(account.statusNote ?? fallback ?? " ")
             .font(.caption).foregroundStyle(account.statusNote != nil ? Brand.warn : .secondary)
@@ -225,16 +214,24 @@ private struct TerminalButton: View {
     }
 }
 
-/// The card's tide reading: the 5-hour % large, its reset, the staff, and the week.
+/// The card's tide reading: the tightest window's % large (the 5-hour, or the week once it has used
+/// more), its reset and staff, then the other window under it; the weekly pace line either way.
 struct CardTide: View {
     @Environment(AppStore.self) private var store
     let account: Account
     var figureSize: CGFloat = 28
 
     var body: some View {
-        CardReading(lead: account.usage?.fiveHour?.withPace(windowSeconds: UsageWindow.fiveHourSeconds), leadLabel: "5-hour",
-                    other: account.usage?.sevenDay, readings: store.weekReadings[account.number] ?? [],
-                    weekPace: account.usage?.sevenDay, off: account.isDisabled, figureSize: figureSize)
+        let five = account.usage?.fiveHour?.withPace(windowSeconds: UsageWindow.fiveHourSeconds)
+        let week = account.usage?.sevenDay
+        if account.usage?.weekLeads == true {
+            CardReading(lead: week?.withPace(windowSeconds: UsageWindow.sevenDaySeconds), leadLabel: "Week",
+                        other: five, otherTitle: "5-hour", otherSeconds: UsageWindow.fiveHourSeconds,
+                        readings: nil, weekPace: week, off: account.isDisabled, figureSize: figureSize)
+        } else {
+            CardReading(lead: five, leadLabel: "5-hour", other: week, readings: store.weekReadings[account.number] ?? [],
+                        weekPace: week, off: account.isDisabled, figureSize: figureSize)
+        }
     }
 }
 
@@ -260,10 +257,10 @@ struct CardReading: View {
                 Text(lead?.pct.map { "\(Int($0))%" } ?? "—")
                     .font(Brand.display(figureSize, relativeTo: .title).monospacedDigit())
                     .foregroundStyle(lead?.pct == nil ? .tertiary : .primary)
-                Text(leadLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
+                Text(leadLabel).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Spacer(minLength: 4)
                 if let clock = lead?.clock {
-                    Text("resets \(clock)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                    Text("resets \(clock)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
                 }
             }
             TideStaff(window: lead, height: 5, off: off)

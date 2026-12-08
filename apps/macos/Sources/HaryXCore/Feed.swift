@@ -11,6 +11,10 @@ public enum Feed {
     public struct Payload: Decodable, Sendable {
         public let providers: [Provider]
         public let accounts: [Account]
+
+        public init(providers: [Provider], accounts: [Account]) {
+            self.providers = providers; self.accounts = accounts
+        }
     }
 
     public struct Supports: Decodable, Equatable, Sendable {
@@ -188,9 +192,24 @@ public enum Feed {
         try CSwapJSON.decoder.decode(Payload.self, from: data)
     }
 
-    /// An older `haryx` without `ai accounts`: clap's "unrecognized subcommand" on a failed run.
+    /// What an older `haryx` says on a failed run of a subcommand it does not have (the Windows app
+    /// matches the same words).
+    public static let unknownCommandPhrases = ["unrecognized subcommand", "unexpected argument", "invalid subcommand",
+                                               "unknown command"]
+
+    /// An older `haryx` without `ai accounts`.
     public static func isUnknownCommand(status: Int32, stderr: String) -> Bool {
-        status != 0 && stderr.localizedCaseInsensitiveContains("unrecognized subcommand")
+        status != 0 && unknownCommandPhrases.contains { stderr.localizedCaseInsensitiveContains($0) }
+    }
+
+    /// The signed-in account with the most left by its tightest window, the first of a tie: the one
+    /// `haryx ai run` starts as with no account named (Antigravity's auto mode). Nil with no reading.
+    public static func mostLeft(_ accounts: [Account]) -> Account? {
+        accounts.reduce(nil) { best, a in
+            guard a.signedIn, let pct = a.tightest?.pct else { return best }
+            guard let b = best?.tightest?.pct else { return a }
+            return pct < b ? a : best
+        }
     }
 }
 
@@ -245,6 +264,21 @@ public enum JSONValue: Codable, Equatable, Sendable {
 
     public subscript(key: String) -> JSONValue? {
         if case .object(let o) = self { return o[key] }
+        return nil
+    }
+
+    public var array: [JSONValue]? {
+        if case .array(let a) = self { return a }
+        return nil
+    }
+
+    public var string: String? {
+        if case .string(let s) = self { return s }
+        return nil
+    }
+
+    public var number: Double? {
+        if case .number(let n) = self { return n }
         return nil
     }
 }

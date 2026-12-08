@@ -4,21 +4,25 @@
   // supports (Switch, Rename, Sign In Again, Remove), then its extras: Codex's recent sessions on this
   // account and an API key's hint, Gemini's key hint or Vertex project, Antigravity's every model
   // window (already among the bars).
+  import { untrack } from "svelte";
   import * as act from "../lib/accountActions";
-  import { resetLabel } from "../lib/antigravity";
-  import { tideWindow, windowSeconds, type FeedAccount } from "../lib/feed";
+  import { API_KEY_NOTE, SIGN_IN_NEEDED } from "../lib/feedCard";
+  import type { FeedAccount } from "../lib/feed";
   import { feed } from "../lib/feed.svelte";
   import { store } from "../lib/store.svelte";
-  import { SEVEN_DAY_S, pctLabel } from "../lib/tide";
   import { codex } from "../lib/codex.svelte";
   import CodexDialog from "../components/CodexDialog.svelte";
   import CodexSessions from "../components/CodexSessions.svelte";
   import MascotFields from "../components/MascotFields.svelte";
   import Icon from "../components/Icon.svelte";
   import Mascot from "../components/Mascot.svelte";
-  import TideStaff from "../components/TideStaff.svelte";
+  import UsageBar from "../components/UsageBar.svelte";
 
-  let { account: a, onclose }: { account: FeedAccount; onclose: () => void } = $props();
+  let {
+    account: a,
+    onclose,
+    renameRequest = 0,
+  }: { account: FeedAccount; onclose: () => void; /** Bumped by a card's Rename…: start renaming. */ renameRequest?: number } = $props();
 
   let renaming = $state(false);
   let handingOff = $state(false);
@@ -33,13 +37,17 @@
   let switchLabel = $derived(act.switchLabel(a));
   let signIn = $derived(act.signInLabel(a));
   let status = $derived(
-    a.active ? { text: "In use", cls: "live" } : !a.signedIn ? { text: "Signed out", cls: "warn" } : { text: "Ready", cls: "" },
+    a.active ? { text: "In use", cls: "live" } : !a.signedIn ? { text: SIGN_IN_NEEDED, cls: "warn" } : { text: "Ready", cls: "" },
   );
 
   function startRename() {
     draft = a.alias ?? "";
     renaming = true;
   }
+
+  $effect(() => {
+    if (renameRequest > 0) untrack(startRename);
+  });
 
   async function saveRename(e: SubmitEvent) {
     e.preventDefault();
@@ -78,14 +86,14 @@
 
   <div class="buttons">
     {#if switchLabel}<button class="primary" disabled={!!store.busy} onclick={() => run(act.switchTo(a))}>{switchLabel}</button>{/if}
-    {#if signIn && (!a.signedIn || a.provider === "codex")}
+    {#if signIn}
       <button class:prominent={!a.signedIn} onclick={() => run(act.signIn(a))}>{signIn}</button>
     {/if}
-    {#if act.canRun(a)}<button onclick={() => run(act.runInFolder(a))}>Run in Terminal…</button>{/if}
+    {#if act.canRun(a)}<button disabled={!a.signedIn} onclick={() => run(act.runInFolder(a))}>Run…</button>{/if}
     {#if codexAccount && a.signedIn}
       <button disabled={!!store.busy} onclick={() => (handingOff = true)}>Continue a Session Here…</button>
     {/if}
-    <button disabled={!!store.busy} onclick={startRename}>Rename…</button>
+    {#if act.canRename(a)}<button disabled={!!store.busy} onclick={startRename}>Rename…</button>{/if}
   </div>
 
   <section aria-labelledby="insp-usage">
@@ -93,21 +101,10 @@
     {#if a.usageError}<p class="note">{a.usageError}</p>{/if}
     {#if a.windows.length === 0}
       <p class="caption secondary">
-        {a.credential === "api_key" ? "API keys have no 5-hour or weekly limits." : a.signedIn ? "No reading yet." : "Sign in again to read its limits."}
+        {a.credential === "api_key" ? API_KEY_NOTE : a.signedIn ? "No reading yet." : SIGN_IN_NEEDED}
       </p>
     {/if}
-    {#each a.windows as w (w.label)}
-      <div class="bar">
-        <div class="bar-label caption">
-          <span class="secondary">{w.label}</span>
-          {#if resetLabel(w.resetsAt)}<span class="tertiary">resets {resetLabel(w.resetsAt)}</span>{/if}
-        </div>
-        <div class="bar-row">
-          <TideStaff window={tideWindow(w)} windowS={windowSeconds(w.kind) ?? SEVEN_DAY_S} now={store.now} height={5} label="{w.label} usage" off={a.disabled} />
-          <span class="pct">{pctLabel(w.pct)}</span>
-        </div>
-      </div>
-    {/each}
+    {#each a.windows as w (w.label)}<UsageBar window={w} off={a.disabled} />{/each}
   </section>
 
   {#if a.keyHint || vertex}
@@ -203,24 +200,6 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--label-2);
-  }
-  .bar-label {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    font-weight: 500;
-  }
-  .bar-row {
-    display: grid;
-    grid-template-columns: 1fr 40px;
-    align-items: center;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  .pct {
-    text-align: right;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
   }
   p {
     margin: 0;

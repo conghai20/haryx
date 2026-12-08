@@ -31,7 +31,7 @@ import {
   type CodexDoctor,
   type CodexList,
 } from "./codex";
-import { feed } from "./feed.svelte";
+import { feed, onScreen } from "./feed.svelte";
 import { store } from "./store.svelte";
 
 /** `auto --json`. */
@@ -73,8 +73,8 @@ class CodexStore {
     return feed.refresh(["codex"]);
   }
 
-  /** `list --json`: an older haryx's way to list. */
-  async loadOwn() {
+  /** `list --json`: an older haryx's way to list. Resolves to the failure's text, or null. */
+  async loadOwn(): Promise<string | null> {
     this.loading = true;
     try {
       this.list = parseCodexList(await api.json<unknown>([...CODEX, "list", "--json"]));
@@ -84,6 +84,7 @@ class CodexStore {
     } finally {
       this.loading = false;
     }
+    return this.error?.text ?? null;
   }
 
   /** A failed read keeps the last sessions; the list's own error says what is wrong. */
@@ -92,16 +93,6 @@ class CodexStore {
       this.sessions = parseCodexSessions(await api.json<unknown>(sessionsArgs(SESSION_LIMIT)));
     } catch {
       this.sessions ??= [];
-    }
-  }
-
-  /** `repair --json`, for the unknown-sign-in banner (the backend repairs on its own as well). */
-  async checkRepair() {
-    try {
-      const r = await api.json<{ repair?: unknown }>([...CODEX, "repair", "--json"]);
-      this.unknown = unknownSignIn(r.repair);
-    } catch {
-      // The list's own error says what is wrong.
     }
   }
 
@@ -144,11 +135,12 @@ class CodexStore {
     if (r) this.#applyAuto(r);
   }
 
+  /** A failed check leaves no banner (as macOS): the list's own error says what is wrong. */
   async checkDoctor() {
     try {
       this.doctor = parseDoctor(await api.json<unknown>([...CODEX, "doctor", "--json"]));
-    } catch (e) {
-      this.error = describeError(e, "Couldn't check Codex CLI");
+    } catch {
+      // Quietly: the last verdict stays.
     }
   }
 
@@ -157,6 +149,8 @@ class CodexStore {
     // The backend polls for its alerts; the feed polls for the pages. Read again only when the
     // backend saw what the feed has not: a repair (no payload) or another account in use.
     const lists = await listen<unknown>(CODEX_EVENT, (e) => {
+      // A window off screen (the hidden flyout) reads again when it is shown, not on every poll.
+      if (!onScreen()) return;
       if (this.sessions != null) void this.loadSessions(); // only once the pane has shown them
       let active: number | null | undefined;
       try {

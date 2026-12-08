@@ -49,9 +49,8 @@ struct ProviderRow: View {
         if id == "claude" {
             guard let a = store.active else { return ("No account in use", nil, nil) }
             let five = a.usage?.fiveHour, week = a.usage?.sevenDay
-            let weekLeads = (week?.pct ?? -1) > (five?.pct ?? -1)
-            let lead = weekLeads ? week : five
-            return (a.displayName, lead?.pct, weekLeads ? week?.resetsAt.map(Feed.Window.clock) : five?.clock)
+            let weekLeads = a.usage?.weekLeads ?? false
+            return (a.displayName, a.usage?.leadPct, weekLeads ? week?.resetsAt.map(Feed.Window.clock) : five?.clock)
         }
         guard let a = store.feed.inUse(id) else { return ("No account", nil, nil) }
         let tight = a.tightest
@@ -98,7 +97,7 @@ struct ProviderPanelBody: View {
         OtherName(provider: id, key: a.mascotKey, mood: a.mood, name: a.label)
         Group {
             if !a.signedIn {
-                Text("Signed out").foregroundStyle(Brand.warn)
+                Text("Sign-in needed").foregroundStyle(Brand.warn)
             } else {
                 Text(tight?.pct.map { "\(Int($0))%" } ?? (a.isAPIKey ? "Key" : "—"))
                     .foregroundStyle((tight?.pct ?? 0) >= 85 ? Brand.usageFill(UsageWindow(pct: tight?.pct)) : .primary)
@@ -132,8 +131,11 @@ private struct LeadAccount: View {
             HStack(spacing: 10) {
                 ProviderMascot(provider: account.provider, key: account.mascotKey, mood: account.mood, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(account.label).font(.headline).lineLimit(1).truncationMode(.middle)
-                    Text([account.active ? "In use" : account.provider == "antigravity" ? "Most quota left" : nil,
+                    HStack(spacing: 6) {
+                        Text(account.label).font(.headline).lineLimit(1).truncationMode(.middle)
+                        if account.active { PlanBadge(text: "IN USE", tint: Brand.cyanText) }
+                    }
+                    Text([account.active ? nil : account.provider == "antigravity" ? "Most quota left" : nil,
                           account.plan?.capitalized, store.kind(account)].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
@@ -149,7 +151,7 @@ private struct LeadAccount: View {
             }
         }
         .contentShape(.rect)
-        .onTapGesture {
+        .opensDetails(store.cardLabel(account)) {
             DashboardRouter.shared.open(.accounts)
             DashboardRouter.shared.showDetails(other: account.id)
         }

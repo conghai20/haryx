@@ -5,8 +5,10 @@ import SwiftUI
 // Antigravity's quota left.
 
 enum UsageGrouping: String, CaseIterable, Identifiable {
-    case account, model, project, day
+    case account, model, project, session, day
     var id: String { rawValue }
+    /// Gemini's report has no sessions; Codex's has every grouping.
+    static let gemini: [UsageGrouping] = [.account, .model, .project, .day]
     var title: String { rawValue.capitalized }
 }
 
@@ -43,13 +45,14 @@ struct TokenUsageSection<Source: TokenUsageSource>: View {
     let empty: String
     let priceNote: String
     let toolName: String
+    var groupings = UsageGrouping.allCases
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Picker("Group by", selection: $source.grouping) {
-                    ForEach(UsageGrouping.allCases) { Text($0.title).tag($0) }
+                    ForEach(groupings) { Text($0.title).tag($0) }
                 }
                 .fixedSize()
                 Picker("Range", selection: $source.range) {

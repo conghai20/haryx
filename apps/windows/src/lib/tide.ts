@@ -121,17 +121,15 @@ export function rowName(a: Account, accounts: Account[]): string {
   return shared ? a.email : local(a.email);
 }
 
-/** Below this the week is never flagged as the tighter limit (macOS `Usage.tighterWeekFloor`). */
-export const TIGHTER_WEEK_FLOOR = 50;
-
 /**
- * The week has less left than the 5-hour window, past `TIGHTER_WEEK_FLOOR`: the flyout leads with
- * the 5-hour figure and turns the week line amber instead (macOS `Usage.weekIsTighter`).
+ * Whether a Claude reading leads with its week: every reading leads with its tightest window (the
+ * highest % used; on a tie the 5-hour, the first), as the other providers' cards do (`tightestWindow`).
  */
 export function weekIsTighter(usage: Account["usage"]): boolean {
   const week = usage?.sevenDay?.pct;
-  if (week == null || week < TIGHTER_WEEK_FLOOR) return false;
-  return week > (usage?.fiveHour?.pct ?? 0);
+  if (week == null) return false;
+  const five = usage?.fiveHour?.pct;
+  return five == null || week > five;
 }
 
 /** Whether rows need their plan label: only when the accounts do not all share one plan (macOS `AccountNames.plansVary`). */

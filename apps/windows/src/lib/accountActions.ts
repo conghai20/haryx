@@ -3,6 +3,7 @@
 // A provider the app has no store for runs `haryx ai --provider <id> switch|alias|remove N --json`.
 
 import { ask } from "@tauri-apps/plugin-dialog";
+import type { MenuItem, MenuSection } from "../components/MenuButton.svelte";
 import { isFailure, parseCli } from "./account";
 import { api } from "./api";
 import { antigravity } from "./antigravity.svelte";
@@ -46,22 +47,54 @@ export function detailOf(a: FeedAccount): string {
   return a.keyHint ? `Key …${a.keyHint}` : a.signedIn ? (a.email ?? "") : "Not signed in";
 }
 
-/** "Switch", or Gemini's "Make Default"; null when the provider has no account in use to move. */
+/** "Switch" (macOS `canSwitch`): a signed-in account not in use, of a provider that switches. */
 export function switchLabel(a: FeedAccount): string | null {
-  if (a.active || !feed.provider(a.provider)?.supports.switch) return null;
-  if (a.provider === "codex" && !a.signedIn) return null;
-  return a.provider === "gemini" ? "Make Default" : "Switch";
+  if (a.active || !a.signedIn || !feed.provider(a.provider)?.supports.switch) return null;
+  return "Switch";
 }
 
-/** What a signed-out account offers; null when nothing signs it in again. */
+/** Whether the account signs in again (macOS `offersSignIn`): Codex's ChatGPT sign-ins and
+ *  Antigravity's Google ones, signed in or not; keys never do. */
+export function offersSignIn(a: FeedAccount): boolean {
+  return (a.provider === "codex" && a.credential !== "api_key") || a.provider === "antigravity";
+}
+
+/** The card's and side panel's sign-in button; null when nothing signs it in again. */
 export function signInLabel(a: FeedAccount): string | null {
-  if (a.provider === "antigravity") return a.signedIn ? "Sign In Again" : "Sign In";
-  if (a.provider === "codex" && a.credential === "chatgpt") return "Sign In Again";
-  return null;
+  if (!offersSignIn(a)) return null;
+  return a.provider === "antigravity" && !a.signedIn ? "Sign In" : "Sign In Again";
 }
 
+/** Providers with their own store rename (macOS `renameSheet`); others offer no Rename. */
+export function canRename(a: FeedAccount): boolean {
+  return ["codex", "gemini", "antigravity"].includes(a.provider);
+}
+
+export interface CardMenuHandlers {
+  details: () => void;
+  rename: () => void;
+  handoff: () => void;
+}
+
+/** A card's "…" and right-click menu (macOS `FeedAccountMenu`), gated as its buttons are. */
+export function cardMenu(a: FeedAccount, on: CardMenuHandlers): MenuSection[] {
+  const fail = (e: unknown) => store.fail(e, "That didn't work");
+  const items: MenuItem[] = [];
+  if (switchLabel(a)) items.push({ label: "Switch", disabled: !!store.busy, onpick: () => switchTo(a).catch(fail) });
+  if (canRun(a)) items.push({ label: "Run…", disabled: !a.signedIn, onpick: () => runInFolder(a).catch(fail) });
+  if (offersSignIn(a)) items.push({ label: a.signedIn ? "Sign In Again…" : "Sign In…", onpick: () => signIn(a).catch(fail) });
+  if (a.provider === "codex" && a.signedIn && codexOf(a)) items.push({ label: "Continue a Session Here…", onpick: on.handoff });
+  if (canRename(a)) items.push({ label: "Rename…", onpick: on.rename });
+  items.push({ label: "Show Details", onpick: on.details });
+  return [
+    { heading: null, items },
+    { heading: null, items: [{ label: "Remove…", danger: true, disabled: !!store.busy, onpick: () => remove(a).catch(fail) }] },
+  ];
+}
+
+/** Providers HaryX can open in a terminal as an account (offered signed in only). */
 export function canRun(a: FeedAccount): boolean {
-  return ["codex", "gemini", "antigravity"].includes(a.provider) && a.signedIn;
+  return ["codex", "gemini", "antigravity"].includes(a.provider);
 }
 
 async function runGeneric(label: string, args: string[], provider: string): Promise<boolean> {

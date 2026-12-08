@@ -23,9 +23,6 @@ export function openPane(id: PaneId): void {
   window.dispatchEvent(new CustomEvent(OPEN_PANE_EVENT, { detail: id }));
 }
 
-/** Not a pane: Accounts with its Add Setup Token dialog open (the flyout's ＋ menu, via `openDashboard`). */
-export const ADD_TOKEN_ROUTE = "add-token";
-
 export const REVEAL_ACCOUNT_EVENT = "haryx-reveal-account";
 
 /** Open Accounts with `slot`'s details (Usage's week rows). */

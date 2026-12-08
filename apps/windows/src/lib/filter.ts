@@ -17,7 +17,7 @@ export const NO_FILTER: AccountFilter = { group: "all", status: "all" };
 export const STATUS_TITLES: Record<StatusFilter, string> = {
   all: "All",
   on: "On (in rotation)",
-  off: "Off (held out)",
+  off: "Off (out of rotation)",
 };
 
 export function groupFilterFor(name: string): GroupFilter {

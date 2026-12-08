@@ -136,8 +136,8 @@ private struct WeekRow: View {
 
     /// Why a row sits outside the verdict.
     private var note: String? {
-        if account.isDisabled { return "Held out of rotation" }
-        if account.needsRelogin { return "Signed out" }
+        if account.isDisabled { return "Out of rotation" }
+        if account.needsRelogin { return "Sign-in needed" }
         if !counted && account.usage?.sevenDay != nil { return "Not used by auto-switch" }
         return nil
     }

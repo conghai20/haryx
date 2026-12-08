@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "space grotesk",
+        "createdAt": "2026-12-08T12:05:53.262Z",
+        "reason": "DESIGN.md names Space Grotesk as the display face for large figures and clocks; app.css lines 1-3 cite it"
+      }
+    ]
+  }
+}

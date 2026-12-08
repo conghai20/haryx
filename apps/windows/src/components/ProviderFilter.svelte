@@ -1,14 +1,14 @@
 <script lang="ts">
-  // The filter row atop Accounts, Usage and Sessions: All, then each shown provider with accounts
-  // (logo, name, count). One choice shared by the three pages and kept on this PC; hidden when only
-  // one provider has accounts.
+  // The filter row atop Accounts, Usage and Sessions: All, then each shown provider (logo, name,
+  // count), Claude included. One choice shared by the three pages and kept on this PC; hidden while
+  // only one provider shows.
   import { logoOf, providerName } from "../lib/feed";
   import { feed } from "../lib/feed.svelte";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
 
   const count = (id: string) => (id === "claude" ? store.accounts.length : feed.accounts(id).length);
-  let ids = $derived(feed.shown.filter((id) => count(id) > 0));
+  let ids = $derived(feed.shown);
 </script>
 
 {#if ids.length > 1}

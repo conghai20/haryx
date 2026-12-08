@@ -69,11 +69,13 @@ describe("accounts", () => {
     expect(rowName(d, all)).toBe("work");
   });
 
-  it("the week is tighter only past the floor and above the 5-hour (macOS Usage.weekIsTighter)", () => {
+  it("leads with the tightest window: the week when it is used more, the 5-hour on a tie", () => {
     expect(weekIsTighter({ fiveHour: { pct: 26 }, sevenDay: { pct: 75 } })).toBe(true);
     expect(weekIsTighter({ fiveHour: null, sevenDay: { pct: 60 } })).toBe(true);
+    expect(weekIsTighter({ fiveHour: { pct: 0 }, sevenDay: { pct: 3 } })).toBe(true);
     expect(weekIsTighter({ fiveHour: { pct: 90 }, sevenDay: { pct: 75 } })).toBe(false);
-    expect(weekIsTighter({ fiveHour: { pct: 0 }, sevenDay: { pct: 3 } })).toBe(false);
+    expect(weekIsTighter({ fiveHour: { pct: 40 }, sevenDay: { pct: 40 } })).toBe(false);
+    expect(weekIsTighter({ fiveHour: { pct: 40 }, sevenDay: null })).toBe(false);
     expect(weekIsTighter(null)).toBe(false);
   });
 

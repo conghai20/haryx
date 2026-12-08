@@ -2,6 +2,7 @@
 import Mark from "./Mark.astro";
 import Install from "./Install.astro";
 import type { Release } from "../lib/release";
+import { CODEX_COMING, PROVIDERS_IN_USE } from "../lib/providers";
 
 interface Props {
   release: Release | null;
@@ -23,11 +24,11 @@ const { release } = Astro.props;
           d="M0 50 C 180 50, 300 18, 520 20 S 860 70, 1080 62 S 1340 30, 1440 34"></path>
       </svg>
     </div>
-    <p class="lede" data-hero-follow>
-      See every Claude account's tide and switch before one runs dry. One control center for your AI coding accounts,
-      usage and sessions.
+    <p class="lede">
+      One control center for your {PROVIDERS_IN_USE} accounts: see what each has left, and switch before one runs
+      dry. {CODEX_COMING}
     </p>
-    <div class="action" id="install-top" data-hero-follow>
+    <div class="action" id="install-top">
       <Install release={release} />
     </div>
   </div>
@@ -112,7 +113,8 @@ const { release } = Astro.props;
   }
 
   /* Hero entrance (scripts/motion.ts). Hidden states hold only while the motion script is due:
-     html.js is set in <head>, and html.no-motion lands after 2.5 s if the script never starts. */
+     html.js is set in <head>, and html.no-motion lands after 2.5 s if the script never starts.
+     The lede and the install command are never hidden: they paint on the first frame. */
   @media (prefers-reduced-motion: no-preference) {
     :global(html.js:not([data-still]):not(.no-motion)) .title {
       visibility: hidden;
@@ -121,9 +123,6 @@ const { release } = Astro.props;
        pathLength, so a dash of "1" breaks into fragments. */
     :global(html.js:not([data-still]):not(.no-motion)) .tideline {
       clip-path: inset(-24px 100% -24px 0);
-    }
-    :global(html.js:not([data-still]):not(.no-motion)) [data-hero-follow] {
-      opacity: 0;
     }
     /* The swell starts once the line is drawn, and rests while the hero is off screen. */
     :global(html.js .tide.is-swelling) .tideline {

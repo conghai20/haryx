@@ -225,6 +225,25 @@ cannot be released without one. Sections, in this order, only when they have ent
   - macOS and Windows apps: a switch whose restart is held back asks "Restart Codex's background
     server now?" (Restart Now stops the running sessions; Later lets HaryX restart it once they
     end). The auto-switch tooltip says it runs with HaryX closed.
+- Website (haryx.wecoap.com) and its docs. Website only: the CLI and the macOS and Windows apps
+  are not applicable, nothing in them changed.
+  - Codex is no longer shown as shipped in 0.3.12: the roadmap lists it, with the one page per
+    area and provider filter, under Next ("in the next release"); the feature line, the meta
+    description, the trust note and the guide's Codex section say it is coming.
+    `apps/landing/src/lib/providers.ts` holds one `CODEX_RELEASED` switch to flip at release.
+  - The hero lede names Claude, Gemini and Antigravity (Codex coming) instead of Claude alone, and
+    leaves "tide" to the section that defines it. The AI section line, the Web platform line (only
+    Claude's synced readings) and the install notes ("Claude accounts need Claude Code") match
+    what ships; the guide describes the provider filter instead of Google and Codex tabs.
+  - "What it does" is three groups (Claude Code accounts, Other AI CLIs, Across machines and
+    teams); auto-switch joined the switching line. The roadmap's Shipped list folds into one
+    summary row with a "Full list" disclosure, so Next and Later stay in view.
+  - The hero's lede and install command paint on the first frame; only the mark and the tide
+    line draw in.
+  - Docs: the user guide has a sticky "On this page" list at wide widths; prose lines hold to
+    about 64 characters and list items wrap without one-word last lines; words no longer run into
+    a following link or code ("forGemini CLI": the HTML compressor dropped line breaks, now off).
+    The header's "Sign in →" reads "HaryX web →"; the footer's "© 2026." lost its full stop.
 
 ### Removed
 

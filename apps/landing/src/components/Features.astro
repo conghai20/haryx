@@ -1,78 +1,120 @@
 ---
-// What HaryX does, as captioned lines with the real command beside each.
-const LINES = [
+// What HaryX does, in three groups of captioned lines with the real command beside each.
+import { CODEX_RELEASED } from "../lib/providers";
+
+interface Line {
+  say: string;
+  caption: string;
+  cmd: readonly string[];
+  /** Built on main but not in a release yet. */
+  coming?: boolean;
+}
+
+const GROUPS: { title: string; lines: Line[] }[] = [
   {
-    say: "See every account's 5-hour and weekly usage.",
-    caption: "Each window is read like a tide: how high now, where it should be by now, when it resets.",
-    cmd: ["haryx ai list"],
+    title: "Claude Code accounts",
+    lines: [
+      {
+        say: "See every account's 5-hour and weekly usage.",
+        caption: "Each window is read like a tide: how high now, where it should be by now, when it resets.",
+        cmd: ["haryx ai list"],
+      },
+      {
+        say: "Choose which account Claude Code is logged in as.",
+        caption:
+          "By number, email or alias, or the one with the most quota left. Opt-in auto-switch moves at a threshold you set, with a log of every move and why.",
+        cmd: ["haryx ai switch 2", "haryx ai switch --strategy best", "haryx ai auto"],
+      },
+      {
+        say: "Run Claude as one account in one terminal, or one folder.",
+        caption: "The global login stays put. A mapped folder always opens as its account.",
+        cmd: ["haryx ai run 2 -- --resume", "haryx ai map 2"],
+      },
+      {
+        say: "Sign an account in again without losing the active one.",
+        caption: "Fixes “re-login needed” from the menu bar, the tray or the terminal.",
+        cmd: ["haryx ai login 3"],
+      },
+    ],
   },
   {
-    say: "Choose which account Claude Code is logged in as.",
-    caption: "By number, email or alias, or let HaryX pick the one with the most quota left.",
-    cmd: ["haryx ai switch 2", "haryx ai switch --strategy best"],
+    title: "Other AI CLIs",
+    lines: [
+      {
+        say: "Keep your Google accounts for Gemini CLI and Antigravity CLI.",
+        caption:
+          "Google sign-ins run in Antigravity CLI, each in its own profile, with quota per model; API keys and Vertex projects run in Gemini CLI.",
+        cmd: ["haryx ai --provider antigravity list", "haryx ai --provider gemini switch work"],
+      },
+      {
+        say: "Keep your ChatGPT accounts for Codex CLI.",
+        caption:
+          "ChatGPT sign-ins and OpenAI API keys with 5-hour and weekly limits. A switch moves plain codex, the IDE extension and the Codex app; a session that hits its limit continues on another account.",
+        cmd: ["haryx ai --provider codex switch work", "haryx ai --provider codex handoff <session> home"],
+        coming: !CODEX_RELEASED,
+      },
+    ],
   },
   {
-    say: "Run Claude as one account in one terminal, or one folder.",
-    caption: "The global login stays put. A mapped folder always opens as its account.",
-    cmd: ["haryx ai run 2 -- --resume", "haryx ai map 2"],
+    title: "Across machines and teams",
+    lines: [
+      {
+        say: "Carry your Claude Code setup to another machine.",
+        caption:
+          "Settings, hooks, skills, MCP servers, plugins and history, with secrets redacted or encrypted, a dry run before apply and one-step rollback.",
+        cmd: ["haryx ai profile export work.haryx-profile"],
+      },
+      {
+        say: "Sync your machines, and see them all from a browser.",
+        caption:
+          "Sign in with a WeCoAp ID. Accounts, usage and profiles sync end-to-end encrypted with your passphrase; HaryX web opens them only in your tab.",
+        cmd: ["haryx login", "haryx sync"],
+      },
+      {
+        say: "Share token accounts with your team.",
+        caption:
+          "An admin shares setup-token and API-key accounts, encrypted end to end to each member. Browser logins are never shared.",
+        cmd: ["haryx team create Studio --label Hai", "haryx team share work@example.com"],
+      },
+    ],
   },
-  {
-    say: "Sign an account in again without losing the active one.",
-    caption: "Fixes “re-login needed” from the menu bar, the tray or the terminal.",
-    cmd: ["haryx ai login 3"],
-  },
-  {
-    say: "Move to another of your accounts at a threshold you set.",
-    caption: "Opt-in auto-switch, with a log of every move it made and why.",
-    cmd: ["haryx ai auto"],
-  },
-  {
-    say: "Keep your Google accounts for Gemini CLI and Antigravity CLI.",
-    caption: "Google sign-ins run in Antigravity CLI, each in its own profile, with quota per model; API keys and Vertex projects run in Gemini CLI.",
-    cmd: ["haryx ai --provider antigravity list", "haryx ai --provider gemini switch work"],
-  },
-  {
-    say: "Keep your ChatGPT accounts for Codex CLI.",
-    caption: "ChatGPT sign-ins and OpenAI API keys with 5-hour and weekly limits. A switch moves plain codex, the IDE extension and the Codex app; a session that hits its limit continues on another account.",
-    cmd: ["haryx ai --provider codex switch work", "haryx ai --provider codex handoff <session> home"],
-  },
-  {
-    say: "Carry your Claude Code setup to another machine.",
-    caption: "Settings, hooks, skills, MCP servers, plugins and history, with secrets redacted or encrypted, a dry run before apply and one-step rollback.",
-    cmd: ["haryx ai profile export work.haryx-profile"],
-  },
-  {
-    say: "Sync your machines, and see them all from a browser.",
-    caption: "Sign in with a WeCoAp ID. Accounts, usage and profiles sync end-to-end encrypted with your passphrase; HaryX web opens them only in your tab.",
-    cmd: ["haryx login", "haryx sync"],
-  },
-  {
-    say: "Share token accounts with your team.",
-    caption: "An admin shares setup-token and API-key accounts, encrypted end to end to each member. Browser logins are never shared.",
-    cmd: ["haryx team create Studio --label Hai", "haryx team share work@example.com"],
-  },
-] as const;
+];
 ---
 
 <section class="features frame" id="features" aria-labelledby="features-title">
   <h2 id="features-title" class="section-title" data-reveal="wipe">What it does.</h2>
-  <ul class="lines">
+  <div class="groups">
     {
-      LINES.map((l, i) => (
-        <li class="line" data-reveal style={`--i:${i % 3}`}>
-          <div class="words">
-            <h3 class="say">{l.say}</h3>
-            <p class="caption">{l.caption}</p>
-          </div>
-          <div class="cmds">
-            {l.cmd.map((c) => (
-              <code class="cmd">{c}</code>
+      GROUPS.map((g, gi) => (
+        <section class="group" aria-labelledby={`features-group-${gi}`}>
+          <h3 id={`features-group-${gi}`} class="group-title" data-reveal>
+            {g.title}
+          </h3>
+          <ul class="lines">
+            {g.lines.map((l, i) => (
+              <li class:list={["line", { "line--coming": l.coming }]} data-reveal style={`--i:${i % 3}`}>
+                <div class="words">
+                  {l.coming && (
+                    <p class="state">
+                      <span class="pip" aria-hidden="true" />
+                      In the next release
+                    </p>
+                  )}
+                  <h4 class="say">{l.say}</h4>
+                  <p class="caption">{l.caption}</p>
+                </div>
+                <div class="cmds">
+                  {l.cmd.map((c) => (
+                    <code class="cmd">{c}</code>
+                  ))}
+                </div>
+              </li>
             ))}
-          </div>
-        </li>
+          </ul>
+        </section>
       ))
     }
-  </ul>
+  </div>
 </section>
 
 <style>
@@ -86,8 +128,23 @@ const LINES = [
   .section-title {
     grid-column: 1 / span 5;
   }
-  .lines {
+  .groups {
     grid-column: 1 / -1;
+    display: grid;
+    gap: clamp(48px, 6vw, 88px);
+  }
+  .group {
+    display: grid;
+    gap: 18px;
+  }
+  .group-title {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+    letter-spacing: -0.01em;
+    color: var(--ink-2);
+  }
+  .lines {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -108,6 +165,8 @@ const LINES = [
     gap: 10px;
   }
   .say {
+    margin: 0;
+    text-wrap: balance;
     font-family: var(--font-text);
     font-weight: 450;
     font-size: clamp(1.375rem, 2.3vw, 2rem);
@@ -136,6 +195,27 @@ const LINES = [
   }
   .line:hover .cmd {
     color: var(--ink);
+  }
+  /* Built on main, not released yet: an outlined pip, and the line reads one step quieter. */
+  .state {
+    margin-bottom: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .pip {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+  }
+  .line--coming .say {
+    color: var(--ink-2);
+  }
+  .line--coming .cmd::before {
+    color: var(--ink-3);
   }
 
   @media (max-width: 900px) {

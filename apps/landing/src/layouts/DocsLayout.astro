@@ -11,8 +11,10 @@ import SiteFooter from "../components/SiteFooter.astro";
 interface Props {
   title: string;
   description: string;
+  /** "On this page" links ([heading id, label]), shown in the right column at wide widths. */
+  toc?: readonly (readonly [string, string])[];
 }
-const { title, description } = Astro.props;
+const { title, description, toc = [] } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 
 const NAV = [
@@ -41,7 +43,7 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
     <a class="skip" href="#main">Skip to content</a>
     <SiteHeader />
 
-    <div class="frame docs">
+    <div class:list={["frame", "docs", { "docs--toc": toc.length > 0 }]}>
       <nav class="side" aria-label="Docs">
         {
           NAV.map(({ group, pages }) => (
@@ -68,6 +70,23 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
         <h1>{title}</h1>
         <slot />
       </main>
+
+      {
+        toc.length > 0 && (
+          <nav class="toc" aria-labelledby="toc-title">
+            <p id="toc-title" class="side-title">
+              On this page
+            </p>
+            <ul>
+              {toc.map(([id, label]) => (
+                <li>
+                  <a href={`#${id}`}>{label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
     </div>
 
     <SiteFooter />
@@ -118,6 +137,44 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
     font-weight: 500;
   }
 
+  /* On this page: only where a third column fits beside a full-measure page. */
+  .toc {
+    display: none;
+  }
+  @media (min-width: 1240px) {
+    .docs--toc {
+      grid-template-columns: 13rem minmax(0, 1fr) 12rem;
+    }
+    .toc {
+      display: block;
+      position: sticky;
+      top: 24px;
+      align-self: start;
+      max-height: calc(100vh - 48px);
+      overflow-y: auto;
+      font-size: 0.875rem;
+    }
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+    }
+    .toc a {
+      display: block;
+      padding: 4px 0 4px 12px;
+      border-left: 1px solid var(--rule);
+      text-decoration: none;
+      color: var(--ink-3);
+      text-wrap: pretty;
+    }
+    .toc a:hover,
+    .toc a:focus-visible {
+      color: var(--ink);
+      border-left-color: var(--live);
+    }
+  }
+
   .prose {
     max-width: 46rem;
     display: grid;
@@ -150,10 +207,11 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
     margin-top: 8px;
     scroll-margin-top: 24px;
   }
+  /* Prose holds to about 64 characters a line; tables and command blocks keep the full column. */
   .prose :global(p),
   .prose :global(li) {
     color: var(--ink-2);
-    max-width: 68ch;
+    max-width: 64ch;
   }
   .prose :global(strong) {
     color: var(--ink);
@@ -170,6 +228,21 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
     font-size: 0.875em;
     color: var(--ink);
     overflow-wrap: anywhere;
+  }
+  .prose :global(.badge) {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 1px 8px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ink-2);
+    vertical-align: 2px;
+  }
+  .prose :global(.note) {
+    padding-left: 14px;
+    border-left: 2px solid var(--rule-strong);
   }
   .prose :global(.lead) {
     font-size: 1.1875rem;

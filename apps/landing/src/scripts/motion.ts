@@ -65,7 +65,6 @@ function playHero(): void {
   const title = document.querySelector<HTMLElement>("[data-hero-title]");
   const tide = document.querySelector<HTMLElement>("[data-hero-tide]");
   const water = tide?.querySelector<SVGSVGElement>(".tideline");
-  const follow = gsap.utils.toArray<HTMLElement>("[data-hero-follow]");
   const traceA = document.querySelector<SVGPathElement>(".hero-mark .half--a .trace");
   const traceB = document.querySelector<SVGPathElement>(".hero-mark .half--b .trace");
   const fillA = document.querySelector(".hero-mark .half--a .fill");
@@ -100,9 +99,8 @@ function playHero(): void {
     .to(fillA, flood, 1.35)
     .to(fillB, flood, 1.6)
     .to([traceA, traceB], { opacity: 0, duration: 0.6, ease: "power1.out" }, 2.2)
-    // The water is drawn under the landed headline, and the lede and install follow it in.
+    // The water is drawn under the landed headline. The lede and install are already painted.
     .to(water, { clipPath: "inset(-24px 0% -24px 0px)", duration: 2, ease: "power2.inOut" }, 0.85)
-    .to(follow, { opacity: 1, duration: 0.8, stagger: 0.1, ease: "power2.out" }, 0.6)
     .add(() => tide.classList.add("is-swelling"));
 }
 
@@ -168,6 +166,8 @@ function setupRoadmap(): void {
   };
 
   ScrollTrigger.create({ trigger: map, start: "top bottom", end: "bottom top", onUpdate: paint, onRefresh: paint });
+  // Opening the full Shipped list moves everything below it: measure again.
+  map.querySelectorAll("[data-roadmap-more]").forEach((d) => d.addEventListener("toggle", () => ScrollTrigger.refresh()));
   paint();
 }
 

@@ -1,4 +1,5 @@
 ---
+import { PROVIDERS_IN_USE } from "../lib/providers";
 // HaryX as one control center with sections. AI is live; the rest are being
 // explored (docs/roadmap.md: undecided, after the AI core ships). No promises,
 // so the unbuilt sections get one quiet row, not display type.
@@ -16,7 +17,7 @@ const EXPLORING = ["DevOps", "Cloud", "SRE", "DevSecOps"] as const;
       <span class="name">AI</span>
       <span class="meta">
         <span class="state state--live"><span class="pip" aria-hidden="true"></span>Live</span>
-        <span class="what">Claude accounts, usage, sessions and setup profiles.</span>
+        <span class="what">Accounts and usage for {PROVIDERS_IN_USE}; Claude sessions and setup profiles.</span>
         <code class="cmd">haryx ai</code>
       </span>
     </li>

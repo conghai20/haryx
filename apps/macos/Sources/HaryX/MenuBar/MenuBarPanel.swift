@@ -245,7 +245,8 @@ private struct ActiveTide: View {
                     Text(lead?.pct.map { "\(Int($0))%" } ?? "—")
                         .font(Brand.display(44, relativeTo: .largeTitle).monospacedDigit())
                         .foregroundStyle(lead?.pct == nil ? .tertiary : .primary)
-                    Text(weekLeads ? "of weekly limit" : "of 5-hour window").font(.callout).foregroundStyle(.secondary)
+                    Text("\(Text(weekLeads ? "of weekly limit" : "of 5-hour window").foregroundStyle(.secondary))\(Text(LimitCopy.cue(pct: lead?.pct, aheadOfPace: false).map { " · \($0)" } ?? "").foregroundStyle(Brand.usageTextFill(lead)))")
+                        .font(.callout)
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 0) {
                         if let clock = weekLeads ? week?.resetsAt.map(WeekSection.clock) : five?.clock {
@@ -558,7 +559,7 @@ struct AccountRow: View {
 
     private func pct(_ w: UsageWindow?) -> some View {
         Text(w?.pct.map { "\(Int($0))%" } ?? "—")
-            .foregroundStyle(w?.pct.map { $0 >= 85 } == true ? Brand.usageFill(w) : .primary)
+            .foregroundStyle(w?.pct.map { $0 >= 85 } == true ? Brand.usageTextFill(w) : .primary)
             .gridColumnAlignment(.trailing)
     }
 
@@ -573,7 +574,7 @@ struct AccountRow: View {
             .opacity(isHovered || useFocused ? 1 : 0)
             .font(.caption.weight(.semibold))
             .disabled(store.busy != nil || account.isResting)
-            .help(account.isExhausted ? "\(account.displayName) is at its limit" : "Switch to \(account.displayName)")
+            .help(account.isExhausted ? "\(account.displayName): \(LimitCopy.atLimitUntil(account.limitResetsAt).lowercased())" : "Switch to \(account.displayName)")
     }
 }
 

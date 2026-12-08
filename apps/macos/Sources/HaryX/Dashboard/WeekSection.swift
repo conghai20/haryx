@@ -55,7 +55,7 @@ struct WeekSection: View {
         } else {
             VStack(alignment: .leading, spacing: 3) {
                 Text("The week").font(.title2.weight(.semibold))
-                Text("The verdict appears once an account auto-switch can use has a weekly reading.")
+                Text("Whether the week lasts shows once an account auto-switch can use has a weekly reading.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -118,7 +118,7 @@ private struct WeekRow: View {
     private var percent: some View {
         Text(week?.pct.map { "\(Int($0))%" } ?? "—")
             .font(.body.monospacedDigit().weight(.medium))
-            .foregroundStyle((week?.pct ?? 0) >= 85 ? AnyShapeStyle(Brand.usageFill(week)) : AnyShapeStyle(.primary))
+            .foregroundStyle((week?.pct ?? 0) >= 85 ? AnyShapeStyle(Brand.usageTextFill(week)) : AnyShapeStyle(.primary))
     }
 
     private var paceText: some View {
@@ -138,7 +138,7 @@ private struct WeekRow: View {
     private var note: String? {
         if account.isDisabled { return "Out of rotation" }
         if account.needsRelogin { return "Sign-in needed" }
-        if !counted && account.usage?.sevenDay != nil { return "Not used by auto-switch" }
+        if !counted && account.usage?.sevenDay != nil { return "Out of rotation" }
         return nil
     }
 }

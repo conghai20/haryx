@@ -129,7 +129,7 @@
     margin-left: 6px;
   }
   .stuck {
-    color: var(--amber);
+    color: var(--amber-text);
     font-weight: 600;
   }
   .start li {

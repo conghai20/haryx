@@ -11,6 +11,8 @@
   import { PROVIDERS } from "../lib/feed";
   import type { TerminalCommand, Theme } from "../lib/types";
   import ConfigRow from "../components/ConfigRow.svelte";
+  import Setting from "../components/Setting.svelte";
+  import SettingSwitch from "../components/SettingSwitch.svelte";
 
   const themes: { value: Theme; label: string }[] = [
     { value: "system", label: "System" },
@@ -78,6 +80,16 @@
     }
   }
 
+  /** Which haryx a new terminal runs, in words. */
+  function terminalText(t: TerminalCommand | null | undefined): string {
+    if (t === undefined) return "Checking…";
+    if (t === null) return "Unknown";
+    if (t.ours) return `On PATH: ${t.runs ?? "haryx"}`;
+    if (!t.bundled) return "Not in this build. Install haryx with winget, npm or cargo.";
+    if (t.runs) return `A new terminal runs ${t.runs}`;
+    return "Not on PATH";
+  }
+
   onMount(() => {
     if (!config.entries) void config.load();
     void loadTerminal();
@@ -86,45 +98,36 @@
 
 {#if store.prefs}
   {@const prefs = store.prefs}
-  <section aria-labelledby="p-general">
-    <h2 id="p-general">General</h2>
-    <label class="check">
-      <input type="checkbox" checked={prefs.launchAtLogin} onchange={(e) => store.savePrefs({ launchAtLogin: e.currentTarget.checked })} />
-      Start HaryX when you sign in to Windows
-    </label>
-    <div class="field">
-      <label for="theme">Theme</label>
+  <section class="settings-section" aria-labelledby="p-general">
+    <div class="settings-head"><h2 id="p-general">General</h2></div>
+    <SettingSwitch
+      label="Start HaryX when you sign in to Windows"
+      caption="Opens in the tray, not as a window."
+      checked={prefs.launchAtLogin}
+      onchange={(on) => store.savePrefs({ launchAtLogin: on })}
+    />
+    <Setting label="Theme" caption="Light, dark, or follow Windows." for="theme">
       <select id="theme" value={prefs.theme} onchange={(e) => store.savePrefs({ theme: e.currentTarget.value as Theme })}>
         {#each themes as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
       </select>
-    </div>
+    </Setting>
   </section>
 
-  <div class="hairline"></div>
-
-  <section aria-labelledby="p-providers">
-    <h2 id="p-providers">Providers</h2>
+  <section class="settings-section" aria-labelledby="p-providers">
+    <div class="settings-head"><h2 id="p-providers">Providers</h2></div>
     {#each PROVIDERS as p (p.id)}
-      <label class="check">
-        <input
-          type="checkbox"
-          role="switch"
-          class="switch"
-          checked={!(prefs.providersHidden ?? []).includes(p.id)}
-          onchange={(e) => showProvider(p.id, e.currentTarget.checked)}
-        />
-        Show {p.name}
-      </label>
+      <SettingSwitch
+        label="Show {p.name}"
+        checked={!(prefs.providersHidden ?? []).includes(p.id)}
+        onchange={(on) => showProvider(p.id, on)}
+      />
     {/each}
-    <p class="caption secondary">Hidden providers leave the AI pages and the tray flyout. Their accounts and auto-switch keep working.</p>
+    <p class="settings-note">A provider shows once it has an account. Hiding one only hides it here, in the AI pages and the tray flyout: its accounts, and its auto-switch, keep working.</p>
   </section>
 
-  <div class="hairline"></div>
-
-  <section aria-labelledby="p-tray">
-    <h2 id="p-tray">Tray</h2>
-    <div class="field">
-      <label for="refresh">Refresh usage every</label>
+  <section class="settings-section" aria-labelledby="p-tray">
+    <div class="settings-head"><h2 id="p-tray">Tray</h2></div>
+    <Setting label="Refresh usage every" caption="How often the app reads every account's usage." for="refresh">
       <select
         id="refresh"
         value={String(prefs.refreshSeconds)}
@@ -132,90 +135,33 @@
       >
         {#each refreshChoices as s (s)}<option value={String(s)}>{refreshLabel(s)}</option>{/each}
       </select>
-    </div>
-    <label class="check" title="Replaces the HaryX mark with the active account's mascot, which walks while Claude runs.">
-      <input type="checkbox" checked={prefs.trayMascot} onchange={(e) => store.savePrefs({ trayMascot: e.currentTarget.checked })} />
-      Show animated mascot in the tray
-    </label>
+    </Setting>
+    <SettingSwitch
+      label="Show animated mascot in the tray"
+      caption="The active account's mascot walks while Claude runs. Costs a little CPU."
+      checked={prefs.trayMascot}
+      onchange={(on) => store.savePrefs({ trayMascot: on })}
+    />
   </section>
 
-  <div class="hairline"></div>
-
-  <section aria-labelledby="p-cli">
-    <h2 id="p-cli">Command line</h2>
-    <div class="field">
-      <span class="label">haryx</span>
-      <span class="truncate value" title={store.cliPath ?? ""}>{store.cliPath ?? "not found"}</span>
-      <button onclick={chooseHaryx}>Choose…</button>
+  <section class="settings-section" aria-labelledby="p-cli">
+    <div class="settings-head"><h2 id="p-cli">Command line</h2></div>
+    <Setting label="haryx" caption={store.cliPath ?? "Not found"}>
       {#if prefs.haryxPath}<button class="plain" onclick={() => store.savePrefs({ haryxPath: null })}>Use PATH</button>{/if}
-    </div>
-    <div class="field">
-      <span class="label">Terminal command</span>
-      {#if terminal === undefined}
-        <span class="value">Checking…</span>
-      {:else if terminal === null}
-        <span class="value">Unknown</span>
-      {:else if terminal.ours}
-        <span class="truncate value" title={terminal.runs ?? ""}>On PATH</span>
-      {:else if !terminal.bundled}
-        <span class="value" title="Install haryx with winget, npm or cargo">Not in this build</span>
-      {:else if terminal.runs}
-        <span class="truncate value" title={terminal.runs}>A new terminal runs {terminal.runs}</span>
-        <button disabled={addingToPath} onclick={addToPath}>Put HaryX's first</button>
-      {:else}
-        <span class="value">Not on PATH</span>
-        <button disabled={addingToPath} onclick={addToPath}>Add to PATH</button>
+      <button onclick={chooseHaryx}>Choose…</button>
+    </Setting>
+    <Setting label="Terminal command" caption={terminalText(terminal)}>
+      {#if terminal && !terminal.ours && terminal.bundled}
+        <button disabled={addingToPath} onclick={addToPath}>{terminal.runs ? "Put HaryX's first" : "Add to PATH"}</button>
       {/if}
-    </div>
-    <div class="buttons">
+    </Setting>
+    {#if cliSettings}
+      {#each cliSettings.entries as entry (entry.key)}<ConfigRow {entry} />{/each}
+    {/if}
+    <div class="setting-actions">
       <button disabled={!!store.busy || !store.cliPath} onclick={upgrade}>Upgrade haryx</button>
       <button onclick={() => reveal("store")}>Open data folder</button>
       <button onclick={() => reveal("log")}>Show log</button>
     </div>
-    {#if cliSettings}
-      <div class="rules">
-        {#each cliSettings.entries as entry (entry.key)}<ConfigRow {entry} />{/each}
-      </div>
-    {/if}
   </section>
 {/if}
-
-<style>
-  section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  h2 {
-    font-size: 13px;
-    font-weight: 600;
-    margin: 0 0 4px;
-  }
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .field {
-    display: grid;
-    grid-template-columns: 170px minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 8px;
-  }
-  .field select {
-    justify-self: start;
-  }
-  .label,
-  .field label,
-  .value {
-    color: var(--label-2);
-  }
-  .buttons {
-    display: flex;
-    gap: 8px;
-  }
-  .rules {
-    display: flex;
-    flex-direction: column;
-  }
-</style>

@@ -116,7 +116,7 @@
 
 <style>
   .amber {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .footer {
     position: relative;
@@ -208,7 +208,7 @@
     padding: 2px 6px;
   }
   .error-text {
-    color: var(--red);
+    color: var(--red-text);
     margin: 0 8px;
   }
   .spinner {

@@ -72,7 +72,7 @@
     margin: 0;
   }
   .merge {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .name {
     display: grid;

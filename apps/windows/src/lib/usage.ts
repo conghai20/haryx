@@ -58,7 +58,7 @@ export function shortTokens(n: number): string {
 }
 
 export function money(cost: number | null): string {
-  return cost == null ? "—" : `$${cost.toFixed(2)}`;
+  return cost == null ? "Unknown price" : `$${cost.toFixed(2)}`;
 }
 
 export interface Bar {

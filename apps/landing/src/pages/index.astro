@@ -15,13 +15,16 @@ import Sections from "../components/Sections.astro";
 import Roadmap from "../components/Roadmap.astro";
 import Install from "../components/Install.astro";
 import { latestRelease } from "../lib/release";
+import { CODEX_RELEASED } from "../lib/providers";
 
 // HaryX web lives on the same origin, behind the same proxy (deploy/nginx: /platform/ goes to its container).
 const WEB_URL = new URL("platform/", Astro.site).href;
 const release = await latestRelease();
 const title = "HaryX — a control center for your AI coding accounts";
-const description =
-  "See every Claude account's 5-hour and weekly usage, choose which one Claude Code runs as, and switch before one runs dry. Codex, Gemini and Antigravity CLI accounts too. macOS, Windows, a CLI and the web. Free and open source.";
+const OTHER_CLIS = CODEX_RELEASED
+  ? "Gemini, Antigravity and Codex CLI accounts too."
+  : "Gemini and Antigravity CLI accounts too; Codex in the next release.";
+const description = `See every Claude account's 5-hour and weekly usage, choose which one Claude Code runs as, and switch before one runs dry. ${OTHER_CLIS} macOS, Windows, a CLI and the web. Free and open source.`;
 
 const PLATFORMS = [
   {
@@ -41,7 +44,7 @@ const PLATFORMS = [
   },
   {
     name: "Web",
-    what: "HaryX web: every account's readings, usage, setup profiles, machines and teams from any browser, synced end-to-end encrypted and unlocked only in your tab.",
+    what: "HaryX web: your Claude accounts' synced readings, usage, setup profiles, machines and teams from any browser, end-to-end encrypted and unlocked only in your tab.",
     needs: "A WeCoAp ID and sync turned on in an app",
     href: WEB_URL,
   },
@@ -49,13 +52,15 @@ const PLATFORMS = [
 
 const NOTES = [
   [
-    "Claude Code does the work.",
-    "HaryX sends no model requests. It keeps each login on your machine and chooses which one the official Claude Code uses.",
+    "Your AI CLIs do the work.",
+    "HaryX sends no model requests. It keeps each login on your machine and chooses which one the official, unmodified CLI uses.",
   ],
   ["Auto-switch is yours to start.", "It is off until you turn it on, and moves work only at the threshold you set."],
   [
     "Sync stays between your machines.",
-    "Each machine signs in to Claude itself; a Claude browser login is never copied.",
+    `Each machine signs in to Claude itself; a Claude browser login is never copied. Token accounts and Gemini keys travel end-to-end encrypted, and ${
+      CODEX_RELEASED ? "so do" : "from the next release, so do"
+    } Codex ChatGPT sign-ins.`,
   ],
 ] as const;
 ---

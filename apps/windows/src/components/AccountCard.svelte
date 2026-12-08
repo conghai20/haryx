@@ -18,6 +18,8 @@
   import Mascot from "./Mascot.svelte";
   import TideStaff from "./TideStaff.svelte";
   import WeekTide from "./WeekTide.svelte";
+  import Icon from "./Icon.svelte";
+  import { claudeLimitNote, readingCue } from "../lib/limit";
 
   let {
     account: a,
@@ -49,12 +51,15 @@
   let leadSpan = $derived(weekLeads ? "Week" : "5-hour");
   let leadClock = $derived(lead?.clock ?? (weekLeads && week?.resetsAt ? runOutLabel(week.resetsAt) : null));
   let leadTier = $derived(tier(lead, leadS, store.now));
+  /** "near limit" / "at limit" by the figure, so the tier reads without colour (ahead of pace has its own line). */
+  let leadCue = $derived(readingCue(lead?.pct, false));
   let other = $derived(weekLeads ? five : week);
   /** Only the 5-hour pace sits under the figure; the week's has its own line at the bottom. */
   let pace = $derived(weekLeads ? null : paceLine(five, store.now));
   let weekPace = $derived(cardWeeklyPace(week, store.now));
   let running = $derived(store.runningFor(a));
-  let note = $derived(statusNote(a));
+  let limitNote = $derived(off || a.active ? null : claudeLimitNote(a, store.now));
+  let note = $derived(statusNote(a) ?? limitNote);
   let desktopTargetFor = $derived(desktopTarget(a.number, store.desktops));
   let desktop = $derived(store.prefs?.desktopPerAccount ? desktopAction(desktopTargetFor) : null);
 
@@ -110,9 +115,9 @@
             <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
             <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
           {/if}
-          <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
           {#if desktop}<button class="mini" title={desktopHelp(desktopTargetFor, a.email)} onclick={() => actions.openDesktop(a)}>{desktop}</button>{/if}
           {#if teams.offersShare(a)}<button class="mini" onclick={() => (teams.shareRequest = a)}>Share…</button>{/if}
+          <button class="mini icon" title="Run Claude as this account in a new terminal" aria-label="Run Claude as this account" onclick={() => actions.runAs(a)}><Icon name="terminal" /></button>
         </div>
       {/if}
     </div>
@@ -121,7 +126,7 @@
   <div class="reading">
     <div class="figure-row">
       <span class="display figure" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>{pctLabel(lead?.pct)}</span>
-      <span class="caption secondary">{leadSpan}</span>
+      <span class="caption secondary">{leadSpan}{#if leadCue}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}>{" · "}{leadCue}</span>{/if}</span>
       {#if leadClock}<span class="caption secondary reset">resets {leadClock}</span>{/if}
     </div>
     <TideStaff window={lead} windowS={leadS} now={store.now} height={5} label="{leadSpan} usage" {off} />
@@ -129,7 +134,7 @@
       {#if pace && pace.text !== "on pace"}<span class:warn-text={pace.warn}>{pace.text}</span>{:else}&nbsp;{/if}
     </div>
     <div class="caption line">
-      <span class:warn-text={(other?.pct ?? 0) >= HIGH_PCT}>{weekLeads ? "5-hour" : "Week"} {pctLabel(other?.pct)}</span>
+      <span class:warn-text={(other?.pct ?? 0) >= HIGH_PCT}>{weekLeads ? "5-hour" : "Week"} {pctLabel(other?.pct)}{#if readingCue(other?.pct, false)}{" · "}{readingCue(other?.pct, false)}{/if}</span>
       {#if other?.countdown}<span class="tertiary"> · resets in {other.countdown}</span>{/if}
     </div>
     {#if weekLeads}
@@ -145,17 +150,22 @@
 
   {#if !live}
     <div class="actions">
+      <!-- One titled action, the rest icon-only with tooltips (macOS AccountCard). -->
       {#if needsRelogin(a) && !isShared(a)}
         <button class="mini sign-in" onclick={() => actions.signIn(a)}>Sign in again</button>
-        <button class="mini" title={SETUP_TOKEN_TIP} onclick={onsettoken}>Set setup token</button>
+        <button class="mini icon" title={SETUP_TOKEN_TIP} aria-label="Set setup token" onclick={onsettoken}><Icon name="key" /></button>
       {:else if off}
         <button class="mini" title="Put this account back in rotation" disabled={!!store.busy} onclick={() => actions.setDisabled(a, false)}>Turn on</button>
+      {:else if limitNote}
+        <!-- Still switchable, but never offered as if it would help: it has no headroom. -->
+        <button class="mini quiet" disabled={!!store.busy} title="{limitNote}: switching to it gives no headroom" onclick={() => actions.use(a)}>Switch</button>
       {:else}
         <button class="mini" disabled={!!store.busy} onclick={() => actions.use(a)}>Switch</button>
       {/if}
-      <button class="mini" onclick={() => actions.runAs(a)}>Claude as this account</button>
-      {#if desktop}<button class="mini" title={desktopHelp(desktopTargetFor, a.email)} onclick={() => actions.openDesktop(a)}>{desktop}</button>{/if}
-      {#if teams.offersShare(a)}<button class="mini" onclick={() => (teams.shareRequest = a)}>Share…</button>{/if}
+      <span class="spacer"></span>
+      {#if teams.offersShare(a)}<button class="mini icon" title="Share this account with your team" aria-label="Share with team" onclick={() => (teams.shareRequest = a)}><Icon name="team" /></button>{/if}
+      {#if desktop}<button class="mini icon" title={desktopHelp(desktopTargetFor, a.email)} aria-label={desktop} onclick={() => actions.openDesktop(a)}><Icon name="window" /></button>{/if}
+      <button class="mini icon" title="Run Claude as this account in a new terminal" aria-label="Run Claude as this account" onclick={() => actions.runAs(a)}><Icon name="terminal" /></button>
     </div>
   {/if}
 </article>
@@ -305,17 +315,18 @@
   }
   .figure.warn,
   .warn-text {
-    color: var(--amber);
+    color: var(--amber-text);
   }
-  .figure.limit {
-    color: var(--red);
+  .figure.limit,
+  .limit-text {
+    color: var(--red-text);
   }
   .line {
     margin-top: 4px;
     min-height: 14px;
   }
   .note {
-    color: var(--amber);
+    color: var(--amber-text);
     margin-top: 6px;
     min-height: 14px;
   }
@@ -329,6 +340,19 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .mini.icon {
+    padding-inline: 6px;
+    display: inline-grid;
+    place-items: center;
+  }
+  /* An account at its limit: Switch stays, but steps back from the other cards' Switch. */
+  .mini.quiet {
+    background: transparent;
+    color: var(--label-2);
   }
   /* Dark text on the dark theme's bright amber: white there was about 2:1. */
   .sign-in {

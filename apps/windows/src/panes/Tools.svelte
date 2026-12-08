@@ -13,6 +13,8 @@
   import { middleTruncate } from "../lib/text";
   import { displayName } from "../lib/tide";
   import Icon from "../components/Icon.svelte";
+  import Setting from "../components/Setting.svelte";
+  import SettingSwitch from "../components/SettingSwitch.svelte";
 
   const JSON_FILTER = [{ name: "JSON", extensions: ["json"] }];
   /** How long imported usage readings stand in before this PC reads usage itself (as macOS). */
@@ -154,8 +156,11 @@
   onMount(loadUnclaimed);
 </script>
 
-<section aria-labelledby="t-doctor">
-  <h2 id="t-doctor">Doctor</h2>
+<section class="settings-section" aria-labelledby="t-doctor">
+  <div class="settings-head">
+    <h2 id="t-doctor">Doctor</h2>
+    <button disabled={checking} onclick={runDoctor}>Run doctor again</button>
+  </div>
   {#if store.claudeSetup}
     {@const setup = store.claudeSetup}
     <dl class="facts">
@@ -190,16 +195,15 @@
       </div>
     {/each}
   {:else}
-    <p class="secondary" role="status">Not checked yet</p>
+    <p class="secondary status" role="status">Not checked yet</p>
   {/if}
-  <div><button disabled={checking} onclick={runDoctor}>Run doctor again</button></div>
-  <p class="caption">
+  <p class="settings-note">
     haryx ai doctor: whether Claude Code is installed and signed in, and how to fix it. Claude Desktop is optional.
   </p>
 </section>
 
-<section aria-labelledby="t-export">
-  <h2 id="t-export">Export</h2>
+<section class="settings-section" aria-labelledby="t-export">
+  <div class="settings-head"><h2 id="t-export">Export</h2></div>
   <!-- Folded to one line: twenty accounts would push Export a screen down. -->
   <details class="accounts" bind:open={showExportAccounts}>
     <summary>
@@ -207,61 +211,71 @@
       <span class="grow">Accounts</span>
       <span class="caption" role="status">{exportSummary}</span>
     </summary>
-  <ul class="rows">
     {#each store.accounts as a (a.number)}
-      <li>
-        <input
-          id="exp-{a.number}"
-          type="checkbox"
-          checked={chosen.includes(a.number)}
-          onchange={(e) => toggleExport(a.number, e.currentTarget.checked)}
-        />
-        <label for="exp-{a.number}" class="grow truncate" title={a.email}>{a.number}: {middleTruncate(displayName(a), NAME_MAX)}</label>
-      </li>
+      <div class="setting indent">
+        <label for="exp-{a.number}" class="truncate" title={a.email}>{a.number}: {middleTruncate(displayName(a), NAME_MAX)}</label>
+        <span class="setting-control">
+          <input
+            id="exp-{a.number}"
+            type="checkbox"
+            role="switch"
+            class="switch"
+            checked={chosen.includes(a.number)}
+            onchange={(e) => toggleExport(a.number, e.currentTarget.checked)}
+          />
+        </span>
+      </div>
     {/each}
-  </ul>
-  <div class="line">
-    <button onclick={() => (exportSlots = store.accounts.map((a) => a.number))}>Select all</button>
-    <button onclick={() => (exportSlots = [])}>Select none</button>
-  </div>
+    <div class="setting-actions indent">
+      <button onclick={() => (exportSlots = store.accounts.map((a) => a.number))}>Select all</button>
+      <button onclick={() => (exportSlots = [])}>Select none</button>
+    </div>
   </details>
-  <label class="line between">
-    <span>Full export (whole .claude.json and credentials, same-machine backup)</span>
-    <input type="checkbox" role="switch" class="switch" bind:checked={exportFull} />
-  </label>
-  <div><button disabled={!!store.busy || chosen.length === 0} onclick={exportAccounts}>Export…</button></div>
-  <p class="caption">Exports are plain JSON that includes login tokens. Keep the file somewhere safe or encrypt it.</p>
+  <SettingSwitch
+    label="Full export"
+    caption="Whole .claude.json and credentials, same-machine backup"
+    checked={exportFull}
+    onchange={(on) => (exportFull = on)}
+  />
+  <div class="setting-actions">
+    <button disabled={!!store.busy || chosen.length === 0} onclick={exportAccounts}>Export…</button>
+  </div>
+  <p class="settings-note">Exports are plain JSON that includes login tokens. Keep the file somewhere safe or encrypt it.</p>
 </section>
 
-<section aria-labelledby="t-import">
-  <h2 id="t-import">Import accounts</h2>
-  <label class="line between" title="Imports over an account with the same email instead of skipping it (--force).">
-    <span>Replace accounts that already exist</span>
-    <input type="checkbox" role="switch" class="switch" bind:checked={importForce} />
-  </label>
-  <div class="line">
+<section class="settings-section" aria-labelledby="t-import">
+  <div class="settings-head"><h2 id="t-import">Import accounts</h2></div>
+  <SettingSwitch
+    label="Replace accounts that already exist"
+    caption="Imports over an account with the same email instead of skipping it (--force)."
+    checked={importForce}
+    onchange={(on) => (importForce = on)}
+  />
+  <div class="setting-actions">
     <button disabled={!!store.busy} onclick={importAccounts}>Import accounts…</button>
     <button disabled={!!store.busy} onclick={importCswap} title="Copy the accounts stored by cswap into haryx">Import from cswap</button>
   </div>
 </section>
 
-<section aria-labelledby="t-import-usage">
-  <h2 id="t-import-usage">Import usage</h2>
-  <div
-    class="line between"
-    title="Imported readings stand in for this long, so this PC doesn't also poll the usage endpoint (--hold)."
+<section class="settings-section" aria-labelledby="t-import-usage">
+  <div class="settings-head"><h2 id="t-import-usage">Import usage</h2></div>
+  <Setting
+    label="Use imported readings for"
+    caption="Imported readings stand in for this long, so this PC doesn't also poll the usage endpoint (--hold)."
+    for="hold"
   >
-    <label for="hold">Use imported readings for</label>
     <select id="hold" bind:value={holdSeconds}>
       {#each HOLD_CHOICES as c (c.seconds)}<option value={c.seconds}>{c.label}</option>{/each}
     </select>
+  </Setting>
+  <div class="setting-actions">
+    <button disabled={!!store.busy} onclick={importUsage}>Import usage from another machine…</button>
   </div>
-  <div><button disabled={!!store.busy} onclick={importUsage}>Import usage from another machine…</button></div>
-  <p class="caption">Feed haryx ai list --json output from another machine so both don't poll the usage endpoint.</p>
+  <p class="settings-note">Feed haryx ai list --json output from another machine so both don't poll the usage endpoint.</p>
 </section>
 
-<section aria-labelledby="t-unclaimed">
-  <div class="line">
+<section class="settings-section" aria-labelledby="t-unclaimed">
+  <div class="settings-head">
     <h2 id="t-unclaimed">Unclaimed credentials</h2>
     <button class="plain icon-btn" aria-label="Refresh unclaimed credentials" title="Refresh" disabled={unclaimedLoading} onclick={loadUnclaimed}>
       <Icon name="refresh" size={14} spinning={unclaimedLoading} />
@@ -270,83 +284,78 @@
   {#if unclaimedError}
     <div class="banner error" role="alert" title={unclaimedError.detail}>{unclaimedError.text}</div>
   {:else if unclaimed == null}
-    <p class="secondary" role="status">Loading…</p>
+    <p class="secondary status" role="status">Loading…</p>
   {:else if unclaimed.length === 0}
-    <p class="secondary">None stashed</p>
+    <p class="secondary status">None stashed</p>
   {:else}
-    <ul class="rows">
-      {#each unclaimed as u (u.id)}
-        <li>
-          <div class="grow">
-            <div class="mono truncate">{u.id}</div>
-            <div class="caption">Account {u.slot} · {u.reason}</div>
-          </div>
-          <button class="mini danger" disabled={!!store.busy} aria-label="Purge {u.id}" onclick={() => purgeEntry(u)}>Purge</button>
-        </li>
-      {/each}
-    </ul>
+    {#each unclaimed as u (u.id)}
+      <div class="setting">
+        <span class="setting-words">
+          <span class="mono truncate">{u.id}</span>
+          <span class="caption">Account {u.slot} · {u.reason}</span>
+        </span>
+        <span class="setting-control">
+          <button class="mini destructive" disabled={!!store.busy} aria-label="Purge {u.id}" onclick={() => purgeEntry(u)}>Purge</button>
+        </span>
+      </div>
+    {/each}
   {/if}
-  <p class="caption">
+  <p class="settings-note">
     Safety copies of logins kept during a switch. HaryX never uses them on its own; purge one once its account signs in
     normally.
   </p>
 </section>
 
-<section aria-labelledby="t-purge" class="erase">
-  <h2 id="t-purge">Erase</h2>
-  <p class="caption">Removes every stored account, backup and setting. Your current Claude Code login stays as it is.</p>
-  <div class="line">
-    <label>Type {PURGE_WORD} to confirm <input
-        bind:value={purgeText}
-        placeholder={PURGE_WORD}
-        autocomplete="off"
-        onkeydown={(e) => {
-          if (e.key === "Enter" && purgeText === PURGE_WORD && !store.busy) void purgeAll();
-          if (e.key === "Escape") purgeText = "";
-        }}
-      /></label>
-    <button class="danger" disabled={purgeText !== PURGE_WORD || !!store.busy} onclick={purgeAll}>Purge all account data…</button>
+<!-- Erasing sits last, in its own section, apart from the routine tools above it. -->
+<section class="settings-section erase" aria-labelledby="t-purge">
+  <div class="settings-head"><h2 id="t-purge">Erase</h2></div>
+  <Setting
+    label="Type {PURGE_WORD} to confirm"
+    caption="Removes every stored account, backup and setting. Your current Claude Code login stays as it is."
+    for="purge-word"
+  >
+    <input
+      id="purge-word"
+      bind:value={purgeText}
+      placeholder={PURGE_WORD}
+      autocomplete="off"
+      onkeydown={(e) => {
+        if (e.key === "Enter" && purgeText === PURGE_WORD && !store.busy) void purgeAll();
+        if (e.key === "Escape") purgeText = "";
+      }}
+    />
+  </Setting>
+  <div class="setting-actions">
+    <button class="destructive apart" disabled={purgeText !== PURGE_WORD || !!store.busy} onclick={purgeAll}>Purge all account data…</button>
   </div>
 </section>
 
 <style>
-  h2 {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-  }
-  section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 24px;
-  }
   /* Erasing sits last and apart from the routine tools above it. */
   .erase {
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid var(--separator);
+    margin-top: 44px;
   }
-  .between {
-    justify-content: space-between;
-    flex-wrap: nowrap;
+  .accounts {
+    border-top: 1px solid var(--separator);
   }
   .accounts summary {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 0;
+    min-height: 44px;
+    padding: 8px 0;
     cursor: pointer;
     list-style: none;
   }
   .accounts summary::-webkit-details-marker {
     display: none;
   }
-  .accounts[open] summary {
-    margin-bottom: 8px;
+  .accounts summary .caption {
+    color: var(--label-2);
   }
   .chevron {
     display: inline-flex;
+    color: var(--label-2);
     transition: transform 120ms ease-out;
   }
   .accounts[open] .chevron {
@@ -357,32 +366,24 @@
       transition: none;
     }
   }
+  .setting-actions.indent {
+    padding-left: 24px;
+  }
   .icon-btn {
     display: inline-flex;
   }
   section p {
     margin: 0;
   }
-  .line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+  section p.settings-note {
+    margin-top: 6px;
+  }
+  .status {
+    padding: 8px 0;
+    border-top: 1px solid var(--separator);
   }
   .mono {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .rows li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 5px 0;
-    border-top: 1px solid var(--separator);
+    font-family: var(--font-mono);
   }
   .grow {
     flex: 1;
@@ -391,8 +392,13 @@
   .facts {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    gap: 4px 16px;
+    gap: 0 16px;
     margin: 0;
+  }
+  .facts dt,
+  .facts dd {
+    padding: 8px 0;
+    border-top: 1px solid var(--separator);
   }
   .facts dt {
     color: var(--label-2);
@@ -408,16 +414,20 @@
     gap: 6px;
   }
   .ok {
+    padding: 8px 0;
+    border-top: 1px solid var(--separator);
     color: var(--cyan-text);
     font-weight: 600;
   }
   .warn-line {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .problem {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    padding: 8px 0;
+    border-top: 1px solid var(--separator);
   }
   .problem p {
     user-select: text;
@@ -426,13 +436,19 @@
     background: none;
     border: none;
     padding: 0;
-    color: var(--accent, #0067c0);
+    color: var(--label);
+    text-underline-offset: 2px;
     cursor: pointer;
     text-decoration: underline;
   }
-  .danger:not(:disabled),
-  .mini.danger:not(:disabled) {
-    color: var(--red);
-    font-weight: 600;
+  @media (forced-colors: active) {
+    .accounts,
+    .status,
+    .facts dt,
+    .facts dd,
+    .ok,
+    .problem {
+      border-top-color: CanvasText;
+    }
   }
 </style>

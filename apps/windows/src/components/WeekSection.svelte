@@ -32,7 +32,7 @@
   function note(a: Account): string | null {
     if (a.disabled) return "Out of rotation";
     if (needsRelogin(a)) return "Sign-in needed";
-    if (rotation && !rotation.accounts.includes(a.number) && a.usage?.sevenDay) return "Not used by auto-switch";
+    if (rotation && !rotation.accounts.includes(a.number) && a.usage?.sevenDay) return "Out of rotation";
     return null;
   }
 
@@ -52,7 +52,7 @@
     {/if}
   {:else}
     <h2 id="week-verdict" class="verdict">The week</h2>
-    <p class="secondary">The verdict appears once an account auto-switch can use has a weekly reading.</p>
+    <p class="secondary">Whether the week lasts shows once an account auto-switch can use has a weekly reading.</p>
   {/if}
 
   <ul class="rows">
@@ -123,7 +123,7 @@
     text-overflow: ellipsis;
   }
   .warn-text {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .pct {
     text-align: right;

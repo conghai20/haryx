@@ -16,6 +16,7 @@
   import { store } from "../lib/store.svelte";
   import { HIGH_PCT, SEVEN_DAY_S, cardWeeklyPace, middleEllipsis, paceLine, pctLabel, tier } from "../lib/tide";
   import { resetsIn } from "../lib/codex";
+  import { feedLimitNote, readingCue } from "../lib/limit";
   import CodexDialog from "./CodexDialog.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import Icon from "./Icon.svelte";
@@ -42,7 +43,8 @@
   let next = $derived(a.provider === "antigravity" && antigravity.autoSwitch && a.num === antigravity.next);
   let switchLabel = $derived(act.switchLabel(a));
   let signIn = $derived(act.signInLabel(a));
-  let note = $derived(feedStatus(a, lead));
+  let limitNote = $derived(a.active ? null : feedLimitNote(a, store.now));
+  let note = $derived(limitNote && !a.disabled && a.signedIn ? { text: limitNote, warn: false } : feedStatus(a, lead));
   let leadSpan = $derived(lead ? shortLabel(lead) : "Usage");
   let summary = $derived(readingLabel(a.label, providerName(a.provider, feed.feed), lead?.pct, lead ? shortLabel(lead) : null, a.active));
 
@@ -81,7 +83,7 @@
   <div class="reading">
     <div class="figure-row">
       <span class="display figure" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>{pctLabel(lead?.pct)}</span>
-      <span class="caption secondary span" title={lead?.label}>{leadSpan}</span>
+      <span class="caption secondary span" title={lead?.label}>{leadSpan}{#if readingCue(lead?.pct, false)}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}>{" · "}{readingCue(lead?.pct, false)}</span>{/if}</span>
       {#if resetLabel(lead?.resetsAt ?? null)}<span class="caption secondary reset">resets {resetLabel(lead?.resetsAt ?? null)}</span>{/if}
     </div>
     <TideStaff window={leadW} windowS={leadS} now={store.now} height={5} label="{lead?.label ?? 'Usage'} usage" off={a.disabled} />
@@ -90,7 +92,7 @@
     </div>
     <div class="caption line">
       {#if other}
-        <span class:warn-text={(other.pct ?? 0) >= HIGH_PCT}>{other.label} {pctLabel(other.pct)}</span>
+        <span class:warn-text={(other.pct ?? 0) >= HIGH_PCT}>{other.label} {pctLabel(other.pct)}{#if readingCue(other.pct, false)}{" · "}{readingCue(other.pct, false)}{/if}</span>
         {#if resetsIn(other.resetsAt, store.now)}<span class="tertiary"> · resets {resetsIn(other.resetsAt, store.now)}</span>{/if}
       {:else}&nbsp;{/if}
     </div>
@@ -102,6 +104,9 @@
   <div class="actions">
     {#if !a.signedIn && signIn}
       <button class="mini sign-in" onclick={() => run(act.signIn(a))}>{signIn}</button>
+    {:else if switchLabel && limitNote}
+      <!-- Still switchable, but it has no headroom: never offered like the others. -->
+      <button class="mini quiet" disabled={!!store.busy} title="{limitNote}: switching to it gives no headroom" onclick={() => run(act.switchTo(a))}>{switchLabel}</button>
     {:else if switchLabel}
       <button class="mini" disabled={!!store.busy} onclick={() => run(act.switchTo(a))}>{switchLabel}</button>
     {/if}
@@ -208,17 +213,22 @@
   }
   .figure.warn,
   .warn-text {
-    color: var(--amber);
+    color: var(--amber-text);
   }
-  .figure.limit {
-    color: var(--red);
+  .figure.limit,
+  .limit-text {
+    color: var(--red-text);
+  }
+  .mini.quiet {
+    background: transparent;
+    color: var(--label-2);
   }
   .line {
     margin-top: 4px;
     min-height: 14px;
   }
   .note {
-    color: var(--amber);
+    color: var(--amber-text);
     margin-top: 6px;
     min-height: 14px;
   }

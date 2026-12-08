@@ -60,7 +60,7 @@
     font-size: 12px;
   }
   strong {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   p {
     margin: 0;

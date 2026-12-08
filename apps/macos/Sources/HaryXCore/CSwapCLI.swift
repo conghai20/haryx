@@ -100,8 +100,14 @@ public struct CSwapCLI: Sendable {
     }
 
     /// Runs the CLI to completion. `stdin` answers y/N prompts or carries a token; when nil,
-    /// stdin is /dev/null so a prompt can never hang the app.
-    public func run(_ args: [String], stdin: String? = nil, env extra: [String: String] = [:]) async throws -> CLIResult {
+    /// stdin is /dev/null so a prompt can never hang the app. With a `timeout` the child is
+    /// stopped once it runs that long, and the call throws.
+    ///
+    /// Output is read until the CLI exits, not until its pipes close: a process it starts in the
+    /// background (a token refresher, a provider's helper) can hold the pipes open for good, which
+    /// used to leave the read, and its spinner, running forever.
+    public func run(_ args: [String], stdin: String? = nil, env extra: [String: String] = [:],
+                    timeout: Duration? = nil) async throws -> CLIResult {
         let process = Process()
         process.executableURL = executable
         process.arguments = args
@@ -111,13 +117,16 @@ public struct CSwapCLI: Sendable {
         process.standardError = err
         let input = stdin.map { _ in Pipe() }
         process.standardInput = input ?? FileHandle.nullDevice
+        let command = args.joined(separator: " ")
 
         return try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
+                let outBox = PipeReader(out.fileHandleForReading), errBox = PipeReader(err.fileHandleForReading)
                 do {
                     try process.run()
                 } catch {
-                    cont.resume(throwing: CLIError.failed(command: args.joined(separator: " "), message: error.localizedDescription))
+                    outBox.stop(); errBox.stop()
+                    cont.resume(throwing: CLIError.failed(command: command, message: error.localizedDescription))
                     return
                 }
                 if let input, let stdin {
@@ -125,22 +134,33 @@ public struct CSwapCLI: Sendable {
                     try? input.fileHandleForWriting.write(contentsOf: Data(stdin.utf8))
                     try? input.fileHandleForWriting.close()
                 }
-                // Drain stderr concurrently so a full pipe can't deadlock the child.
-                let errBox = DataBox()
-                let group = DispatchGroup()
-                group.enter()
-                DispatchQueue.global().async {
-                    errBox.data = err.fileHandleForReading.readDataToEndOfFile()
-                    group.leave()
+                let timedOut = TimeoutFlag()
+                if let timeout {
+                    let secs = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
+                    DispatchQueue.global().asyncAfter(deadline: .now() + secs) {
+                        guard process.isRunning else { return }
+                        timedOut.set()
+                        process.terminate()
+                    }
                 }
-                let outData = out.fileHandleForReading.readDataToEndOfFile()
-                group.wait()
                 process.waitUntilExit()
+                // The rest of its output, for a moment: past that a pipe still open belongs to a
+                // background process, not to the CLI's answer.
+                let grace = DispatchTime.now() + Self.pipeGrace
+                let outData = outBox.finish(grace: grace)
+                let errData = errBox.finish(grace: grace)
+                if timedOut.isSet {
+                    cont.resume(throwing: CLIError.failed(command: command, message: "Timed out after \(timeout.map { "\($0.components.seconds)" } ?? "?") seconds"))
+                    return
+                }
                 cont.resume(returning: CLIResult(status: process.terminationStatus, stdout: outData,
-                                                 stderr: String(decoding: errBox.data, as: UTF8.self)))
+                                                 stderr: String(decoding: errData, as: UTF8.self)))
             }
         }
     }
+
+    /// How long after the CLI exits its pipes may still deliver output.
+    static let pipeGrace: DispatchTimeInterval = .seconds(2)
 
     /// Runs and throws on non-zero exit, with the CLI's own error line as the message.
     @discardableResult
@@ -177,4 +197,43 @@ public struct CSwapCLI: Sendable {
 
 private final class DataBox: @unchecked Sendable {
     var data = Data()
+}
+
+private final class TimeoutFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.withLock { value = true } }
+    var isSet: Bool { lock.withLock { value } }
+}
+
+/// Reads a pipe as data arrives, so the reader can stop at a deadline instead of waiting for the
+/// pipe's last writer (which may be a background process) to close it.
+private final class PipeReader: @unchecked Sendable {
+    private let handle: FileHandle
+    private let lock = NSLock()
+    private var data = Data()
+    private let done = DispatchSemaphore(value: 0)
+
+    init(_ handle: FileHandle) {
+        self.handle = handle
+        handle.readabilityHandler = { [weak self] h in
+            guard let self else { return }
+            let chunk = h.availableData
+            if chunk.isEmpty {
+                h.readabilityHandler = nil
+                self.done.signal()
+            } else {
+                self.lock.withLock { self.data.append(chunk) }
+            }
+        }
+    }
+
+    /// Stops reading (the child never started).
+    func stop() { handle.readabilityHandler = nil }
+
+    /// Waits for end of file until `grace`, then returns what was read.
+    func finish(grace: DispatchTime) -> Data {
+        if done.wait(timeout: grace) == .timedOut { handle.readabilityHandler = nil }
+        return lock.withLock { data }
+    }
 }

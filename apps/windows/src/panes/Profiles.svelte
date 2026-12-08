@@ -10,6 +10,9 @@
   import { hookSummary, tildePath } from "../lib/text";
   import Icon from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
+  import Disclosure from "../components/Disclosure.svelte";
+  import Setting from "../components/Setting.svelte";
+  import SettingSwitch from "../components/SettingSwitch.svelte";
 
   interface Summary { name: string; created_at: string; total_bytes: number; secrets: string; plugins: string; has_credentials: boolean; source_os: string; last_applied: boolean }
   interface Item { category: string; id: string; kind: string; size: number; files: number; status: string; detail: string[] }
@@ -28,6 +31,14 @@
   ];
   const CHANGES = ["add", "update", "merge", "remove"];
   const FILTER = [{ name: "HaryX profile", extensions: ["haryx-profile"] }];
+  const MODE_TITLE: Record<Mode, string> = {
+    view: "",
+    save: "Save snapshot",
+    export: "Export profile",
+    import: "Import profile",
+    apply: "Apply profile",
+    diff: "Compare with live .claude",
+  };
 
   let profiles = $state<Summary[]>([]);
   let selected = $state(DEFAULT);
@@ -242,18 +253,18 @@
   <button onclick={pickImport}>Import…</button>
   {#if canUndo}<button onclick={rollback}>Undo last apply</button>{/if}
   {#if selected !== DEFAULT}
-    <button class="primary" onclick={() => start("apply")}>Apply…</button>
+    <button class:primary={mode === "view"} onclick={() => start("apply")}>Apply…</button>
     <MenuButton sections={moreMenu} plain ariaLabel="More profile actions" title="More"><Icon name="more" /></MenuButton>
   {/if}
 </div>
 
 {#if profiles.length === 0 && mode === "view"}
-  <section class="panel intro" aria-label="About profiles">
+  <section class="settings-section intro" aria-label="About profiles">
     <p>
       A profile is a saved copy of your Claude Code setup: settings, hooks, MCP servers and plugins. Save one to restore
       it later, or export it to set up another machine.
     </p>
-    <div class="line">
+    <div class="setting-actions">
       <button class="primary" onclick={() => start("save")}>Save snapshot…</button>
       <button onclick={pickImport}>Import…</button>
     </div>
@@ -261,85 +272,121 @@
 {/if}
 
 {#if mode !== "view"}
-  <section class="panel" aria-label="Profile action">
-    {#if mode === "save" || mode === "import"}
-      <label class="line">{mode === "save" ? "Name" : `Save ${fileName(importPath)} as`} <input bind:value={name} placeholder="work" aria-invalid={!nameOk} /></label>
-      <label class="line"><input type="checkbox" bind:checked={force} /> Replace a profile with this name</label>
-      {#if mode === "import"}<p class="caption">Importing only stores the profile. You review what it changes before anything is applied.</p>{/if}
-    {/if}
-    {#if mode === "export"}
-      <label class="line">Secrets
-        <select bind:value={encryptExport}>
-          <option value={false}>Redact (set them again on the other machine)</option>
-          <option value={true}>Encrypt with a passphrase</option>
-        </select>
-      </label>
-      {#if encryptExport}
-        <label class="line">Passphrase ({MIN_PASSPHRASE}+ characters) <input type="password" bind:value={exportPass} autocomplete="off" /></label>
-        <label class="line">Again <input type="password" bind:value={exportAgain} autocomplete="off" aria-invalid={exportAgain.length > 0 && exportAgain !== exportPass} /></label>
+  <div class="action" role="group" aria-labelledby="pf-action-title">
+    <section class="settings-section">
+      <div class="settings-head"><h2 id="pf-action-title">{MODE_TITLE[mode]}</h2></div>
+      {#if mode === "save" || mode === "import"}
+        <Setting label={mode === "save" ? "Name" : `Save ${fileName(importPath)} as`} for="pf-name">
+          <input id="pf-name" bind:value={name} placeholder="work" aria-invalid={!nameOk} />
+        </Setting>
+        <SettingSwitch label="Replace a profile with this name" checked={force} onchange={(on) => (force = on)} />
+        {#if mode === "import"}<p class="settings-note">Importing only stores the profile. You review what it changes before anything is applied.</p>{/if}
       {/if}
-      <p class="caption">API keys and tokens found in MCP servers, settings and history never leave in plain text.</p>
-    {/if}
+      {#if mode === "export"}
+        <Setting label="Secrets" for="pf-secrets">
+          <select id="pf-secrets" bind:value={encryptExport}>
+            <option value={false}>Redact (set them again on the other machine)</option>
+            <option value={true}>Encrypt with a passphrase</option>
+          </select>
+        </Setting>
+        {#if encryptExport}
+          <Setting label="Passphrase" caption="{MIN_PASSPHRASE}+ characters" for="pf-pass" indent>
+            <input id="pf-pass" type="password" bind:value={exportPass} autocomplete="off" />
+          </Setting>
+          <Setting label="Again" for="pf-pass2" indent>
+            <input id="pf-pass2" type="password" bind:value={exportAgain} autocomplete="off" aria-invalid={exportAgain.length > 0 && exportAgain !== exportPass} />
+          </Setting>
+        {/if}
+        <p class="settings-note">API keys and tokens found in MCP servers, settings and history never leave in plain text.</p>
+      {/if}
+      {#if mode === "apply"}
+        <SettingSwitch label="Include history" checked={history} onchange={(on) => { history = on; void loadPlan(); }} />
+        <SettingSwitch
+          label="Remove local items the profile does not have"
+          caption="History is always kept"
+          checked={prune}
+          onchange={(on) => { prune = on; void loadPlan(); }}
+        />
+        {#if encrypted}
+          <Setting label="Passphrase" caption="This profile's secrets are encrypted. The passphrase goes to haryx for this apply only." for="pf-apply-pass">
+            <input id="pf-apply-pass" type="password" bind:value={passphrase} autocomplete="off" aria-label="Profile passphrase" />
+          </Setting>
+        {/if}
+      {/if}
+    </section>
+
     {#if mode === "save" || mode === "export"}
-      <fieldset>
-        <legend class="caption">Include</legend>
-        <label class="line"><input type="checkbox" bind:checked={history} /> History (conversations, prompt history, checkpoints)</label>
-        <label class="line"><input type="checkbox" bind:checked={bundle} /> Plugin files (otherwise only names, reinstalled on apply)</label>
-        <label class="line"><input type="checkbox" bind:checked={credentials} /> Accounts and logins{mode === "export" ? " (needs encryption)" : ""}</label>
-        <label class="line"><input type="checkbox" bind:checked={claudeJson} /> Whole .claude.json (identity, folder trust)</label>
-        <label class="line"><input type="checkbox" bind:checked={signed} /> Anthropic-signed files (policy limits, remote settings)</label>
-        <label class="line"><input type="checkbox" bind:checked={cache} /> Caches</label>
+      <section class="settings-section" aria-labelledby="pf-include-title">
+        <div class="settings-head"><h2 id="pf-include-title">Include</h2></div>
+        <SettingSwitch label="History" caption="Conversations, prompt history, checkpoints" checked={history} onchange={(on) => (history = on)} />
+        <SettingSwitch label="Plugin files" caption="Otherwise only names, reinstalled on apply" checked={bundle} onchange={(on) => (bundle = on)} />
+        <SettingSwitch
+          label="Accounts and logins"
+          caption={mode === "export" ? "Needs encryption" : null}
+          checked={credentials}
+          onchange={(on) => (credentials = on)}
+        />
+        <Disclosure storageKey="haryx.profilesAdvanced">
+          <SettingSwitch label="Whole .claude.json" caption="Identity, folder trust" checked={claudeJson} onchange={(on) => (claudeJson = on)} />
+          <SettingSwitch label="Anthropic-signed files" caption="Policy limits, remote settings" checked={signed} onchange={(on) => (signed = on)} />
+          <SettingSwitch label="Caches" checked={cache} onchange={(on) => (cache = on)} />
+        </Disclosure>
         {#each dirs as d (d)}
-          <div class="line"><code class="truncate">{d}</code><button class="plain icon-btn" aria-label="Remove folder {d}" onclick={() => (dirs = dirs.filter((x) => x !== d))}><Icon name="close" size={12} /></button></div>
+          <div class="setting">
+            <code class="setting-words truncate" title={d}>{d}</code>
+            <span class="setting-control">
+              <button class="plain icon-btn" aria-label="Remove folder {d}" onclick={() => (dirs = dirs.filter((x) => x !== d))}><Icon name="close" size={12} /></button>
+            </span>
+          </div>
         {/each}
-        <div><button onclick={addDir}>Add folder…</button></div>
-      </fieldset>
-      {#if mode === "export" && credentials}<p class="warn">Logins rotate: using one login on two machines can sign the other out (fix with Sign In Again).</p>{/if}
+        <div class="setting-actions"><button onclick={addDir}>Add folder…</button></div>
+        {#if mode === "export" && credentials}<p class="settings-note warn">Logins rotate: using one login on two machines can sign the other out (fix with Sign in again).</p>{/if}
+      </section>
     {/if}
+
     {#if mode === "apply"}
-      <label class="line"><input type="checkbox" bind:checked={history} onchange={loadPlan} /> Include history</label>
-      <label class="line"><input type="checkbox" bind:checked={prune} onchange={loadPlan} /> Remove local items the profile does not have (history is always kept)</label>
-      {#if encrypted}
-        <label class="line">Passphrase <input type="password" bind:value={passphrase} autocomplete="off" aria-label="Profile passphrase" /></label>
-        <p class="caption secondary">This profile's secrets are encrypted. The passphrase goes to haryx for this apply only.</p>
-      {/if}
-      {#if sideError}<div class="banner error" role="alert">{sideError}</div>
-      {:else if !plan}<p class="secondary" role="status">Planning…</p>
-      {:else}
-        {#if plan.runs_code.length > 0}<div class="banner error"><strong>Installs code that runs on this PC</strong>{#each plan.runs_code as c (c)}<div><code>{c}</code></div>{/each}</div>{/if}
-        {#if plan.missing_requires.length > 0}<p class="warn">Not installed here: {plan.missing_requires.join(", ")}</p>{/if}
-        {#each plan.warnings as w (w)}<p class="warn">{w}</p>{/each}
-        <p class="caption">{changes.length} change(s), {plan.entries.length - changes.length} unchanged. A backup is made first.</p>
-        <table>
-          <tbody>
-            {#each changes as e (e.category + e.id)}
-              <tr><td class="act" class:remove={e.action === "remove"}>{e.action}</td><td class="tertiary">{titleOf(e.category)}</td><td><code class="truncate">{e.id}</code></td>
-                <td class="caption">{e.needs_secret.length ? `needs ${e.needs_secret.join(", ")}` : (e.note ?? "")}</td></tr>
-            {:else}<tr><td class="secondary">Nothing to change.</td></tr>{/each}
-          </tbody>
-        </table>
-      {/if}
+      <section class="settings-section" aria-labelledby="pf-plan-title">
+        <div class="settings-head"><h2 id="pf-plan-title">Changes</h2></div>
+        {#if sideError}<div class="banner error" role="alert">{sideError}</div>
+        {:else if !plan}<p class="secondary" role="status">Planning…</p>
+        {:else}
+          {#if plan.runs_code.length > 0}<div class="banner error"><strong>Installs code that runs on this PC</strong>{#each plan.runs_code as c (c)}<div><code>{c}</code></div>{/each}</div>{/if}
+          {#if plan.missing_requires.length > 0}<p class="warn">Not installed here: {plan.missing_requires.join(", ")}</p>{/if}
+          {#each plan.warnings as w (w)}<p class="warn">{w}</p>{/each}
+          <p class="caption secondary">{changes.length} change(s), {plan.entries.length - changes.length} unchanged. A backup is made first.</p>
+          <table>
+            <tbody>
+              {#each changes as e (e.category + e.id)}
+                <tr><td class="act" class:remove={e.action === "remove"}>{e.action}</td><td class="tertiary">{titleOf(e.category)}</td><td><code class="truncate">{e.id}</code></td>
+                  <td class="caption">{e.needs_secret.length ? `needs ${e.needs_secret.join(", ")}` : (e.note ?? "")}</td></tr>
+              {:else}<tr><td class="secondary">Nothing to change.</td></tr>{/each}
+            </tbody>
+          </table>
+        {/if}
+      </section>
     {/if}
     {#if mode === "diff"}
-      {#if sideError}<div class="banner error" role="alert">{sideError}</div>
-      {:else if !diff}<p class="secondary" role="status">Comparing…</p>
-      {:else}
-        <p class="caption">'{selected}' compared with the live .claude: {diff.filter((d) => d.state === "same").length} the same.</p>
-        <table><tbody>
-          {#each diff.filter((d) => d.state !== "same") as d (d.category + d.id)}
-            <tr><td class="act">{d.state === "only-left" ? `only in ${selected}` : d.state === "only-right" ? "only live" : d.state}</td><td class="tertiary">{titleOf(d.category)}</td><td><code class="truncate">{d.id}</code></td></tr>
-          {:else}<tr><td class="secondary">No differences.</td></tr>{/each}
-        </tbody></table>
-      {/if}
+      <section class="settings-section">
+        {#if sideError}<div class="banner error" role="alert">{sideError}</div>
+        {:else if !diff}<p class="secondary" role="status">Comparing…</p>
+        {:else}
+          <p class="caption secondary">'{selected}' compared with the live .claude: {diff.filter((d) => d.state === "same").length} the same.</p>
+          <table><tbody>
+            {#each diff.filter((d) => d.state !== "same") as d (d.category + d.id)}
+              <tr><td class="act">{d.state === "only-left" ? `only in ${selected}` : d.state === "only-right" ? "only live" : d.state}</td><td class="tertiary">{titleOf(d.category)}</td><td><code class="truncate">{d.id}</code></td></tr>
+            {:else}<tr><td class="secondary">No differences.</td></tr>{/each}
+          </tbody></table>
+        {/if}
+      </section>
     {/if}
-    <div class="line end">
+    <div class="setting-actions end">
       <button onclick={() => (mode = "view")}>{mode === "diff" ? "Close" : "Cancel"}</button>
       {#if mode === "save"}<button class="primary" disabled={!nameOk || !!store.busy} onclick={saveProfile}>Save</button>{/if}
       {#if mode === "import"}<button class="primary" disabled={!nameOk || !!store.busy} onclick={importProfile}>Import</button>{/if}
       {#if mode === "export"}<button class="primary" disabled={!exportOk || !!store.busy} onclick={exportProfile}>Export…</button>{/if}
       {#if mode === "apply"}<button class="primary" disabled={changes.length === 0 || (encrypted && passphrase.length === 0) || !!store.busy} onclick={applyProfile}>Apply</button>{/if}
     </div>
-  </section>
+  </div>
 {/if}
 
 {#if loadError}
@@ -376,17 +423,22 @@
   .spacer, .grow { flex: 1; min-width: 0; }
   .end { justify-content: flex-end; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .panel { display: flex; flex-direction: column; gap: 8px; background: var(--fill); border-radius: var(--radius-card); padding: 14px; margin-bottom: 12px; }
-  .panel p { margin: 0; }
-  fieldset { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  /* The open form sits between the picker and the inventory, as settings sections (no card). */
+  .action { margin: 18px 0 28px; }
+  .action > .setting-actions { justify-content: flex-end; margin-top: 16px; }
+  .action p, .intro p { margin: 0; }
+  .action .settings-section > p:not(.settings-note) { margin: 4px 0 8px; }
+  .intro { margin: 8px 0 28px; }
+  .intro p { padding-bottom: 10px; }
+  code { font-family: var(--font-mono); }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   td { padding: 4px 6px 4px 0; border-top: 1px solid var(--separator); }
   .act { width: 110px; font-weight: 600; }
   .icon-btn { display: inline-flex; }
   .act.remove { color: var(--red); }
-  .warn { color: var(--amber); }
+  .warn { color: var(--amber-text); }
   .intro p { max-width: 72ch; }
+  .setting code.setting-words { display: block; }
   .group { border-top: 1px solid var(--separator); }
   .group summary { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-weight: 600; cursor: pointer; }
   .group summary .caption { font-weight: normal; }
@@ -398,5 +450,5 @@
   .item { padding: 5px 0; border-top: 1px solid var(--separator); }
   .detail { padding-left: 16px; }
   .badge.broken { color: var(--red); background: color-mix(in srgb, var(--red) 18%, transparent); }
-  .badge.amber { color: var(--amber); background: color-mix(in srgb, var(--amber) 18%, transparent); }
+  .badge.amber { color: var(--amber-text); background: color-mix(in srgb, var(--amber) 18%, transparent); }
 </style>

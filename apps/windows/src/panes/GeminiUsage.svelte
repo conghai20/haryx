@@ -122,7 +122,7 @@
   {/if}
   <p class="caption tertiary">
     Estimated API cost is what the tokens would cost at Google's Gemini API prices as of {report.pricesAsOf}. Models
-    missing from the price table show —. Read from Gemini CLI's session files on this PC each time; HaryX keeps no copy.
+    missing from the price table show Unknown price. Read from Gemini CLI's session files on this PC each time; HaryX keeps no copy.
   </p>
 {/if}
 

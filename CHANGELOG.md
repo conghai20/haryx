@@ -119,8 +119,113 @@ cannot be released without one. Sections, in this order, only when they have ent
   `terms_unconfirmed` error and its warning; `--accept-risk` is still accepted, hidden and ignored,
   so older scripts and apps keep working. The macOS share sheet and the Windows share dialog drop
   the confirm step and stop passing the flag. CLI, macOS and Windows.
+- HaryX web, from a design critique:
+  - Phones: the full hero shows on Accounts, and on Usage and Profiles while they wait on it
+    (locked, Sync off, a failed load); other tabs get one line (dot, name, 5h % · week %). The
+    tab bar fades at the edge with more tabs past it and keeps the current tab in view.
+  - A locked, Sync-off or failed state is said once: the hero has the headline and its one action,
+    the section one muted line that points to it. "Could not reach HaryX." is now "Couldn't load
+    your settings."
+  - Team: requests to join come first as their own list; the invite form opens from "Invite
+    people" and picks expiry (1, 7, 14, 30 days) and uses (1, 5, 10, 25, 50) from menus; Rename,
+    Leave and Delete team move into a "Manage team" menu; Revoke asks first.
+  - Revoke, approve, decline, role changes, renames, Allow and Withdraw, and signing out a machine
+    say they worked.
+  - Readings older than a day are drawn in tertiary and marked "Stale"; a Week Tide with fewer than
+    two readings says "Not enough readings yet"; empty Highest 5h and Highest week cells show "—".
+  - The desktop hero's cyan dot is back in the left gutter, as DESIGN.md has it.
+  - Accessibility: account rows and the hero name keep a short name and describe their figures,
+    machines and read time; input and select borders reach 3:1; the start screen says "Checking
+    your WeCoAp sign-in…" after a second.
+  - Web only: the CLI has no UI, and the macOS and Windows apps have their own layouts for these
+    screens. The Windows app already confirms Revoke; the macOS app revokes an invite at once
+    (`TeamSections.swift`) and is left for its own change.
 
 ### Fixed
+
+- Design critique, phase 1 (behaviour, accessibility, copy, parity):
+  - An account at its limit (5-hour or week at 100%, or exhausted) never offers Switch as the
+    lead action: macOS and Windows cards, inspectors and the menu bar panel / tray flyout's Use
+    step back to a quiet button, with "At limit until 21:00" as the card note and inspector state.
+    A reading past 100% keeps its number, explained by "at limit". CLI: no UI, not applicable.
+  - The provider filter on Accounts closes the details of an account it hides, and Claude's
+    toolbar tools (filter, New group, Switch) show only while Claude is shown, on macOS and
+    Windows. The filter stays one setting for Accounts, Usage and Sessions, shown on each and
+    saying so in its tooltip. CLI: no UI, not applicable.
+  - Readings name their tier in words beside the label ("near limit", "at limit", "ahead of
+    pace"), on macOS and Windows, so they read without colour. Windows: Windows high contrast
+    (forced colours) keeps the Tide Staff track, fill and pace tick, the Week Tide, cards, pills,
+    buttons and switches; amber and red text get darker light-mode text tokens (`#9A4A00`,
+    `#A4262C`, 5:1 and up on a card) and tertiary text is raised to 4.5:1. macOS: amber and red
+    text use the same deeper light-mode colours (`#9A4A00`, `#B3261E`), staffs keep system orange
+    and red. CLI: no UI, not applicable.
+  - Auto-switch decisions read in plain words: the CLI's `no switch: below-threshold (7d 38% <
+    50%)` is now "Stayed: week 38%, switches at 50%" (the `--json` event is unchanged). macOS and
+    Windows show the same words, fold each run of routine checks into "Checked 47 times since
+    21:00, no switch needed (…)" under "Hide routine checks", show log times as hour and minute,
+    and show what a blank "Weekly switch line" (the line above's value) or "Also watch model
+    limits" (none) means instead of "default". The Windows flyout's last auto-switch line gains
+    its time, as on macOS.
+  - Dead ends: a Wake row that failed signed out (401) carries Sign In Again; a 5-hour run-out
+    time that has passed reads "Ran out at 21:01" in secondary; "Usage fetched" older than three
+    refreshes is marked with a warning. macOS and Windows; CLI: no UI, not applicable.
+  - Copy: "Out of rotation" is the one name for an account auto-switch leaves out (Windows said
+    "Not used by auto-switch"); Windows status notes and notifications say "Sign in again" to
+    match its button (macOS keeps "Sign In Again"); the week section's empty line no longer says
+    "verdict"; pills read in sentence case ("In use", "Plus", "Admin") on both apps; a team's
+    Admin pill is no longer live cyan; your own row on Team no longer repeats your fingerprint; an
+    unknown API price reads "Unknown price".
+  - Windows Accounts: one titled action per card (Switch, Sign in again, Turn on) with Run,
+    Share and Desktop as icon buttons with tooltips, as macOS; the bottom add row is gone (every
+    add path is in the header's Add Account menu, New group is a header button); the Status and
+    Group filters show past 6 accounts; the empty state matches macOS ("No accounts yet", one Sign
+    in button), as does the flyout's.
+  - Windows parity: the flyout header has macOS's More menu (Open dashboard, Next account, Most
+    headroom, Next available, Quit) and a chevron beside Dashboard that opens a chosen section
+    (macOS: hold the button); Preferences › Providers shows each provider's logo and macOS's
+    footer copy; Launch at login and the tray mascot are switches; a `--font-mono` token replaces
+    seven repeated monospace stacks.
+  - macOS: the Codex header spinner could run for good. The CLI runner now stops reading when
+    the CLI exits (a background process holding its pipes kept the read open), the feed read
+    times out after 90 s, and a failed Codex read no longer re-triggers itself through the auth
+    file watcher. Windows already stops a CLI call at 60 s.
+
+- Design critique, phase 2 (settings pages in the Tide Table layout):
+  - Every settings-style page (Auto-switch, Wake, Folder mappings, Setup profiles, AI settings,
+    Backup & maintenance, HaryX account, Team, App preferences, About & updates) is one column
+    aligned under the page title, at most 680 wide, instead of a narrow form centred in a wide
+    window. Each setting is a row: its name and a one-line description on the left, its control on
+    the right, a 1px hairline between rows, section headings in SF Pro / Segoe semibold (DESIGN.md
+    "Settings Row"). macOS: a `.tide` form style replaces the grouped Form's inset cards; controls
+    stay native (Toggle as a switch, Picker, Stepper). Windows: every on/off setting is the app's
+    switch (no native checkboxes), selects are a flat fill with a chevron and a small radius, at
+    most one primary button per page, and destructive actions (Delete account, Purge, Unmap,
+    Remove, Revoke, Unshare, Leave team, Delete team) are red text set apart from neutral ones;
+    macOS does the same with a red destructive button style. CLI: no UI, not applicable.
+  - Auto-switch: Claude, Codex and Antigravity share one rule block on both apps (DESIGN.md
+    "Auto-switch Rule"): an "Auto-switch" switch, "Switch away at" with a stepper and "%" and the
+    range the CLI takes (Claude 50–99.9%, Codex 50–100% in steps of 5; Codex said "Switch at"
+    and used a text field on Windows), and a Tide Staff preview of the account in use with a
+    "switches here" line at the threshold. Less-used options sit behind "Advanced", closed by
+    default and remembered per provider: Claude's weekly switch line, headroom margin, check
+    interval, wait between switches, failed checks before quarantine, API-key accounts, model
+    limits and dry run; Codex's API-key accounts. Every option and its `autoswitch.*` config key
+    is kept. Wake's "Skip at weekly use" gets a stepper and the same preview with a "skips here"
+    line. CLI: no UI; its keys and ranges are unchanged.
+  - Team: Leave team and Delete team are red, set apart from Rename, and confirm first, on macOS
+    and Windows; macOS Revoke on an invite now asks first, as Windows and the web already did.
+    CLI: `haryx team` commands are unchanged, not applicable.
+  - Install and Sign In windows: the HaryX lockup at the top, the current step over a thin cyan
+    staff (indeterminate while it runs, red when it fails), and the output behind "Show details"
+    until there is some, opening by itself on a failure. Windows: both windows (they open
+    520×520 now); macOS: its sign-in/install window gets the same lockup, staff and "Show
+    details" fold (it already folded its output as "Terminal output"). CLI: no UI, not applicable.
+  - A week with fewer than two readings says "Not enough readings yet" in tertiary text instead
+    of an empty staff with a diagonal line, on Windows cards and Usage rows and on macOS cards,
+    Usage rows and the menu bar panel. CLI: no UI, not applicable.
+  - docs/user-guide.md and docs/roadmap.md describe the one dashboard with its provider filter
+    (no per-provider tabs) and the settings layout above; DESIGN.md records the Settings Row,
+    the Auto-switch Rule and the Threshold Preview.
 
 - Windows: the "may run out early" notice gave its time in UTC; it now uses local time, as macOS.
 - Codex: an account added while Codex had no sign-in stayed in HaryX only, so `codex` in a
@@ -141,6 +246,25 @@ cannot be released without one. Sections, in this order, only when they have ent
   - macOS and Windows apps: a switch whose restart is held back asks "Restart Codex's background
     server now?" (Restart Now stops the running sessions; Later lets HaryX restart it once they
     end). The auto-switch tooltip says it runs with HaryX closed.
+- Website (haryx.wecoap.com) and its docs. Website only: the CLI and the macOS and Windows apps
+  are not applicable, nothing in them changed.
+  - Codex is no longer shown as shipped in 0.3.12: the roadmap lists it, with the one page per
+    area and provider filter, under Next ("in the next release"); the feature line, the meta
+    description, the trust note and the guide's Codex section say it is coming.
+    `apps/landing/src/lib/providers.ts` holds one `CODEX_RELEASED` switch to flip at release.
+  - The hero lede names Claude, Gemini and Antigravity (Codex coming) instead of Claude alone, and
+    leaves "tide" to the section that defines it. The AI section line, the Web platform line (only
+    Claude's synced readings) and the install notes ("Claude accounts need Claude Code") match
+    what ships; the guide describes the provider filter instead of Google and Codex tabs.
+  - "What it does" is three groups (Claude Code accounts, Other AI CLIs, Across machines and
+    teams); auto-switch joined the switching line. The roadmap's Shipped list folds into one
+    summary row with a "Full list" disclosure, so Next and Later stay in view.
+  - The hero's lede and install command paint on the first frame; only the mark and the tide
+    line draw in.
+  - Docs: the user guide has a sticky "On this page" list at wide widths; prose lines hold to
+    about 64 characters and list items wrap without one-word last lines; words no longer run into
+    a following link or code ("forGemini CLI": the HTML compressor dropped line breaks, now off).
+    The header's "Sign in →" reads "HaryX web →"; the footer's "© 2026." lost its full stop.
 
 ### Removed
 

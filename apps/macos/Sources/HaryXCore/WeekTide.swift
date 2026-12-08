@@ -76,6 +76,17 @@ public enum WeekTide {
         public init(x: Double, y: Double) { self.x = x; self.y = y }
     }
 
+    /// Readings a Week Tide needs before it draws a curve; with fewer it says "Not enough readings yet".
+    public static let minReadings = 2
+
+    /// The week has enough readings (inside the current week, up to `now`) to draw its tide, as the
+    /// Windows app's `weekHasEnoughReadings`.
+    public static func hasEnoughReadings(_ readings: [(at: Date, pct: Double)], resetsAt: Date,
+                                         now: Date) -> Bool {
+        let start = resetsAt.addingTimeInterval(-period)
+        return readings.filter { $0.at >= start && $0.at <= now }.count >= minReadings
+    }
+
     /// The curve for one account's week. `readings` are (time, weekly %) in any order; only those
     /// inside the current week count. The week starts at 0%; the last point is `pct` now. A stretch
     /// with no readings (before the first one kept, or a gap) is an estimated straight line.

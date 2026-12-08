@@ -10,6 +10,8 @@
   import ClaudeSetupBanner from "../components/ClaudeSetupBanner.svelte";
   import { accountGroups, groupNames, groupSections, groupsInUse, isInGroup, listSections } from "../lib/groups";
   import { bestTarget, exhausted, resting } from "../lib/handoff";
+  import { claudeLimitNote, readingCue } from "../lib/limit";
+  import { logClock } from "../lib/autoLog";
   import {
     FIVE_HOUR_S,
     HIGH_PCT,
@@ -30,7 +32,8 @@
   } from "../lib/tide";
   import type { Account } from "../lib/types";
   import Icon from "../components/Icon.svelte";
-  import MenuButton from "../components/MenuButton.svelte";
+  import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
+  import { sectionMenu } from "../lib/dashboardSections";
   import ProviderPanelBody from "../components/ProviderPanelBody.svelte";
   import { addItems } from "../lib/addActions";
   import { addRoute } from "../lib/addMenu";
@@ -65,6 +68,23 @@
 
   // The ＋ menu: the open provider's ways in. A dialog opens on the dashboard: typing a key or
   // running a sign-in would hide the flyout (it hides when it loses focus).
+  /** The header's More menu (macOS MenuBarPanel): the dashboard, Claude's switch strategies, Quit. */
+  let moreMenu = $derived<MenuSection[]>([
+    { heading: null, items: [{ label: "Open dashboard", onpick: () => api.openDashboard() }] },
+    ...(open === "claude"
+      ? [
+          {
+            heading: "Switch",
+            items: [
+              { label: "Next account", onpick: () => actions.next(), disabled: !!store.busy },
+              { label: "Most headroom", onpick: () => actions.next("best"), disabled: !!store.busy },
+              { label: "Next available", onpick: () => actions.next("next-available"), disabled: !!store.busy },
+            ],
+          },
+        ]
+      : []),
+    { heading: null, items: [{ label: "Quit HaryX", onpick: () => api.quit() }] },
+  ]);
   let addMenu = $derived([{ heading: null, items: addItems(open, (r) => api.openDashboard(addRoute(r))) }]);
   import Lockup from "../components/Lockup.svelte";
   import Mascot from "../components/Mascot.svelte";
@@ -166,7 +186,7 @@
     <button
       class="mini use"
       disabled={!!store.busy || resting(a)}
-      title={exhausted(a) ? `${displayName(a)} is at its limit` : undefined}
+      title={exhausted(a) ? `${displayName(a)}: ${(claudeLimitNote(a, store.now) ?? "at limit").toLowerCase()}` : undefined}
       onclick={() => actions.use(a)}
       aria-label="Use {displayName(a)}">Use</button
     >
@@ -177,7 +197,7 @@
       <button role="menuitem" onclick={() => rowAction(() => api.openDashboard("accounts", a.number))}>Info</button>
       {#if canRelogin(a)}
         <div class="sep" role="separator"></div>
-        <button role="menuitem" onclick={() => rowAction(() => actions.signIn(a))}>Sign In Again…</button>
+        <button role="menuitem" onclick={() => rowAction(() => actions.signIn(a))}>Sign in again…</button>
       {/if}
       <div class="sep" role="separator"></div>
       <button role="menuitem" disabled={a.active || !!store.busy} onclick={() => rowAction(() => actions.use(a))}>Switch</button>
@@ -227,7 +247,11 @@
         <span class="display big" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>
           {pctLabel(lead?.pct)}
         </span>
-        <span class="secondary figure">{weekLeads ? "of weekly limit" : "of 5-hour window"}</span>
+        <span class="secondary figure"
+          >{weekLeads ? "of weekly limit" : "of 5-hour window"}{#if readingCue(lead?.pct, false)}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}
+              >{" · "}{readingCue(lead?.pct, false)}</span
+            >{/if}</span
+        >
         <span class="spacer"></span>
         {#if leadClock ?? lead?.countdown}
           <span class="clock display">{leadClock ?? lead?.countdown}</span>
@@ -250,13 +274,13 @@
         <div class="caption note">{statusNote(active)}</div>
       {/if}
       {#if needsRelogin(active)}
-        <button class="primary sign-in" onclick={() => actions.signIn(active)}>Sign In Again</button>
+        <button class="primary sign-in" onclick={() => actions.signIn(active)}>Sign in again</button>
       {/if}
     </section>
   {:else if store.error}
     <div class="banner error" role="alert">{store.error}</div>
   {:else}
-    <p class="secondary empty">No accounts yet. Sign in to Claude Code, then add the current login.</p>
+    <p class="secondary empty">No accounts yet. Sign in with your Claude account to add it, or add another AI tool's account with ＋.</p>
   {/if}
 
   <div class="hairline"></div>
@@ -308,7 +332,9 @@
     {/if}
   {/if}
   {#if store.lastAutoEvent}
-    <p class="caption event truncate" title={store.lastAutoEvent.summary}>{store.lastAutoEvent.summary}</p>
+    <p class="caption event truncate" title={store.lastAutoEvent.summary}>
+      {#if logClock(store.lastAutoEvent.ts)}{logClock(store.lastAutoEvent.ts)}&ensp;{/if}{store.lastAutoEvent.summary}
+    </p>
   {/if}
   <footer>
     <button
@@ -395,7 +421,14 @@
     <button class="plain" title={refreshing ? "Refreshing…" : "Refresh"} aria-label="Refresh" disabled={refreshing} onclick={refresh}><Icon name="refresh" size={14} spinning={refreshing} /></button>
     {#if addMenu[0]?.items.length}<MenuButton sections={addMenu} plain ariaLabel="Add an account" title="Add a {providerName(open, feed.feed)} account"><Icon name="plus" size={14} /></MenuButton>{/if}
     <!-- Beside refresh and add, so the footer's Switch has the room to name its account. -->
-    <button class="plain" title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}><Icon name="dashboard" size={14} /></button>
+    <!-- macOS: click opens the dashboard, hold picks a section; here a split button with a chevron. -->
+    <span class="split">
+      <button class="plain" title="Open the dashboard" aria-label="Open the dashboard" onclick={() => api.openDashboard()}><Icon name="dashboard" size={14} /></button>
+      <MenuButton sections={sectionMenu((id) => api.openDashboard(id))} plain ariaLabel="Open the dashboard at a section" title="Open the dashboard at a section"
+        ><Icon name="chevronUp" size={10} /></MenuButton
+      >
+    </span>
+    <MenuButton sections={moreMenu} plain ariaLabel="More" title="More"><Icon name="more" size={14} /></MenuButton>
   </header>
 
   <div class="hairline"></div>
@@ -509,6 +542,13 @@
   .auto.on {
     color: var(--cyan-text);
   }
+  .split {
+    display: inline-flex;
+    align-items: center;
+  }
+  .split :global(button) {
+    padding-inline: 3px;
+  }
   .auto.placeholder {
     visibility: hidden;
   }
@@ -549,10 +589,11 @@
   }
   .big.warn,
   .warn-text {
-    color: var(--amber);
+    color: var(--amber-text);
   }
-  .big.limit {
-    color: var(--red);
+  .big.limit,
+  .limit-text {
+    color: var(--red-text);
   }
   .clock {
     font-size: 18px;
@@ -578,7 +619,7 @@
   }
   .note {
     margin-top: 8px;
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .sign-in {
     margin-top: 8px;
@@ -660,7 +701,7 @@
     gap: 6px;
   }
   .stuck-row {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .event {
     margin: 8px 0 0;

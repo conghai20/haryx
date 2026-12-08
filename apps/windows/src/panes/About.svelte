@@ -7,6 +7,7 @@
   import { store } from "../lib/store.svelte";
   import type { UpdateMode } from "../lib/types";
   import Lockup from "../components/Lockup.svelte";
+  import Setting from "../components/Setting.svelte";
 
   const modes: { id: UpdateMode; label: string }[] = [
     { id: "automatic", label: "Install automatically" },
@@ -34,7 +35,7 @@
 </script>
 
 {#if info}
-  <section>
+  <section class="settings-section" aria-label="About HaryX">
     <div class="about">
       <Lockup size={24} />
       <span class="secondary">Version {info.state.appVersion}</span>
@@ -46,12 +47,9 @@
     </p>
   </section>
 
-  <div class="hairline"></div>
-
-  <section>
-    <h2>Updates</h2>
-    <div class="field">
-      <label for="update-mode">Updates</label>
+  <section class="settings-section" aria-labelledby="updates-title">
+    <div class="settings-head"><h2 id="updates-title">Updates</h2></div>
+    <Setting label="Updates" caption="From GitHub releases. Each installer is checked against its SHA-256 before it runs." for="update-mode">
       <select
         id="update-mode"
         value={info.mode}
@@ -59,9 +57,9 @@
       >
         {#each modes as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
       </select>
-    </div>
+    </Setting>
 
-    <div class="status" role="status">
+    <div class="setting status" role="status">
       {#if phase === "checking"}
         <span class="secondary">Checking…</span>
       {:else if phase === "downloading"}
@@ -84,22 +82,18 @@
       {/if}
     </div>
 
-    <div class="row">
+    <div class="setting-actions">
       <button disabled={phase === "checking" || phase === "downloading"} onclick={() => call(() => api.updateCheck(true))}>
         Check now
       </button>
       {#if lastCheck}<span class="caption tertiary">Last checked {lastCheck}</span>{/if}
     </div>
-    <p class="caption tertiary">
-      Updates come from GitHub releases. Each installer is checked against its SHA-256 before it runs;
-      the bundled haryx updates with the app.
-    </p>
+    <p class="settings-note">The bundled haryx updates with the app.</p>
   </section>
 
   {#if notes.length > 0}
-    <div class="hairline"></div>
-    <section class="notes">
-      <h2>{info.available ? `What's new in ${check?.latest}` : `Release notes for ${check?.latest}`}</h2>
+    <section class="settings-section notes" aria-labelledby="notes-title">
+      <div class="settings-head"><h2 id="notes-title">{info.available ? `What's new in ${check?.latest}` : `Release notes for ${check?.latest}`}</h2></div>
       {#each notes as block, i (i)}
         {#if block.kind === "heading"}
           <h3>{block.text}</h3>
@@ -115,16 +109,8 @@
 {/if}
 
 <style>
-  section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 8px 0;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+  .notes {
+    gap: 6px;
   }
   h3 {
     margin: 8px 0 0;
@@ -144,19 +130,15 @@
     gap: 16px;
     margin: 0;
   }
-  .field,
-  .row,
   .status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     flex-wrap: wrap;
+    gap: 8px;
   }
-  .field label {
-    min-width: 120px;
+  .status:empty {
+    display: none;
   }
   .error-text {
-    color: var(--red, #c42b1c);
+    color: var(--red-text);
   }
   .notes p {
     margin: 0;
@@ -180,7 +162,7 @@
     width: fit-content;
   }
   code {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
   }
 </style>

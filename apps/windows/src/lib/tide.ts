@@ -180,11 +180,11 @@ export function statusNote(a: Account): string | null {
     case "api_key":
       return "API key (no quota)";
     case "relogin_required":
-      return "Re-login needed: use Sign In Again";
+      return "Re-login needed: use Sign in again";
     case "foreign_credential":
       return "Credential belongs to another account";
     case "no_credentials":
-      return "No stored credentials: use Sign In Again";
+      return "No stored credentials: use Sign in again";
     default:
       return "Usage unavailable";
   }
@@ -255,6 +255,21 @@ export function weekTide(readings: [number, number][], resetsAt: string, pct: nu
   if (inWeek.length && lead <= MAX_JOIN_S) out[0] = { points: [{ x: 0, y: 0 }, ...out[0]!.points], estimated: false };
   else out.unshift({ points: [{ x: 0, y: 0 }, toPoint(first)], estimated: true });
   return out.filter((s) => s.points.length > 1);
+}
+
+/** Readings a Week Tide needs before it draws a curve; with fewer it says "Not enough readings yet". */
+export const MIN_WEEK_READINGS = 2;
+
+/**
+ * The week has enough readings (inside the current week, up to `now` in epoch ms) to draw its tide,
+ * as macOS `WeekTide.hasEnoughReadings`. No reset time means no week to place them in.
+ */
+export function weekHasEnoughReadings(readings: [number, number][], resetsAt: string | null | undefined, now: number): boolean {
+  const reset = resetsAt ? Date.parse(resetsAt) / 1000 : NaN;
+  if (Number.isNaN(reset)) return false;
+  const start = reset - SEVEN_DAY_S;
+  const nowS = now / 1000;
+  return readings.filter(([t]) => t >= start && t <= nowS).length >= MIN_WEEK_READINGS;
 }
 
 /** "The week lasts" or "Runs dry Sat 10:28". */

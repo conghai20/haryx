@@ -69,7 +69,7 @@ On first launch the app offers to install the `haryx` command. It links it into 
 when a new terminal would run another `haryx` (say an older Homebrew one) or none, adds a marked block
 to your shell's startup file (`~/.zshrc`, `~/.bash_profile`, or fish's `conf.d/haryx.fish`) that puts
 that folder first on PATH. No password is needed, and the other `haryx` stays installed.
-**Preferences › Terminal command** shows which `haryx` a new terminal runs, installs it later
+**App preferences › Terminal command** shows which `haryx` a new terminal runs, installs it later
 (**Install** or **Use HaryX's**), and **Remove** takes the link and the block away again. The command
 points inside the app, so updating the app updates the command too.
 
@@ -103,7 +103,7 @@ cargo install --locked haryx
 ### Updates
 
 Both apps check for a new version once a day and say "HaryX X is available" in the menu bar or tray.
-In **About & Updates**, choose: install automatically (download in the background, install on quit),
+In **About & updates**, choose: install automatically (download in the background, install on quit),
 notify only (the default), or only when you check. A separately installed CLI updates with
 `haryx upgrade`.
 
@@ -165,13 +165,14 @@ the account's state:
 
 Click the icon to open the panel:
 
-- the accounts, with usage bars;
+- one row per provider; the open one shows its full reading (the account in use, then the others,
+  each led by its tightest window, "% used");
 - **Switch** (best / next / next-available), the **Auto-switch** toggle, **Refresh**;
-- **+** to sign in a new account;
+- **+** to add an account for any provider;
 - quick terminal actions, such as "Run Claude as account N".
 
 The animated menu bar mascot uses about 4% CPU; turn it off in
-**Preferences › Animate menu bar mascot** if you like.
+**App preferences › Show animated mascot in the menu bar** if you like.
 
 ### Signing in
 
@@ -185,37 +186,68 @@ account's alias, groups, priority and folder mappings.
 
 ### Dashboard
 
-Open it from the panel. The sidebar has four groups:
+Open it from the panel. One dashboard covers every provider (Claude, Gemini, Antigravity, Codex):
+there are no per-provider pages. The sidebar has four groups:
 
 **Monitor**
-- **Accounts**: a card per account and a details panel on the right: switch / force switch, alias,
-  enable/disable, switch threshold, priority, move and swap, remove, run Claude as the account, its
-  running sessions, mascot species and color. Accounts can be gathered into groups.
-- **Usage**: usage history: tokens by day, account and model, and the cost at API prices.
-- **Sessions**: the Claude Code sessions running now and their accounts. **Continue** moves a
-  session to another account when the current one runs out of quota.
+- **Accounts**: every provider's accounts on one page, a section per provider. Every account uses
+  the same card and the same side panel (Switch, Rename, Sign In Again, Remove, plus what its
+  provider adds). For Claude that is also force switch, enable/disable, switch threshold,
+  priority, move and swap, run Claude as the account and its running sessions; Claude accounts
+  can be gathered into groups. Each card leads with its tightest window ("% used"); the mascot
+  (species and colour under Advanced in the side panel) carries its provider's logo. **Add Account**
+  in the page header adds an account for any provider. A provider's section folds from its header; a folded header still shows its
+  error and how many accounts are at or near their limit.
+- **Usage**: usage history per provider: tokens by day, account and model, and the cost at API
+  prices. A card whose week has fewer than two readings says "Not enough readings yet" instead of
+  drawing an empty chart.
+- **Sessions**: Claude Code sessions running now and their accounts, and Codex's recent sessions.
+  **Continue** moves a session to another account when the current one runs out of quota.
+
+A filter row at the top of Accounts, Usage and Sessions (All, then each shown provider with its
+account count) is one choice for all three pages, remembered on this machine. It is hidden while
+only one provider shows.
 
 **Automate**
-- **Auto-switch**: turn auto-switch on or off and watch its live event log.
+- **Auto-switch**: one rule block per provider (Claude, Codex, Antigravity) and Claude's live event
+  log (see [Auto-switch](#auto-switch)).
 - **Wake**: start the next 5-hour window as soon as the last one resets (per account, off by
-  default), with quiet hours and a weekly cap to skip.
-- **Mappings**: tie folders to accounts.
+  default), with quiet hours and a weekly cap to skip. For Claude.
+- **Folder mappings**: tie folders to accounts. For Claude.
 
 **Set up**
-- **Profiles**: your current `~/.claude` and saved profiles, with warnings (broken hooks, exposed
-  secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply, and
-  roll back the last apply.
-- **Config**: every `haryx ai config` key, including **Live usage** (the Claude Code statusline).
-- **Maintenance**: the **Doctor** report (Claude Code, the sign-in, Claude Desktop, and how to fix
-  each problem), export/import accounts, import usage from another machine, unclaimed credentials,
-  upgrade, erase all data.
+- **Setup profiles**: your current `~/.claude` and saved profiles, with warnings (broken hooks,
+  exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply,
+  and roll back the last apply. For Claude.
+- **AI settings**: every `haryx ai config` key, **Live usage** (the Claude Code statusline),
+  notifications, the terminal HaryX opens (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm,
+  Alacritty) and its shell, and Claude Desktop.
+- **Backup & maintenance**: the **Doctor** report (Claude Code, the sign-in, Claude Desktop, and how
+  to fix each problem), export/import accounts, import usage from another machine, unclaimed
+  credentials, upgrade, erase all data.
 
 **HaryX**
-- **Team**: teams, members, invites and shared accounts (see section 9).
-- **HaryX account**: WeCoAp ID sign-in, sync, consents.
-- **Preferences**: default terminal (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm, Alacritty),
-  shell, appearance, notifications, the `haryx` terminal command.
-- **About & Updates**: version and how updates are installed.
+- **Team**: teams, members, invites and shared accounts (see [Teams](#teams-share-token-accounts)).
+- **App preferences**: launch at login, theme, **Providers** (show or hide each provider), the menu
+  bar (how often usage is read, the 5-hour %, the animated mascot), and the `haryx` terminal
+  command.
+- **About & updates**: version and how updates are installed.
+
+**HaryX account** (WeCoAp ID sign-in, sync, consents) is at the foot of the sidebar.
+
+Hiding a provider in **App preferences › Providers** only hides it in the dashboard and the menu bar
+panel; its accounts and its auto-switch keep working. A provider shows once it has an account. The
+choice syncs (`providers.hidden`).
+
+### Settings pages
+
+Every settings-style page (Auto-switch, Wake, Folder mappings, Setup profiles, AI settings,
+Backup & maintenance, Team, App preferences, About & updates) is one left-aligned column. Each
+setting is a row: its name and a one-line description on the left, its control on the right. On/off
+settings are switches. The Windows app lays them out the same way.
+
+On **Team**, Leave team and Delete team (admins only) are red, set apart from Rename and the other
+actions, and ask before they act. Revoking an invite asks too.
 
 ### Desktop widget
 
@@ -246,7 +278,7 @@ From the terminal: `haryx ai desktop open <account>`.
   each folder keeps its own sign-in on Windows: if a second account's Desktop opens already signed
   in as the first, turn the setting off.
 
-Without Claude Desktop installed, AI Settings says so with Anthropic's download link
+Without Claude Desktop installed, AI settings says so with Anthropic's download link
 ([claude.com/download](https://claude.com/download)), and the Desktop button offers it too.
 
 ---
@@ -259,17 +291,26 @@ The app lives in the system tray (bottom right). Unlike macOS, the tray icon sho
 
 Click the tray icon to open the flyout:
 
-- usage of the account in use;
-- the next accounts, with **Use** / **Switch**;
+- one row per provider, laid out as the macOS panel: the open one shows the account in use, then
+  **Others** with **Use** / **Sign In** / **Run**;
+- **+** to add an account for any provider;
 - a quick terminal menu.
 
 ### Dashboard
 
-The same groups as on macOS, with these pane names: **Accounts**, **Usage**, **Sessions**;
-**Auto-switch**, **Wake**, **Folder mappings**; **Setup profiles**, **AI settings**,
-**Backup & maintenance**; **Team**, **App preferences**, **About & updates**. **HaryX account** is at
-the foot of the sidebar. Each pane works as described for macOS; Wake can also be turned on per
-account from the account's details panel.
+The same groups, pane names and order as on macOS: **Monitor** (**Accounts**, **Usage**,
+**Sessions**), **Automate** (**Auto-switch**, **Wake**, **Folder mappings**), **Set up**
+(**Setup profiles**, **AI settings**, **Backup & maintenance**) and **HaryX** (**Team**,
+**App preferences**, **About & updates**). **HaryX account** is at the foot of the sidebar. Each
+pane works as described for macOS, with the same provider filter and the same settings layout;
+Wake can also be turned on per account from the account's details panel. **App preferences** has
+**Tray** where macOS has **Menu bar**.
+
+### Install and sign-in windows
+
+Installing a tool (Claude Code, Gemini CLI, Antigravity CLI) and signing in run in their own
+windows. Each shows the HaryX lockup and a progress row with the current step and a staff. The
+command's log stays behind **Show details** until there is output or an error.
 
 ---
 
@@ -354,7 +395,7 @@ In the app, **Profiles** does all of this.
 ### Auto-switch
 
 `haryx ai auto` (or the app's toggle) watches the account in use and, at its threshold, switches to
-another of your accounts. Tune it:
+another of your accounts. Tune it per account:
 
 ```sh
 haryx ai threshold 2 85      # account 2 switches away at 85%
@@ -364,6 +405,36 @@ haryx ai disable 4           # leave account 4 out of the rotation
 
 When an account runs out of quota, HaryX can offer to continue the running session on another
 account (`haryx ai sessions continue <pid>`).
+
+In the apps, the **Auto-switch** page has the same rule block for each provider:
+
+- an **Auto-switch** on/off row;
+- **Switch away at**, a stepper in % (Claude 50–99.9, Codex 50–100). Antigravity has no threshold:
+  its switch is **Run picks most quota** (see [Antigravity CLI accounts](#antigravity-cli-accounts));
+- a staff preview of the account's usage with a marked "switches here" line at the threshold you
+  chose.
+
+Less-used options sit behind **Advanced**, closed by default; the page remembers whether you opened
+it. For Claude: **Weekly switch line**, **Headroom margin**, **Check every**, **Wait between
+switches**, **Failed checks before quarantine**, **Include API-key accounts**, **Also watch model
+limits** and **Dry run**; **Pick the next account by**, **Always start when HaryX launches** and
+**Check once now** stay in view. For Codex: **Include API-key accounts** (an API key takes over once
+every ChatGPT account is spent). Every Claude option is also a
+`haryx ai config` key:
+
+| In the app | Config key |
+|---|---|
+| Switch away at | `autoswitch.threshold` |
+| Weekly switch line | `autoswitch.weeklyThreshold` |
+| Pick the next account by | `autoswitch.strategy` (best, weekly-first, consume-first, priority-consume-first) |
+| Check every | `autoswitch.intervalSeconds` |
+| Wait between switches | `autoswitch.cooldownSeconds` |
+| Headroom margin | `autoswitch.hysteresisPct` |
+| Failed checks before quarantine | `autoswitch.unhealthyTicks` |
+| Include API-key accounts | `autoswitch.includeApiKeyAccounts` |
+| Also watch model limits | `autoswitch.model` |
+
+Codex's rules use `haryx ai --provider codex auto` (see [Codex CLI accounts](#codex-cli-accounts)).
 
 ### Wake
 
@@ -376,7 +447,8 @@ haryx ai wake install                                     # macOS: background jo
 
 As soon as a 5-hour window resets, HaryX sends the smallest possible request to start the next one,
 so the clock runs while you're away. It skips when the window has already started, during quiet
-hours, and once weekly usage reaches the cap (90% by default).
+hours, and once weekly usage reaches the cap (90% by default). In the apps, the weekly cap shows
+the same staff preview as Auto-switch, with a "skips here" line at the cap.
 
 ### Claude Code statusline
 
@@ -418,8 +490,8 @@ haryx ai --provider gemini install                     # install or update Gemin
 
 - No Gemini CLI yet? `install` runs `npm install -g @google/gemini-cli@latest` (Node.js 20 or newer),
   or `brew install gemini-cli` on a Mac with Homebrew and no Node.js. Both put `gemini` in a folder
-  that is already on your PATH. In the apps, **Install Gemini CLI** on the Google tab runs it in
-  HaryX's install window; **Check Again** reads the result.
+  that is already on your PATH. In the apps, **Install Gemini CLI** on the Gemini section of
+  **Accounts** runs it in HaryX's install window; **Check Again** reads the result.
 
 - Let `add-key` ask for the key, or pipe it in with `-`: a key typed on the command line stays in
   your shell history. Keys shorter than 16 characters are refused.
@@ -437,9 +509,10 @@ haryx ai --provider gemini install                     # install or update Gemin
   prices; your Google bill is the real figure.
 - With sync on, Gemini accounts travel to your other machines end to end encrypted, like Claude
   token accounts.
-- In the apps, switch the Dashboard's AI section from **Claude** to **Gemini** for the Accounts and
-  Usage panes. The menu bar and the tray show Claude only.
-- Auto-switch, wake, sessions and profiles are Claude only.
+- In the apps, Gemini accounts are a section of **Accounts** and **Usage** (pick **Gemini** in the
+  filter to see only them); **Add Account › Add Gemini API Key…** or **Add Vertex Project…** adds
+  one. The menu bar panel (tray flyout on Windows) has a Gemini row.
+- Auto-switch, wake, sessions and profiles are not available for Gemini.
 
 
 ### Antigravity CLI accounts
@@ -460,13 +533,14 @@ haryx ai --provider antigravity login personal       # sign in to it again
 haryx ai --provider antigravity remove personal      # the account and its profile
 ```
 
-- In the apps, pick **Google**: Google sign-ins (Antigravity CLI) and API keys and Vertex projects
-  (Gemini CLI) share one tab. **Add Google Account** opens HaryX's sign-in window, where agy asks
-  you to sign in with Google; paste the authorization code there if it asks for one. agy has no
-  active account, so every sign-in is an equal card: click one for its quota by model, with
-  **Run…** and **Sign In Again**; **Rename** and **Remove** are in its **⋯** menu. The menu bar
-  panel (tray flyout on Windows) lists the same cards.
-- **Run picks most quota** (the switch on the Google tab, or `auto on`) makes a run without an account
+- In the apps, Antigravity accounts are a section of **Accounts** and **Usage** (pick
+  **Antigravity** in the filter to see only them). **Add Account › Add Google Account…** opens
+  HaryX's sign-in window, where agy asks you to sign in with Google; paste the authorization code
+  there if it asks for one. agy has no active account, so every sign-in is an equal card: click one
+  for its quota by model, with **Run…** and **Sign In Again**; **Rename** and **Remove** are in its
+  **⋯** menu. The menu bar panel (tray flyout on Windows) has an Antigravity row with the same
+  accounts.
+- **Run picks most quota** (Antigravity's switch on **Auto-switch**, or `auto on`) makes a run without an account
   start as the signed-in account with the most quota left: the lowest window of each account is
   compared, and the highest wins. It picks when agy starts; a session already running keeps its
   account, and a plain `agy` is never switched.
@@ -521,14 +595,14 @@ haryx ai --provider codex remove work               # HaryX's copy only; the liv
   An account whose saved sign-in was revoked shows **Signed out**, with **Sign In Again**. Alerts
   work as for Claude: the 80% and 95% levels, "may run out early", a window's reset and an account
   that was signed out, each under the same notification switches.
-- **Auto-switch** is off until you turn it on (`auto on`, or the **Auto-switch** switch on the
-  Codex tab). When the active account's 5-hour or weekly window reaches the threshold (95% by
+- **Auto-switch** is off until you turn it on (`auto on`, or Codex's switch on the **Auto-switch**
+  page). When the active account's 5-hour or weekly window reaches the threshold (95% by
   default), HaryX switches to the signed-in ChatGPT account with the most left. API keys join only
   with `auto --api-keys on`, and only when every ChatGPT account is spent, because they cost money.
   `run` without an account lets auto-switch pick.
 - **Sessions and handoff.** `sessions` lists recent Codex sessions with the account that ran them
-  and whether they hit a limit. In the apps, the Codex tab's **Recent sessions** marks those with
-  **Limit reached**; **Continue on Another Account** switches and resumes the session in a
+  and whether they hit a limit. In the apps, **Sessions** (and an account's **Recent sessions** in its
+  side panel) marks those with **Limit reached**; **Continue on Another Account** switches and resumes the session in a
   terminal.
 - **Usage history** is read from Codex's session logs and stays on this machine. The cost is an
   estimate at OpenAI's API prices: ChatGPT plans are not billed per token. Sessions from before
@@ -546,11 +620,12 @@ haryx ai --provider codex remove work               # HaryX's copy only; the liv
   Credential Manager on Windows; or Codex's encrypted `secrets/codex_auth.age` file) and `auto`.
   `ephemeral` keeps no sign-in to switch, so HaryX refuses it; set it to one of the others in
   `~/.codex/config.toml`. `CODEX_HOME` is honoured.
-- In the apps, pick **Codex** in the Dashboard: account cards with **Switch**, **Run…**,
-  **Rename…** and **Remove…**, **Sign In with ChatGPT…**, **Sign In with a Device Code…**,
-  **Add API Key…** and **Save Current Sign-In**, the Auto-switch switch, Recent sessions, and the
-  usage history. The menu bar panel (tray flyout on Windows) has a Codex section with the active
-  account's limits.
+- In the apps, Codex accounts are a section of **Accounts**, **Usage** and **Sessions** (pick
+  **Codex** in the filter to see only them): account cards with **Switch**, **Run…**, **Rename…**,
+  **Remove…** and **Continue a Session Here…**. **Add Account** has **Sign In with ChatGPT…**,
+  **Sign In with a Device Code…**, **Add OpenAI API Key…** and **Save Codex's Current Sign-In**.
+  Codex's rules are on **Auto-switch**. The menu bar panel (tray flyout on Windows) has a Codex row
+  with the active account's limits.
 
 ### Teams: share token accounts
 
@@ -587,7 +662,7 @@ haryx team rotate work@example.com             # send a new token to everyone ho
 | "usage unavailable" | Usually brief; click **Refresh** or wait for the next reading. |
 | macOS won't open the app | **System Settings › Privacy & Security › Open Anyway**. |
 | Windows SmartScreen warning | **More info › Run anyway**, or install with the PowerShell command. |
-| No `haryx` command in the terminal | macOS: **Preferences › Terminal command**. Windows: open a new terminal after installing; reinstall HaryX if it is still missing. |
+| No `haryx` command in the terminal | macOS: **App preferences › Terminal command**. Windows: open a new terminal after installing; reinstall HaryX if it is still missing. |
 | Sign in or setup token says Claude Code is missing | Click **Install Claude Code**, or run `haryx ai doctor --fix`. |
 | The web shows no accounts | Check that you ran `haryx login`, granted the sync consent, ran `haryx sync`, and unlocked with the right passphrase. |
 | A Codex account says "Signed out" | **Sign In Again** on its card, or `haryx ai --provider codex add --again <n>`. If two machines ran Codex on it at once, use it on one at a time. |

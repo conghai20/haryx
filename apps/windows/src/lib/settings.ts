@@ -21,6 +21,9 @@ export interface SettingText {
   choiceLabels?: Record<string, string>;
   /** A switch that does nothing while this other on/off setting is off: shown disabled then. */
   needs?: string;
+  /** What a blank field means, in place of "default": another key's value, or fixed words. */
+  blankFrom?: string;
+  blankText?: string;
 }
 
 export const SETTING_TEXT: Record<string, SettingText> = {
@@ -33,6 +36,7 @@ export const SETTING_TEXT: Record<string, SettingText> = {
     label: "Weekly switch line",
     unit: "%",
     caption: "For weekly and per-model limits. Blank uses the line above.",
+    blankFrom: "autoswitch.threshold",
   },
   "autoswitch.intervalSeconds": { label: "Check every", unit: "s", caption: "How often auto-switch reads usage. 15–3600." },
   "autoswitch.cooldownSeconds": { label: "Wait between switches", unit: "s", caption: "0–86400." },
@@ -50,6 +54,7 @@ export const SETTING_TEXT: Record<string, SettingText> = {
   "autoswitch.model": {
     label: "Also watch model limits",
     caption: "Per-model weekly limits to count, e.g. Fable, Fable,Opus or all.",
+    blankText: "none",
   },
   "usage.headerProbe": { label: "Read setup-token usage with a 1-token request", caption: "Uses a little quota." },
   "usage.fableProbe": {
@@ -178,4 +183,12 @@ export function otherSections(entries: ConfigEntry[]): SettingSection[] {
       title: SECTION_TITLES[section] ?? `${section.charAt(0).toUpperCase()}${section.slice(1)}`,
       entries: [...(bySection.get(section) ?? [])].sort(byKeyOrder),
     }));
+}
+
+/** What a blank field means: the value it falls back to ("50% (as above)"), else "default". */
+export function blankPrompt(key: string, entries: readonly ConfigEntry[]): string {
+  const text = settingText(key);
+  const other = text.blankFrom ? entries.find((e) => e.key === text.blankFrom) : undefined;
+  if (other?.value != null) return `${String(other.value)}${settingText(other.key).unit ?? ""} (as above)`;
+  return text.blankText ?? "default";
 }

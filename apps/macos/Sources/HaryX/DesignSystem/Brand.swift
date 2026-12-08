@@ -16,10 +16,14 @@ enum Brand {
     static let cyanText = Color(nsColor: .dynamic(light: 0x155E75, dark: cyanHex))
     static let navy = Color(hex: navyHex)
     static let softWhite = Color(hex: softWhiteHex)
-    /// Ahead of pace or near a limit.
-    static let warn = Color.orange
-    /// At a limit.
-    static let limit = Color.red
+    /// Ahead of pace or near a limit, for text: system orange is about 2:1 on light glass, so light
+    /// mode takes a deeper amber (5.1:1 on #E7E7E7), as Cyan Text does for cyan. Dark keeps orange.
+    static let warn = Color(nsColor: .dynamic(light: 0x9A4A00, dark: 0xFF9F0A))
+    /// At a limit, for text: 5.3:1 on #E7E7E7 in light mode; system red in dark.
+    static let limit = Color(nsColor: .dynamic(light: 0xB3261E, dark: 0xFF453A))
+    /// The same tiers as fills (staffs, ticks, tides), where 3:1 against the track is enough.
+    static let warnFill = Color.orange
+    static let limitFill = Color.red
 
     /// Space Grotesk, bundled in the app (Info.plist ATSApplicationFontsPath). Falls back to the
     /// system face when the font is missing (a `swift run` build).
@@ -32,9 +36,18 @@ enum Brand {
     /// cyan means live; amber and red stay, because they are why an Off account is still tracked.
     static func usageFill(_ window: UsageWindow?, off: Bool = false) -> Color {
         guard let pct = window?.pct else { return .secondary }
+        if pct >= 100 { return limitFill }
+        if pct >= 85 || window?.isAheadOfPace == true { return warnFill }
+        return off ? .secondary : cyan
+    }
+
+    /// A reading's colour as text: amber and red as ``usageFill``, but secondary while on pace (cyan
+    /// text is for live state, not a figure that merely fits).
+    static func usageTextFill(_ window: UsageWindow?) -> Color {
+        guard let pct = window?.pct else { return .secondary }
         if pct >= 100 { return limit }
         if pct >= 85 || window?.isAheadOfPace == true { return warn }
-        return off ? .secondary : cyan
+        return .secondary
     }
 }
 
@@ -192,7 +205,8 @@ struct WeekStaff: View {
     /// The week is the tighter limit right now: its label turns amber below the 85% step too, so
     /// the 5-hour figure above it does not hide it (the menu bar panel).
     var tighter = false
-    /// The week's readings: draws the Week Tide in place of the thin staff. Empty draws the average.
+    /// The week's readings: draws the Week Tide in place of the thin staff. Fewer than two this
+    /// week says "Not enough readings yet" instead.
     var readings: [(at: Date, pct: Double)]?
 
     var body: some View {
@@ -200,8 +214,8 @@ struct WeekStaff: View {
         let high = (week?.pct ?? 0) >= 85
         VStack(alignment: .leading, spacing: 1) {
             HStack {
-                Text("\(title) \(week?.pct.map { "\(Int($0))%" } ?? "—")")
-                    .foregroundStyle(high ? AnyShapeStyle(Brand.usageFill(week, off: off))
+                Text("\(title) \(week?.pct.map { "\(Int($0))%" } ?? "—")\(LimitCopy.cue(pct: week?.pct, aheadOfPace: false).map { " · \($0)" } ?? "")")
+                    .foregroundStyle(high ? AnyShapeStyle(Brand.usageTextFill(week))
                                      : tighter ? AnyShapeStyle(Brand.warn) : AnyShapeStyle(.secondary))
                 Spacer()
                 if let c = week?.countdown { Text("resets in \(c)").foregroundStyle(.secondary).fixedSize() }
@@ -220,7 +234,8 @@ struct WeekStaff: View {
 
 /// The Week Tide (DESIGN.md): the week so far as a filled curve over a quaternary track, coloured by
 /// the Three-Step Fill Rule, against a 1 pt diagonal that is the linear pace. Stretches with no
-/// readings are an estimated straight line, dashed and lighter. Nothing animates.
+/// readings are an estimated straight line, dashed and lighter. Nothing animates. With fewer than
+/// two readings this week it says "Not enough readings yet" in the same footprint.
 struct WeekTideView: View {
     let window: UsageWindow?
     let readings: [(at: Date, pct: Double)]
@@ -228,8 +243,26 @@ struct WeekTideView: View {
     var height: CGFloat = 16
 
     var body: some View {
+        if hasEnoughReadings {
+            tide
+        } else {
+            Text("Not enough readings yet")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        }
+    }
+
+    /// Fewer than two readings this week (or no reset time) is a sentence, not an empty track.
+    private var hasEnoughReadings: Bool {
+        guard let resetsAt = window?.resetsAt else { return false }
+        return WeekTide.hasEnoughReadings(readings, resetsAt: resetsAt, now: Date())
+    }
+
+    private var tide: some View {
         let fill = Brand.usageFill(window, off: off)
-        Canvas { ctx, size in
+        return Canvas { ctx, size in
             let track = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 1.5)
             ctx.fill(track, with: .style(.quaternary))
             ctx.clip(to: track)

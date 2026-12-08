@@ -94,6 +94,10 @@ export interface AutoEvent {
   severity: "info" | "notable" | "problem";
   notificationTitle: string | null;
   fromAccount?: number | null;
+  /** A check that changed nothing (a poll, or a no-switch with nothing to act on): the log folds it. */
+  routine?: boolean;
+  /** For a below-threshold no-switch, the reading in words ("week 38%, switches at 50%"). */
+  reading?: string | null;
 }
 
 export type TerminalId = "windows-terminal" | "pwsh" | "powershell" | "cmd" | "git-bash" | "warp";

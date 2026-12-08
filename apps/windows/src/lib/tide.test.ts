@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIVE_HOUR_S, SEVEN_DAY_S, canRelogin, credentialLabel, middleEllipsis, rotationDetail, rotationHeadline, weekTide, cardWeeklyPace, expectedPct, offersSignIn, ordered, paceLine, plansVary, rowName, runOutLabel, shortName, tier, usageFetchedLabel, weekIsTighter, weeklyPace } from "./tide";
+import { FIVE_HOUR_S, SEVEN_DAY_S, canRelogin, credentialLabel, middleEllipsis, rotationDetail, rotationHeadline, weekTide, weekHasEnoughReadings, cardWeeklyPace, expectedPct, offersSignIn, ordered, paceLine, plansVary, rowName, runOutLabel, shortName, tier, usageFetchedLabel, weekIsTighter, weeklyPace } from "./tide";
 import type { Account, Rotation } from "./types";
 
 const NOW = Date.parse("2026-11-24T12:00:00Z");
@@ -202,6 +202,19 @@ describe("week tide", () => {
   const iso = (s: number) => new Date(s * 1000).toISOString();
   const atMs = (hours: number) => (start + hours * 3600) * 1000;
   const at = (hours: number) => start + hours * 3600;
+
+  it("needs two readings inside this week before it draws a tide", () => {
+    expect(weekHasEnoughReadings([], iso(reset), atMs(84))).toBe(false);
+    expect(weekHasEnoughReadings([[at(10), 5]], iso(reset), atMs(84))).toBe(false);
+    expect(weekHasEnoughReadings([[start - 3600, 90], [at(10), 5]], iso(reset), atMs(84))).toBe(false);
+    expect(weekHasEnoughReadings([[at(10), 5], [at(90), 50]], iso(reset), atMs(84))).toBe(false);
+    expect(weekHasEnoughReadings([[at(10), 5], [at(20), 9]], iso(reset), atMs(84))).toBe(true);
+  });
+
+  it("has no tide to draw without a reset time", () => {
+    expect(weekHasEnoughReadings([[at(10), 5], [at(20), 9]], null, atMs(84))).toBe(false);
+    expect(weekHasEnoughReadings([[at(10), 5], [at(20), 9]], "not a date", atMs(84))).toBe(false);
+  });
 
   it("draws the average as one estimated line with no readings", () => {
     const segs = weekTide([], iso(reset), 40, atMs(84));

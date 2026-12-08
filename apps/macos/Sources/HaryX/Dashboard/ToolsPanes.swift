@@ -24,8 +24,8 @@ struct MappingsPane: View {
                             TerminalMenuItems { store.runMapped(m, app: $0) }
                         } label: { Label("Run Claude", systemImage: "terminal") } primaryAction: { store.runMapped(m) }
                             .menuStyle(.button).buttonStyle(.glass).fixedSize()
-                        Button(role: .destructive) { Task { await store.unmap(m.path) } } label: { Image(systemName: "trash") }
-                            .buttonStyle(.borderless).help("Unmap")
+                        Button("Unmap") { Task { await store.unmap(m.path) } }
+                            .buttonStyle(.destructive).help("Stop mapping this folder")
                     }
                 }
                 if store.mappings.isEmpty {
@@ -50,7 +50,6 @@ struct MappingsPane: View {
                 Section { } footer: { Text("~ is your home folder.") }
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .onAppear { store.loadMappings() }
     }
@@ -144,7 +143,7 @@ struct MaintenancePane: View {
                             Text("Account \(u.slot) · \(u.reason)").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Purge", role: .destructive) { purgeEntry = u }.tint(.red)
+                        Button("Purge…") { purgeEntry = u }.buttonStyle(.destructive)
                     }
                 }
             } header: { Text("Unclaimed credentials") } footer: {
@@ -152,14 +151,15 @@ struct MaintenancePane: View {
             }
 
             Section {
-                Button("Purge All Account Data…", role: .destructive) { confirmPurge = true }.tint(.red)
+                SettingActions {} destructive: {
+                    Button("Purge All Account Data…") { confirmPurge = true }.buttonStyle(.destructive)
+                }
             } header: {
                 Text("Erase")
             } footer: {
                 Text("Removes every stored account, backup, and setting. Your current Claude Code login stays as it is.")
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .task { await store.loadExtras() }
         .onAppear(perform: takeExportSelection)

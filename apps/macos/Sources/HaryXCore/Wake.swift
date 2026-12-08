@@ -24,6 +24,13 @@ public struct WakeStatus: Decodable, Sendable, Hashable {
         Array((events ?? []).sorted { $0.at > $1.at }.prefix(limit))
     }
 
+    /// A wake that failed because the login no longer works (`failed:http 401`, `failed:signed-out`):
+    /// Sign In Again fixes it.
+    public static func failedSignedOut(_ row: WakeAccount) -> Bool {
+        guard let r = row.lastResult?.lowercased(), r.hasPrefix("failed") else { return false }
+        return r.contains("401") || r.contains("signed") || r.contains("relogin") || r.contains("unauthorized")
+    }
+
     /// A result code in words, as the Windows app shows it: "Woke", "Not due", "Skipped: weekly cap".
     public static func resultText(_ code: String?) -> String {
         guard let code, !code.isEmpty else { return "—" }

@@ -114,8 +114,8 @@
   }
 </script>
 
-<section aria-labelledby="members-title">
-  <h2 id="members-title">Members</h2>
+<section class="settings-section" aria-labelledby="members-title">
+  <div class="settings-head"><h2 id="members-title">Members</h2></div>
   {#if admin}
     <p class="caption secondary">Approve someone only when the fingerprint they tell you matches the one shown here.</p>
   {/if}
@@ -126,12 +126,13 @@
       <li class:pending>
         <div class="who">
           <span class="truncate"
-            >{m.label}{#if m.userId === myId}<span class="tertiary"> (you)</span>{/if}</span
+            >{m.label}{#if m.userId === myId}{" "}<span class="tertiary">(you)</span>{/if}</span
           >
-          <span class="badge" class:live={m.role === "admin"}>{m.role === "admin" ? "Admin" : "Member"}</span>
+          <span class="badge">{m.role === "admin" ? "Admin" : "Member"}</span>
           {#if pending}<span class="badge">Pending</span>{/if}
         </div>
-        <code class="fingerprint" class:big={pending}>{check?.shown ?? m.fingerprint ?? "—"}</code>
+        <!-- Yours is at the top of the pane ("Your fingerprint"); once is enough. -->
+        {#if m.userId !== myId}<code class="fingerprint" class:big={pending}>{check?.shown ?? m.fingerprint ?? "—"}</code>{/if}
         {#if check && !check.matches}
           <p class="caption error-text" role="alert">Fingerprint doesn't match this member's key. Don't approve or share.</p>
         {/if}
@@ -144,7 +145,7 @@
             {:else}
               <button class="mini" disabled={teams.working} onclick={() => teams.setRole(m.userId, true).then(ok)}>Make admin</button>
             {/if}
-            <button class="mini" disabled={teams.working} onclick={() => remove(m)}>Remove…</button>
+            <button class="mini destructive" disabled={teams.working} onclick={() => remove(m)}>Remove…</button>
           </div>
         {/if}
       </li>
@@ -153,9 +154,8 @@
 </section>
 
 {#if admin}
-  <div class="hairline"></div>
-  <section aria-labelledby="invites-title">
-    <h2 id="invites-title">Invites</h2>
+  <section class="settings-section" aria-labelledby="invites-title">
+    <div class="settings-head"><h2 id="invites-title">Invites</h2></div>
     <p class="caption secondary">
       An email invite works once, for that address. A link works for 7 days, up to 10 people. Everyone who joins waits for your approval.
     </p>
@@ -193,17 +193,15 @@
             <span class="caption tertiary">
               {[i.maxUses != null ? `${i.uses ?? 0} of ${i.maxUses} used` : "", expires(i.expiresAt)].filter(Boolean).join(" · ")}
             </span>
-            <button class="mini" disabled={teams.working} onclick={() => revoke(i.inviteId)}>Revoke</button>
+            <button class="mini destructive" disabled={teams.working} onclick={() => revoke(i.inviteId)}>Revoke…</button>
           </li>
         {/each}
       </ul>
     {/if}
   </section>
 {/if}
-
-<div class="hairline"></div>
-<section aria-labelledby="shares-title">
-  <h2 id="shares-title">Shared accounts</h2>
+<section class="settings-section" aria-labelledby="shares-title">
+  <div class="settings-head"><h2 id="shares-title">Shared accounts</h2></div>
   {#if admin}
     <p class="caption secondary">
       Anyone who held a token could have copied it. Unshare stops new copies; Rotate after a new token cuts off old ones.
@@ -223,17 +221,15 @@
           </span>
           {#if admin}
             <button class="mini" disabled={teams.working} onclick={() => rotate(s)}>Rotate…</button>
-            <button class="mini" disabled={teams.working} onclick={() => unshare(s)}>Unshare…</button>
+            <button class="mini destructive" disabled={teams.working} onclick={() => unshare(s)}>Unshare…</button>
           {/if}
         </li>
       {/each}
     </ul>
   {/if}
 </section>
-
-<div class="hairline"></div>
-<section aria-labelledby="this-team-title">
-  <h2 id="this-team-title">{detail.name}</h2>
+<section class="settings-section" aria-labelledby="this-team-title">
+  <div class="settings-head"><h2 id="this-team-title">{detail.name}</h2></div>
   {#if renaming != null}
     <form class="row" onsubmit={rename}>
       <!-- svelte-ignore a11y_autofocus -->
@@ -243,10 +239,11 @@
     </form>
     <p class="caption tertiary">Every member sees the new name.</p>
   {/if}
-  <div class="row">
+  <!-- Neutral first; leaving and deleting apart at the far end, in red, each behind a confirm. -->
+  <div class="setting-actions">
     {#if admin && renaming == null}<button onclick={() => (renaming = detail.name)}>Rename…</button>{/if}
-    <button disabled={teams.working} onclick={leave}>Leave team…</button>
-    {#if admin}<button class="danger" disabled={teams.working} onclick={deleteTeam}>Delete team…</button>{/if}
+    <button class="destructive apart" disabled={teams.working} onclick={leave}>Leave team…</button>
+    {#if admin}<button class="destructive" disabled={teams.working} onclick={deleteTeam}>Delete team…</button>{/if}
   </div>
 </section>
 
@@ -260,11 +257,6 @@
   }
   form.row {
     flex-direction: row;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
   }
   p {
     margin: 0;
@@ -311,7 +303,7 @@
     flex-direction: column;
   }
   .fingerprint {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
     color: var(--label-2);
     user-select: text;
@@ -328,9 +320,6 @@
     gap: 6px;
   }
   .error-text {
-    color: var(--red);
-  }
-  .danger {
-    color: var(--red);
+    color: var(--red-text);
   }
 </style>

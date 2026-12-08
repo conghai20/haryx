@@ -57,11 +57,12 @@ struct MembersSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(m.label)
-                    if m.userId == teams.me?.userId { PlanBadge(text: "YOU", tint: .secondary) }
-                    PlanBadge(text: m.role.label.uppercased(), tint: m.role == .admin ? Brand.cyan : .secondary)
-                    if m.status == .pending { PlanBadge(text: "PENDING", tint: Brand.warn) }
+                    if m.userId == teams.me?.userId { PlanBadge(text: "You", tint: .secondary) }
+                    PlanBadge(text: m.role.label, tint: .secondary)
+                    if m.status == .pending { PlanBadge(text: "Pending", tint: Brand.warn) }
                 }
-                fingerprint(m)
+                // Yours is at the top of the pane ("Your fingerprint"); once is enough.
+                if m.userId != teams.me?.userId { fingerprint(m) }
             }
             Spacer()
             if detail.isAdmin, m.userId != teams.me?.userId { actions(m) }
@@ -117,6 +118,7 @@ struct InvitesSection: View {
     let detail: TeamDetail
     @State private var email = ""
     @State private var created: InviteCreated?
+    @State private var revoking: TeamInvite?
     @State private var error: String?
 
     var body: some View {
@@ -128,7 +130,7 @@ struct InvitesSection: View {
                         Text(note(invite)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Revoke") { Task { error = await teams.revoke(invite) } }
+                    Button("Revoke…") { revoking = invite }
                         .controlSize(.small)
                         .disabled(teams.working)
                 }
@@ -149,6 +151,13 @@ struct InvitesSection: View {
             Text("Invites")
         } footer: {
             Text("An email invite works once, for that address. A link works for 7 days, up to 10 people. Everyone who joins waits for your approval.")
+        }
+        .alert("Revoke the invite for \(revoking.map { $0.email ?? "the code and link" } ?? "this invite")?",
+               isPresented: present($revoking), presenting: revoking) { invite in
+            Button("Revoke", role: .destructive) { Task { error = await teams.revoke(invite) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The invite stops working. Anyone who hasn't joined with it yet will need a new one.")
         }
     }
 
@@ -270,12 +279,13 @@ struct TeamActionsSection: View {
     @State private var error: String?
 
     var body: some View {
-        Section {
-            HStack {
+        Section("Team") {
+            // Neutral actions first; leave and delete apart, in red, each behind a confirm.
+            SettingActions {
                 if detail.isAdmin { Button("Rename…") { renaming = true } }
-                Spacer()
-                Button("Leave Team…") { confirmLeave = true }
-                if detail.isAdmin { Button("Delete Team…", role: .destructive) { confirmDelete = true } }
+            } destructive: {
+                Button("Leave Team…") { confirmLeave = true }.buttonStyle(.destructive)
+                if detail.isAdmin { Button("Delete Team…") { confirmDelete = true }.buttonStyle(.destructive) }
             }
             .disabled(teams.working)
             if let error { Text(error).foregroundStyle(Brand.limit) }

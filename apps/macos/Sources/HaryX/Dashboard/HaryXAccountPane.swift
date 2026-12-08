@@ -30,7 +30,6 @@ struct HaryXAccountPane: View {
                 SignedOutSection(sync: sync)
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .task { await sync.reload() }
         .sheet(item: Binding(get: { sync.consentRequest }, set: { sync.consentRequest = $0 })) { kind in
@@ -315,10 +314,10 @@ private struct AccountActionsSection: View {
 
     var body: some View {
         Section {
-            HStack {
+            SettingActions {
                 Button("Sign Out") { Task { error = await sync.signOut() } }
-                Spacer()
-                Button("Delete Account…", role: .destructive) { confirmDelete = true }
+            } destructive: {
+                Button("Delete Account…") { confirmDelete = true }.buttonStyle(.destructive)
             }
             .disabled(sync.working)
             if let error { Text(error).foregroundStyle(Brand.limit) }

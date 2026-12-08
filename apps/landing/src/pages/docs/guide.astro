@@ -4,21 +4,39 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 import Cmd from "../../components/Cmd.astro";
 import { MAC_INSTALL, WIN_INSTALL } from "../../lib/install";
 import { RELEASES_URL } from "../../lib/release";
+import { CODEX_RELEASED } from "../../lib/providers";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const doc = (path: string) => `${base}docs/${path}`;
 const PLATFORM_URL = "https://haryx.wecoap.com/platform/";
+
+// "On this page", in the order of the h2s below.
+const TOC = [
+  ["before-you-start", "Before you start"],
+  ["install", "Install"],
+  ["quick-start", "Quick start"],
+  ["macos", "macOS app"],
+  ["windows", "Windows app"],
+  ["web", "HaryX web"],
+  ["sync", "Sync between machines"],
+  ["profiles", "Move your setup"],
+  ["more", "More features"],
+  ["troubleshooting", "Troubleshooting"],
+] as const;
 ---
 
 <DocsLayout
+  toc={TOC}
   title="User guide"
   description="How to use HaryX: install, the macOS and Windows apps, HaryX web, sync, setup profiles, teams and the haryx command."
 >
   <p class="lead">
     HaryX is a control center for your Claude Code accounts. It shows each account's 5-hour and weekly usage, picks
     which account Claude Code is signed in as, signs expired accounts back in, runs Claude as a given account per folder
-    or per terminal window, and carries your Claude Code setup from one machine to another. It also keeps accounts for
-    <a href="#google">Gemini CLI and Antigravity CLI</a>, and for <a href="#codex">Codex CLI</a>.
+    or per terminal window, and carries your Claude Code setup from one machine to another. It also keeps accounts
+    for <a href="#google">Gemini CLI and Antigravity CLI</a>{
+      CODEX_RELEASED ? ", and for " : ", and, from the next release, for "
+    }<a href="#codex">Codex CLI</a>.
   </p>
 
   <div class="table-wrap">
@@ -98,7 +116,7 @@ brew install --cask conghai20/tap/haryx`} />
   </p>
   <p>
     On first launch the app offers to install the <code>haryx</code> command into <code>/usr/local/bin</code> (asks for
-    your password) or <code>~/.local/bin</code>. You can do it later in <strong>Preferences › Terminal command</strong>.
+    your password) or <code>~/.local/bin</code>. You can do it later in <strong>App preferences › Terminal command</strong>.
     The command points inside the app, so updating the app updates the command too.
   </p>
 
@@ -206,7 +224,7 @@ haryx ai help                     # every command`} />
   </ul>
   <p>
     The animated menu bar mascot uses about 4% CPU; turn it off in
-    <strong>Preferences › Animate menu bar mascot</strong> if you like.
+    <strong>App preferences › Show animated mascot in the menu bar</strong> if you like.
   </p>
 
   <h3>Signing in</h3>
@@ -237,26 +255,26 @@ haryx ai help                     # every command`} />
   </ul>
   <p><strong>Automate</strong></p>
   <ul>
-    <li><strong>Auto-switch</strong>: turn auto-switch on or off and watch its live event log.</li>
+    <li><strong>Auto-switch</strong>: per provider, turn auto-switch on, set <strong>Switch away at</strong> (a staff preview marks where it switches), open <strong>Advanced</strong> for the rest, and read its event log.</li>
     <li>
       <strong>Wake</strong>: start the next 5-hour window as soon as the last one resets (per account, off by default),
       with quiet hours and a weekly cap to skip.
     </li>
-    <li><strong>Mappings</strong>: tie folders to accounts.</li>
+    <li><strong>Folder mappings</strong>: tie folders to accounts.</li>
   </ul>
   <p><strong>Set up</strong></p>
   <ul>
     <li>
-      <strong>Profiles</strong>: your current <code>~/.claude</code> and saved profiles, with warnings (broken hooks,
+      <strong>Setup profiles</strong>: your current <code>~/.claude</code> and saved profiles, with warnings (broken hooks,
       exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply, and roll back
       the last apply.
     </li>
     <li>
-      <strong>Config</strong>: every <code>haryx ai config</code> key, including <strong>Live usage</strong> (the Claude
+      <strong>AI settings</strong>: every <code>haryx ai config</code> key, including <strong>Live usage</strong> (the Claude
       Code statusline).
     </li>
     <li>
-      <strong>Maintenance</strong>: the <strong>Doctor</strong> report (Claude Code, the sign-in, Claude Desktop, and how
+      <strong>Backup &amp; maintenance</strong>: the <strong>Doctor</strong> report (Claude Code, the sign-in, Claude Desktop, and how
       to fix each problem), export/import accounts, import usage from another machine, unclaimed credentials, upgrade,
       erase all data.
     </li>
@@ -266,10 +284,10 @@ haryx ai help                     # every command`} />
     <li><strong>Team</strong>: teams, members, invites and shared accounts (see <a href="#teams">Teams</a>).</li>
     <li><strong>HaryX account</strong>: WeCoAp ID sign-in, sync, consents.</li>
     <li>
-      <strong>Preferences</strong>: default terminal (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm, Alacritty),
+      <strong>App preferences</strong>: default terminal (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm, Alacritty),
       shell, appearance, notifications, the <code>haryx</code> terminal command.
     </li>
-    <li><strong>About &amp; Updates</strong>: version and how updates are installed.</li>
+    <li><strong>About &amp; updates</strong>: version and how updates are installed.</li>
   </ul>
 
   <h3>Desktop widget</h3>
@@ -446,7 +464,22 @@ haryx ai usage summary   # this week per account: tokens, cost, times out of quo
 
   <h3 id="google">Google: Gemini CLI and Antigravity CLI</h3>
   <p>
-    Pick <strong>Google</strong> in either app. Personal Google sign-ins (free, Google One AI Pro and Ultra) run in
+    {
+      CODEX_RELEASED ? (
+        <>
+          In either app, Accounts, Usage, Sessions and Auto-switch show every provider on one page, with a filter for
+          <strong>All</strong>, <strong>Claude</strong>, <strong>Gemini</strong>, <strong>Antigravity</strong> and
+          <strong>Codex</strong>.
+        </>
+      ) : (
+        <>
+          Pick <strong>Google</strong> in either app. From the next release the provider tabs give way to one page per
+          area (Accounts, Usage, Sessions, Auto-switch) with a filter for <strong>All</strong>,
+          <strong>Claude</strong>, <strong>Gemini</strong>, <strong>Antigravity</strong> and <strong>Codex</strong>.
+        </>
+      )
+    }{" "}
+    Personal Google sign-ins (free, Google One AI Pro and Ultra) run in
     Antigravity CLI (<code>agy</code>), each in its own profile; API keys and Vertex AI projects run in Gemini CLI.
     HaryX never reads a Google login.
   </p>
@@ -462,9 +495,17 @@ haryx ai --provider gemini switch work                 # the account a plain \`g
     quota left; a session already running keeps its account.
   </p>
 
-  <h3 id="codex">Codex CLI</h3>
+  <h3 id="codex">Codex CLI{!CODEX_RELEASED && <span class="badge">In the next release</span>}</h3>
+  {
+    !CODEX_RELEASED && (
+      <p class="note">
+        Codex support is built but not in a release yet; it comes in the next version. What follows describes it as it
+        will ship.
+      </p>
+    )
+  }
   <p>
-    Pick <strong>Codex</strong> in either app. HaryX keeps ChatGPT sign-ins (with their plan's 5-hour and weekly
+    In either app, pick <strong>Codex</strong> in the provider filter on Accounts, Usage or Sessions. HaryX keeps ChatGPT sign-ins (with their plan's 5-hour and weekly
     limits) and OpenAI API keys (billed per token). As for Claude Code, a switch changes the sign-in Codex itself uses,
     so a plain <code>codex</code>, the IDE extension and the Codex app all follow the active account.
   </p>
@@ -498,7 +539,7 @@ haryx ai --provider codex auto on                   # auto-switch, off until you
       signed-in ChatGPT account with the most left; API keys join only with <code>auto --api-keys on</code>.
     </li>
     <li>
-      <strong>Sessions:</strong> the Codex tab's <strong>Recent sessions</strong> marks those at their limit;
+      <strong>Sessions:</strong> the Sessions page, filtered to Codex, marks recent sessions at their limit;
       <strong>Continue on Another Account</strong> switches and resumes the session in a terminal.
     </li>
     <li>
@@ -582,7 +623,7 @@ haryx team rotate work@example.com             # send a new token to everyone ho
         <tr>
           <td>No <code>haryx</code> command in the terminal</td>
           <td>
-            macOS: <strong>Preferences › Terminal command</strong>. Windows: open a new terminal after installing; reinstall
+            macOS: <strong>App preferences › Terminal command</strong>. Windows: open a new terminal after installing; reinstall
             HaryX if it is still missing.
           </td>
         </tr>

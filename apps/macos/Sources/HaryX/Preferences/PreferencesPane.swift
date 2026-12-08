@@ -14,10 +14,15 @@ struct PreferencesPane: View {
     var body: some View {
         Form {
             Section("General") {
-                Toggle("Launch at login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
-                Picker("Theme", selection: $theme) {
-                    ForEach(AppTheme.allCases) { Text($0.title).tag($0.rawValue) }
+                Toggle(isOn: $launchAtLogin) {
+                    Text("Launch at login")
+                    Text("Start HaryX when you log in to this Mac.")
+                }
+                .onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
+                SettingRow("Theme", caption: "Light, dark, or follow the system.") {
+                    Picker("Theme", selection: $theme) {
+                        ForEach(AppTheme.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
                 }
                 .onChange(of: theme) { AppTheme.applySaved() }
             }
@@ -25,7 +30,6 @@ struct PreferencesPane: View {
             MenuBarSection()
             CommandLineSection(unsaved: $unsaved)
         }
-        .formStyle(.grouped)
         .paneFrame()
         .overlay(alignment: .bottomTrailing) { UnsavedConfigNotice(keys: unsaved) }
         .animation(.default, value: unsaved)
@@ -56,7 +60,7 @@ private struct ProvidersSection: View {
         } header: {
             Text("Providers")
         } footer: {
-            Text("A provider shows once it has an account. Hiding one only hides it here: its accounts, and its auto-switch, keep working.")
+            Text("A provider shows once it has an account. Hiding one only hides it here, in the dashboard and the menu bar panel: its accounts, and its auto-switch, keep working.")
         }
     }
 }
@@ -69,16 +73,22 @@ private struct MenuBarSection: View {
 
     var body: some View {
         Section("Menu bar") {
-            Picker("Refresh usage every", selection: $refreshSeconds) {
-                Text("30 seconds").tag(30.0)
-                Text("1 minute").tag(60.0)
-                Text("2 minutes").tag(120.0)
-                Text("5 minutes").tag(300.0)
+            SettingRow("Refresh usage every", caption: "How often the app reads every account's usage.") {
+                Picker("Refresh usage every", selection: $refreshSeconds) {
+                    Text("30 seconds").tag(30.0)
+                    Text("1 minute").tag(60.0)
+                    Text("2 minutes").tag(120.0)
+                    Text("5 minutes").tag(300.0)
+                }
             }
-            Toggle("Show 5-hour % in the menu bar", isOn: $menuBarPercent)
-            Toggle("Show animated mascot in the menu bar", isOn: Binding(
-                get: { store.menuBarMascot }, set: { store.setMenuBarMascot($0) }))
-                .help("Replaces the HaryX mark with the active account's mascot, which walks while Claude runs. Costs a little CPU while it walks.")
+            Toggle(isOn: $menuBarPercent) {
+                Text("Show 5-hour % in the menu bar")
+                Text("The active account's reading beside the HaryX mark.")
+            }
+            Toggle(isOn: Binding(get: { store.menuBarMascot }, set: { store.setMenuBarMascot($0) })) {
+                Text("Show animated mascot in the menu bar")
+                Text("The active account's mascot walks while Claude runs. Costs a little CPU.")
+            }
         }
     }
 }
@@ -101,7 +111,7 @@ private struct CommandLineSection: View {
                     .textSelection(.enabled)
             }
             installRow
-            HStack {
+            SettingActions {
                 Button("Upgrade \(name)") { Task { await store.upgrade() } }
                     .disabled(store.cli == nil)
                 Button("Open Data Folder") { NSWorkspace.shared.open(URL(fileURLWithPath: CSwapCLI.backupRoot)) }
@@ -112,8 +122,10 @@ private struct CommandLineSection: View {
             Fold(isExpanded: $showOverride) {
                 Text("Use another haryx")
             } content: {
-                TextField("Path", text: $cswapPath, prompt: Text("Auto-detect"))
-                    .onSubmit { store.relocateCLI(); Task { await store.refresh() } }
+                SettingRow("Path", width: 280) {
+                    TextField("Path", text: $cswapPath, prompt: Text("Auto-detect"))
+                        .onSubmit { store.relocateCLI(); Task { await store.refresh() } }
+                }
                 Text("Leave blank to use the `haryx` inside HaryX, which updates with the app; without one, `haryx` (then `cswap`) in ~/.local/bin, /opt/homebrew/bin, /usr/local/bin or ~/.cargo/bin.")
                     .font(.caption).foregroundStyle(.secondary)
             }

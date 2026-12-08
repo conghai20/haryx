@@ -30,7 +30,7 @@ public enum ToolInstall: String, CaseIterable, Sendable {
     public var succeeded: String { "\(tool) is installed." }
 
     public func failed(exitCode: Int32) -> String {
-        "The installer stopped (exit code \(exitCode)). Its output above says why."
+        "The installer stopped (exit code \(exitCode)). Its output below says why."
     }
 
     public var cancelled: String { "Install cancelled. Anything the installer already did is kept." }

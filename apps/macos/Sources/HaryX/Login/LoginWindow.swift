@@ -24,7 +24,7 @@ final class LoginWindow: NSObject, NSWindowDelegate {
         let w = NSWindow(contentViewController: host)
         w.styleMask = [.titled, .closable, .fullSizeContentView]
         w.title = session.title
-        w.setContentSize(NSSize(width: 520, height: 420))
+        w.setContentSize(NSSize(width: 520, height: 480))
         w.isReleasedWhenClosed = false
         w.delegate = controller
         w.center()
@@ -50,11 +50,13 @@ private struct LoginView: View {
     init(session: LoginSession, close: @escaping () -> Void) {
         self.session = session
         self.close = close
-        _showOutput = State(initialValue: session.install != nil)
+        _showOutput = State(initialValue: false)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            BrandLockup(size: 20)
+            Divider()
             header
             if session.state.isRunning {
                 if session.install == nil, let url = session.transcript.url { linkBox(url) }
@@ -62,22 +64,31 @@ private struct LoginView: View {
             } else {
                 outcome
             }
-            Fold("Terminal output", isExpanded: $showOutput) { output }
-                .font(.callout)
+            // The output stays folded until there is some; a failure opens it.
+            if hasOutput || isFailed {
+                Fold(showOutput ? "Hide details" : "Show details", isExpanded: $showOutput) { output }
+                    .font(.callout)
+            }
             Spacer(minLength: 0)
             footer
         }
         .padding(20)
         .frame(minWidth: 520, minHeight: 420)
+        .onChange(of: isFailed) { _, failed in if failed { showOutput = true } }
     }
 
+    private var isFailed: Bool { if case .failed = session.state { true } else { false } }
+    private var hasOutput: Bool { !session.transcript.text.isEmpty }
+
+    /// The title, the step in words, and while it runs an indeterminate staff in cyan.
     private var header: some View {
-        HStack(spacing: 10) {
-            if session.state.isRunning { ProgressView().controlSize(.small) }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.title).font(.title3.bold())
-                Text(subtitle)
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(session.title).font(.title3.bold())
+            Text(subtitle)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if session.state.isRunning {
+                ProgressView().progressViewStyle(.linear).tint(Brand.cyan)
+                    .accessibilityLabel(subtitle)
             }
         }
     }

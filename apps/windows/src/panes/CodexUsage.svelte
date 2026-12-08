@@ -130,7 +130,7 @@
   {/if}
   <p class="caption tertiary">
     Estimated API cost is what the tokens would cost at OpenAI's API prices as of {report.pricesAsOf}; ChatGPT plans
-    aren't billed per token. Models missing from the price table show —. Read from Codex's session logs on this PC;
+    aren't billed per token. Models missing from the price table show Unknown price. Read from Codex's session logs on this PC;
     sessions from before HaryX knew the account show as Unknown account.
   </p>
 {/if}

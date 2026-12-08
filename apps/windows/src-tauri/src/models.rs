@@ -52,9 +52,9 @@ impl Account {
             "ok" => None,
             "token_expired" => Some("Token expired — refreshes automatically"),
             "api_key" => Some("API key (no quota)"),
-            "relogin_required" => Some("Re-login needed: use Sign In Again"),
+            "relogin_required" => Some("Re-login needed: use Sign in again"),
             "foreign_credential" => Some("Credential belongs to another account"),
-            "no_credentials" => Some("No stored credentials: use Sign In Again"),
+            "no_credentials" => Some("No stored credentials: use Sign in again"),
             _ => Some("Usage unavailable"),
         }
     }
@@ -251,7 +251,7 @@ mod tests {
         assert_eq!(relogin.disabled, Some(true));
         assert_eq!(
             relogin.status_note(),
-            Some("Re-login needed: use Sign In Again")
+            Some("Re-login needed: use Sign in again")
         );
     }
 

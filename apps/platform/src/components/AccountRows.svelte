@@ -7,7 +7,7 @@
   import TideStaff from "./TideStaff.svelte";
   import WeekTide from "./WeekTide.svelte";
   import { clock } from "../lib/clock.svelte";
-  import { ago, fillOf, type Overview } from "../lib/overview";
+  import { ago, fillOf, isStale, type Overview } from "../lib/overview";
   import { machineName, vault } from "../lib/vault.svelte";
 
   let { view, onOpen }: { view: Overview; onOpen: (id: string) => void } = $props();
@@ -21,7 +21,8 @@
       : view.accounts,
   );
   const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v)}%`);
-  const tone = (v: number | null) => (fillOf(v) === "red" ? "text-red-text" : fillOf(v) === "amber" ? "text-amber-text" : "");
+  const tone = (v: number | null, stale = false) => (stale ? "text-ink-3" : fillOf(v) === "red" ? "text-red-text" : fillOf(v) === "amber" ? "text-amber-text" : "");
+  const spoken = (v: number | null) => (v === null ? "no reading" : `${Math.round(v)}%`);
   const machinesText = (ids: string[]) =>
     ids.length === 0 ? "No synced usage" : ids.length <= 2 ? ids.map((id) => machineName(id, vault.machines)).join(", ") : `${ids.length} machines`;
 </script>
@@ -43,11 +44,13 @@
     {#each shown as a (a.id)}
       {@const r = a.reading}
       {@const isLast = view.lastUsed?.id === a.id}
+      {@const stale = r ? isStale(r.at, clock.now) : false}
       <li class="border-rule border-t">
         <button
           class="group hover:bg-muted grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 gap-y-1.5 py-4 text-left transition-colors sm:py-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_minmax(0,0.9fr)_1rem] xl:gap-6"
           onclick={() => onOpen(a.id)}
-          aria-label="{a.title}: details"
+          aria-label={a.title}
+          aria-describedby="acct-{a.id}"
         >
           <span class="flex min-w-0 items-start gap-3">
             <Mascot style={a.mascot} class="mt-0.5 size-9" />
@@ -63,27 +66,33 @@
 
           <span class="col-start-2 row-start-1 grid min-w-[6.5rem] gap-2 xl:col-start-auto xl:row-start-auto">
             <span class="flex items-baseline justify-end gap-2 xl:justify-start">
-              <span class="figure text-[28px] {tone(r?.fiveHourPct ?? null)}">{pct(r?.fiveHourPct ?? null)}</span>
+              <span class="figure text-[28px] {tone(r?.fiveHourPct ?? null, stale)}">{pct(r?.fiveHourPct ?? null)}</span>
               <span class="text-ink-3 text-xs xl:hidden">5h</span>
             </span>
-            <TideStaff pct={r?.fiveHourPct ?? null} live={isLast} label="5-hour window, {pct(r?.fiveHourPct ?? null)}" />
+            <TideStaff pct={r?.fiveHourPct ?? null} live={isLast && !stale} label="5-hour window, {pct(r?.fiveHourPct ?? null)}" />
           </span>
 
           <span class="col-span-2 grid gap-1.5 xl:col-span-1">
             <span class="flex items-baseline justify-between gap-2 text-sm">
               <span class="text-ink-3 hidden sm:inline xl:hidden">Last 7 days</span>
-              <span class="font-medium {tone(r?.sevenDayPct ?? null)}">{r?.sevenDayPct == null ? "No week reading" : `Week ${pct(r.sevenDayPct)}`}</span>
+              <span class="font-medium {tone(r?.sevenDayPct ?? null, stale)}">{r?.sevenDayPct == null ? "No week reading" : `Week ${pct(r.sevenDayPct)}`}</span>
             </span>
             <span class="hidden sm:block"><WeekTide points={a.week} now={clock.now} label="Week readings over the last 7 days, now {pct(r?.sevenDayPct ?? null)}" /></span>
           </span>
 
           <span class="text-ink-2 col-span-2 hidden text-sm sm:block xl:col-span-1">
             {machinesText(a.machineIds)}
-            {#if r}<span class="text-ink-3 block text-xs">read {ago(r.at, clock.now)}</span>{/if}
+            {#if r}<span class="text-ink-3 block text-xs">{#if stale}<span class="text-ink-2 font-medium">Stale</span> · {/if}read {ago(r.at, clock.now)}</span>{/if}
           </span>
 
           <ChevronRight class="text-ink-3 group-hover:text-ink col-start-3 row-start-1 size-4 transition-transform group-hover:translate-x-0.5 xl:col-start-auto xl:row-start-auto" aria-hidden="true" />
         </button>
+        <span id="acct-{a.id}" class="sr-only">
+          {a.account.alias ? a.account.email : a.account.organizationName}.
+          {isLast ? "Used last. " : ""}{a.account.disabled ? "Held out of rotation. " : ""}5-hour window {spoken(r?.fiveHourPct ?? null)}, week {spoken(r?.sevenDayPct ?? null)}.
+          {a.machineIds.length ? `On ${machinesText(a.machineIds)}.` : "No synced usage."}
+          {r ? `Read ${ago(r.at, clock.now)}${stale ? ", stale" : ""}.` : ""}
+        </span>
       </li>
     {/each}
   </ul>

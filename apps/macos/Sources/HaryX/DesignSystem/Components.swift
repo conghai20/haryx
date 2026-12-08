@@ -39,7 +39,9 @@ struct UsageBar: View {
         VStack(alignment: .leading, spacing: 2) {
             // A long model label wraps to a second line; the reset is never cut.
             HStack(alignment: .firstTextBaseline) {
-                Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                // The tier in words too ("near limit", "at limit"), so it reads without colour.
+                Text("\(Text(label).foregroundStyle(.secondary))\(Text(cue.map { " · \($0)" } ?? "").foregroundStyle(Brand.usageTextFill(window)))")
+                    .font(.caption.weight(.medium))
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 6)
                 if let reset = resetText {
@@ -55,8 +57,10 @@ struct UsageBar: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) usage \(pct.map { "\(Int($0)) percent" } ?? "unknown")\(window?.countdown.map { ", resets in \($0)" } ?? "")")
+        .accessibilityLabel("\(label) usage \(pct.map { "\(Int($0)) percent" } ?? "unknown")\(cue.map { ", \($0)" } ?? "")\(window?.countdown.map { ", resets in \($0)" } ?? "")")
     }
+
+    private var cue: String? { LimitCopy.cue(pct: window?.pct, aheadOfPace: window?.isAheadOfPace == true) }
 
     /// "resets in 3h 18m · 03:20"
     private var resetText: String? {
@@ -115,7 +119,7 @@ struct AccountBadges: View {
         HStack(spacing: 4) {
             // The account in use has its own card, and Off leads the name with a pause mark, so
             // neither needs a badge here.
-            if let plan = account.plan?.label { PlanBadge(text: plan.uppercased(), tint: .secondary) }
+            if let plan = account.plan?.label { PlanBadge(text: plan, tint: .secondary) }
             if let kind = account.credentialLabel {
                 PlanBadge(text: kind, tint: Brand.cyan)
                     .help(account.isAPIKey ? "Signs in with an API key" : "Signs in with a claude setup-token token, valid for one year")

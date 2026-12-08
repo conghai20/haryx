@@ -47,6 +47,8 @@ enum Prefs {
     static let providersHidden = "providersHidden"
     static let sessionMinSeconds = 60.0
 
+    /// Whether a provider's auto-switch "Advanced" options are open (closed until first opened).
+    static func autoAdvancedShown(_ provider: String) -> String { "autoAdvanced.\(provider)" }
     static func notifyKey(_ c: Notice.Category) -> String { "notify.\(c.rawValue)" }
 
     static func register() {

@@ -3,7 +3,7 @@
   // picker for a fixed set, a number or text field otherwise. Saves on change (a field on Enter or
   // when focus leaves). The dotted key is in the tooltip.
   import { config } from "../lib/config.svelte";
-  import { settingText, type ConfigEntry } from "../lib/settings";
+  import { blankPrompt, settingText, type ConfigEntry } from "../lib/settings";
   import Icon from "./Icon.svelte";
 
   let { entry }: { entry: ConfigEntry } = $props();
@@ -21,12 +21,18 @@
   }
 </script>
 
-<div class="row" title={entry.key}>
-  <div class="words">
+<div class="setting" title={entry.key}>
+  <div class="setting-words">
     <label for={id}>{text.label}</label>
     {#if text.caption}<span class="caption">{text.caption}</span>{/if}
   </div>
-  <div class="control">
+  <div class="setting-control">
+    <!-- Before the control, so every control keeps the column's trailing edge (as macOS). -->
+    {#if entry.isSet}
+      <button class="plain" aria-label="Reset {text.label} to default" title="Reset to default" onclick={() => config.unset(entry.key)}>
+        <Icon name="undo" size={14} />
+      </button>
+    {/if}
     {#if text.choices}
       <select {id} value={current} onchange={(e) => config.set(entry.key, e.currentTarget.value)}>
         {#each text.choices as c (c)}<option value={c}>{text.choiceLabels?.[c] ?? c}</option>{/each}
@@ -47,7 +53,7 @@
         class="field"
         inputmode={text.unit ? "decimal" : "text"}
         value={current}
-        placeholder="default"
+        placeholder={blankPrompt(entry.key, config.entries ?? [])}
         onchange={commit}
         onkeydown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
@@ -57,45 +63,16 @@
       <!-- A blank field uses the default: no unit after it. -->
       <span class="unit caption" aria-hidden={!text.unit || current === ""}>{current === "" ? "" : (text.unit ?? "")}</span>
     {/if}
-    {#if entry.isSet}
-      <button class="plain" aria-label="Reset {text.label} to default" title="Reset to default" onclick={() => config.unset(entry.key)}>
-        <Icon name="undo" size={14} />
-      </button>
-    {:else}
-      <span class="reset-space" aria-hidden="true"></span>
-    {/if}
   </div>
 </div>
 
 <style>
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 8px 0;
-    border-top: 1px solid var(--separator);
-  }
-  .words {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .control {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
   .field {
     width: 96px;
     text-align: right;
   }
   .unit {
-    width: 24px;
-  }
-  .reset-space {
-    width: 26px;
+    min-width: 24px;
   }
   .plain {
     display: inline-flex;

@@ -208,10 +208,10 @@
   .code {
     flex: 1;
     min-width: 0;
-    font-family: var(--font-mono, ui-monospace, monospace);
+    font-family: var(--font-mono);
   }
   .problem {
-    color: var(--red);
+    color: var(--red-text);
   }
   .token {
     display: flex;
@@ -225,7 +225,7 @@
     align-items: center;
   }
   .token-text {
-    font-family: var(--font-mono, ui-monospace, monospace);
+    font-family: var(--font-mono);
     font-size: 11px;
     overflow-wrap: anywhere;
     user-select: text;
@@ -239,7 +239,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: var(--font-mono, ui-monospace, monospace);
+    font-family: var(--font-mono);
   }
   /* The run's screen as a terminal shows it: lines are not wrapped, so it scrolls sideways. */
   pre {

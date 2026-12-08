@@ -104,8 +104,8 @@
 
 {#snippet cliSectionBlock(s: SettingSection | undefined)}
   {#if s}
-    <section aria-labelledby="s-{s.section}">
-      <h2 id="s-{s.section}">{s.title}</h2>
+    <section class="settings-section" aria-labelledby="s-{s.section}">
+      <div class="settings-head"><h2 id="s-{s.section}">{s.title}</h2></div>
       {@render cliRows(s)}
     </section>
   {/if}
@@ -122,10 +122,10 @@
 
 {#if store.prefs}
   {@const prefs = store.prefs}
-  <section aria-labelledby="s-live">
-    <h2 id="s-live">Live usage</h2>
-    <div class="row">
-      <div class="words">
+  <section class="settings-section" aria-labelledby="s-live">
+    <div class="settings-head"><h2 id="s-live">Live usage</h2></div>
+    <div class="setting">
+      <div class="setting-words">
         <label for="live-usage">Live usage from Claude Code</label>
         <span class="caption" title={liveError ?? undefined}>{liveError ? LIVE_USAGE_UNREADABLE : liveUsageCaption(live)}</span>
       </div>
@@ -139,7 +139,7 @@
         onchange={(e) => setLive(e.currentTarget.checked)}
       />
     </div>
-    <p class="caption">
+    <p class="settings-note">
       Claude Code reads your usage from every reply it gets. With this on, its statusline hands that to HaryX, so the
       account a session runs on is current without asking the usage endpoint. Sessions pick it up on their next update.
     </p>
@@ -147,10 +147,10 @@
 
   {@render cliSectionBlock(cliSection("usage"))}
 
-  <section aria-labelledby="s-notify">
-    <h2 id="s-notify">Notifications</h2>
+  <section class="settings-section" aria-labelledby="s-notify">
+    <div class="settings-head"><h2 id="s-notify">Notifications</h2></div>
     {#each notifications as n (n.key)}
-      <div class="row">
+      <div class="setting">
         <label for="n-{n.key}">{n.label}</label>
         <input
           id="n-{n.key}"
@@ -162,14 +162,14 @@
         />
       </div>
     {/each}
-    <div><button onclick={testNotification}>Send test notification</button></div>
+    <div class="setting-actions"><button onclick={testNotification}>Send test notification</button></div>
   </section>
 
   {@render cliSectionBlock(cliSection("history"))}
 
-  <section aria-labelledby="s-terminal">
-    <h2 id="s-terminal">Terminal</h2>
-    <div class="row">
+  <section class="settings-section" aria-labelledby="s-terminal">
+    <div class="settings-head"><h2 id="s-terminal">Terminal</h2></div>
+    <div class="setting">
       <label for="terminal">Open terminals in</label>
       <select
         id="terminal"
@@ -180,8 +180,8 @@
         {#each store.terminals as t (t.id)}<option value={t.id}>{t.title}</option>{/each}
       </select>
     </div>
-    <div class="row">
-      <div class="words">
+    <div class="setting">
+      <div class="setting-words">
         <label for="shell">Shell</label>
         <span class="caption">For Windows Terminal tabs. The other terminals are their own shell.</span>
       </div>
@@ -195,27 +195,29 @@
         {#each shells as t (t.id)}<option value={t.id}>{t.title}</option>{/each}
       </select>
     </div>
-    <div class="row">
-      <span class="label">Default folder</span>
-      <span class="folder">
-        <span class="truncate secondary" title={prefs.claudeFolder ?? ""}>{prefs.claudeFolder ?? "Home folder"}</span>
-        <button onclick={chooseFolder}>Choose…</button>
+    <div class="setting">
+      <span class="setting-words">
+        <span>Default folder</span>
+        <span class="caption truncate" title={prefs.claudeFolder ?? ""}>{prefs.claudeFolder ?? "Home folder"}</span>
+      </span>
+      <span class="setting-control">
         {#if prefs.claudeFolder}<button class="plain" onclick={() => store.savePrefs({ claudeFolder: null })}>Reset</button>{/if}
+        <button onclick={chooseFolder}>Choose…</button>
       </span>
     </div>
-    <div><button onclick={() => actions.terminal({ kind: "shell" })}>Test: open a new shell</button></div>
+    <div class="setting-actions"><button onclick={() => actions.terminal({ kind: "shell" })}>Test: open a new shell</button></div>
     {#if prefs.terminal === "warp"}
-      <p class="caption">
+      <p class="settings-note">
         Warp opens through a launch configuration in Warp's data folder and uses its own shell setting (the Shell choice
         above doesn't apply).
       </p>
     {/if}
   </section>
 
-  <section aria-labelledby="s-desktop">
-    <h2 id="s-desktop">Claude Desktop</h2>
-    <div class="row">
-      <div class="words">
+  <section class="settings-section" aria-labelledby="s-desktop">
+    <div class="settings-head"><h2 id="s-desktop">Claude Desktop</h2></div>
+    <div class="setting">
+      <div class="setting-words">
         <label for="desktop-per-account">Claude Desktop per account</label>
         <span class="caption">
           Each account card gets a Desktop button. Each account's Desktop opens on its own folder, next to the others, with
@@ -244,51 +246,16 @@
 {/if}
 
 {#if config.entries}
-  <p class="caption">
+  <p class="settings-note footer">
     Auto-switch rules are in <button class="link" onclick={() => openPane("auto")}>Auto-switch</button>. Unknown keys and
     hand edits in <span title={config.path ?? ""}>haryx's settings file</span> are kept.
   </p>
 {/if}
 
 <style>
-  section {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-bottom: 20px;
-  }
-  h2 {
-    font-size: 13px;
-    font-weight: 600;
-    margin: 0 0 6px;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-height: 36px;
-    padding: 4px 0;
-    border-top: 1px solid var(--separator);
-  }
-  .words {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .folder {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    max-width: 60%;
-  }
   .rules {
     display: flex;
     flex-direction: column;
-  }
-  section > div:last-child:not(.row):not(.rules) {
-    padding-top: 8px;
   }
   .banner {
     display: flex;
@@ -302,8 +269,11 @@
   .status {
     margin-bottom: 12px;
   }
+  .footer {
+    margin-top: 28px;
+  }
   .desktop-missing {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .link {
     background: none;

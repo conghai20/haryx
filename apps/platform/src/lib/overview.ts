@@ -110,6 +110,10 @@ export function overview(synced: Synced, now: number): Overview {
 /** "2 min ago", "3 hr ago", "2 days ago": the same wording as Machines (`lastSeen`). */
 export const ago = (at: number, now: number): string => relativeTime(at * 1000, now * 1000);
 
+/** A reading older than this no longer says much about the account today, so it is drawn as stale. */
+export const STALE_AFTER_S = 24 * 3600;
+export const isStale = (at: number, now: number): boolean => now - at > STALE_AFTER_S;
+
 /** An email split for display: the part before "@" leads, "@domain" follows. Null for a non-email. */
 export function splitEmail(title: string): { local: string; domain: string } | null {
   const at = title.lastIndexOf("@");

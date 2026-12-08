@@ -22,17 +22,28 @@ summary, from Claude Code's own transcripts, kept locally. Plan: [usage-history-
 ## Gemini CLI and Antigravity CLI accounts
 Gemini CLI accounts (API keys and Vertex AI projects): `haryx ai --provider gemini` with switch, run,
 usage and sync. Antigravity CLI accounts (personal Google sign-ins): `haryx ai --provider
-antigravity`, one agy profile per account, with quota. Both share one Google tab in the apps.
-Shipped in 0.3.12. Still to do: syncing Antigravity account names, and a hand test on Windows. Plan:
+antigravity`, one agy profile per account, with quota. In the apps each is a provider section of
+the one AI dashboard (below). Shipped in 0.3.12. Still to do: syncing Antigravity account names, and a hand test on Windows. Plan:
 [gemini-plan.md](gemini-plan.md).
 
 ## Codex CLI accounts
 OpenAI Codex CLI accounts (ChatGPT sign-ins and OpenAI API keys): `haryx ai --provider codex` with
 add (browser or device code), import, switch of the live sign-in (file, keyring or encrypted file
 store), repair, 5-hour and weekly limits with alerts, opt-in auto-switch, run, sessions and handoff,
-usage history, and end-to-end encrypted sync of the sign-ins with one refresher per account. A Codex
-tab in both apps. Built; not yet released. Still to do: a hand test with real ChatGPT accounts, and
+usage history, and end-to-end encrypted sync of the sign-ins with one refresher per account. In both
+apps Codex is a provider section of the one AI dashboard (below). Built; not yet released. Still to do: a hand test with real ChatGPT accounts, and
 a hand test on Windows. Plan: [codex-plan.md](codex-plan.md).
+
+## One AI dashboard for every provider
+The per-provider tabs are gone: Accounts, Usage, Sessions and Auto-switch show every provider
+(Claude, Gemini, Antigravity, Codex) on one page, a section per provider, with a provider filter
+shared by Accounts, Usage and Sessions, and App preferences › Providers to hide one. The menu bar
+panel and the tray flyout have one row per provider. The CLI side is `haryx ai accounts`, which
+lists every provider's accounts in one shape. Settings-style pages share one layout on both apps
+(one column, a row per setting with its control on the right), and every provider's auto-switch
+rules use the same block. Built on the CLI, macOS and Windows; not yet released. Still to do: seeing
+Usage, Sessions, Auto-switch, the side panel, Preferences and dark appearance on screen on macOS,
+and everything on Windows. Plan: [unified-ai-dashboard-plan.md](unified-ai-dashboard-plan.md).
 
 ## HaryX account and sync
 Sign in with a WeCoAp ID (GitHub, Google, Apple, or email and password; `haryx login`) and sync

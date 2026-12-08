@@ -7,13 +7,26 @@
   import { ruleEntries } from "../lib/settings";
   import { store } from "../lib/store.svelte";
   import type { AutoEvent, RunResult } from "../lib/types";
+  import { foldLog, logClock, logSummary } from "../lib/autoLog";
+  import AutoSwitchRule from "../components/AutoSwitchRule.svelte";
   import ConfigRow from "../components/ConfigRow.svelte";
+  import SettingSwitch from "../components/SettingSwitch.svelte";
+  import { CLAUDE_RULE, figure } from "../lib/threshold";
   import Icon, { type IconName } from "../components/Icon.svelte";
 
   let log = $derived([...store.autoLog].reverse());
   let hidePolls = $state(true);
-  let shown = $derived(hidePolls ? log.filter((e) => e.kind !== "poll") : log);
+  // Routine checks (polls and no-switch decisions with nothing to act on) fold into one line each run.
+  let shown = $derived(hidePolls ? foldLog(log) : log.map((event) => ({ event, count: 1, since: event.ts })));
   let rules = $derived(ruleEntries(config.entries ?? []));
+  /** In view under the threshold; every other autoswitch.* key (any new one too) is Advanced. */
+  const IN_VIEW = ["autoswitch.strategy"];
+  let inView = $derived(rules.filter((e) => IN_VIEW.includes(e.key)));
+  let advancedRules = $derived(rules.filter((e) => e.key !== "autoswitch.threshold" && !IN_VIEW.includes(e.key)));
+  let threshold = $derived.by(() => {
+    const v = rules.find((e) => e.key === "autoswitch.threshold")?.value;
+    return typeof v === "number" ? v : 90;
+  });
   let lastPoll = $derived([...store.autoLog].reverse().find((e) => e.kind === "poll") ?? null);
 
   onMount(() => void config.load());
@@ -32,11 +45,6 @@
     }
   }
 
-  function time(ts: string | null): string {
-    if (!ts) return "";
-    const d = new Date(ts);
-    return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString();
-  }
 
   function ago(ts: string | null): string | null {
     if (!ts) return null;
@@ -54,83 +62,67 @@
 
 <div class="split">
   <div class="main">
-    <section class="controls" aria-labelledby="auto-state">
-      <div class="state">
-        <span class="mark" class:live={store.autoRunning}><Icon name="autoSwitch" size={24} /></span>
-        <div class="state-text">
-          <strong id="auto-state">{store.autoRunning ? "Auto-switch is running" : "Auto-switch is off"}</strong>
-          {#if ago(lastPoll?.ts ?? null)}<span class="caption">Last check {ago(lastPoll?.ts ?? null)}</span>{/if}
-        </div>
-        <button class:primary={!store.autoRunning} onclick={() => store.toggleAuto()}>
-          {store.autoRunning ? "Stop" : "Start"}
-        </button>
+    {#if config.error}
+      <div class="banner error" role="alert" title={config.errorDetail ?? ""}>
+        <span>{config.error}</span>
+        <button class="mini" onclick={() => config.load()}>Try again</button>
       </div>
-      <label class="line">
-        <span>Dry run: report what it would do, switch nothing</span>
-        <input
-          type="checkbox"
-          role="switch"
-          class="switch"
+    {/if}
+    <AutoSwitchRule
+      provider="claude"
+      on={store.autoRunning}
+      caption="Moves Claude to another of your own accounts when the one in use reaches the line."
+      ontoggle={(on) => on !== store.autoRunning && store.toggleAuto()}
+      threshold={config.entries ? threshold : null}
+      rule={CLAUDE_RULE}
+      onthreshold={(pct) => config.set("autoswitch.threshold", figure(pct))}
+      footer="Runs haryx auto inside HaryX, and every decision appears in the log. Plan limits are set by Anthropic; use only accounts you hold yourself."
+    >
+      {#snippet status()}
+        <p class="status caption" class:live={store.autoRunning} role="status">
+          <Icon name="autoSwitch" size={14} />
+          {store.autoRunning ? "Running" : "Off"}{#if ago(lastPoll?.ts ?? null)}<span class="secondary"> · last check {ago(lastPoll?.ts ?? null)}</span>{/if}
+        </p>
+      {/snippet}
+      {#snippet extra()}
+        {#if !config.entries && !config.error}<p class="secondary settings-note" role="status">Reading the rules…</p>{/if}
+        {#each inView as entry (entry.key)}<ConfigRow {entry} />{/each}
+        <SettingSwitch
+          label="Always start when HaryX starts"
+          caption="Off: it comes back after a quit only if it was running."
+          checked={store.prefs?.autoSwitchOnLaunch ?? false}
+          onchange={(on) => store.savePrefs({ autoSwitchOnLaunch: on })}
+        />
+        <div class="setting-actions"><button disabled={!!store.busy} onclick={runOnce}>Check once now</button></div>
+      {/snippet}
+      {#snippet advanced()}
+        {#each advancedRules as entry (entry.key)}<ConfigRow {entry} />{/each}
+        <SettingSwitch
+          label="Dry run"
+          caption="Log the decisions without switching."
           disabled={store.autoRunning}
           checked={store.prefs?.autoSwitchDryRun ?? false}
-          onchange={(e) => store.savePrefs({ autoSwitchDryRun: e.currentTarget.checked })}
+          onchange={(on) => store.savePrefs({ autoSwitchDryRun: on })}
         />
-      </label>
-      <label class="line">
-        <span class="words">
-          <span>Always start when HaryX starts</span>
-          <span class="caption">
-            Off: auto-switch comes back after a quit only if it was running. On: it starts every time, even if you
-            stopped it.
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          class="switch"
-          checked={store.prefs?.autoSwitchOnLaunch ?? false}
-          onchange={(e) => store.savePrefs({ autoSwitchOnLaunch: e.currentTarget.checked })}
-        />
-      </label>
-      <div><button disabled={!!store.busy} onclick={runOnce}>Check once now</button></div>
-      <p class="caption">
-        When the active account reaches your switch line, HaryX moves to another of your own accounts, and every decision
-        appears in the log. Plan limits are set by Anthropic; use only accounts you hold yourself.
-      </p>
-    </section>
-
-    <section aria-labelledby="rules-title">
-      <h2 id="rules-title">Rules</h2>
-      {#if config.error}
-        <div class="banner error" role="alert" title={config.errorDetail ?? ""}>
-          <span>{config.error}</span>
-          <button class="mini" onclick={() => config.load()}>Try again</button>
-        </div>
-      {:else if !config.entries}
-        <p class="secondary" role="status">Reading the rules…</p>
-      {:else}
-        <div class="rules">
-          {#each rules as entry (entry.key)}<ConfigRow {entry} />{/each}
-        </div>
-      {/if}
-    </section>
+      {/snippet}
+    </AutoSwitchRule>
   </div>
 
   <aside class="log-pane" aria-labelledby="log-title">
     <div class="log-head">
       <h2 id="log-title">Log</h2>
-      <label class="check caption"><input type="checkbox" bind:checked={hidePolls} /> Hide routine checks</label>
+      <label class="check caption">Hide routine checks <input type="checkbox" role="switch" class="switch" bind:checked={hidePolls} /></label>
     </div>
     {#if shown.length === 0}
       <p class="secondary empty">No events yet.</p>
     {:else}
       <ol class="log">
-        {#each shown as e, i (`${e.ts ?? ""}-${e.kind}-${i}`)}
-          <li class={e.severity}>
-            <span class="ev-icon"><Icon name={severityIcon[e.severity] ?? "refresh"} size={14} /></span>
+        {#each shown as line, i (`${line.event.ts ?? ""}-${line.event.kind}-${i}`)}
+          <li class={line.event.severity}>
+            <span class="ev-icon"><Icon name={severityIcon[line.event.severity] ?? "refresh"} size={14} /></span>
             <span class="ev-text">
-              <span>{e.summary}</span>
-              <span class="caption tertiary">{time(e.ts)}</span>
+              <span>{logSummary(line, logClock)}</span>
+              <span class="caption secondary">{logClock(line.event.ts)}</span>
             </span>
           </li>
         {/each}
@@ -142,60 +134,35 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: minmax(360px, 720px) minmax(260px, 1fr);
+    grid-template-columns: minmax(360px, 640px) minmax(260px, 1fr);
     gap: 24px;
     align-items: start;
   }
   .main {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-  }
-  .controls {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .state {
-    display: flex;
-    align-items: center;
     gap: 12px;
   }
-  .state-text {
-    flex: 1;
+  .status {
     display: flex;
-    flex-direction: column;
-  }
-  .mark {
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0 0 8px;
     color: var(--label-2);
   }
-  .mark.live {
+  .status.live {
     color: var(--cyan-text);
   }
-  .line {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+  .log-head h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 4px;
   }
   .check {
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-  .words {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  h2 {
-    font-size: 13px;
-    font-weight: 600;
-    margin: 0 0 4px;
-  }
-  .rules {
-    display: flex;
-    flex-direction: column;
   }
   .banner {
     display: flex;
@@ -244,7 +211,7 @@
   }
   .log li.problem,
   .log li.problem .ev-icon {
-    color: var(--red);
+    color: var(--red-text);
   }
   .empty {
     margin-top: 24px;

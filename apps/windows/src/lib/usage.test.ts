@@ -32,7 +32,7 @@ describe("usage", () => {
     expect(shortTokens(841_300_000)).toBe("841.3M");
     expect(shortTokens(1_200_000_000)).toBe("1.2B");
     expect(shortTokens(2_500_000_000)).toBe("2.5B");
-    expect(money(null)).toBe("—");
+    expect(money(null)).toBe("Unknown price");
     expect(money(3.456)).toBe("$3.46");
   });
 

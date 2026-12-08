@@ -6,6 +6,8 @@
   import { ask, save } from "@tauri-apps/plugin-dialog";
   import { onMount } from "svelte";
   import ConsentDialog from "../components/ConsentDialog.svelte";
+  import Setting from "../components/Setting.svelte";
+  import SettingSwitch from "../components/SettingSwitch.svelte";
   import {
     MIN_PASSPHRASE,
     PASSPHRASE_WARNING,
@@ -105,14 +107,14 @@
 {:else if !acct.whoami}
   <p class="secondary">Loading…</p>
 {:else if !acct.signedIn || !user}
-  <section aria-labelledby="signin-title">
+  <section class="settings-section" aria-labelledby="signin-title">
     {#if acct.signedOutFromWeb}
       <div class="banner" role="status">
         <strong>Signed out of HaryX from the web</strong>
         <span class="secondary">Sign in again to keep syncing. Everything on this PC keeps working.</span>
       </div>
     {/if}
-    <h2 id="signin-title">Sync between your machines</h2>
+    <div class="settings-head"><h2 id="signin-title">Sync between your machines</h2></div>
     <p class="lede">
       Sign in to sync settings, preferences and account setup between your PCs and Macs. Your Claude logins never
       leave this PC.
@@ -126,7 +128,7 @@
             : "Waiting for you to finish signing in in your browser…"}
         </span>
       </div>
-      <div class="row">
+      <div class="setting-actions">
         {#if acct.signIn.hasLink}
           <button class:primary={!acct.signIn.browserOpened} onclick={() => acct.openSignInPage()}>Open sign-in page</button>
         {/if}
@@ -136,39 +138,39 @@
       {#if acct.signIn.phase === "error"}
         <div class="banner error" role="alert">{acct.signIn.message}</div>
       {/if}
-      <div class="row">
+      <div class="setting-actions">
         <button class="primary" onclick={() => acct.startSignIn()}>{acct.signIn.phase === "error" ? "Try again" : SIGN_IN_LABEL}</button>
       </div>
     {/if}
-    <p class="caption tertiary">Signed out, HaryX sends nothing.</p>
+    <p class="settings-note">Signed out, HaryX sends nothing.</p>
   </section>
 {:else}
-  <section aria-labelledby="who-title">
+  <section class="settings-section" aria-labelledby="who-title">
     <h2 id="who-title" class="visually-hidden">HaryX account</h2>
-    <div class="who">
-      <strong class="truncate">{user.email}</strong>
-      <span class="caption secondary">Signed in with {providerName(user.provider)}</span>
+    <div class="setting who">
+      <span class="setting-words">
+        <strong class="truncate">{user.email}</strong>
+        <span class="caption">Signed in with {providerName(user.provider)}</span>
+      </span>
+      <span class="setting-control"><button class="link" onclick={() => openLink(HARYX_WEB)}>Open HaryX on the web</button></span>
     </div>
-    <div class="row"><button class="link" onclick={() => openLink(HARYX_WEB)}>Open HaryX on the web</button></div>
   </section>
 
-  <div class="hairline"></div>
-
   {#if acct.needsSyncConsent}
-    <section aria-labelledby="consent-title">
-      <h2 id="consent-title">Sync</h2>
+    <section class="settings-section" aria-labelledby="consent-title">
+      <div class="settings-head"><h2 id="consent-title">Sync</h2></div>
       {#if acct.problem?.consent && acct.syncConsent !== false}
         <p class="caption amber" role="status">{acct.problem.text}</p>
       {/if}
-      <p class="secondary">
+      <p class="secondary lede">
         Sync keeps settings, app preferences and account setup the same on your PCs and Macs. HaryX asks for your
         consent first.
       </p>
-      <div class="row"><button class="primary" onclick={() => (acct.consentRequest = "sync")}>Turn on sync…</button></div>
+      <div class="setting-actions"><button class="primary" onclick={() => (acct.consentRequest = "sync")}>Turn on sync…</button></div>
     </section>
   {:else if !acct.unlocked}
-    <section aria-labelledby="unlock-title">
-      <h2 id="unlock-title">{creating ? "Set a sync passphrase" : "Unlock sync on this PC"}</h2>
+    <section class="settings-section" aria-labelledby="unlock-title">
+      <div class="settings-head"><h2 id="unlock-title">{creating ? "Set a sync passphrase" : "Unlock sync on this PC"}</h2></div>
       {#if acct.problem?.unlock}
         <p class="caption amber" role="status">{acct.problem.text}</p>
       {/if}
@@ -182,137 +184,137 @@
           <p class="secondary">Checking…</p>
         {/if}
       {:else}
-        <p class="secondary">
+        <p class="secondary lede">
           {creating
             ? "Everything HaryX syncs is encrypted with this passphrase before it leaves this PC. You enter it once on each machine."
             : "Enter the sync passphrase you set on your other machine."}
         </p>
         <form onsubmit={(e) => submit(e, (p) => acct.unlock(p), creating)}>
-          <div class="field">
-            <label for="pass">{creating ? "New passphrase" : "Passphrase"}</label>
+          <Setting label={creating ? "New passphrase" : "Passphrase"} for="pass">
             <input id="pass" type="password" autocomplete={creating ? "new-password" : "current-password"} bind:value={passphrase} />
-          </div>
+          </Setting>
           {#if creating}
-            <div class="field">
-              <label for="pass2">Repeat it</label>
+            <Setting label="Repeat it" for="pass2">
               <input id="pass2" type="password" autocomplete="new-password" bind:value={repeat} />
-            </div>
-            <p class="caption secondary">At least {MIN_PASSPHRASE} characters. {PASSPHRASE_WARNING}</p>
+            </Setting>
           {/if}
-          {#if formError}<p class="caption error-text" role="alert">{formError}</p>{/if}
-          <div class="row">
+          <div class="setting-actions">
             <button class="primary" type="submit" disabled={working}>{creating ? "Set passphrase" : "Unlock"}</button>
             {#if working}<span class="caption secondary">This takes a second…</span>{/if}
           </div>
+          {#if creating}<p class="settings-note">At least {MIN_PASSPHRASE} characters. {PASSPHRASE_WARNING}</p>{/if}
+          {#if formError}<p class="caption error-text" role="alert">{formError}</p>{/if}
         </form>
       {/if}
     </section>
   {:else if store.prefs}
     {@const prefs = store.prefs}
-    <section aria-labelledby="sync-title">
-      <h2 id="sync-title">Sync</h2>
-      <label class="check">
-        <input type="checkbox" checked={prefs.syncEnabled} onchange={(e) => store.savePrefs({ syncEnabled: e.currentTarget.checked })} />
-        Sync this PC with your HaryX account
-      </label>
-      <div class="row" role="status">
-        {#if acct.syncing}
-          <span class="spinner" aria-hidden="true"></span><span class="secondary">Syncing…</span>
-        {:else}
-          <span class="secondary">{syncedAgo(acct.status?.lastSyncAt ?? null, store.now)}</span>
-          {#if acct.problem}<span class="caption amber">· {acct.problem.text}</span>{/if}
-        {/if}
-        <button disabled={acct.syncing || !prefs.syncEnabled} onclick={() => acct.syncNow()}>Sync now</button>
+    <section class="settings-section" aria-labelledby="sync-title">
+      <div class="settings-head"><h2 id="sync-title">Sync</h2></div>
+      <SettingSwitch
+        label="Sync this PC with your HaryX account"
+        caption="Syncs at launch, every 15 minutes and shortly after a change. This switch stays on this PC."
+        checked={prefs.syncEnabled}
+        onchange={(on) => store.savePrefs({ syncEnabled: on })}
+      />
+      <div class="setting">
+        <span class="setting-words" role="status">
+          {#if acct.syncing}
+            <span class="row"><span class="spinner" aria-hidden="true"></span><span class="secondary">Syncing…</span></span>
+          {:else}
+            <span class="secondary">{syncedAgo(acct.status?.lastSyncAt ?? null, store.now)}</span>
+            {#if acct.problem}<span class="caption amber">{acct.problem.text}</span>{/if}
+          {/if}
+        </span>
+        <span class="setting-control">
+          <button disabled={acct.syncing || !prefs.syncEnabled} onclick={() => acct.syncNow()}>Sync now</button>
+        </span>
       </div>
-      <p class="caption tertiary">
-        Syncs at launch, every 15 minutes and shortly after a change. This switch stays on this PC.
-      </p>
     </section>
 
     {#if overwritten.length > 0}
-      <div class="hairline"></div>
-      <section aria-labelledby="over-title">
-        <h2 id="over-title">Recent overwrites</h2>
-        <p class="caption tertiary">When two machines changed the same thing, the newer change won.</p>
+      <section class="settings-section" aria-labelledby="over-title">
+        <div class="settings-head"><h2 id="over-title">Recent overwrites</h2></div>
         <ul>
           {#each overwritten.slice(0, 10) as o (`${o.at}-${o.kind}-${o.label}`)}
-            <li>
-              <span>{overwriteLine(o)}</span>
-              <span class="caption tertiary">{new Date(o.at * 1000).toLocaleString()}</span>
+            <li class="setting">
+              <span class="setting-words">
+                <span>{overwriteLine(o)}</span>
+                <span class="caption">{new Date(o.at * 1000).toLocaleString()}</span>
+              </span>
             </li>
           {/each}
         </ul>
+        <p class="settings-note">When two machines changed the same thing, the newer change won.</p>
       </section>
     {/if}
 
-    <div class="hairline"></div>
-
-    <section aria-labelledby="pass-title">
-      <h2 id="pass-title">Passphrase</h2>
+    <section class="settings-section" aria-labelledby="pass-title">
+      <div class="settings-head"><h2 id="pass-title">Passphrase</h2></div>
       {#if changing}
         <form onsubmit={(e) => submit(e, (p) => acct.changePassphrase(p), true)}>
-          <div class="field">
-            <label for="new-pass">New passphrase</label>
+          <Setting label="New passphrase" for="new-pass">
             <input id="new-pass" type="password" autocomplete="new-password" bind:value={passphrase} />
-          </div>
-          <div class="field">
-            <label for="new-pass2">Repeat it</label>
+          </Setting>
+          <Setting label="Repeat it" for="new-pass2">
             <input id="new-pass2" type="password" autocomplete="new-password" bind:value={repeat} />
-          </div>
-          <p class="caption secondary">At least {MIN_PASSPHRASE} characters. {PASSPHRASE_WARNING}</p>
-          {#if formError}<p class="caption error-text" role="alert">{formError}</p>{/if}
-          <div class="row">
+          </Setting>
+          <div class="setting-actions">
             <button class="primary" type="submit" disabled={working}>Change passphrase</button>
             <button type="button" onclick={() => { changing = false; resetForm(); }}>Cancel</button>
           </div>
+          <p class="settings-note">At least {MIN_PASSPHRASE} characters. {PASSPHRASE_WARNING}</p>
+          {#if formError}<p class="caption error-text" role="alert">{formError}</p>{/if}
         </form>
       {:else}
-        <div class="row"><button onclick={() => (changing = true)}>Change passphrase…</button></div>
+        <Setting label="Sync passphrase" caption="Encrypts everything HaryX syncs. Each machine needs it once.">
+          <button onclick={() => (changing = true)}>Change passphrase…</button>
+        </Setting>
       {/if}
     </section>
   {/if}
 
-  <div class="hairline"></div>
-
-  <section aria-labelledby="privacy-title">
-    <h2 id="privacy-title">Privacy</h2>
-    <label class="check">
-      <input
-        type="checkbox"
-        checked={acct.machinesConsent === true}
-        disabled={acct.machinesConsent == null || acct.working}
-        onchange={toggleMachines}
-      />
-      Show this PC on HaryX web
+  <section class="settings-section" aria-labelledby="privacy-title">
+    <div class="settings-head"><h2 id="privacy-title">Privacy</h2></div>
+    <!-- Not SettingSwitch: the switch follows the consent, not the click (see toggleMachines). -->
+    <label class="setting">
+      <span class="setting-words"><span>Show this PC on HaryX web</span></span>
+      <span class="setting-control">
+        <input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          checked={acct.machinesConsent === true}
+          disabled={acct.machinesConsent == null || acct.working}
+          onchange={toggleMachines}
+        />
+      </span>
     </label>
     {#if acct.syncConsent === true}
-      <div class="row">
-        <span>Sync consent given</span>
+      <Setting label="Sync consent given">
         <button disabled={acct.working} onclick={() => withdraw("sync")}>Withdraw…</button>
-      </div>
+      </Setting>
     {/if}
-    <div class="row">
-      <span>A copy of everything HaryX keeps about your account</span>
+    <Setting label="Your data" caption="A copy of everything HaryX keeps about your account">
       <button disabled={acct.working} onclick={exportData}>Export…</button>
-    </div>
+    </Setting>
     {#if privacyNote}<p class="caption secondary" role="status">{privacyNote}</p>{/if}
     {#if privacyError}<p class="caption error-text" role="alert">{privacyError}</p>{/if}
     {#if acct.machinesConsent == null}
-      <p class="caption tertiary">HaryX could not read your consents. Check your connection.</p>
+      <p class="settings-note">HaryX could not read your consents. Check your connection.</p>
     {/if}
-    <div class="row">
+    <p class="settings-note policy">
       <button class="link caption" onclick={() => openLink(PRIVACY_POLICY)}>Privacy policy, version {POLICY_VERSION}</button>
-    </div>
+    </p>
   </section>
 
-  <div class="hairline"></div>
-
-  <section aria-label="Account actions">
-    <div class="row">
+  <section class="settings-section" aria-label="Account actions">
+    <!-- Neutral first; deleting apart at the far end, in red, behind a confirm. -->
+    <div class="setting-actions">
       <button onclick={() => acct.signOut()}>Sign out</button>
-      <button class="plain danger" onclick={() => acct.deleteAccount()}>Delete account…</button>
+      <button class="destructive apart" onclick={() => acct.deleteAccount()}>Delete account…</button>
     </div>
-    <p class="caption tertiary">Signing out forgets this PC's sync key. Your Claude accounts on this PC are not touched.</p>
+    <p class="settings-note">Signing out forgets this PC's sync key. Your Claude accounts on this PC are not touched.</p>
   </section>
 {/if}
 
@@ -322,76 +324,67 @@
 
 <style>
   section {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-width: 560px;
-  }
-  h2 {
-    font-size: 13px;
-    font-weight: 600;
-    margin: 0;
+    max-width: 640px;
   }
   p {
     margin: 0;
   }
   .lede {
     font-size: 13px;
-    max-width: 48ch;
+    max-width: 60ch;
+    padding-bottom: 10px;
+  }
+  .policy {
+    padding-top: 10px;
   }
   .who {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    border-top: none;
     font-size: 13px;
   }
   form {
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
-  .field {
-    display: grid;
-    grid-template-columns: 130px minmax(0, 280px);
-    align-items: center;
-    gap: 8px;
+  .setting :global(input[type="password"]) {
+    width: 240px;
   }
-  .field label {
-    color: var(--label-2);
-  }
-  .row,
-  .check {
+  .row {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
   }
-  .check {
-    gap: 6px;
+  section > .row {
+    padding-bottom: 8px;
   }
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  li {
-    display: flex;
-    flex-direction: column;
   }
   .banner {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    margin-bottom: 12px;
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--label-2);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .link:hover {
+    color: var(--label);
   }
   .amber {
-    color: var(--amber);
+    color: var(--amber-text);
   }
-  .error-text,
-  .danger {
-    color: var(--red);
+  .error-text {
+    color: var(--red-text);
   }
   .spinner {
     flex: none;
@@ -413,6 +406,11 @@
   @keyframes spin {
     to {
       transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation-duration: 2.4s;
     }
   }
 </style>

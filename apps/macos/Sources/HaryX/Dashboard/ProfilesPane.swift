@@ -67,7 +67,6 @@ struct ProfilesPane: View {
             header
             inventorySections
         }
-        .formStyle(.grouped)
         .paneFrame()
         .toolbar {
             ToolbarItemGroup {
@@ -126,8 +125,8 @@ struct ProfilesPane: View {
                         Button("Undo Last Apply…") { confirmRollback = true }.buttonStyle(.glass)
                     }
                     if model.selected != ProfileJSON.defaultName {
-                        Button("Delete…", role: .destructive) { confirmDelete = true }
-                            .buttonStyle(.glass).tint(.red)
+                        Button("Delete…") { confirmDelete = true }
+                            .buttonStyle(.destructive)
                             .help("Delete this saved profile")
                     }
                 }

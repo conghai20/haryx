@@ -30,12 +30,21 @@
   /** Bumped by a card's Rename…: the details panel starts renaming. */
   let renameRequest = $state(0);
 
-  let claudeSelected = $derived(selection?.provider === "claude" ? (store.accounts.find((a) => a.number === selection?.num) ?? null) : null);
-  let otherSelected = $derived(
-    selection && selection.provider !== "claude" ? (feed.accounts(selection.provider).find((a) => a.num === selection?.num) ?? null) : null,
-  );
   /** Claude shows even with no accounts (`feed.shown`), so its empty state can offer the first one. */
   let sections = $derived(feed.shown.filter((id) => feed.passes(id)));
+  /** Only an account the provider filter shows: the details never outlive the filter. */
+  let shownSelection = $derived(selection && sections.includes(selection.provider) ? selection : null);
+  let claudeSelected = $derived(shownSelection?.provider === "claude" ? (store.accounts.find((a) => a.number === shownSelection?.num) ?? null) : null);
+  let otherSelected = $derived(
+    shownSelection && shownSelection.provider !== "claude"
+      ? (feed.accounts(shownSelection.provider).find((a) => a.num === shownSelection?.num) ?? null)
+      : null,
+  );
+  // A filter that leaves the selected account out closes its details, so they do not come back
+  // when the filter is cleared.
+  $effect(() => {
+    if (selection && !sections.includes(selection.provider)) selection = null;
+  });
 
   /**
    * Opens the details panel, or closes it with null. Through a view transition, so the cards move

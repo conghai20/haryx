@@ -844,7 +844,7 @@ fn open_window(app: &AppHandle, id: u64, title: &str, view: &str) -> tauri::Resu
         WebviewUrl::App(format!("index.html?view={view}&id={id}").into()),
     )
     .title(title)
-    .inner_size(520.0, 460.0)
+    .inner_size(520.0, 520.0)
     .min_inner_size(420.0, 380.0)
     .theme(app.state::<Arc<AppState>>().prefs().theme.window_theme())
     .build()?;
@@ -1114,7 +1114,7 @@ mod tests {
         assert_eq!(v.state, "failed");
         assert_eq!(
             v.message.as_deref(),
-            Some("The installer stopped (exit code 3). Its output above says why.")
+            Some("The installer stopped (exit code 3). Its output below says why.")
         );
 
         let mut s = Session::installing(Tool::Antigravity);

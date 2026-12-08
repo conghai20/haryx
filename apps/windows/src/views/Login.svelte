@@ -1,12 +1,17 @@
 <script lang="ts">
   // The sign-in window: one `haryx ai login` run (or an Antigravity one, `haryx ai --provider
   // antigravity login N --until-signed-in`) on the backend's pseudo-terminal, its sign-in link,
-  // and a field for the code the sign-in page shows. Closing the window cancels the run.
-  import { onMount, tick } from "svelte";
+  // and a field for the code the sign-in page shows. The step it waits on sits over a progress
+  // staff; its output is behind "Show details", opened by a failure. Closing the window cancels the run.
+  import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { api } from "../lib/api";
+  import { hasDetails, signInProgress } from "../lib/runProgress";
   import type { LoginView } from "../lib/types";
+  import Lockup from "../components/Lockup.svelte";
+  import RunProgress from "../components/RunProgress.svelte";
+  import RunDetails from "../components/RunDetails.svelte";
 
   const id = Number(new URLSearchParams(location.search).get("id"));
   /** Transcript lines shown under a failure. */
@@ -17,16 +22,9 @@
   let copied = $state(false);
   let error = $state<string | null>(null);
   let outputOpen = $state(false);
-  let outputEl = $state<HTMLPreElement | null>(null);
 
   let running = $derived(run?.state === "running");
-  let status = $derived.by(() => {
-    if (!run) return "Starting…";
-    if (run.awaitingAnswer) return "haryx is asking a question below.";
-    if (run.awaitingCode) return "Waiting for the code the sign-in page shows.";
-    if (run.url) return "Waiting for you to sign in in the browser.";
-    return run.antigravity ? "Starting Antigravity CLI…" : "Starting Claude Code…";
-  });
+  let progress = $derived(signInProgress(run));
   let lastLines = $derived(
     (run?.text ?? "")
       .split("\n")
@@ -53,12 +51,6 @@
     if (run?.state === "failed") outputOpen = true;
   });
 
-  // Keep the newest output in view.
-  $effect(() => {
-    void run?.text;
-    tick().then(() => outputEl?.scrollTo({ top: outputEl.scrollHeight }));
-  });
-
   async function attempt(action: () => Promise<unknown>) {
     error = null;
     try {
@@ -83,10 +75,11 @@
 </script>
 
 <main class="login">
+  <div class="brand"><Lockup size={20} /></div>
+
   <header>
-    {#if running}<span class="spinner" aria-hidden="true"></span>{/if}
     <div>
-      <h1>{run?.title ?? "Sign In"}</h1>
+      <h1>{run?.title ?? "Sign in"}</h1>
       <p class="secondary">
         {#if run?.antigravity}
           Antigravity CLI is signing you in with Google. Your browser should open; sign in there with
@@ -98,9 +91,9 @@
     </div>
   </header>
 
-  {#if !run || running}
-    <p class="status" role="status">{status}</p>
+  <RunProgress {progress} />
 
+  {#if !run || running}
     {#if run?.url}
       <section class="box" aria-label="Sign-in link">
         <p class="caption secondary">Sign-in link</p>
@@ -141,23 +134,15 @@
         <button class="primary" type="submit" disabled={!run || !input.trim()}>Submit</button>
       </div>
     </form>
-  {:else if run.state === "succeeded"}
-    <p class="outcome ok" role="status">✓ {run.message}</p>
-  {:else if run.state === "failed"}
-    <div class="outcome failed" role="alert">
-      <p>⚠ {run.message}</p>
-      {#if lastLines}<pre>{lastLines}</pre>{/if}
-    </div>
-  {:else}
-    <p class="outcome secondary" role="status">{run.message}</p>
+  {:else if run.state === "failed" && lastLines && !outputOpen}
+    <pre class="last-lines" aria-label="Last lines of output">{lastLines}</pre>
   {/if}
 
   {#if error}<div class="banner error" role="alert">{error}</div>{/if}
 
-  <details bind:open={outputOpen}>
-    <summary class="secondary">Terminal output</summary>
-    <pre bind:this={outputEl}>{run?.text || "Starting…"}</pre>
-  </details>
+  {#if run && hasDetails(run)}
+    <RunDetails text={run.text} label="Terminal output" bind:open={outputOpen} />
+  {/if}
 
   <footer class="row">
     <button onclick={() => copy(run?.text ?? "")}>Copy output</button>
@@ -176,9 +161,14 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 20px;
+    padding: 16px 20px;
     overflow-y: auto;
     user-select: text;
+  }
+
+  .brand {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--separator);
   }
 
   header {
@@ -194,30 +184,8 @@
     overflow-wrap: anywhere;
   }
 
-  header p,
-  .status {
+  header p {
     margin: 0;
-  }
-
-  .status {
-    color: var(--cyan-text);
-  }
-
-  .spinner {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    margin-top: 3px;
-    border: 2px solid var(--track);
-    border-top-color: var(--cyan);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 
   .box {
@@ -227,7 +195,6 @@
     padding: 12px;
     border-radius: var(--radius-card);
     background: var(--surface);
-    border: 1px solid var(--separator);
   }
 
   .box p {
@@ -235,7 +202,7 @@
   }
 
   .link {
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 11px;
     overflow-wrap: anywhere;
     display: -webkit-box;
@@ -254,22 +221,7 @@
   .code {
     flex: 1;
     min-width: 0;
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  }
-
-  .outcome {
-    margin: 0;
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
-
-  .outcome.ok {
-    color: var(--cyan-text);
-  }
-
-  .outcome.failed p {
-    margin: 0 0 6px;
-    color: var(--amber);
+    font-family: var(--font-mono);
   }
 
   pre {
@@ -279,14 +231,9 @@
     overflow: auto;
     border-radius: var(--radius-control);
     background: var(--fill);
-    font: 11px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font: 11px/1.4 var(--font-mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-
-  details summary {
-    cursor: default;
-    margin-bottom: 6px;
   }
 
   footer {

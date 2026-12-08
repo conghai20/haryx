@@ -58,8 +58,8 @@ public struct Account: Decodable, Sendable, Identifiable, Hashable {
     public var isAPIKey: Bool { usageStatus == "api_key" || credential == "api_key" }
     /// The credential chip: what the slot holds when it is not a browser login.
     public var credentialLabel: String? {
-        if isAPIKey { return "API KEY" }
-        return credential == "setup_token" ? "SETUP TOKEN" : nil
+        if isAPIKey { return "API key" }
+        return credential == "setup_token" ? "Setup token" : nil
     }
     public var needsRelogin: Bool { ["relogin_required", "no_credentials", "foreign_credential"].contains(usageStatus) }
     /// Token and API-key slots (`add-token`) hold no Claude login, so `login` cannot renew them; nor

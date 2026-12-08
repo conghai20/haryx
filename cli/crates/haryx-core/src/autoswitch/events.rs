@@ -224,10 +224,14 @@ impl Event {
                 };
                 format!("{prefix} {src} -> {dst} ({trigger})")
             }
-            EventBody::NoSwitch { reason, detail } if detail.is_empty() => {
-                format!("no switch: {reason}")
-            }
-            EventBody::NoSwitch { reason, detail } => format!("no switch: {reason} ({detail})"),
+            EventBody::NoSwitch { reason, detail } => no_switch_words(reason, detail)
+                .unwrap_or_else(|| {
+                    if detail.is_empty() {
+                        format!("no switch: {reason}")
+                    } else {
+                        format!("no switch: {reason} ({detail})")
+                    }
+                }),
             EventBody::Quarantined {
                 number,
                 email,
@@ -350,6 +354,50 @@ fn pairs(windows: &[(String, f64)]) -> Value {
 }
 
 /// An account ref's number as text (`{"number": 3}` → `"3"`).
+/// A window's label in words: `5h` the 5-hour window, `7d` the week; a model window as it is.
+fn window_words(label: &str) -> String {
+    match label {
+        "5h" => "5-hour".to_owned(),
+        "7d" => "week".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+/// `below_line_detail` ("7d 38% < 50%", or "75% < 90%") in words: "week 38%, switches at 50%".
+pub fn below_line_words(detail: &str) -> Option<String> {
+    let (left, line) = detail.split_once(" < ")?;
+    let (label, pct) = match left.rsplit_once(' ') {
+        Some((label, pct)) => (window_words(label), pct),
+        None => ("usage".to_owned(), left),
+    };
+    Some(format!("{label} {pct}, switches at {line}"))
+}
+
+/// A no-switch decision in plain words, as the apps' logs show it (macOS `AutoEvent.parse`, the
+/// Windows app's `autoswitch::parse_line`): "Stayed: week 38%, switches at 50%". `None` for a
+/// reason with no wording of its own, which keeps the `no switch: reason (detail)` form.
+pub fn no_switch_words(reason: &str, detail: &str) -> Option<String> {
+    let words = match reason {
+        "below-threshold" => format!("Stayed: {}", below_line_words(detail)?),
+        "cooldown" => "Stayed: just switched, waiting out the cooldown".to_owned(),
+        "already-active" => "Stayed: already on that account".to_owned(),
+        "active-api-key" => {
+            "Stayed: the account in use is an API key, with no quota to watch".to_owned()
+        }
+        "active-idle" => format!("Stayed: {detail}"),
+        _ => return None,
+    };
+    Some(words)
+}
+
+/// Whether a no-switch is a routine check (nothing to act on), so a log may fold it away.
+pub fn is_routine_no_switch(reason: &str) -> bool {
+    matches!(
+        reason,
+        "below-threshold" | "cooldown" | "already-active" | "active-api-key" | "active-idle"
+    )
+}
+
 pub(crate) fn ref_num(r: &Value) -> String {
     match r.get("number") {
         Some(Value::String(s)) => s.clone(),
@@ -438,8 +486,34 @@ mod tests {
                 detail: String::new()
             })
             .human(),
-            "no switch: cooldown"
+            "Stayed: just switched, waiting out the cooldown"
         );
+        assert_eq!(
+            ev(EventBody::NoSwitch {
+                reason: "below-threshold".into(),
+                detail: "7d 38% < 50%".into()
+            })
+            .human(),
+            "Stayed: week 38%, switches at 50%"
+        );
+        assert_eq!(
+            ev(EventBody::NoSwitch {
+                reason: "no-candidates".into(),
+                detail: String::new()
+            })
+            .human(),
+            "no switch: no-candidates"
+        );
+        assert_eq!(
+            below_line_words("75% < 90%").as_deref(),
+            Some("usage 75%, switches at 90%")
+        );
+        assert_eq!(
+            below_line_words("5h 40% < 90%").as_deref(),
+            Some("5-hour 40%, switches at 90%")
+        );
+        assert!(is_routine_no_switch("below-threshold"));
+        assert!(!is_routine_no_switch("no-candidates"));
         assert_eq!(
             ev(EventBody::Error {
                 message: "boom".into(),

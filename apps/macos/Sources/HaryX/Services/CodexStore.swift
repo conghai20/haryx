@@ -109,6 +109,9 @@ final class CodexStore: TokenUsageSource {
     func apply(error message: String) {
         if accounts == nil { accounts = [] }
         error = message
+        // Seen, as after a good read: a failed read must not look like a new sign-in to the
+        // watcher, or each failure schedules another read (the header spinner never stops).
+        seenAuthMTime = Self.authMTime()
     }
 
     /// `repair --json`, before each feed read of Codex: the feed repairs silently, so this runs first to

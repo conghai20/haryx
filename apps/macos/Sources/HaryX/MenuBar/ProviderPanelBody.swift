@@ -18,7 +18,7 @@ struct ProviderRow: View {
                 Text(reading.name).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 6)
                 Text(reading.pct.map { "\(Int($0))%" } ?? "—")
-                    .foregroundStyle((reading.pct ?? 0) >= 85 ? Brand.usageFill(UsageWindow(pct: reading.pct)) : .primary)
+                    .foregroundStyle((reading.pct ?? 0) >= 85 ? Brand.usageTextFill(UsageWindow(pct: reading.pct)) : .primary)
                 Text(reading.clock ?? "").foregroundStyle(.secondary).frame(minWidth: 44, alignment: .trailing)
                 Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
             }
@@ -100,7 +100,7 @@ struct ProviderPanelBody: View {
                 Text("Sign-in needed").foregroundStyle(Brand.warn)
             } else {
                 Text(tight?.pct.map { "\(Int($0))%" } ?? (a.isAPIKey ? "Key" : "—"))
-                    .foregroundStyle((tight?.pct ?? 0) >= 85 ? Brand.usageFill(UsageWindow(pct: tight?.pct)) : .primary)
+                    .foregroundStyle((tight?.pct ?? 0) >= 85 ? Brand.usageTextFill(UsageWindow(pct: tight?.pct)) : .primary)
                     .help(tight.map { "\($0.label): \(Int($0.pct ?? 0))% used" } ?? "")
             }
         }
@@ -110,8 +110,9 @@ struct ProviderPanelBody: View {
                 Button("Sign In") { store.signIn(a) }
             } else if store.canSwitch(a) {
                 Button("Use") { Task { await store.switchTo(a) } }
-                    .disabled(store.isBusy(id))
-                    .help("Make \(a.label) the account a plain `\(id)` uses")
+                    .disabled(store.isBusy(id) || a.isAtLimit)
+                    .help(a.isAtLimit ? "\(a.label): \(LimitCopy.atLimitUntil(a.limitResetsAt).lowercased())"
+                                      : "Make \(a.label) the account a plain `\(id)` uses")
             } else {
                 Button("Run…") { store.run(a) }
                     .disabled(!a.signedIn)
@@ -133,7 +134,7 @@ private struct LeadAccount: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(account.label).font(.headline).lineLimit(1).truncationMode(.middle)
-                        if account.active { PlanBadge(text: "IN USE", tint: Brand.cyanText) }
+                        if account.active { PlanBadge(text: "In use", tint: Brand.cyanText) }
                     }
                     Text([account.active ? nil : account.provider == "antigravity" ? "Most quota left" : nil,
                           account.plan?.capitalized, store.kind(account)].compactMap { $0 }.joined(separator: " · "))

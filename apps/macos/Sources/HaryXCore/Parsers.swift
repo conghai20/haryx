@@ -47,11 +47,17 @@ public struct AutoEvent: Sendable, Hashable, Identifiable {
     public let notificationTitle: String?
     /// For a switch: the account it left (sessions still running there may need continuing).
     public let fromAccount: Int?
+    /// A check that changed nothing (a poll, or a no-switch with nothing to act on): a log may fold it.
+    public let isRoutine: Bool
+    /// For a below-threshold no-switch, the reading in words ("week 38%, switches at 50%").
+    public let reading: String?
 
     public init(kind: String, date: Date = Date(), summary: String, severity: Severity, notificationTitle: String? = nil,
-                fromAccount: Int? = nil) {
+                fromAccount: Int? = nil, isRoutine: Bool? = nil, reading: String? = nil) {
         self.kind = kind; self.date = date; self.summary = summary; self.severity = severity; self.notificationTitle = notificationTitle
         self.fromAccount = fromAccount
+        self.isRoutine = isRoutine ?? (kind == "poll")
+        self.reading = reading
     }
 
     /// Parses one stdout line. Returns nil for non-JSON lines and for noise (`sleep`).
@@ -80,9 +86,13 @@ public struct AutoEvent: Sendable, Hashable, Identifiable {
                              severity: .notable, notificationTitle: nil, // list diff notifies switches
                              fromAccount: fromAccount)
         case "no-switch":
+            let reason = str("reason")
             let detail = str("detail").isEmpty ? "" : " — \(str("detail"))"
-            return AutoEvent(kind: kind, date: date, summary: "No switch: \(str("reason"))\(detail)",
-                             severity: .info, notificationTitle: nil)
+            return AutoEvent(kind: kind, date: date,
+                             summary: AutoWords.noSwitch(reason: reason, detail: str("detail")) ?? "No switch: \(reason)\(detail)",
+                             severity: .info, notificationTitle: nil,
+                             isRoutine: AutoWords.isRoutine(reason: reason),
+                             reading: reason == "below-threshold" ? AutoWords.belowLine(str("detail")) : nil)
         case "account-quarantined":
             return AutoEvent(kind: kind, date: date, summary: "Account-\(obj["number"] ?? "?") (\(str("email"))) quarantined: \(str("reason"))",
                              severity: .problem, notificationTitle: "Account quarantined")

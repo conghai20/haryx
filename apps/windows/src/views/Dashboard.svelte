@@ -222,9 +222,19 @@
             <MenuButton sections={addMenu()} ariaLabel="Add an account" title="Add an account to any provider">
               <Icon name="plus" />Add Account
             </MenuButton>
-            <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another Claude account (Ctrl+] next, Ctrl+Shift+] most headroom)" disabled={!!store.busy}>
-              <Icon name="switch" />Switch
-            </MenuButton>
+            <!-- Claude's own tools only while the provider filter shows Claude (macOS toolbar). -->
+            {#if feed.passes("claude")}
+              <button
+                class="icon-only"
+                aria-label="New group"
+                title="Make a group of Claude accounts and choose them"
+                disabled={store.accounts.length === 0}
+                onclick={() => (store.newGroupRequested = true)}><Icon name="folder" /></button
+              >
+              <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another Claude account (Ctrl+] next, Ctrl+Shift+] most headroom)" disabled={!!store.busy}>
+                <Icon name="switch" />Switch
+              </MenuButton>
+            {/if}
             <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title={store.refreshing || feed.loading ? "Refreshing…" : "Refresh (Ctrl+R)"} disabled={store.refreshing} onclick={refresh}><Icon name="refresh" spinning={store.refreshing || feed.loading} /></button>
           </div>
         {/if}
@@ -374,8 +384,7 @@
   }
   .top.framed {
     width: 100%;
-    max-width: calc(720px + 40px);
-    margin-inline: auto;
+    max-width: calc(680px + 40px);
   }
   .top > .banner {
     margin: 0 20px 8px;
@@ -389,11 +398,11 @@
   .dismiss {
     padding: 2px 4px;
   }
-  /* Form panes: the form at most 720px wide and centred in a full-width scroll area (same as
-     macOS paneFrame). Data panes (cards, charts, file lists) use the whole width. */
+  /* Settings panes: one left-aligned column at most 680px wide, under the pane title rather than
+     centred in a wide window (same as macOS paneFrame). Data panes (cards, charts, file lists) use
+     the whole width. */
   .frame {
-    max-width: 720px;
-    margin-inline: auto;
+    max-width: 680px;
   }
   .frame.wide {
     max-width: none;

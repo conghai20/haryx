@@ -68,4 +68,19 @@
     width: 1px;
     background: var(--label);
   }
+  /* High contrast: system colours replace the palette, so the track gets a border, the fill takes
+     Highlight, and the pace tick keeps its own colour. The tier also reads as a word beside it. */
+  @media (forced-colors: active) {
+    .staff {
+      border: 1px solid CanvasText;
+    }
+    .fill:not(.unknown) {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+    .tick {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
 </style>

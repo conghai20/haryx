@@ -4,19 +4,24 @@
   import { resetLabel } from "../lib/antigravity";
   import { tideWindow, windowSeconds, type FeedWindow } from "../lib/feed";
   import { store } from "../lib/store.svelte";
-  import { SEVEN_DAY_S, pctLabel } from "../lib/tide";
+  import { readingCue } from "../lib/limit";
+  import { SEVEN_DAY_S, isAheadOfPace, pctLabel, tier } from "../lib/tide";
   import TideStaff from "./TideStaff.svelte";
 
   let { window: w, label = w.label, off = false }: { window: FeedWindow; label?: string; off?: boolean } = $props();
+  let windowS = $derived(windowSeconds(w.kind) ?? SEVEN_DAY_S);
+  // The tier in words as well as colour ("near limit", "at limit"), so it reads in high contrast.
+  let cue = $derived(readingCue(w.pct, isAheadOfPace(tideWindow(w), windowS, store.now)));
+  let cueTier = $derived(tier(tideWindow(w), windowS, store.now));
 </script>
 
 <div class="bar">
   <div class="bar-label caption">
-    <span class="secondary">{label}</span>
+    <span class="secondary">{label}{#if cue}<span class="cue" class:warn={cueTier === "warn"} class:limit={cueTier === "limit"}>{" · "}{cue}</span>{/if}</span>
     {#if resetLabel(w.resetsAt)}<span class="tertiary reset">resets {resetLabel(w.resetsAt)}</span>{/if}
   </div>
   <div class="bar-row">
-    <TideStaff window={tideWindow(w)} windowS={windowSeconds(w.kind) ?? SEVEN_DAY_S} now={store.now} height={5} label="{label} usage" {off} />
+    <TideStaff window={tideWindow(w)} {windowS} now={store.now} height={5} label="{label} usage" {off} />
     <span class="pct">{pctLabel(w.pct)}</span>
   </div>
 </div>
@@ -27,6 +32,12 @@
     justify-content: space-between;
     gap: 8px;
     font-weight: 500;
+  }
+  .cue.warn {
+    color: var(--amber-text);
+  }
+  .cue.limit {
+    color: var(--red-text);
   }
   .reset {
     flex: none;

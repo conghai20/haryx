@@ -169,6 +169,43 @@ cannot be released without one. Sections, in this order, only when they have ent
     times out after 90 s, and a failed Codex read no longer re-triggers itself through the auth
     file watcher. Windows already stops a CLI call at 60 s.
 
+- Design critique, phase 2 (settings pages in the Tide Table layout):
+  - Every settings-style page (Auto-switch, Wake, Folder mappings, Setup profiles, AI settings,
+    Backup & maintenance, HaryX account, Team, App preferences, About & updates) is one column
+    aligned under the page title, at most 680 wide, instead of a narrow form centred in a wide
+    window. Each setting is a row: its name and a one-line description on the left, its control on
+    the right, a 1px hairline between rows, section headings in SF Pro / Segoe semibold (DESIGN.md
+    "Settings Row"). macOS: a `.tide` form style replaces the grouped Form's inset cards; controls
+    stay native (Toggle as a switch, Picker, Stepper). Windows: every on/off setting is the app's
+    switch (no native checkboxes), selects are a flat fill with a chevron and a small radius, at
+    most one primary button per page, and destructive actions (Delete account, Purge, Unmap,
+    Remove, Revoke, Unshare, Leave team, Delete team) are red text set apart from neutral ones;
+    macOS does the same with a red destructive button style. CLI: no UI, not applicable.
+  - Auto-switch: Claude, Codex and Antigravity share one rule block on both apps (DESIGN.md
+    "Auto-switch Rule"): an "Auto-switch" switch, "Switch away at" with a stepper and "%" and the
+    range the CLI takes (Claude 50–99.9%, Codex 50–100% in steps of 5; Codex said "Switch at"
+    and used a text field on Windows), and a Tide Staff preview of the account in use with a
+    "switches here" line at the threshold. Less-used options sit behind "Advanced", closed by
+    default and remembered per provider: Claude's weekly switch line, headroom margin, check
+    interval, wait between switches, failed checks before quarantine, API-key accounts, model
+    limits and dry run; Codex's API-key accounts. Every option and its `autoswitch.*` config key
+    is kept. Wake's "Skip at weekly use" gets a stepper and the same preview with a "skips here"
+    line. CLI: no UI; its keys and ranges are unchanged.
+  - Team: Leave team and Delete team are red, set apart from Rename, and confirm first, on macOS
+    and Windows; macOS Revoke on an invite now asks first, as Windows and the web already did.
+    CLI: `haryx team` commands are unchanged, not applicable.
+  - Install and Sign In windows: the HaryX lockup at the top, the current step over a thin cyan
+    staff (indeterminate while it runs, red when it fails), and the output behind "Show details"
+    until there is some, opening by itself on a failure. Windows: both windows (they open
+    520×520 now); macOS: its sign-in/install window gets the same lockup, staff and "Show
+    details" fold (it already folded its output as "Terminal output"). CLI: no UI, not applicable.
+  - A week with fewer than two readings says "Not enough readings yet" in tertiary text instead
+    of an empty staff with a diagonal line, on Windows cards and Usage rows and on macOS cards,
+    Usage rows and the menu bar panel. CLI: no UI, not applicable.
+  - docs/user-guide.md and docs/roadmap.md describe the one dashboard with its provider filter
+    (no per-provider tabs) and the settings layout above; DESIGN.md records the Settings Row,
+    the Auto-switch Rule and the Threshold Preview.
+
 - Windows: the "may run out early" notice gave its time in UTC; it now uses local time, as macOS.
 - Codex: an account added while Codex had no sign-in stayed in HaryX only, so `codex` in a
   terminal still asked you to log in. `add` and `add-key` now make it the account Codex uses when

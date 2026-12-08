@@ -50,7 +50,6 @@ struct MappingsPane: View {
                 Section { } footer: { Text("~ is your home folder.") }
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .onAppear { store.loadMappings() }
     }
@@ -159,7 +158,6 @@ struct MaintenancePane: View {
                 Text("Removes every stored account, backup, and setting. Your current Claude Code login stays as it is.")
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .task { await store.loadExtras() }
         .onAppear(perform: takeExportSelection)

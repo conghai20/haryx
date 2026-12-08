@@ -100,16 +100,15 @@ enum DashboardSection: String, CaseIterable, Identifiable {
 }
 
 extension View {
-    /// The frame every form-style pane uses: the form at most `maxWidth` wide and centred, inside a
-    /// scroll area that fills the window. A grouped Form caps its own content at
-    /// about 720 pt and centres it in anything wider, so the Form stops scrolling itself and sits in a
-    /// full-width ScrollView instead: scrolling and the scroll bar then work across the whole pane.
-    func paneFrame(maxWidth: CGFloat = 720) -> some View {
+    /// The frame every settings-style pane uses (DESIGN.md "Settings Row"): the Form in the HaryX
+    /// settings style, one column at most `maxWidth` wide and aligned to the leading edge under the
+    /// pane title, inside a scroll area that fills the window.
+    func paneFrame(maxWidth: CGFloat = 680) -> some View {
         ScrollView {
-            scrollDisabled(true)
-                .scrollContentBackground(.hidden)
-                .frame(maxWidth: maxWidth)
-                .frame(maxWidth: .infinity)
+            formStyle(.tide)
+                .scrollDisabled(true)
+                .frame(maxWidth: maxWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

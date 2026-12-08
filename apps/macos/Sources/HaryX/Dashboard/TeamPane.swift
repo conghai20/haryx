@@ -44,7 +44,6 @@ struct TeamPane: View {
                 }
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .task {
             await sync.reload()

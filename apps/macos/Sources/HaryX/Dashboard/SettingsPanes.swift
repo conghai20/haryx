@@ -64,10 +64,8 @@ struct ConfigRow: View {
                 editor.disabled(ConfigLayout.isBlocked(entry.key, in: store.config))
             }
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Self.copy[entry.key]?.label ?? entry.key)
-                if let caption = Self.copy[entry.key]?.caption { Text(caption).font(.caption).foregroundStyle(.secondary) }
-            }
+            Text(Self.copy[entry.key]?.label ?? entry.key)
+            if let caption = Self.copy[entry.key]?.caption { Text(caption) }
         }
         .help(entry.key)
         .onAppear { text = entry.value.description }
@@ -195,7 +193,6 @@ struct ConfigPane: View {
                 Text("Auto-switch rules are in Auto-switch. Unknown keys and hand edits in settings.json are preserved.")
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .overlay(alignment: .bottomTrailing) { UnsavedConfigNotice(keys: unsaved) }
         .animation(.default, value: unsaved)
@@ -204,8 +201,6 @@ struct ConfigPane: View {
 
 struct AutoSwitchPane: View {
     @Environment(AppStore.self) private var store
-    @AppStorage(Prefs.autoDryRun) private var dryRun = false
-    @AppStorage(Prefs.autoOnLaunch) private var onLaunch = false
     @State private var unsaved: Set<String> = []
     /// Folds each run of routine checks (polls, no-switch decisions with nothing to act on) into
     /// one line, as the Windows app does.
@@ -219,14 +214,17 @@ struct AutoSwitchPane: View {
     var body: some View {
         let ids = store.shownProviders.filter { store.supports($0).autoSwitch }
         HSplitView {
-            Form {
-                if store.feed.outdated { Section { FeedOutdatedNotice() } }
-                if ids.contains("claude") { claude }
-                if ids.contains("codex") { CodexAutoSwitchSection() }
-                if ids.contains("antigravity") { AntigravityAutoSwitchSection() }
+            ScrollView {
+                Form {
+                    if store.feed.outdated { Section { FeedOutdatedNotice() } }
+                    if ids.contains("claude") { ClaudeAutoSwitchSection(unsaved: $unsaved) }
+                    if ids.contains("codex") { CodexAutoSwitchSection() }
+                    if ids.contains("antigravity") { AntigravityAutoSwitchSection() }
+                }
+                .formStyle(.tide)
+                .scrollDisabled(true)
             }
-            .formStyle(.grouped)
-            .frame(minWidth: 380, maxWidth: 720)
+            .frame(minWidth: 380, maxWidth: 680)
             .task { if ids.contains("codex") { await store.codex.reloadAuto() } }
 
             VStack(spacing: 0) {
@@ -254,42 +252,6 @@ struct AutoSwitchPane: View {
         .animation(.default, value: unsaved)
     }
 
-    @ViewBuilder private var claude: some View {
-                Section {
-                    HStack(spacing: 14) {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.largeTitle)
-                            .foregroundStyle(store.auto.isRunning ? Brand.cyanText : .secondary)
-                            .symbolEffect(.rotate, isActive: store.auto.isRunning)
-                        VStack(alignment: .leading) {
-                            Text(store.auto.isRunning ? "Auto-switch is running" : "Auto-switch is off").font(.headline)
-                            if let poll = store.auto.lastPoll {
-                                Text("Last poll \(poll.formatted(.relative(presentation: .named)))").font(.caption).foregroundStyle(.secondary)
-                            }
-                            if let exit = store.auto.lastExit { Text(exit).font(.caption).foregroundStyle(.red) }
-                        }
-                        Spacer()
-                        Button(store.auto.isRunning ? "Stop" : "Start") {
-                            store.toggleAuto()
-                        }
-                        .buttonStyle(.glassProminent)
-                    }
-                    Toggle("Dry run (log decisions, don't switch)", isOn: $dryRun)
-                        .disabled(store.auto.isRunning)
-                    Toggle(isOn: $onLaunch) {
-                        Text("Always start when HaryX launches")
-                        Text("Off: auto-switch comes back after a quit only if it was running. On: it starts every time, even if you stopped it.")
-                    }
-                    Button("Check Once Now") { Task { await store.runAutoOnce() } }
-                } header: {
-                    ProviderSectionHeader(id: "claude")
-                } footer: {
-                    Text("Runs `haryx auto --json` inside HaryX. When the active account reaches your threshold it moves to another of your own accounts, and every decision appears in the log. Plan limits are set by Anthropic; use only accounts you hold yourself.")
-                }
-                ConfigSection(title: "Claude rules", entries: store.config.filter { $0.key.hasPrefix("autoswitch.") },
-                              unsaved: $unsaved)
-    }
-
     private func icon(_ e: AutoEvent) -> String {
         switch e.severity {
         case .info: "circle.dotted"
@@ -307,51 +269,149 @@ struct AutoSwitchPane: View {
     }
 }
 
-/// Codex's auto-switch: on or off, the percent it moves on at, and whether API keys take over.
+/// Claude's rule block: the in-app `haryx auto --json` loop on or off, the `autoswitch.*` settings
+/// (threshold and strategy in view, the rest under Advanced), and a check run now.
+private struct ClaudeAutoSwitchSection: View {
+    @Environment(AppStore.self) private var store
+    @AppStorage(Prefs.autoDryRun) private var dryRun = false
+    @AppStorage(Prefs.autoOnLaunch) private var onLaunch = false
+    @Binding var unsaved: Set<String>
+    @State private var threshold: Double?
+    @State private var saveTask: Task<Void, Never>?
+
+    /// Shown in the block itself; every other `autoswitch.*` key, including any new one, is Advanced.
+    private static let inView: Set<String> = ["autoswitch.threshold", "autoswitch.strategy"]
+
+    private var stored: Double {
+        if case .number(let n) = store.configValue("autoswitch.threshold") { return n }
+        return 90
+    }
+
+    var body: some View {
+        let rules = store.config.filter { $0.key.hasPrefix("autoswitch.") }
+        AutoSwitchRule(
+            provider: "claude",
+            isOn: Binding(get: { store.auto.isRunning }, set: { on in if on != store.auto.isRunning { store.toggleAuto() } }),
+            caption: "Moves Claude to another of your own accounts when the one in use reaches the line.",
+            threshold: Binding(get: { threshold ?? stored }, set: { save($0) }),
+            rule: .claude,
+            footer: "Runs `haryx auto --json` inside HaryX, and every decision appears in the log. Plan limits are set by Anthropic; use only accounts you hold yourself."
+        ) {
+            AutoRunStatus()
+        } extra: {
+            ConfigRows(entries: rules.filter { $0.key == "autoswitch.strategy" }, unsaved: $unsaved)
+            Toggle(isOn: $onLaunch) {
+                Text("Always start when HaryX launches")
+                Text("Off: it comes back after a quit only if it was running.")
+            }
+            SettingActions {
+                Button("Check once now") { Task { await store.runAutoOnce() } }
+            }
+        } advanced: {
+            ConfigRows(entries: rules.filter { !Self.inView.contains($0.key) }, unsaved: $unsaved)
+            Toggle(isOn: $dryRun) {
+                Text("Dry run")
+                Text("Log the decisions without switching.")
+            }
+            .disabled(store.auto.isRunning)
+        }
+    }
+
+    /// Saves once the stepper rests, so a run of clicks is one `haryx config set`.
+    private func save(_ value: Double) {
+        threshold = value
+        saveTask?.cancel()
+        saveTask = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            await store.configSet("autoswitch.threshold", ThresholdRule.figure(value))
+            threshold = nil
+        }
+    }
+}
+
+/// Whether Claude's loop runs: live in cyan with its last poll, or off; its last exit in red.
+private struct AutoRunStatus: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .foregroundStyle(store.auto.isRunning ? Brand.cyanText : .secondary)
+                    .symbolEffect(.rotate, isActive: store.auto.isRunning)
+                Text(store.auto.isRunning ? "Running" : "Off")
+                    .foregroundStyle(store.auto.isRunning ? Brand.cyanText : .secondary)
+                if let poll = store.auto.lastPoll {
+                    Text("· last poll \(poll.formatted(.relative(presentation: .named)))").foregroundStyle(.secondary)
+                }
+            }
+            .font(.callout)
+            if let exit = store.auto.lastExit { Text(exit).font(.caption).foregroundStyle(Brand.limit) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Codex's rule block: on or off, the percent it moves on at, and (Advanced) whether API keys take over.
 private struct CodexAutoSwitchSection: View {
     @Environment(AppStore.self) private var store
     @State private var threshold: Double?
+    @State private var saveTask: Task<Void, Never>?
 
     var body: some View {
         let codex = store.codex
-        Section {
-            if let auto = codex.auto {
-                Toggle("Auto-switch", isOn: Binding(get: { auto.autoSwitch }, set: { on in Task { await codex.setAutoSwitch(on) } }))
-                LabeledContent("Switch at") {
-                    Stepper(value: Binding(get: { threshold ?? auto.threshold }, set: { threshold = $0 }), in: Codex.AutoSwitch.thresholdRange, step: Codex.AutoSwitch.thresholdStep) {
-                        Text("\(Int(threshold ?? auto.threshold))%").monospacedDigit()
-                    } onEditingChanged: { editing in
-                        if !editing, let threshold { Task { await codex.setThreshold(threshold); self.threshold = nil } }
-                    }
-                }
+        if let auto = codex.auto {
+            AutoSwitchRule(
+                provider: "codex",
+                isOn: Binding(get: { auto.autoSwitch }, set: { on in Task { await codex.setAutoSwitch(on) } }),
+                caption: "Moves Codex to the ChatGPT account with the most left when the one in use reaches the line.",
+                threshold: Binding(get: { threshold ?? auto.threshold }, set: { save($0) }),
+                rule: .codex,
+                footer: "Checks every 5 minutes, even with HaryX closed."
+            ) {
+                EmptyView()
+            } extra: {
+                EmptyView()
+            } advanced: {
                 Toggle(isOn: Binding(get: { auto.apiKeysAsOverflow }, set: { on in Task { await codex.setAPIKeysAsOverflow(on) } })) {
-                    Text("API keys as overflow")
-                    Text("When every ChatGPT account is spent, an API key takes over. Keys are billed per token.")
+                    Text("Include API-key accounts")
+                    Text("When every ChatGPT account is spent, an API key takes over. Keys bill per token.")
                 }
-            } else {
-                Text(codex.error ?? "Reading Codex's settings…").foregroundStyle(.secondary)
             }
-        } header: {
-            ProviderSectionHeader(id: "codex")
-        } footer: {
-            Text("Moves Codex to the ChatGPT account with the most left when the one in use passes the threshold, in its 5-hour or weekly window. Checks every 5 minutes, even with HaryX closed.")
+        } else {
+            Section {
+                Text(codex.error ?? "Reading Codex's settings…").foregroundStyle(.secondary)
+            } header: {
+                ProviderSectionHeader(id: "codex")
+            }
+        }
+    }
+
+    private func save(_ value: Double) {
+        threshold = value
+        saveTask?.cancel()
+        saveTask = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            await store.codex.setThreshold(Codex.AutoSwitch.clampedThreshold(value))
+            threshold = nil
         }
     }
 }
 
 /// Antigravity has no active account to switch: a run without an account starts as the one with the
-/// most quota left.
+/// most quota left. Same block, without a threshold.
 private struct AntigravityAutoSwitchSection: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
         let agy = store.antigravity
-        Section {
-            Toggle("Run picks most quota", isOn: Binding(get: { agy.autoSwitch }, set: { on in Task { await agy.setAutoSwitch(on) } }))
-        } header: {
-            ProviderSectionHeader(id: "antigravity")
-        } footer: {
-            Text("A run without an account starts as the signed-in one with the most quota left. A session already running keeps its account.")
-        }
+        AutoSwitchRule(
+            provider: "antigravity",
+            isOn: Binding(get: { agy.autoSwitch }, set: { on in Task { await agy.setAutoSwitch(on) } }),
+            caption: "Run picks most quota: a run without an account starts as the signed-in one with the most left.",
+            footer: "A session already running keeps its account."
+        )
     }
 }

@@ -33,7 +33,6 @@ struct WakePane: View {
                 Section { ProgressView("Loading wake status…") }
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .onAppear(perform: load)
         .onChange(of: store.wake) { load() }

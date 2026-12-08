@@ -67,7 +67,6 @@ struct ProfilesPane: View {
             header
             inventorySections
         }
-        .formStyle(.grouped)
         .paneFrame()
         .toolbar {
             ToolbarItemGroup {

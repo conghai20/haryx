@@ -30,7 +30,6 @@ struct HaryXAccountPane: View {
                 SignedOutSection(sync: sync)
             }
         }
-        .formStyle(.grouped)
         .paneFrame()
         .task { await sync.reload() }
         .sheet(item: Binding(get: { sync.consentRequest }, set: { sync.consentRequest = $0 })) { kind in

@@ -24,5 +24,5 @@ private let haryx = URL(fileURLWithPath: "/Applications/HaryX.app/Contents/Resou
 @Test func installOutcomesNameTheTool() {
     #expect(ToolInstall.gemini.title == "Install Gemini CLI")
     #expect(ToolInstall.antigravity.succeeded == "Antigravity CLI is installed.")
-    #expect(ToolInstall.claude.failed(exitCode: 2) == "The installer stopped (exit code 2). Its output above says why.")
+    #expect(ToolInstall.claude.failed(exitCode: 2) == "The installer stopped (exit code 2). Its output below says why.")
 }

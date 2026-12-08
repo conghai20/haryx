@@ -232,3 +232,20 @@ fn a_switch_waits_for_a_refresh_of_its_target() {
     let live = s.live().unwrap().read().unwrap().unwrap();
     assert_eq!(live.refresh_token(), Some("rt-rotated"));
 }
+
+#[test]
+fn endpoint_overrides_apply_to_debug_builds_only() {
+    // SAFETY: the only test that reads or writes HARYX_CODEX_AUTH_URL; nothing else in this
+    // crate calls Endpoints::from_env.
+    unsafe { std::env::set_var("HARYX_CODEX_AUTH_URL", "http://127.0.0.1:9/") };
+    let got = Endpoints::from_env();
+    // SAFETY: as above.
+    unsafe { std::env::remove_var("HARYX_CODEX_AUTH_URL") };
+    let want = if cfg!(debug_assertions) {
+        "http://127.0.0.1:9"
+    } else {
+        AUTH_BASE
+    };
+    assert_eq!(got.auth, want);
+    assert_eq!(got.chatgpt, CHATGPT_BASE);
+}

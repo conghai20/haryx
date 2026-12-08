@@ -45,8 +45,13 @@ impl Endpoints {
         }
     }
 
-    /// OpenAI's, or the overrides in `HARYX_CODEX_AUTH_URL` / `HARYX_CODEX_CHATGPT_URL`.
+    /// OpenAI's. Debug builds (tests, local development) honour `HARYX_CODEX_AUTH_URL` /
+    /// `HARYX_CODEX_CHATGPT_URL`; a release build ignores them, so nothing in the environment can
+    /// send refresh tokens or access tokens to another host.
     pub fn from_env() -> Self {
+        if !cfg!(debug_assertions) {
+            return Self::openai();
+        }
         let var = |name: &str, default: &str| {
             std::env::var(name)
                 .ok()

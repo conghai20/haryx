@@ -3,6 +3,7 @@
 // lighting each milestone it reaches. No dates are promised.
 import type { Release } from "../lib/release";
 import { REPO_URL } from "../lib/release";
+import { CODEX_RELEASED } from "../lib/providers";
 
 interface Props {
   release: Release | null;
@@ -20,30 +21,50 @@ interface Group {
   stops: readonly Stop[];
 }
 
-const GROUPS: readonly Group[] = [
+// Built on main, not released yet (CHANGELOG.md [Unreleased]). They move to Shipped on their
+// own when lib/providers.ts marks Codex released, since both land in the same release.
+const NEXT_RELEASE: readonly Stop[] = [
   {
-    stage: "shipped",
-    label: "Shipped",
-    stops: [
-      { title: "The haryx CLI", line: "Every claude-swap command rebuilt in Rust, drop-in compatible, for macOS, Linux and Windows." },
-      { title: "HaryX for macOS", line: "A menu bar app: usage at a glance, switching, sign-in and a dashboard with every control." },
-      { title: "HaryX for Windows", line: "A tray app with a flyout and a dashboard over the same CLI." },
-      { title: "Setup profiles", line: "Carry your Claude Code setup to another machine in one file, with a dry run and rollback." },
-      { title: "Usage history", line: "Tokens and API-price cost by account, project, session and model, kept on your machine." },
-      { title: "Continue on another account", line: "When an account runs out, resume the same conversation on another." },
-      { title: "Updates inside the apps", line: "Download, verify and install new versions from About & Updates." },
-      { title: "HaryX account and sync", line: "Sign in with a WeCoAp ID and sync between your machines, end-to-end encrypted." },
-      { title: "HaryX web", line: "Your accounts, usage, profiles and machines from any browser, unlocked only in your tab." },
-      { title: "Teams", line: "A team admin shares token accounts with members, encrypted end to end to each of them." },
-      { title: "More ways to install", line: "Homebrew, crates.io, PyPI and npm, beside the install scripts." },
-      { title: "Google accounts", line: "Gemini CLI and Antigravity CLI accounts in one Google tab, with quota per model." },
-      { title: "Codex accounts", line: "Codex CLI accounts in a Codex tab: ChatGPT sign-ins and API keys, limits, auto-switch and sync." },
-    ],
+    title: "Codex accounts",
+    line: "Codex CLI accounts: ChatGPT sign-ins and API keys, limits, auto-switch, and sign-ins synced end-to-end encrypted.",
   },
+  {
+    title: "One page per area",
+    line: "Accounts, Usage, Sessions and Auto-switch in the apps, each with a filter for Claude, Gemini, Antigravity and Codex.",
+  },
+];
+
+const SHIPPED: readonly Stop[] = [
+  { title: "The haryx CLI", line: "Every claude-swap command rebuilt in Rust, drop-in compatible, for macOS, Linux and Windows." },
+  { title: "HaryX for macOS", line: "A menu bar app: usage at a glance, switching, sign-in and a dashboard with every control." },
+  { title: "HaryX for Windows", line: "A tray app with a flyout and a dashboard over the same CLI." },
+  { title: "Setup profiles", line: "Carry your Claude Code setup to another machine in one file, with a dry run and rollback." },
+  { title: "Usage history", line: "Tokens and API-price cost by account, project, session and model, kept on your machine." },
+  { title: "Continue on another account", line: "When an account runs out, resume the same conversation on another." },
+  { title: "Updates inside the apps", line: "Download, verify and install new versions from About & Updates." },
+  { title: "HaryX account and sync", line: "Sign in with a WeCoAp ID and sync between your machines, end-to-end encrypted." },
+  { title: "HaryX web", line: "Your Claude readings, usage, profiles and machines from any browser, unlocked only in your tab." },
+  { title: "Teams", line: "A team admin shares token accounts with members, encrypted end to end to each of them." },
+  { title: "More ways to install", line: "Homebrew, crates.io, PyPI and npm, beside the install scripts." },
+  { title: "Google accounts", line: "Gemini CLI and Antigravity CLI accounts, with quota per model." },
+  ...(CODEX_RELEASED ? NEXT_RELEASE : []),
+];
+
+// Shipped is one summary row; the full list sits behind a disclosure so Next and Later stay in view.
+const SHIPPED_SUMMARY: Stop = {
+  title: release ? `Everything up to HaryX ${release.version}` : "Everything released so far",
+  line: CODEX_RELEASED
+    ? "The CLI, the macOS and Windows apps, HaryX web, sync, teams, setup profiles, usage history, and Google and Codex accounts."
+    : "The CLI, the macOS and Windows apps, HaryX web, sync, teams, setup profiles, usage history and Google accounts.",
+};
+
+const GROUPS: readonly Group[] = [
+  { stage: "shipped", label: "Shipped", stops: SHIPPED },
   {
     stage: "next",
     label: "Next",
     stops: [
+      ...(CODEX_RELEASED ? [] : NEXT_RELEASE.map((s) => ({ ...s, line: `Built; in the next release. ${s.line}` }))),
       { title: "winget", line: "HaryX for Windows in the winget catalog." },
       { title: "First sync notice", line: "A security mail when a new machine first uploads sync data." },
     ],
@@ -88,15 +109,43 @@ const GROUPS: readonly Group[] = [
             <h3 class="group-label" data-reveal="wipe">
               {g.label}
             </h3>
-            <ul class="stops">
-              {g.stops.map((s) => (
-                <li class="stop" data-stop>
-                  <span class="node" aria-hidden="true" />
-                  <span class="stop-title">{s.title}</span>
-                  <span class="stop-line">{s.line}</span>
-                </li>
-              ))}
-            </ul>
+            {g.stage === "shipped" ? (
+              <div class="shipped">
+                <ul class="stops">
+                  <li class="stop" data-stop>
+                    <span class="node" aria-hidden="true" />
+                    <span class="stop-title">{SHIPPED_SUMMARY.title}</span>
+                    <span class="stop-line">{SHIPPED_SUMMARY.line}</span>
+                  </li>
+                </ul>
+                <details class="more" data-roadmap-more>
+                  <summary>
+                    <span class="more-open">Full list</span>
+                    <span class="more-close">Hide the list</span>
+                    <span class="more-count">{g.stops.length} milestones</span>
+                  </summary>
+                  <ul class="stops stops--more">
+                    {g.stops.map((s) => (
+                      <li class="stop is-lit">
+                        <span class="node" aria-hidden="true" />
+                        <span class="stop-title">{s.title}</span>
+                        <span class="stop-line">{s.line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            ) : (
+              <ul class="stops">
+                {g.stops.map((s) => (
+                  <li class="stop" data-stop>
+                    <span class="node" aria-hidden="true" />
+                    <span class="stop-title">{s.title}</span>
+                    <span class="stop-line">{s.line}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </>
       ))
@@ -200,6 +249,61 @@ const GROUPS: readonly Group[] = [
   }
   .stop-line {
     color: var(--ink-2);
+  }
+
+  /* The full Shipped list: a quiet disclosure under the summary row. */
+  .more summary {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding-block: 14px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--ink-2);
+    border-bottom: 1px solid var(--rule);
+  }
+  .more summary::-webkit-details-marker {
+    display: none;
+  }
+  .more-open,
+  .more-close {
+    font-weight: 500;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 4px;
+  }
+  .more-open::after {
+    content: " +";
+    color: var(--live);
+  }
+  .more-close::after {
+    content: " \2212";
+    color: var(--live);
+  }
+  .more summary:hover .more-open,
+  .more summary:hover .more-close {
+    text-decoration-color: currentColor;
+  }
+  .more-count {
+    font-size: 0.875rem;
+    color: var(--ink-3);
+  }
+  .more .more-close,
+  .more[open] .more-open {
+    display: none;
+  }
+  .more[open] .more-close {
+    display: inline;
+  }
+  .stops--more {
+    border-top: 0;
+  }
+  .stops--more .node {
+    width: 8px;
+    height: 8px;
+    left: calc(var(--rail-x) - 3px);
+    margin-top: 8px;
   }
 
   /* Each node is positioned against the road (the nearest positioned box), so it lands on

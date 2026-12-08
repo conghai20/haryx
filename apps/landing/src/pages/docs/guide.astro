@@ -4,21 +4,39 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 import Cmd from "../../components/Cmd.astro";
 import { MAC_INSTALL, WIN_INSTALL } from "../../lib/install";
 import { RELEASES_URL } from "../../lib/release";
+import { CODEX_RELEASED } from "../../lib/providers";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const doc = (path: string) => `${base}docs/${path}`;
 const PLATFORM_URL = "https://haryx.wecoap.com/platform/";
+
+// "On this page", in the order of the h2s below.
+const TOC = [
+  ["before-you-start", "Before you start"],
+  ["install", "Install"],
+  ["quick-start", "Quick start"],
+  ["macos", "macOS app"],
+  ["windows", "Windows app"],
+  ["web", "HaryX web"],
+  ["sync", "Sync between machines"],
+  ["profiles", "Move your setup"],
+  ["more", "More features"],
+  ["troubleshooting", "Troubleshooting"],
+] as const;
 ---
 
 <DocsLayout
+  toc={TOC}
   title="User guide"
   description="How to use HaryX: install, the macOS and Windows apps, HaryX web, sync, setup profiles, teams and the haryx command."
 >
   <p class="lead">
     HaryX is a control center for your Claude Code accounts. It shows each account's 5-hour and weekly usage, picks
     which account Claude Code is signed in as, signs expired accounts back in, runs Claude as a given account per folder
-    or per terminal window, and carries your Claude Code setup from one machine to another. It also keeps accounts for
-    <a href="#google">Gemini CLI and Antigravity CLI</a>, and for <a href="#codex">Codex CLI</a>.
+    or per terminal window, and carries your Claude Code setup from one machine to another. It also keeps accounts
+    for <a href="#google">Gemini CLI and Antigravity CLI</a>{
+      CODEX_RELEASED ? ", and for " : ", and, from the next release, for "
+    }<a href="#codex">Codex CLI</a>.
   </p>
 
   <div class="table-wrap">
@@ -446,7 +464,22 @@ haryx ai usage summary   # this week per account: tokens, cost, times out of quo
 
   <h3 id="google">Google: Gemini CLI and Antigravity CLI</h3>
   <p>
-    Pick <strong>Google</strong> in either app. Personal Google sign-ins (free, Google One AI Pro and Ultra) run in
+    {
+      CODEX_RELEASED ? (
+        <>
+          In either app, Accounts, Usage, Sessions and Auto-switch show every provider on one page, with a filter for
+          <strong>All</strong>, <strong>Claude</strong>, <strong>Gemini</strong>, <strong>Antigravity</strong> and
+          <strong>Codex</strong>.
+        </>
+      ) : (
+        <>
+          Pick <strong>Google</strong> in either app. From the next release the provider tabs give way to one page per
+          area (Accounts, Usage, Sessions, Auto-switch) with a filter for <strong>All</strong>,
+          <strong>Claude</strong>, <strong>Gemini</strong>, <strong>Antigravity</strong> and <strong>Codex</strong>.
+        </>
+      )
+    }{" "}
+    Personal Google sign-ins (free, Google One AI Pro and Ultra) run in
     Antigravity CLI (<code>agy</code>), each in its own profile; API keys and Vertex AI projects run in Gemini CLI.
     HaryX never reads a Google login.
   </p>
@@ -462,9 +495,17 @@ haryx ai --provider gemini switch work                 # the account a plain \`g
     quota left; a session already running keeps its account.
   </p>
 
-  <h3 id="codex">Codex CLI</h3>
+  <h3 id="codex">Codex CLI{!CODEX_RELEASED && <span class="badge">In the next release</span>}</h3>
+  {
+    !CODEX_RELEASED && (
+      <p class="note">
+        Codex support is built but not in a release yet; it comes in the next version. What follows describes it as it
+        will ship.
+      </p>
+    )
+  }
   <p>
-    Pick <strong>Codex</strong> in either app. HaryX keeps ChatGPT sign-ins (with their plan's 5-hour and weekly
+    In either app, pick <strong>Codex</strong> in the provider filter on Accounts, Usage or Sessions. HaryX keeps ChatGPT sign-ins (with their plan's 5-hour and weekly
     limits) and OpenAI API keys (billed per token). As for Claude Code, a switch changes the sign-in Codex itself uses,
     so a plain <code>codex</code>, the IDE extension and the Codex app all follow the active account.
   </p>
@@ -498,7 +539,7 @@ haryx ai --provider codex auto on                   # auto-switch, off until you
       signed-in ChatGPT account with the most left; API keys join only with <code>auto --api-keys on</code>.
     </li>
     <li>
-      <strong>Sessions:</strong> the Codex tab's <strong>Recent sessions</strong> marks those at their limit;
+      <strong>Sessions:</strong> the Sessions page, filtered to Codex, marks recent sessions at their limit;
       <strong>Continue on Another Account</strong> switches and resumes the session in a terminal.
     </li>
     <li>

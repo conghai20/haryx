@@ -4,7 +4,7 @@ interface Props {
   class?: string;
 }
 const { class: className } = Astro.props;
-const S = { fill: "none", stroke: "currentColor", "stroke-width": 7, "stroke-linecap": "butt", "stroke-linejoin": "bevel" };
+const S = { fill: "none", stroke: "currentColor", "stroke-width": 7, "stroke-linecap": "butt", "stroke-linejoin": "bevel" } as const;
 ---
 
 <svg class:list={["wordmark", className]} viewBox="-2 -2 190 44" role="img" aria-label="HARYX">

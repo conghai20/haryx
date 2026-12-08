@@ -100,6 +100,18 @@ cannot be released without one. Sections, in this order, only when they have ent
   requests, auto-switch is off until you start it, and it never reads a Google sign-in. No app or
   CLI behavior changes with this.
 
+### Security
+
+- macOS: a HaryX secret too long for one `security -i` line (over about 2 KB: a Claude sign-in
+  carrying MCP tokens, a Codex sign-in) is no longer passed to `security` on the command line,
+  where `ps` shows it. HaryX's own Keychain items (`haryx`, `haryx-*`) now store such a value as
+  several items written through stdin and read back whole. An older `haryx` reading one of them
+  finds no usable credential. The items Claude Code, Codex and claude-swap read stay one item and
+  are written as Claude Code writes its own. Nothing is written in-process through
+  Security.framework: that gave items the partition of the ad-hoc signed `haryx`, and every later
+  read, Claude Code's included, asked for the login keychain password. CLI only; the macOS app
+  uses the CLI, and the Windows app keeps secrets in DPAPI files, not a Keychain.
+
 ## [0.3.12] - 2026-12-05
 
 ### Added

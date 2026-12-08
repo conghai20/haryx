@@ -18,6 +18,7 @@ import {
   type GeminiList,
   type GeminiResult,
 } from "./gemini";
+import { feed } from "./feed.svelte";
 import { store } from "./store.svelte";
 
 class GeminiStore {
@@ -31,7 +32,13 @@ class GeminiStore {
 
   accounts = $derived(this.list?.accounts ?? []);
 
-  async load() {
+  /** One feed read of Gemini (or `list --json` on a haryx without the feed). */
+  load(): Promise<void> {
+    return feed.refresh(["gemini"]);
+  }
+
+  /** `list --json`: an older haryx's way to list. */
+  async loadOwn() {
     this.loading = true;
     try {
       this.list = parseGeminiList(await api.json<unknown>([...GEMINI, "list", "--json"]));

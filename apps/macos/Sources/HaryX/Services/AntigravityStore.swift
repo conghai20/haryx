@@ -2,11 +2,12 @@ import Foundation
 import HaryXCore
 import Observation
 
-/// AI › Accounts and Usage while the sidebar's provider is Antigravity: `haryx ai --provider antigravity …`.
-/// Usage calls Google once per account (up to ~30 s), so it runs after the list, on open and Refresh only.
+/// Antigravity's actions: `haryx ai --provider antigravity …`. Its accounts and quota come from the
+/// feed (`FeedStore` → `apply`), which calls Google once per account (up to ~30 s), so Antigravity is
+/// read on open and Refresh only, never on the poll.
 @MainActor @Observable
 final class AntigravityStore {
-    /// nil until the first list read.
+    /// nil until the first feed read.
     private(set) var accounts: [Antigravity.Account]?
     private(set) var doctor: Antigravity.Doctor?
     /// The last failed command's message (the CLI's stderr), shown inline.
@@ -14,16 +15,9 @@ final class AntigravityStore {
     private(set) var busy = false
     /// A run without an account starts as `next`, the account with the most quota left.
     private(set) var autoSwitch = false
-    /// From the last usage read; nil until then or when no quota could be read.
-    private(set) var next: Int?
-
-    /// Quota by account number; an account in `quotaErrors` instead failed its read.
-    private(set) var quota: [Int: [Antigravity.Quota]] = [:]
-    private(set) var quotaErrors: [Int: String] = [:]
-    private(set) var usageError: String?
-    private(set) var usageLoading = false
-
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
+    /// Reads the accounts again (the feed's Antigravity read), after an action or a sign-in.
+    @ObservationIgnored var reload: () async -> Void = {}
 
     private static let base = ["ai", "--provider", "antigravity"]
 
@@ -49,24 +43,17 @@ final class AntigravityStore {
 
     // MARK: accounts
 
-    /// Doctor alongside the list, then each account's quota once the list is in.
-    func load() async {
-        async let check: Void = checkInstall()
-        await reloadList()
-        await reloadUsage()
-        await check
+    /// The feed's read.
+    func apply(_ list: [Antigravity.Account], autoSwitch: Bool) {
+        if accounts != list { accounts = list }
+        self.autoSwitch = autoSwitch
+        error = nil
     }
 
-    func reloadList() async {
-        do {
-            let list = try await call(Antigravity.List.self, ["list"])
-            accounts = list.accounts
-            autoSwitch = list.autoSwitch
-            error = nil
-        } catch {
-            if accounts == nil { accounts = [] }
-            self.error = error.localizedDescription
-        }
+    /// The feed could not read Antigravity; the last accounts stay.
+    func apply(error message: String) {
+        if accounts == nil { accounts = [] }
+        error = message
     }
 
     /// A failed doctor leaves no banner: the list's own error already says what is wrong.
@@ -91,11 +78,6 @@ final class AntigravityStore {
         }
     }
 
-    /// The account to lead with: the one with the most quota left, else the first signed in.
-    var lead: Antigravity.Account? {
-        accounts?.first { $0.num == next } ?? accounts?.first(where: \.signedIn) ?? accounts?.first
-    }
-
     /// An empty name clears the alias.
     func rename(_ account: Antigravity.Account, to name: String) async -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
@@ -113,29 +95,11 @@ final class AntigravityStore {
         defer { busy = false }
         do {
             let outcome = try await call(Antigravity.Outcome.self, args)
-            await reloadList()
+            await reload()
             return outcome
         } catch {
             self.error = error.localizedDescription
             return nil
-        }
-    }
-
-    // MARK: usage
-
-    func reloadUsage() async {
-        usageLoading = true
-        defer { usageLoading = false }
-        do {
-            let usage = try await call(Antigravity.Usage.self, ["usage"])
-            guard !Task.isCancelled else { return }
-            quota = Dictionary(usage.accounts.compactMap { a in a.quota.map { (a.num, $0) } }, uniquingKeysWith: { $1 })
-            quotaErrors = Dictionary(usage.accounts.compactMap { a in a.error.map { (a.num, $0) } }, uniquingKeysWith: { $1 })
-            next = usage.next
-            usageError = nil
-        } catch is CancellationError {
-        } catch {
-            usageError = error.localizedDescription
         }
     }
 }

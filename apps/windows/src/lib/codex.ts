@@ -55,7 +55,22 @@ export interface CodexSwitched {
   warning: string | null;
   /** The live sign-in was an account HaryX did not know: it was saved as this number. */
   savedNew: number | null;
+  /**
+   * Codex's shared background server after the switch: `restarted`, `waiting` (restarting it would stop
+   * the sessions in `helperSessions`), `failed`; null when it needed nothing, and from older CLIs.
+   */
+  helper: string | null;
+  helperSessions: string[];
 }
+
+/** New codex sessions stay on the old account until the background server restarts, which would stop
+ * running sessions now: the app asks. */
+export function restartHeldBack(s: Pick<CodexSwitched, "helper">): boolean {
+  return s.helper === "waiting";
+}
+
+/** `restart-server`. */
+export const RESTART_SERVER_ARGS = [...CODEX, "restart-server", "--json"];
 
 /** `add-key`, `alias` print this on success. */
 export interface CodexSaved {
@@ -139,7 +154,14 @@ export function parseCodexList(value: unknown): CodexList {
 /** `switch --json`; missing fields read as none. */
 export function parseSwitched(value: unknown): CodexSwitched {
   const v = (value ?? {}) as Record<string, unknown>;
-  return { active: num(v.active) ?? 0, warning: str(v.warning), savedNew: num(v.savedNew) };
+  const sessions = Array.isArray(v.helperSessions) ? v.helperSessions.filter((x): x is string => typeof x === "string") : [];
+  return {
+    active: num(v.active) ?? 0,
+    warning: str(v.warning),
+    savedNew: num(v.savedNew),
+    helper: str(v.helper),
+    helperSessions: sessions,
+  };
 }
 
 /** The card's title: its alias, else the email, else "Account N". */

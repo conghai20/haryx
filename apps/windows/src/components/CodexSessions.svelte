@@ -9,6 +9,14 @@
   import type { MenuSection } from "./MenuButton.svelte";
   import MenuButton from "./MenuButton.svelte";
 
+  /** Only this account's sessions (the details panel); every session without it (Sessions). */
+  let { account = null }: { account?: number | null } = $props();
+  let sessions = $derived(account == null ? codex.sessions : (codex.sessions?.filter((s) => s.account?.num === account) ?? null));
+
+  $effect(() => {
+    if (codex.sessions === null) void codex.loadSessions();
+  });
+
   function menu(s: CodexSession): MenuSection[] {
     return [
       {
@@ -19,18 +27,19 @@
   }
 </script>
 
-<section class="sessions" aria-labelledby="codex-sessions-title">
-  <h2 id="codex-sessions-title">Recent sessions</h2>
-  <p class="caption secondary">
-    Codex sessions on this PC, newest first. A session that hit its limit can continue on another account.
-  </p>
-  {#if codex.sessions === null}
+<section class="sessions" aria-label="Recent Codex sessions">
+  {#if account == null}
+    <p class="caption secondary">
+      Recent Codex sessions on this PC, newest first. A session that hit its limit can continue on another account.
+    </p>
+  {/if}
+  {#if sessions === null}
     <p class="caption secondary" role="status">Reading your Codex sessions…</p>
-  {:else if codex.sessions.length === 0}
+  {:else if sessions.length === 0}
     <p class="caption secondary">No Codex sessions yet.</p>
   {:else}
     <ul class="list">
-      {#each codex.sessions as s (s.id)}
+      {#each sessions as s (s.id)}
         {@const targets = handoffTargets(s, codex.accounts)}
         <li class:limit={s.limitReached}>
           <div class="text">
@@ -55,13 +64,6 @@
 </section>
 
 <style>
-  .sessions {
-    margin-top: 20px;
-  }
-  h2 {
-    font-size: 15px;
-    margin: 0 0 2px;
-  }
   .list {
     list-style: none;
     margin: 10px 0 0;

@@ -18,8 +18,9 @@ extension AppStore {
         }
     }
 
-    /// Codex's ChatGPT sign-in in the sign-in window: `codex login` in a staging home (the live
-    /// sign-in is left alone). `again` signs a signed-out account in again, into its own slot.
+    /// Codex's ChatGPT sign-in in the sign-in window: `codex login` in a staging home. An existing
+    /// live sign-in is left alone; when Codex has none, the CLI makes the new account live.
+    /// `again` signs a signed-out account in again, into its own slot.
     func signInCodex(again account: Codex.Account? = nil, deviceCode: Bool = false) {
         guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
         let title = account.map { "Sign In to Codex Again (\($0.displayName))" } ?? "Add Codex Account"
@@ -28,14 +29,8 @@ extension AppStore {
         if deviceCode { args.append("--device") }
         startInWindow(LoginSession(title: title, identityKey: account?.identityKey), cli.executable, args) { [weak self] finished in
             if case .succeeded(let message) = finished.state { self?.flash(message) }
-            await self?.codex.reloadList()
+            await self?.codex.reload()
         }
-    }
-
-    /// `haryx ai --provider codex run N` in a terminal, in `folder`: switches, then starts codex.
-    func runCodex(_ account: Codex.Account, folder: String) {
-        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
-        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider codex run \(account.num)", folder: folder)
     }
 
     /// `haryx ai --provider codex handoff <session> N` in a terminal: switches to that account, then

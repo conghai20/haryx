@@ -11,6 +11,8 @@ export const api = {
   haryx: (args: string[], stdin?: string, passphrase?: string) =>
     invoke<RunResult>("haryx", { args, stdin: stdin ?? null, passphrase: passphrase ?? null }),
   json: <T>(args: string[]) => invoke<T>("haryx_json", { args }),
+  /** `json` with the haryx bundled with the app, when the one in use is another (older) copy. */
+  jsonBundled: <T>(args: string[]) => invoke<T>("haryx_json_bundled", { args }),
   setPrefs: (prefs: Prefs) => invoke<void>("set_prefs", { prefs }),
   autoStart: () => invoke<void>("auto_start"),
   desktopRows: () => invoke<DesktopRow[]>("desktop_rows"),

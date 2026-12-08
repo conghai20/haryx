@@ -3,13 +3,12 @@
 use std::io::BufRead;
 
 use haryx_core::Error;
+use haryx_core::provider::codex::helper::{self, Settle};
 use haryx_core::provider::codex::limits::{self, Reading};
 use haryx_core::provider::codex::login::{self, LoginMode};
 use haryx_core::provider::codex::refresh::Endpoints;
 use haryx_core::provider::codex::switch::{self, Capture, Repair};
-use haryx_core::provider::codex::{
-    self, Account, CodexStore, Kind, autoswitch, history, running, sessions,
-};
+use haryx_core::provider::codex::{self, Account, CodexStore, Kind, autoswitch, history, sessions};
 use haryx_core::switcher::prompt_secret;
 use haryx_core::usage_history::report;
 use serde_json::{Value, json};
@@ -44,18 +43,18 @@ pub fn run(action: &CodexAction, json: bool) -> Result<(), CommandError> {
             };
             let (account, saved) =
                 login::add_chatgpt(&store, mode, alias.as_deref(), into, now).map_err(fail)?;
-            report_saved(&store, &account, saved, json)
+            report_added(&store, &account, saved, json, now)
         }
         CodexAction::AddKey { key, alias } => {
             let key = read_key(key.as_deref())?;
             let (account, saved) =
                 login::add_api_key(&store, &key, alias.as_deref(), now).map_err(fail)?;
-            report_saved(&store, &account, saved, json)
+            report_added(&store, &account, saved, json, now)
         }
         CodexAction::Import { alias } => {
             let (account, saved) =
                 switch::save_current(&store, alias.as_deref(), now).map_err(fail)?;
-            report_saved(&store, &account, saved, json)
+            report_saved(&store, &account, saved, json, false)
         }
         CodexAction::Switch { account } => switch_to(&store, account, json, now).map(|_| ()),
         CodexAction::Run { account, args } => run_codex(&store, account.as_deref(), args, now),
@@ -102,6 +101,7 @@ pub fn run(action: &CodexAction, json: bool) -> Result<(), CommandError> {
             }
             Ok(())
         }
+        CodexAction::RestartServer => restart_server(&store, json),
         CodexAction::Doctor => doctor(&store, json),
     }
 }
@@ -125,29 +125,74 @@ fn account_json(a: &Account, active: Option<i64>, reading: Option<&Reading>) -> 
     })
 }
 
-fn list(store: &CodexStore, json: bool, now: i64) -> Result<(), CommandError> {
+/// What one look at the accounts did and found: the repair, an auto-switch, the background server.
+struct Look {
+    repaired: Repair,
+    auto: Option<(autoswitch::Decision, switch::Switched)>,
+    settled: Settle,
+    accounts: Vec<Account>,
+    active: Option<i64>,
+    readings: std::collections::BTreeMap<i64, Reading>,
+}
+
+fn look(store: &CodexStore, now: i64) -> Result<Look, CommandError> {
     // A running session may have signed the live Codex back in as another account.
     let repaired = switch::repair(store).map_err(fail)?;
     let readings = limits::read_all(store, &Endpoints::from_env(), now, true);
     let auto = autoswitch::check(store, &readings, now).map_err(fail)?;
+    // A restart held back by running sessions happens on the first look after they end.
+    let settled = helper::settle(store);
     let (accounts, active) = store.list().map_err(fail)?;
+    Ok(Look {
+        repaired,
+        auto,
+        settled,
+        accounts,
+        active,
+        readings,
+    })
+}
+
+fn list_json(look: &Look) -> Value {
+    json!({
+        "schemaVersion": 1,
+        "provider": "codex",
+        "active": look.active,
+        "accounts": look
+            .accounts
+            .iter()
+            .map(|a| account_json(a, look.active, look.readings.get(&a.num)))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// `list --json`'s payload, after the same look `list` takes (also a part of `haryx ai accounts`).
+pub(super) fn list_payload(store: &CodexStore, now: i64) -> Result<Value, CommandError> {
+    look(store, now).map(|l| list_json(&l))
+}
+
+fn list(store: &CodexStore, json: bool, now: i64) -> Result<(), CommandError> {
+    let look = look(store, now)?;
     if json {
-        print_json(&json!({
-            "schemaVersion": 1,
-            "provider": "codex",
-            "active": active,
-            "accounts": accounts
-                .iter()
-                .map(|a| account_json(a, active, readings.get(&a.num)))
-                .collect::<Vec<_>>(),
-        }));
+        print_json(&list_json(&look));
         return Ok(());
     }
+    let Look {
+        repaired,
+        auto,
+        settled,
+        accounts,
+        active,
+        readings,
+    } = look;
     if let Some(msg) = repair_message(&repaired) {
         eprintln!("{msg}");
     }
     if let Some((decision, _)) = &auto {
         eprintln!("{}", autoswitch::message(decision));
+    }
+    if let Some(msg) = settled_note(&settled, "the previous account") {
+        eprintln!("{msg}");
     }
     if accounts.is_empty() {
         println!("No Codex accounts yet. Add one: {CMD} add (or add-key)");
@@ -188,25 +233,59 @@ fn limits_line(r: &Reading) -> String {
     }
 }
 
+/// Report a new sign-in, after making it the one `codex` uses when that loses nothing
+/// ([`switch::activate_added`]). The sign-in is saved either way, so a failure there is a warning.
+fn report_added(
+    store: &CodexStore,
+    account: &Account,
+    saved: codex::store::Saved,
+    json: bool,
+    now: i64,
+) -> Result<(), CommandError> {
+    let previous = match switch::activate_added(store, account, now) {
+        Ok(done) => done.map(|d| d.previous),
+        Err(e) => {
+            eprintln!("Saved, but Codex was not switched to it: {e}");
+            None
+        }
+    };
+    if let Some(previous) = &previous
+        && !json
+    {
+        let old = previous
+            .as_ref()
+            .map_or("the previous sign-in".to_owned(), Account::name);
+        if let Some(msg) = helper::message(&helper::settle(store), &old) {
+            eprintln!("{msg}");
+        }
+    }
+    report_saved(store, account, saved, json, previous.is_some())
+}
+
 fn report_saved(
     store: &CodexStore,
     account: &Account,
     saved: codex::store::Saved,
     json: bool,
+    activated: bool,
 ) -> Result<(), CommandError> {
     let verb = match saved {
         codex::store::Saved::Added => "Added",
         codex::store::Saved::Updated => "Updated",
+    };
+    let next = if activated {
+        "Codex now uses it.".to_owned()
+    } else {
+        format!("Switch to it: {CMD} switch {}", account.num)
     };
     report_account(
         store,
         account,
         json,
         &format!(
-            "{verb} Codex account {} ({}). Switch to it: {CMD} switch {}",
+            "{verb} Codex account {} ({}). {next}",
             account.display(),
-            account.name(),
-            account.num
+            account.name()
         ),
     )
 }
@@ -240,7 +319,15 @@ fn switch_to(
     let backup_note = backup.as_ref().map(|p| {
         format!("Codex was signed in with a sign-in HaryX can't keep; it was copied to {p}.")
     });
-    let running = switch::running_warning(done.previous.as_ref(), &running::running());
+    let old = done
+        .previous
+        .as_ref()
+        .map_or("the previous account".to_owned(), Account::name);
+    let settled = helper::settle(store);
+    let running = helper::message(&settled, &old).or_else(|| {
+        let holding = helper::running(store.codex_home()).holding;
+        switch::running_warning(done.previous.as_ref(), &holding)
+    });
     if json {
         // The apps show `warning` as it is, so the backup note goes there too.
         let warning = [backup_note.clone(), running.clone()]
@@ -254,6 +341,8 @@ fn switch_to(
             "savedNew": match &done.captured { Capture::SavedNew(a) => Some(a.num), _ => None },
             "backup": backup,
             "warning": (!warning.is_empty()).then(|| warning.join(" ")),
+            "helper": settled.name(),
+            "helperSessions": settled.sessions(),
         }));
     } else {
         if let Capture::SavedNew(a) = &done.captured {
@@ -295,9 +384,33 @@ fn run_codex(
             if let Some((decision, _)) = autoswitch::check(store, &readings, now).map_err(fail)? {
                 eprintln!("{}", autoswitch::message(&decision));
             }
+            if let Some(msg) = settled_note(&helper::settle(store), "the previous account") {
+                eprintln!("{msg}");
+            }
         }
     }
     login::exec_codex(store, args).map_err(fail)
+}
+
+/// A settle worth mentioning on a look that switched nothing: a restart that happened or failed. A
+/// restart still held back was reported by the switch that caused it.
+fn settled_note(settled: &Settle, old: &str) -> Option<String> {
+    match settled {
+        Settle::Restarted | Settle::Failed(_) => helper::message(settled, old),
+        Settle::Current | Settle::Waiting(_) => None,
+    }
+}
+
+fn restart_server(store: &CodexStore, json: bool) -> Result<(), CommandError> {
+    let restarted = helper::restart_now(store).map_err(|e| fail(Error::Validation(e)))?;
+    if json {
+        print_json(&json!({"schemaVersion": 1, "provider": "codex", "restarted": restarted}));
+    } else if restarted {
+        println!("Restarted Codex's background server; new codex sessions use the active account.");
+    } else {
+        println!("Codex's background server isn't running; nothing to restart.");
+    }
+    Ok(())
 }
 
 fn handoff(store: &CodexStore, session: &str, account: &str, now: i64) -> Result<(), CommandError> {
@@ -517,6 +630,20 @@ fn auto(
     if changed {
         store.set_settings(settings.clone()).map_err(fail)?;
     }
+    // Auto-switch runs in the background agent too, so it works with HaryX closed.
+    if on == Some(true) {
+        match super::wake::ensure_agent() {
+            Ok(Some(path)) if !json => {
+                println!("Installed the background agent: {}", path.display())
+            }
+            Ok(_) => {}
+            Err(e) => eprintln!(
+                "Auto-switch is on, but the background agent could not be installed ({}); it runs \
+                 only while HaryX or a haryx command looks.",
+                e.message
+            ),
+        }
+    }
     if json {
         print_json(&json!({
             "schemaVersion": 1,
@@ -544,7 +671,7 @@ fn doctor(store: &CodexStore, json: bool) -> Result<(), CommandError> {
     let bin = store.codex_bin().ok();
     let version = bin.as_deref().and_then(login::codex_version);
     let live = store.live().map(|l| l.config());
-    let running = running::running();
+    let running = codex::running::running();
     if json {
         print_json(&json!({
             "schemaVersion": 1,

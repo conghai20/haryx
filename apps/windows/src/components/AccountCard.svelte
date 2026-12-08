@@ -170,6 +170,7 @@
     margin-top: 2px;
   }
   .card {
+    --badge-ring: var(--surface-card);
     position: relative;
     padding: 14px;
     border-radius: var(--radius-card);
@@ -182,6 +183,7 @@
     background: color-mix(in srgb, var(--fill) 55%, transparent);
   }
   .card.selected {
+    --badge-ring: color-mix(in srgb, var(--bg), var(--cyan) 17%);
     background: var(--selected);
   }
   /* The live card: identity left, the reading right; stacked when the card is too narrow for both,

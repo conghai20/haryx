@@ -88,6 +88,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::haryx,
             commands::haryx_json,
+            commands::haryx_json_bundled,
             commands::snapshot,
             commands::refresh,
             commands::set_prefs,

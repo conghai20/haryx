@@ -129,6 +129,8 @@ export interface Prefs {
   lastWeeklySummary: number | null;
   /** Sync with the HaryX account when signed in and unlocked. This PC only; never synced. */
   syncEnabled: boolean;
+  /** Provider ids hidden from the AI pages and the flyout (synced as `providers.hidden`). */
+  providersHidden?: string[];
 }
 
 /** The app's look; "system" follows Windows. */

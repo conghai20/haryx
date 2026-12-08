@@ -96,7 +96,7 @@ struct AccountInspector: View {
     private var advancedSection: some View {
         Section {
             Fold("Advanced", isExpanded: $showAdvanced) {
-                MascotControls(account: account)
+                MascotControls(key: account.identityKey, style: store.style(for: account))
                 TextField("Alias", text: $alias, prompt: Text("none"))
                     .focused($focus, equals: .alias)
                     .help("A short name shown instead of the email: letters, digits, . - _")
@@ -175,7 +175,7 @@ private struct InspectorHeader: View {
     var body: some View {
         Section {
             HStack(spacing: 12) {
-                MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 56, phase: store.phase(for: account))
+                MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 56, phase: store.phase(for: account), badge: "claude")
                     .help(moodCaption)
                     .accessibilityLabel(moodCaption)
                 VStack(alignment: .leading, spacing: 2) {
@@ -295,24 +295,25 @@ private struct GroupField: View {
     }
 }
 
-/// Species and colour for the account's mascot; the mascot itself shows in the header.
-private struct MascotControls: View {
+/// Species and colour for an account's mascot, any provider's (`key`: the style's key, synced with
+/// the other machines); the mascot itself shows in the header.
+struct MascotControls: View {
     @Environment(AppStore.self) private var store
-    let account: Account
+    let key: String
+    let style: MascotStyle
 
     var body: some View {
-        let style = store.style(for: account)
-        Picker("Mascot", selection: Binding(get: { style.species }, set: { store.styles.set(MascotStyle(species: $0, hue: style.hue), for: account.identityKey) })) {
+        Picker("Mascot", selection: Binding(get: { style.species }, set: { store.styles.set(MascotStyle(species: $0, hue: style.hue), for: key) })) {
             ForEach(Species.allCases) { Text($0.title).tag($0) }
         }
         LabeledContent("Mascot colour") {
             HStack {
                 Slider(value: Binding(get: { style.hue ?? style.species.baseHSB.h },
-                                      set: { store.styles.set(MascotStyle(species: style.species, hue: $0), for: account.identityKey) }),
+                                      set: { store.styles.set(MascotStyle(species: style.species, hue: $0), for: key) }),
                        in: 0...1)
                     .tint(Color(hue: style.hue ?? style.species.baseHSB.h, saturation: 0.7, brightness: 0.9))
                     .accessibilityValue(style.hue == nil ? "default" : "hue \(Int((style.hue ?? 0) * 360)) degrees")
-                Button("Reset") { store.styles.set(nil, for: account.identityKey) }.controlSize(.small)
+                Button("Reset") { store.styles.set(nil, for: key) }.controlSize(.small)
             }
         }
     }

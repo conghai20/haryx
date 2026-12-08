@@ -22,6 +22,8 @@ enum Prefs {
     static let mascotStyles = "mascotStyles"
     /// The Accounts pane's collapsed group sections (group keys, one per line). This machine only.
     static let collapsedGroups = "collapsedGroups"
+    /// The provider sections collapsed on Accounts and Usage (provider ids, one per line). This machine only.
+    static let collapsedProviders = "collapsedProviders"
     static let cliInstallOffered = "cliInstallOffered"
     /// "Claude Desktop per account" (off by default; the key keeps its old name, which sync uses)
     /// and its confirm's "Don't ask again".
@@ -36,8 +38,13 @@ enum Prefs {
     static let lastWeeklySummary = "lastWeeklySummary"
     /// Whether this Mac syncs with the HaryX account (on by default). App-local, never synced.
     static let syncEnabled = "syncEnabled"
-    /// The dashboard sidebar's AI provider (`AIProvider` raw value). This machine only.
+    /// The menu bar panel's open row (a provider id). The tabbed version kept its provider tab here
+    /// (`claude`, `google`, `codex`); `OpenRowMigration` reads those. This machine only.
     static let aiProvider = "aiProvider"
+    /// Accounts, Usage and Sessions' provider filter: a provider id, or empty for All. This machine only.
+    static let providerFilter = "providerFilter"
+    /// Preferences › Providers: ids switched off, comma-separated. Synced as `providers.hidden`.
+    static let providersHidden = "providersHidden"
     static let sessionMinSeconds = 60.0
 
     static func notifyKey(_ c: Notice.Category) -> String { "notify.\(c.rawValue)" }

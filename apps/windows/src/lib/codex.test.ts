@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import listJson from "../../../../packages/contracts/haryx/accounts-codex.json";
 import usageJson from "../../../../packages/contracts/haryx/usage-report-codex.json";
 import sessionsJson from "../../../../packages/contracts/haryx/sessions-codex.json";
@@ -26,13 +26,13 @@ import {
   parseDoctor,
   parseSwitched,
   resetsIn,
+  restartHeldBack,
   sourceLabel,
   switchArgs,
   usageArgs,
   type CodexAccount,
   type CodexUsage,
 } from "./codex";
-import { loadProvider, saveProvider } from "./gemini";
 
 /** The fixture's two accounts: `home` (ChatGPT Plus, active) and an API key. */
 function fixture(): [CodexAccount, CodexAccount] {
@@ -146,8 +146,13 @@ describe("commands", () => {
   });
   it("reads the switch result and its running-Codex warning", () => {
     const warning = "Codex sessions already running stay on home until restarted.";
-    expect(parseSwitched({ active: 2, savedNew: null, warning })).toEqual({ active: 2, savedNew: null, warning });
-    expect(parseSwitched({ active: 1 })).toEqual({ active: 1, savedNew: null, warning: null });
+    const none = { helper: null, helperSessions: [] };
+    expect(parseSwitched({ active: 2, savedNew: null, warning })).toEqual({ active: 2, savedNew: null, warning, ...none });
+    expect(parseSwitched({ active: 1 })).toEqual({ active: 1, savedNew: null, warning: null, ...none });
+    const held = parseSwitched({ active: 1, helper: "waiting", helperSessions: ["codex", 3, "Codex app"] });
+    expect(held.helperSessions).toEqual(["codex", "Codex app"]);
+    expect(restartHeldBack(held)).toBe(true);
+    expect(restartHeldBack(parseSwitched({ active: 1, helper: "restarted" }))).toBe(false);
   });
   it("accepts only session ids for handoff", () => {
     expect(isSessionId("0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")).toBe(true);
@@ -168,19 +173,6 @@ describe("doctor", () => {
     expect(codexProblem(parseDoctor({ installed: false }))).toBe("Codex CLI is not installed.");
     expect(codexProblem(parseDoctor({ installed: true, store: "ephemeral" }))).toContain("ephemeral");
     expect(codexProblem(parseDoctor({ installed: true, storeError: "bad toml" }))).toContain("bad toml");
-  });
-});
-
-describe("provider pick", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("remembers Codex", () => {
-    const items = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => items.get(k) ?? null,
-      setItem: (k: string, v: string) => items.set(k, v),
-    });
-    saveProvider("codex");
-    expect(loadProvider()).toBe("codex");
   });
 });
 

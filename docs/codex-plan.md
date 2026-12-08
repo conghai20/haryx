@@ -165,7 +165,9 @@ an account that's already in a slot updates that slot.
 
 - ChatGPT: run `codex login` with `CODEX_HOME` set to a temporary staging home that forces the
   file store. Read the `auth.json` it writes, seal it into the slot, and delete the staging home.
-  The user's live sign-in is never touched while adding.
+  The user's live sign-in is never touched while adding. Afterwards, when Codex has no sign-in
+  (or the account is the active one, signed in again), the new account is switched in, so
+  `codex` in a terminal uses it; an existing sign-in still waits for `switch`.
 - API key: write `{"OPENAI_API_KEY": …}`; nothing to refresh.
 
 **Live backend.** Resolve the store as Codex does: the managed `requirements.toml` (`/etc/codex/` or
@@ -193,6 +195,15 @@ Secrets when `[features] secret_auth_storage` is on (default on Windows), else D
    extension's `codex app-server` and the Codex app), warn:
 
    > Codex sessions already running stay on <old account> until restarted.
+
+4. **Background server** (Codex 0.174+, `helper.rs`). Terminal sessions read their sign-in from a
+   shared `codex app-server` (`$CODEX_HOME/app-server-daemon/daemon.pid`), which reads `auth.json`
+   only when it starts. When it started before the last switch, HaryX runs
+   `codex app-server daemon restart`, unless a session on it is running (the CLI or the Codex app;
+   not an editor's own `codex app-server`, not a `--no-daemon` session): then the switch says so,
+   the apps ask, and the next `list` or background pass restarts it once they end. HaryX's own
+   sessions (`run`, `handoff`) start with `--no-daemon` when Codex has it. Auto-switch also runs in
+   the wake agent's minute, every 5 minutes.
 
 **Repair.** Running sessions can write the old account's refreshed tokens back. On every `list`,
 poll tick and switch, HaryX compares the live sign-in's identity with the active slot:

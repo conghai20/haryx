@@ -131,6 +131,20 @@ public enum Codex {
         public let savedNew: Int?
         /// "Codex sessions already running stay on <old account> until restarted."
         public let warning: String?
+        /// Codex's shared background server after the switch: `restarted`, `waiting` (restarting it
+        /// would stop the sessions in `helperSessions`), `failed`; nil when it needed nothing, and
+        /// from CLIs older than 0.3.13.
+        public let helper: String?
+        public let helperSessions: [String]?
+
+        /// New codex sessions stay on the old account until the background server restarts, and
+        /// restarting it now would stop running sessions: the app asks.
+        public var restartHeldBack: Bool { helper == "waiting" }
+    }
+
+    /// `restart-server --json`.
+    public struct ServerRestart: Decodable, Equatable, Sendable {
+        public let restarted: Bool
     }
 
     /// `remove --json`.

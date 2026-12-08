@@ -65,6 +65,8 @@ pub struct Prefs {
     /// Live usage from Claude Code's statusline (`haryx ai statusline`) is on by default: the app
     /// turns it on once, then records that here, so a user who turns it off keeps it off.
     pub live_usage_defaulted: bool,
+    /// Providers hidden from the AI pages and the flyout (Preferences › Providers); display only.
+    pub providers_hidden: Vec<String>,
 }
 
 impl Default for Prefs {
@@ -95,6 +97,7 @@ impl Default for Prefs {
             last_weekly_summary: None,
             sync_enabled: true,
             live_usage_defaulted: false,
+            providers_hidden: Vec::new(),
         }
     }
 }

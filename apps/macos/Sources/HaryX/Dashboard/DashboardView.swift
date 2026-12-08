@@ -99,34 +99,6 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which AI tool's accounts the AI section and the menu bar panel show (one choice for both). Google
-/// (sign-ins in Antigravity CLI, keys in Gemini CLI) and Codex (ChatGPT sign-ins and OpenAI keys in
-/// Codex CLI) have Accounts and Usage only; the menu bar icon and its % stay Claude's.
-enum AIProvider: String, CaseIterable, Identifiable {
-    case claude, google, codex
-    var id: String { rawValue }
-
-    /// The remembered pick; the separate Gemini and Antigravity tabs of 0.3.11 are now Google.
-    init?(saved: String) {
-        switch saved {
-        case "gemini", "antigravity": self = .google
-        default: self.init(rawValue: saved)
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .claude: "Claude"
-        case .google: "Google"
-        case .codex: "Codex"
-        }
-    }
-
-    func shows(_ section: DashboardSection) -> Bool {
-        self == .claude || section.group == .app || section == .accounts || section == .usage
-    }
-}
-
 extension View {
     /// The frame every form-style pane uses: the form at most `maxWidth` wide and centred, inside a
     /// scroll area that fills the window. A grouped Form caps its own content at
@@ -147,14 +119,33 @@ extension View {
 final class DashboardRouter {
     static let shared = DashboardRouter()
     var section: DashboardSection? = .accounts
-    /// Remembered on this machine; Claude until the user picks Gemini or Antigravity.
-    var provider = AIProvider(saved: Prefs.d.string(forKey: Prefs.aiProvider) ?? "") ?? .claude {
-        didSet {
-            Prefs.d.set(provider.rawValue, forKey: Prefs.aiProvider)
-            if let section, !provider.shows(section) { self.section = .accounts }
+    /// What the menu bar panel's open row was saved as: a provider id, or the tabbed version's tab
+    /// (`google` until Antigravity's accounts are known, see `resolveOpenRow`).
+    private var savedRow = Prefs.d.string(forKey: Prefs.aiProvider)
+    /// The menu bar panel's open row, a provider id; remembered on this machine.
+    var openRow: String {
+        get { OpenRowMigration.openRow(saved: savedRow, antigravityHasAccount: false) }
+        set {
+            savedRow = newValue
+            Prefs.d.set(newValue, forKey: Prefs.aiProvider)
         }
     }
+
+    /// The tabbed version's `google` tab becomes Antigravity's row or Gemini's, written back once.
+    func resolveOpenRow(antigravityHasAccount: Bool) {
+        guard savedRow == "google" else { return }
+        openRow = OpenRowMigration.openRow(saved: savedRow, antigravityHasAccount: antigravityHasAccount)
+    }
+
+
+    /// The Claude account the details panel shows.
     var selectedSlot: Int?
+    /// Another provider's account the details panel shows (a feed id, `codex:1`).
+    var selectedOther: String?
+    /// A Gemini, Antigravity or Codex sheet, opened from a card, a header, the toolbar or the panel.
+    var providerSheet: ProviderSheet?
+    /// The account whose removal is being confirmed.
+    var removing: Feed.Account?
     /// Accounts the next export starts with ticked, set by a card's "Export…".
     var exportSelection: Set<Int>?
 
@@ -164,24 +155,29 @@ final class DashboardRouter {
     /// Opens the details panel on `slot`, or closes it with nil. Animated, so the cards move and
     /// resize with the panel instead of jumping to their new places; instant under Reduce Motion.
     func showDetails(_ slot: Int?) {
-        guard slot != selectedSlot else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            selectedSlot = slot
-        } else {
-            withAnimation(Self.detailsAnimation) { selectedSlot = slot }
-        }
+        setDetails(slot: slot, other: nil)
     }
 
-    /// Every deep link to an account is to a Claude account (the panel's other providers open Accounts instead).
+    /// Opens the details panel on another provider's account (a feed id).
+    func showDetails(other id: String) {
+        setDetails(slot: nil, other: id)
+    }
+
+    private func setDetails(slot: Int?, other: String?) {
+        guard slot != selectedSlot || other != selectedOther else { return }
+        let change = { self.selectedSlot = slot; self.selectedOther = other }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { change() } else { withAnimation(Self.detailsAnimation, change) }
+    }
+
+    /// A deep link to a Claude account.
     func select(_ slot: Int) {
-        provider = .claude
         section = .accounts
+        selectedOther = nil
         selectedSlot = slot
     }
 
     /// Opens the dashboard on a section.
     func open(_ section: DashboardSection) {
-        if !provider.shows(section) { provider = .claude }
         self.section = section
         DashboardWindow.shared.show()
     }
@@ -201,9 +197,15 @@ final class DashboardRouter {
 
     /// Opens the Accounts pane with the New Group sheet, these accounts ticked.
     func newGroup(_ slots: Set<Int> = []) {
-        provider = .claude
         section = .accounts
         newGroupSelection = slots
+        DashboardWindow.shared.show()
+    }
+
+    /// Opens the Accounts pane with a Gemini, Antigravity or Codex sheet (the panel's ＋ menu).
+    func open(_ sheet: ProviderSheet) {
+        section = .accounts
+        providerSheet = sheet
         DashboardWindow.shared.show()
     }
 
@@ -212,7 +214,6 @@ final class DashboardRouter {
 
     /// Opens the Accounts pane with the add sheet in this mode (the menu bar panel's ＋ menu).
     func add(_ mode: AddAccountSheet.Mode) {
-        provider = .claude
         section = .accounts
         addSheet = mode
         DashboardWindow.shared.show()
@@ -253,45 +254,30 @@ struct DashboardView: View {
         NavigationSplitView {
             List(selection: $router.section) {
                 ForEach(DashboardHeading.allCases) { heading in
-                    let sections = heading.sections.filter(router.provider.shows)
-                    if !sections.isEmpty {
-                        Section(heading.title) {
-                            ForEach(sections) { section in
-                                Label(section.title, systemImage: section.icon).tag(section)
-                            }
+                    Section(heading.title) {
+                        ForEach(heading.sections) { section in
+                            Label(section.title, systemImage: section.icon).tag(section)
                         }
                     }
                 }
             }
             .safeAreaInset(edge: .top) {
-                VStack(alignment: .leading, spacing: 10) {
-                    BrandLockup(size: 20)
-                    ProviderTabs(selection: $router.provider)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 6)
+                BrandLockup(size: 20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
             }
             .safeAreaInset(edge: .bottom) { AccountFooter() }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
             Group {
                 switch router.section ?? .accounts {
-                case .accounts:
-                    switch router.provider {
-                    case .claude: AccountsPane()
-                    case .google: GoogleAccountsPane()
-                    case .codex: CodexAccountsPane()
-                    }
-                case .usage:
-                    switch router.provider {
-                    case .claude: UsagePane()
-                    case .google: GoogleUsagePane()
-                    case .codex: CodexUsagePane()
-                    }
+                case .accounts: AccountsPane()
+                case .usage: UsagePane()
                 case .sessions: SessionsPane()
                 case .autoSwitch: AutoSwitchPane()
-                case .wake: WakePane()
-                case .mappings: MappingsPane()
-                case .profiles: ProfilesPane()
+                case .wake: ForProviders(\.wake) { WakePane() }
+                case .mappings: ForProviders(\.mappings) { MappingsPane() }
+                case .profiles: ForProviders(\.profiles) { ProfilesPane() }
                 case .config: ConfigPane()
                 case .maintenance: MaintenancePane()
                 case .haryxAccount: HaryXAccountPane()
@@ -347,19 +333,24 @@ private struct GroupSection: View {
     private var title: String { section.name ?? "Ungrouped" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             Button {
                 var keys = Set(collapsedKeys.split(separator: "\n").map(String.init))
                 if collapsed { keys.remove(section.id) } else { keys.insert(section.id) }
                 withAnimation(.snappy) { collapsedKeys = keys.sorted().joined(separator: "\n") }
             } label: {
+                // A level below the provider's header: smaller, secondary, and a folder, as a card
+                // names its group.
                 HStack(spacing: 6) {
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                        .font(.caption2.weight(.semibold))
                         .rotationEffect(.degrees(collapsed ? 0 : 90))
-                    Text(title).font(.headline)
-                    Text("\(section.accounts.count)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                        .frame(width: 10)
+                    Image(systemName: "folder").font(.caption)
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Text("\(section.accounts.count)").font(.subheadline).foregroundStyle(.tertiary).monospacedDigit()
                 }
+                .foregroundStyle(.secondary)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -376,101 +367,83 @@ private struct GroupSection: View {
                         .offset(x: 28)
                 }
             }
-            if !collapsed { AccountGrid(accounts: section.accounts) }
+            if !collapsed {
+                // Indented under the chevron, with a hairline rail down the group's cards.
+                AccountGrid(accounts: section.accounts)
+                    .padding(.leading, 16)
+                    .overlay(alignment: .leading) {
+                        Rectangle().fill(.separator).frame(width: 1).padding(.leading, 4.5)
+                    }
+            }
         }
     }
 }
 
+/// AI › Accounts: a section per shown provider with accounts, in provider order, filtered. Claude's is
+/// its own content (banners, groups, cards); the others draw every account on the same card.
 struct AccountsPane: View {
     @Environment(AppStore.self) private var store
     @Bindable private var router = DashboardRouter.shared
     @State private var filter = AccountFilter()
+    @AppStorage(Prefs.providerFilter) private var pick = ""
 
     var body: some View {
         ScrollView {
-            if store.claudeSetup?.ready == false { ClaudeSetupBanner().padding([.horizontal, .top], 20) }
-            if store.accounts.isEmpty {
-                ContentUnavailableView {
-                    Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
-                } description: {
-                    Text(store.refreshError ?? "Sign in with your Claude account to add it.")
-                } actions: {
-                    Button("Sign In…") { store.signInNew() }
-                        .buttonStyle(.glassProminent)
-                        .disabled(store.addLoginPending)
-                    if store.canImportFromCswap {
-                        Button("Import Accounts from cswap") { Task { await store.importFromCswap() } }
-                            .buttonStyle(.glassProminent)
+            VStack(alignment: .leading, spacing: 32) {
+                FeedOutdatedNotice()
+                ProviderFilterRow()
+                ForEach(store.filteredProviders(pick), id: \.self) { id in
+                    CollapsibleProviderSection(id: id, showsAdd: true) {
+                        if id == "claude" { ClaudeAccountsSection(filter: $filter) } else { OtherAccountsSection(id: id) }
                     }
                 }
-                .padding(.top, 80)
             }
-            let all = store.active.map { [$0] + store.nextInLine } ?? store.nextInLine
-            let shown = filter.pruned(for: all).apply(all)
-            if filter.isActive, !all.isEmpty {
-                FilterBar(filter: $filter, shown: shown.count, total: all.count).padding([.horizontal, .top], 20)
-            }
-            if !all.isEmpty, shown.isEmpty {
-                ContentUnavailableView {
-                    Label("No accounts match", systemImage: "line.3.horizontal.decrease.circle")
-                } actions: {
-                    Button("Clear Filters") { filter = AccountFilter() }
-                }
-                .padding(.top, 40)
-            } else {
-                if let active = shown.first(where: \.active) {
-                    ActiveAccountCard(account: active, selected: router.selectedSlot == active.number)
-                        .onTapGesture { router.showDetails(active.number) }
-                        .padding([.horizontal, .top], 20)
-                }
-                if AccountGroups.inUse(all) {
-                    VStack(alignment: .leading, spacing: 20) {
-                        ForEach(AccountGroups.sections(shown, excludingActive: true)) { GroupSection(section: $0) }
-                    }
-                    .padding(20)
-                } else {
-                    AccountGrid(accounts: shown.filter { !$0.active }).padding(20)
-                }
-            }
-            OtherMachineAccountsSection()
+            .padding(20)
         }
         // A click on empty space (not on a card, whose own tap wins) closes the details panel.
         .contentShape(.rect)
         .onTapGesture { router.showDetails(nil) }
-        .inspector(isPresented: Binding(get: { router.selectedSlot != nil }, set: { if !$0 { router.showDetails(nil) } })) {
-            if let slot = router.selectedSlot, let a = store.account(slot: slot) {
-                AccountInspector(account: a).inspectorColumnWidth(min: 300, ideal: 340, max: 420)
-            } else {
-                ContentUnavailableView("Select an account", systemImage: "person.crop.square")
+        .inspector(isPresented: Binding(get: { router.selectedSlot != nil || router.selectedOther != nil },
+                                        set: { if !$0 { router.showDetails(nil) } })) {
+            Group {
+                if let slot = router.selectedSlot, let a = store.account(slot: slot) {
+                    AccountInspector(account: a)
+                } else if let id = router.selectedOther, let a = store.feed.account(id: id) {
+                    FeedInspector(account: a)
+                } else {
+                    ContentUnavailableView("Select an account", systemImage: "person.crop.square")
+                }
             }
+            .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
         }
         .toolbar {
             ToolbarItemGroup {
                 Menu {
-                    Section("Add") {
-                        Button("Sign In New Account…") { router.addSheet = .login }
-                        Button("Add Current Claude Login…") { router.addSheet = .current }
-                        Button("Add Setup Token / API Key…") { router.addSheet = .token }
+                    ForEach(Feed.order, id: \.self) { id in
+                        Section(store.providerName(id)) { ProviderAddActions(id: id) }
                     }
                     SignInMenuSection(showsNewAccount: false)
-                } label: { Label("Add or Sign In", systemImage: "plus") }
+                } label: { Label("Add Account", systemImage: "plus") }
+                    .help("Add an account for any AI tool")
                 FilterMenu(filter: $filter)
                 Button { router.newGroup() } label: { Label("New Group…", systemImage: "folder.badge.plus") }
-                    .help("Make a group and choose its accounts")
+                    .help("Make a group of Claude accounts and choose them")
                     .disabled(store.accounts.isEmpty)
                 Menu {
                     ForEach(AppStore.SwitchMode.allCases) { mode in
                         Button(mode.title) { Task { await store.switchNext(mode) } }
                     }
                 } label: { Label("Switch", systemImage: "arrow.left.arrow.right") }
-                    .help("Switch to another account (⌘] next, ⇧⌘] most headroom)")
-                Button { Task { await store.refresh(); await store.loadExtras() } } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise").spinning(store.isRefreshing)
+                    .help("Switch to another Claude account (⌘] next, ⇧⌘] most headroom)")
+                Button { Task { await store.refreshAll() } } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise").spinning(store.isRefreshing || store.feed.isLoading)
                 }
                 .help("Refresh (⌘R)")
                 .disabled(store.isRefreshing)
             }
         }
+        .task { await store.openedAccounts() }
+        .providerSheets()
         .sheet(item: $router.addSheet) { AddAccountSheet(mode: $0) }
         .sheet(isPresented: Binding(get: { router.replacingWithToken != nil },
                                     set: { if !$0 { router.replacingWithToken = nil } })) {
@@ -503,50 +476,57 @@ struct AccountsPane: View {
     }
 }
 
-
-/// Whose accounts the AI section and the menu bar panel show: two equal tabs, Claude and Google. In the
-/// 190 pt sidebar a mark sits over each name; the panel's `compact` row is text only, so
-/// it stays below the active account in weight. The pick is a neutral raised fill: cyan is for live state.
-struct ProviderTabs: View {
-    @Binding var selection: AIProvider
-    var compact = false
+/// Claude's part of Accounts, as it was before the providers shared the page: the setup banner, the
+/// first-run sign-in, the filter, the In use card, then the groups or the grid.
+private struct ClaudeAccountsSection: View {
+    @Environment(AppStore.self) private var store
+    @Bindable private var router = DashboardRouter.shared
+    @Binding var filter: AccountFilter
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(AIProvider.allCases) { provider in
-                tab(provider, on: provider == selection)
-            }
-        }
-        .padding(2)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: compact ? 7 : 9))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("AI provider")
-    }
-
-    private func tab(_ provider: AIProvider, on: Bool) -> some View {
-        Button { selection = provider } label: {
-            Group {
-                if compact {
-                    HStack(spacing: 6) {
-                        ProviderLogo(provider: provider, size: 12)
-                        Text(provider.title).font(.system(size: 12, weight: on ? .semibold : .medium))
-                    }
-                } else {
-                    VStack(spacing: 4) {
-                        ProviderLogo(provider: provider, size: 14).frame(height: 16)
-                        Text(provider.title).font(.system(size: 10.5, weight: on ? .semibold : .medium))
+        VStack(alignment: .leading, spacing: 20) {
+            if store.claudeSetup?.ready == false { ClaudeSetupBanner() }
+            if store.accounts.isEmpty {
+                ContentUnavailableView {
+                    Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
+                } description: {
+                    Text(store.refreshError ?? "Sign in with your Claude account to add it, or add another AI tool's account with Add Account.")
+                } actions: {
+                    Button("Sign In…") { store.signInNew() }
+                        .buttonStyle(.glassProminent)
+                        .disabled(store.addLoginPending)
+                    if store.canImportFromCswap {
+                        Button("Import Accounts from cswap") { Task { await store.importFromCswap() } }
+                            .buttonStyle(.glassProminent)
                     }
                 }
+                .padding(.top, 40)
             }
-            .lineLimit(1).minimumScaleFactor(0.8)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, compact ? 3 : 6)
-            .foregroundStyle(on ? .primary : .secondary)
-            .background(on ? Color.primary.opacity(0.13) : .clear, in: .rect(cornerRadius: compact ? 5 : 7))
-            .contentShape(.rect)
+            let all = store.active.map { [$0] + store.nextInLine } ?? store.nextInLine
+            let shown = filter.pruned(for: all).apply(all)
+            if filter.isActive, !all.isEmpty {
+                FilterBar(filter: $filter, shown: shown.count, total: all.count)
+            }
+            if !all.isEmpty, shown.isEmpty {
+                ContentUnavailableView {
+                    Label("No accounts match", systemImage: "line.3.horizontal.decrease.circle")
+                } actions: {
+                    Button("Clear Filters") { filter = AccountFilter() }
+                }
+            } else {
+                if let active = shown.first(where: \.active) {
+                    ActiveAccountCard(account: active, selected: router.selectedSlot == active.number)
+                        .onTapGesture { router.showDetails(active.number) }
+                }
+                if AccountGroups.inUse(all) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        ForEach(AccountGroups.sections(shown, excludingActive: true)) { GroupSection(section: $0) }
+                    }
+                } else {
+                    AccountGrid(accounts: shown.filter { !$0.active })
+                }
+            }
+            OtherMachineAccountsSection()
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .help("Show \(provider.title) accounts")
     }
 }

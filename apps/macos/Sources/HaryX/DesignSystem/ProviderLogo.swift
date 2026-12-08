@@ -1,21 +1,22 @@
 import SwiftUI
 
-/// Each provider's mark, drawn in one colour like the text beside it: Claude's starburst, Google's
-/// four-point sparkle (Gemini's), Codex's prompt (a chevron and a cursor). Geometry in a 24-unit square, the same paths Windows draws
-/// (`Icon.svelte`).
+/// Each provider's mark, drawn in one colour like the text beside it: Claude's starburst, Gemini's
+/// four-point sparkle, Antigravity's arch (both are Google's, so they need marks of their own to read
+/// apart at badge size), Codex's prompt (a chevron and a cursor),
+/// and a plain ring for a provider this build does not know. Geometry in a 24-unit square, the same
+/// paths Windows draws (`Icon.svelte`). `provider` is the feed's id.
 struct ProviderLogo: View {
-    let provider: AIProvider
+    let provider: String
     var size: CGFloat = 16
 
     var body: some View {
         Group {
             switch provider {
-            case .claude:
-                Starburst().stroke(style: stroke(2.4))
-            case .google:
-                Sparkle().fill()
-            case .codex:
-                Prompt().stroke(style: stroke(2.4))
+            case "claude": Starburst().stroke(style: stroke(2.4))
+            case "gemini": Sparkle().fill()
+            case "antigravity": Arch().stroke(style: stroke(2.4))
+            case "codex": Prompt().stroke(style: stroke(2.4))
+            default: Circle().inset(by: 4 * size / 24).stroke(style: stroke(2.4))
             }
         }
         .frame(width: size, height: size)
@@ -58,6 +59,20 @@ private struct Prompt: Shape {
     }
 }
 
+/// An arch: two legs joined by a half circle (`M5 20V12A7 7 0 0 1 19 12V20`).
+private struct Arch: Shape {
+    func path(in rect: CGRect) -> Path {
+        let u = rect.width / 24
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * u, y: rect.minY + y * u) }
+        var path = Path()
+        path.move(to: p(5, 20))
+        path.addLine(to: p(5, 12))
+        path.addArc(center: p(12, 12), radius: 7 * u, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+        path.addLine(to: p(19, 20))
+        return path
+    }
+}
+
 /// Four curved points meeting at the centre.
 private struct Sparkle: Shape {
     func path(in rect: CGRect) -> Path {
@@ -71,5 +86,58 @@ private struct Sparkle: Shape {
         path.addCurve(to: p(12, 2), control1: p(7.5, 12), control2: p(12, 7.5))
         path.closeSubpath()
         return path
+    }
+}
+
+/// A provider's logo in a circle at a mascot's bottom-right (DESIGN.md, Provider Badge): identity,
+/// never state, so it takes the text colour and no reading colour. The ring is the surface beneath,
+/// so the badge reads as cut out of the mascot.
+private struct ProviderBadge: ViewModifier {
+    let provider: String?
+    let size: CGFloat
+    @Environment(\.badgeRing) private var ring
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottomTrailing) {
+            if let provider {
+                let d = max(8, (size * 0.42).rounded())
+                ProviderLogo(provider: provider, size: d * 0.7)
+                    .foregroundStyle(.secondary)
+                    .frame(width: d, height: d)
+                    .background(Color(nsColor: .windowBackgroundColor), in: Circle())
+                    .padding(1.5)
+                    .background { ZStack { Circle().fill(Color(nsColor: .windowBackgroundColor)); Circle().fill(ring) } }
+                    .offset(x: 1.5, y: 1.5)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The provider badge for a mascot of `size` points; nil draws none.
+    func providerBadge(_ provider: String?, size: CGFloat) -> some View {
+        modifier(ProviderBadge(provider: provider, size: size))
+    }
+
+    /// The surface the badges below sit on, for their ring (a card's fill, a selected card's accent).
+    func badgeRing(_ style: some ShapeStyle) -> some View {
+        environment(\.badgeRing, AnyShapeStyle(style))
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var badgeRing = AnyShapeStyle(Color.clear)
+}
+
+/// The provider table: names for ids the feed has not named yet (the Claude ones never come from it).
+enum ProviderNames {
+    static func name(_ id: String) -> String {
+        switch id {
+        case "claude": "Claude"
+        case "gemini": "Gemini"
+        case "antigravity": "Antigravity"
+        case "codex": "Codex"
+        default: id.capitalized
+        }
     }
 }

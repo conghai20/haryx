@@ -105,22 +105,33 @@ fn account_json(store: &AntigravityStore, a: &Account) -> Value {
     })
 }
 
-fn list(store: &AntigravityStore, json: bool) -> Result<(), CommandError> {
+/// The accounts, each signed back in where a killed sign-in run set its sign-in aside.
+fn restored(store: &AntigravityStore) -> Result<Vec<Account>, CommandError> {
     let accounts = store.list().map_err(fail)?;
     for a in &accounts {
-        // A sign-in run that was killed leaves the old sign-in set aside; put it back.
         let _ = store.restore_sign_in(a);
     }
+    Ok(accounts)
+}
+
+/// `list --json`'s payload (also a part of `haryx ai accounts`).
+pub(super) fn list_payload(store: &AntigravityStore) -> Result<Value, CommandError> {
+    let accounts = restored(store)?;
+    Ok(json!({
+        "schemaVersion": 1,
+        "provider": "antigravity",
+        "active": null,
+        "autoSwitch": store.auto_switch().map_err(fail)?,
+        "accounts": accounts.iter().map(|a| account_json(store, a)).collect::<Vec<_>>(),
+    }))
+}
+
+fn list(store: &AntigravityStore, json: bool) -> Result<(), CommandError> {
     if json {
-        print_json(&json!({
-            "schemaVersion": 1,
-            "provider": "antigravity",
-            "active": null,
-            "autoSwitch": store.auto_switch().map_err(fail)?,
-            "accounts": accounts.iter().map(|a| account_json(store, a)).collect::<Vec<_>>(),
-        }));
+        print_json(&list_payload(store)?);
         return Ok(());
     }
+    let accounts = restored(store)?;
     if accounts.is_empty() {
         println!("No Antigravity accounts yet. Add one: {CMD} add");
         return Ok(());
@@ -208,6 +219,29 @@ fn quotas(
     })
 }
 
+fn usage_json(
+    accounts: &[Account],
+    results: &[haryx_core::Result<Vec<agy::Quota>>],
+    next: Option<i64>,
+) -> Value {
+    let rows: Vec<Value> = accounts
+        .iter()
+        .zip(results)
+        .map(|(a, r)| match r {
+            Ok(q) => json!({ "num": a.num, "quota": q, "error": null }),
+            Err(e) => json!({ "num": a.num, "quota": null, "error": e.to_string() }),
+        })
+        .collect();
+    json!({ "provider": "antigravity", "next": next, "accounts": rows })
+}
+
+/// `usage --json`'s rows for every account (a part of `haryx ai accounts`).
+pub(super) fn usage_payload(store: &AntigravityStore) -> Result<Value, CommandError> {
+    let accounts = store.list().map_err(fail)?;
+    let results = quotas(store, &accounts);
+    Ok(usage_json(&accounts, &results, None))
+}
+
 fn usage(store: &AntigravityStore, target: Option<&str>, json: bool) -> Result<(), CommandError> {
     let accounts = match target {
         Some(t) => vec![store.resolve(t).map_err(fail)?],
@@ -222,15 +256,7 @@ fn usage(store: &AntigravityStore, target: Option<&str>, json: bool) -> Result<(
     )
     .map(|a| a.num);
     if json {
-        let rows: Vec<Value> = accounts
-            .iter()
-            .zip(&results)
-            .map(|(a, r)| match r {
-                Ok(q) => json!({ "num": a.num, "quota": q, "error": null }),
-                Err(e) => json!({ "num": a.num, "quota": null, "error": e.to_string() }),
-            })
-            .collect();
-        print_json(&json!({ "provider": "antigravity", "next": next, "accounts": rows }));
+        print_json(&usage_json(&accounts, &results, next));
         return Ok(());
     }
     if accounts.is_empty() {

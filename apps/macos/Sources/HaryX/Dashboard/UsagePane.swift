@@ -2,30 +2,63 @@ import Charts
 import HaryXCore
 import SwiftUI
 
-/// AI › Usage. First, will the week last: the CLI's rotation verdict and each account's Week Tide.
-/// Then where it went: tokens (or API-price cost) per day by account and the projects and sessions
-/// that used the most, from `haryx ai usage` once usage history is on. It stays on this Mac unless
-/// the Sync consent is given and sync is on: then daily totals per account and model sync
-/// (`UsagePrivacy`); projects and sessions never leave.
+/// AI › Usage: a section per shown provider, in provider order, filtered. Claude's first asks will
+/// the week last (the CLI's rotation verdict and each account's Week Tide), then where it went: tokens
+/// (or API-price cost) per day by account and the projects and sessions that used the most, from
+/// `haryx ai usage` once usage history is on. It stays on this Mac unless the Sync consent is given and
+/// sync is on: then daily totals per account and model sync (`UsagePrivacy`); projects and sessions
+/// never leave. Gemini and Codex add their tokens and estimated cost; Antigravity its quota.
 struct UsagePane: View {
+    @Environment(AppStore.self) private var store
+    @AppStorage(Prefs.providerFilter) private var pick = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 36) {
+                FeedOutdatedNotice()
+                ProviderFilterRow()
+                ForEach(store.filteredProviders(pick), id: \.self) { id in
+                    CollapsibleProviderSection(id: id, spacing: 16) { section(id) }
+                }
+            }
+            .padding(20)
+        }
+        // Antigravity's quota is read from Google on open only, never on the poll.
+        .task { if store.shownProviders.contains("antigravity") { await store.feed.refresh(["antigravity"]) } }
+    }
+
+    @ViewBuilder private func section(_ id: String) -> some View {
+        switch id {
+        case "claude": ClaudeUsageSection()
+        case "gemini":
+            TokenUsageSection(source: store.gemini, detail: "Tokens and an estimated cost at Google's API prices, from Gemini CLI's sessions.",
+                              empty: "No API key or Vertex usage in this range.", priceNote: "Google's Gemini API prices",
+                              toolName: "Gemini CLI")
+        case "codex":
+            TokenUsageSection(source: store.codex, detail: "Tokens and an estimated cost at OpenAI's API prices, from Codex's session logs. Sessions from before HaryX knew an account show as Unknown.",
+                              empty: "No Codex sessions in this range.", priceNote: "OpenAI's API prices", toolName: "Codex")
+        default: QuotaSection(id: id)
+        }
+    }
+}
+
+/// Claude's usage: the week, then where it went.
+private struct ClaudeUsageSection: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
         let model = store.usage
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                WeekSection()
-                Divider()
-                Text("Where it went").font(.title3.weight(.semibold))
-                if let status = model.status, status.needsChoice {
-                    ImportChoice(model: model)
-                } else if let status = model.status, !status.enabled {
-                    HistoryOff(model: model)
-                } else {
-                    UsageContent(model: model)
-                }
+        VStack(alignment: .leading, spacing: 24) {
+            WeekSection()
+            Divider()
+            Text("Where it went").font(.title3.weight(.semibold))
+            if let status = model.status, status.needsChoice {
+                ImportChoice(model: model)
+            } else if let status = model.status, !status.enabled {
+                HistoryOff(model: model)
+            } else {
+                UsageContent(model: model)
             }
-            .padding(20)
         }
         .task { model.reload() }
     }

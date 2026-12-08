@@ -117,17 +117,23 @@ fn describe(a: &Account) -> String {
     }
 }
 
-fn list(store: &GeminiStore, json: bool) -> Result<(), CommandError> {
+/// `list --json`'s payload (also a part of `haryx ai accounts`).
+pub(super) fn list_payload(store: &GeminiStore) -> Result<Value, CommandError> {
     let (accounts, active) = store.list().map_err(fail)?;
+    Ok(json!({
+        "schemaVersion": 1,
+        "provider": "gemini",
+        "active": active,
+        "accounts": accounts.iter().map(|a| account_json(a, active)).collect::<Vec<_>>(),
+    }))
+}
+
+fn list(store: &GeminiStore, json: bool) -> Result<(), CommandError> {
     if json {
-        print_json(&json!({
-            "schemaVersion": 1,
-            "provider": "gemini",
-            "active": active,
-            "accounts": accounts.iter().map(|a| account_json(a, active)).collect::<Vec<_>>(),
-        }));
+        print_json(&list_payload(store)?);
         return Ok(());
     }
+    let (accounts, active) = store.list().map_err(fail)?;
     if accounts.is_empty() {
         println!("No Gemini accounts yet. Add one: {CMD} add-key");
         return Ok(());

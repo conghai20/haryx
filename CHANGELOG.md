@@ -13,6 +13,33 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- One AI dashboard for every provider (plan: `docs/unified-ai-dashboard-plan.md`).
+  - CLI: `haryx ai accounts [--only claude,gemini,antigravity,codex] [--json]` lists every
+    provider's accounts in one shape, read in parallel: each account's common fields (`label`,
+    `plan`, `active`, `signedIn`, usage `windows`…) plus its provider's own object in `extras`; a
+    provider that can't be read keeps its place with an `error`. JSON: `accounts-all.json`.
+  - macOS and Windows apps: the provider tabs are gone. Accounts, Usage, Sessions and Auto-switch
+    each show every provider on one page, a section per provider, with a filter row (All, Claude,
+    Gemini, Antigravity, Codex) shared by the first three. Every provider's accounts use the same
+    card and the same side panel (Switch, Rename, Sign In Again, Remove, plus Codex's recent
+    sessions and Continue a Session Here, Gemini's key or Vertex project, Antigravity's model
+    windows). Each mascot carries its provider's logo at its bottom-right; Antigravity gets its own
+    mark (an arch) so it reads apart from Gemini. Wake, Folder mappings and Setup profiles say "For
+    Claude". Preferences › Providers hides a provider (synced as `providers.hidden`). The menu bar
+    panel and the tray flyout list one row per provider; the open one shows its full reading.
+    Codex's Auto-switch section gains its threshold and "API keys as overflow". On Accounts and Usage a
+    provider's section folds from its header, remembered on this machine; a provider's header is
+    the top level (larger, with a rule under it) and Claude's groups sit a level below it (a folder,
+    smaller secondary text, their cards indented on a rail). Every provider's account mascot can be
+    changed in its side panel (Advanced: species and colour), synced like Claude's.
+  - Gemini, Antigravity and Codex now come from `haryx ai accounts`; Claude keeps `haryx list`.
+    Antigravity's quota (a Google call per account) is read at launch, when a page or row showing
+    it opens, on Refresh and after an action, never on the timer.
+  - Upgrading: the saved provider tab becomes the panel's open row (Google becomes Antigravity
+    when it has accounts, else Gemini). A custom `haryx` too old for `ai accounts` is retried with
+    the app's bundled copy; without one, a notice asks to update it. Windows then still shows the
+    other providers from their own commands; macOS shows Claude only.
+
 - Codex CLI accounts: OpenAI's Codex CLI next to Claude Code, Gemini CLI and Antigravity CLI.
   - CLI, `haryx ai --provider codex`: ChatGPT sign-ins (`add`, a `codex login` in an empty staging
     home, so the current sign-in is never revoked; `--device` for a device code; `--again` to sign
@@ -86,6 +113,24 @@ cannot be released without one. Sections, in this order, only when they have ent
 ### Fixed
 
 - Windows: the "may run out early" notice gave its time in UTC; it now uses local time, as macOS.
+- Codex: an account added while Codex had no sign-in stayed in HaryX only, so `codex` in a
+  terminal still asked you to log in. `add` and `add-key` now make it the account Codex uses when
+  Codex is signed out, and signing the active account in again installs its new tokens. An
+  existing sign-in is still never replaced without `switch`. CLI; the macOS and Windows apps run
+  the same command.
+- Codex 0.174+: after a switch, new `codex` sessions in a terminal kept the previous account,
+  because Codex's shared background server (`codex app-server` started for terminal sessions)
+  reads the sign-in only when it starts.
+  - CLI: after `switch`, an `add` that becomes live, an auto-switch and every `list`, HaryX
+    restarts that server when no Codex session runs on it. If one does, `switch` says so, the
+    restart waits until those sessions end, and `restart-server` does it now. `switch --json` adds
+    `helper` (`restarted`, `waiting`, `failed`) and `helperSessions`. Sessions HaryX starts (`run`,
+    `handoff`) use `codex --no-daemon`, so they always start on the live account.
+  - Codex auto-switch also runs from the background agent (`haryx ai wake`), every 5 minutes, so
+    it works with HaryX closed; `auto on` installs the agent when it isn't.
+  - macOS and Windows apps: a switch whose restart is held back asks "Restart Codex's background
+    server now?" (Restart Now stops the running sessions; Later lets HaryX restart it once they
+    end). The auto-switch tooltip says it runs with HaryX closed.
 
 ### Removed
 

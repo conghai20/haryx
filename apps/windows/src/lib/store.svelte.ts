@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { groupOrdered } from "./groups";
 import { stuckSessions } from "./handoff";
-import { SPECIES, identityKey, mood, resolve, type Mood, type Style } from "./mascot";
+import { SPECIES, identityKey, mood, resolve, seededStyle, type Mood, type Style } from "./mascot";
 import { describeError } from "./errors";
 import type { DesktopRow } from "./desktop";
 import { ordered } from "./tide";
@@ -231,8 +231,19 @@ class Store {
 
   /** Save an account's mascot choice; `null` returns it to the hashed default. */
   async setMascotStyle(a: Account, style: MascotStyle | null) {
-    const { [identityKey(a)]: _, ...rest } = this.prefs?.mascotStyles ?? {};
-    await this.savePrefs({ mascotStyles: style ? { ...rest, [identityKey(a)]: style } : rest });
+    await this.setStyleByKey(identityKey(a), style);
+  }
+
+  /** Another provider's account's mascot, by its key: the saved choice, else its hashed species. */
+  styleByKey(key: string): Style {
+    const saved = this.prefs?.mascotStyles?.[key];
+    // A species this build does not know (a newer app chose it) reads as the hashed default.
+    return saved && SPECIES.includes(saved.species) ? { species: saved.species, hue: saved.hue ?? null } : seededStyle(key);
+  }
+
+  async setStyleByKey(key: string, style: MascotStyle | null) {
+    const { [key]: _, ...rest } = this.prefs?.mascotStyles ?? {};
+    await this.savePrefs({ mascotStyles: style ? { ...rest, [key]: style } : rest });
   }
 
   async savePrefs(patch: Partial<Prefs>) {

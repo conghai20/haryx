@@ -12,7 +12,7 @@ struct MappingsPane: View {
                 ForEach(store.mappings) { m in
                     HStack(spacing: 10) {
                         if let a = store.account(for: m) {
-                            MascotView(style: store.style(for: a), mood: store.mood(for: a), size: 28, phase: store.phase(for: a))
+                            MascotView(style: store.style(for: a), mood: store.mood(for: a), size: 28, phase: store.phase(for: a), badge: "claude")
                         }
                         VStack(alignment: .leading) {
                             Text((m.path as NSString).abbreviatingWithTildeInPath).font(.body.monospaced())

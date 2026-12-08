@@ -17,6 +17,8 @@ pub const MASCOT_STYLES: &str = "mascotStyles";
 pub const UPDATE_MODE: &str = "updateMode";
 pub const TRAY_MASCOT: &str = "windows.trayMascot";
 pub const DESKTOP_PER_ACCOUNT: &str = "windows.desktopPerAccount";
+/// Provider ids hidden from the AI pages (Preferences › Providers), shared with macOS.
+pub const PROVIDERS_HIDDEN: &str = "providers.hidden";
 
 type Toggle = fn(&mut Prefs) -> &mut bool;
 
@@ -41,6 +43,7 @@ pub fn to_synced(prefs: &Prefs) -> Synced {
     out.insert(UPDATE_MODE.into(), json!(prefs.update_mode));
     out.insert(TRAY_MASCOT.into(), json!(prefs.tray_mascot));
     out.insert(DESKTOP_PER_ACCOUNT.into(), json!(prefs.desktop_per_account));
+    out.insert(PROVIDERS_HIDDEN.into(), json!(prefs.providers_hidden));
     for (key, field) in NOTIFICATIONS {
         out.insert((*key).into(), json!(*field(&mut copy)));
     }
@@ -85,6 +88,13 @@ pub fn apply(prefs: &Prefs, remote: &Synced) -> Prefs {
     }
     if let Some(on) = flag(DESKTOP_PER_ACCOUNT) {
         next.desktop_per_account = on;
+    }
+    if let Some(ids) = remote.get(PROVIDERS_HIDDEN).and_then(Value::as_array) {
+        // Ids only; anything else in the list is dropped.
+        next.providers_hidden = ids
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect();
     }
     if let Some(styles) = remote.get(MASCOT_STYLES).and_then(Value::as_object) {
         // An entry that does not decode is dropped; the rest still apply.
@@ -163,6 +173,7 @@ mod tests {
             "macos.menuBarPercent": false,
             "windows.somethingNew": 3,
             "notifications.usage": 0,
+            "providers.hidden": "codex",
         }))
         .unwrap();
         assert_eq!(apply(&local, &remote), local);
@@ -183,6 +194,25 @@ mod tests {
                 }
             )])
         );
+    }
+
+    #[test]
+    fn providers_hidden_syncs_as_a_list_of_ids() {
+        let prefs = Prefs {
+            providers_hidden: vec!["codex".into(), "gemini".into()],
+            ..Prefs::default()
+        };
+        assert_eq!(
+            to_synced(&prefs)[PROVIDERS_HIDDEN],
+            json!(["codex", "gemini"])
+        );
+        let remote: Synced =
+            serde_json::from_value(json!({ "providers.hidden": ["antigravity", 4] })).unwrap();
+        assert_eq!(
+            apply(&prefs, &remote).providers_hidden,
+            vec!["antigravity".to_string()]
+        );
+        assert_eq!(apply(&prefs, &Synced::new()), prefs, "absent: unchanged");
     }
 
     #[test]

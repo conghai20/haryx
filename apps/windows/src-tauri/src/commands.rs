@@ -141,6 +141,28 @@ pub async fn haryx_json(
     .map_err(|e| e.to_string())?
 }
 
+/// `haryx_json` with the bundled haryx, for a command the haryx in use (a custom, older path in
+/// Settings) does not know. Fails when there is no bundled copy or it is the one in use.
+#[tauri::command]
+pub async fn haryx_json_bundled(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    args: Vec<String>,
+) -> Result<Value, String> {
+    if !is_allowed(&args) {
+        return Err("not allowed".into());
+    }
+    let current = state.cli()?.exe;
+    let bundled = crate::cli::bundled_other(&current, bundled_bin(&app).as_deref())
+        .ok_or_else(|| "no other haryx is bundled with the app".to_owned())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+        crate::cli::Cli::new(bundled).json(&argv)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Everything the UI needs to draw itself at once.
 #[tauri::command]
 pub fn snapshot(state: State<'_, Arc<AppState>>) -> Value {

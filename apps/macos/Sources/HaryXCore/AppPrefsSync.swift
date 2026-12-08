@@ -10,6 +10,9 @@ public enum AppPrefsSync {
         case choice(Set<String>)
         /// The per-account mascot map, stored in UserDefaults as JSON data.
         case mascotStyles
+        /// A list of ids, synced as an array of strings and stored in UserDefaults as one
+        /// comma-separated string (so `@AppStorage` can read it).
+        case idList
     }
 
     public struct Entry: Sendable {
@@ -30,6 +33,8 @@ public enum AppPrefsSync {
         Entry(syncKey: "macos.desktopFollows", defaultsKey: "desktopFollows", kind: .bool),
         Entry(syncKey: "macos.refreshSeconds", defaultsKey: "refreshSeconds", kind: .number),
         Entry(syncKey: "macos.autoOnLaunch", defaultsKey: "autoOnLaunch", kind: .bool),
+        /// Preferences › Providers: the providers switched off (display only).
+        Entry(syncKey: "providers.hidden", defaultsKey: "providersHidden", kind: .idList),
     ] + Notice.Category.allCases.map {
         Entry(syncKey: "notifications.\($0.rawValue)", defaultsKey: "notify.\($0.rawValue)", kind: .bool)
     }
@@ -81,6 +86,9 @@ public enum AppPrefsSync {
         case .mascotStyles:
             guard let data = raw as? Data, let map = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
             return validStyles(map)
+        case .idList:
+            guard let joined = raw as? String else { return nil }
+            return idList(joined)
         default:
             return defaultsValue(raw, kind)
         }
@@ -99,7 +107,15 @@ public enum AppPrefsSync {
         case .mascotStyles:
             guard let map = raw as? [String: Any] else { return nil }
             return try? JSONSerialization.data(withJSONObject: validStyles(map), options: .sortedKeys)
+        case .idList:
+            guard let ids = raw as? [Any] else { return nil }
+            return ids.compactMap { $0 as? String }.filter { !$0.isEmpty && !$0.contains(",") }.joined(separator: ",")
         }
+    }
+
+    /// `"gemini,codex"` → `["gemini", "codex"]`.
+    public static func idList(_ joined: String) -> [String] {
+        joined.split(separator: ",").map(String.init)
     }
 
     /// Keeps the entries this app can draw (`{"species": <Species>, "hue": number?}`); a species

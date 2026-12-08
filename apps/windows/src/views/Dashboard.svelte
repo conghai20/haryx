@@ -1,7 +1,7 @@
 <script lang="ts">
   // The dashboard window: a sidebar in sections (Monitor, Automate, Set up, then HaryX) and the
   // selected pane.
-  import { onMount, type Component as PaneComponent } from "svelte";
+  import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { store } from "../lib/store.svelte";
   import { haryxAccount } from "../lib/haryx.svelte";
@@ -28,15 +28,9 @@
   import Team from "../panes/Team.svelte";
   import ShareDialog from "../components/ShareDialog.svelte";
   import About from "../panes/About.svelte";
-  import GoogleAccounts from "../panes/GoogleAccounts.svelte";
-  import GoogleUsage from "../panes/GoogleUsage.svelte";
-  import CodexAccounts from "../panes/CodexAccounts.svelte";
-  import CodexUsage from "../panes/CodexUsage.svelte";
-  import { codex } from "../lib/codex.svelte";
-  import { gemini } from "../lib/gemini.svelte";
-  import { antigravity } from "../lib/antigravity.svelte";
-  import { PROVIDER_KEY, loadProvider, saveProvider, type Provider } from "../lib/gemini";
-  import ProviderTabs from "../components/ProviderTabs.svelte";
+  import { OUTDATED_NOTICE, feed } from "../lib/feed.svelte";
+  import { logoOf, providerName, type FeedSupports } from "../lib/feed";
+  import { addMenu } from "../lib/addActions";
 
   // Sidebar sections, in the macOS app's order and words. Monitor, Automate and Set up hold the AI
   // panes (the `haryx ai` commands); later domains become siblings of them. `wide` panes (cards,
@@ -59,31 +53,16 @@
     { id: "about", group: "HaryX", title: "About & updates", icon: "about", wide: false, component: About },
   ] as const satisfies readonly { id: PaneId; icon: IconName; [k: string]: unknown }[];
 
-  /** With another provider picked, the AI section holds only these, drawn by that provider's panes. */
-  const PROVIDER_PANES: Record<Exclude<Provider, "claude">, Partial<Record<PaneId, PaneComponent>>> = {
-    google: { accounts: GoogleAccounts, usage: GoogleUsage },
-    codex: { accounts: CodexAccounts, usage: CodexUsage },
-  };
-  const AI_GROUPS: readonly string[] = ["Monitor", "Automate", "Set up"];
+  /** Pages for some providers only say which, under the title ("For Claude"), from the feed's `supports`. */
+  const LIMITED: Partial<Record<PaneId, keyof FeedSupports>> = { wake: "wake", mappings: "mappings", profiles: "profiles" };
 
-  let provider = $state<Provider>(loadProvider());
-
-  function pick(p: Provider) {
-    saveProvider(p);
-    follow(p);
+  /** The providers a limited page covers; Claude alone until the feed says otherwise. */
+  function coveredBy(id: PaneId): string[] | null {
+    const key = LIMITED[id];
+    if (!key) return null;
+    const ids = (feed.feed?.providers ?? []).filter((p) => p.supports[key]).map((p) => p.id);
+    return ids.length ? ids : ["claude"];
   }
-
-  /** Show `p`'s panes, leaving a pane it does not have for Accounts. */
-  function follow(p: Provider) {
-    provider = p;
-    if (p !== "claude" && AI_GROUPS.includes(current.group) && !PROVIDER_PANES[p][current.id]) selected = "accounts";
-  }
-
-  /** The panes the sidebar shows for the picked provider; app-level panes are always there. */
-  let providerPanes = $derived(provider === "claude" ? null : PROVIDER_PANES[provider]);
-  let visible = $derived(
-    providerPanes ? panes.filter((p) => !AI_GROUPS.includes(p.group) || providerPanes?.[p.id]) : panes,
-  );
 
   /** The Accounts toolbar's Switch menu: the same three ways macOS offers. */
   const switchMenu: MenuSection[] = [
@@ -98,8 +77,7 @@
   ];
 
   async function refresh() {
-    if (provider === "google") return Promise.all([antigravity.refresh(), gemini.load()]);
-    if (provider === "codex") return codex.load();
+    void feed.refresh();
     try {
       await api.refresh();
     } catch (e) {
@@ -108,7 +86,7 @@
   }
 
   /** The panes the sidebar lists, in order: Ctrl+1..9 opens the first nine (Accounts to Backup). */
-  let listed = $derived(visible.filter((p) => p.group !== ""));
+  let listed = $derived(panes.filter((p) => p.group !== ""));
 
   let navList = $state<HTMLElement>();
 
@@ -130,7 +108,7 @@
       const pane = listed[shortcut.index];
       if (pane) selected = pane.id;
     } else if (shortcut.kind === "switch") {
-      if (provider === "claude" && !store.busy && store.accounts.length > 1) void actions.next(shortcut.strategy);
+      if (!store.busy && store.accounts.length > 1) void actions.next(shortcut.strategy);
     } else {
       void refresh();
     }
@@ -143,11 +121,12 @@
     if (haryxAccount.signedIn) void teams.reload();
   });
   let current = $derived(panes.find((p) => p.id === selected) ?? panes[0]);
-  let Component = $derived(providerPanes?.[current.id] ?? current.component);
+  let Component = $derived(current.component);
+  let covered = $derived(coveredBy(current.id));
 
-  // Panes and accounts opened from the tray, the flyout or another pane are Claude's.
+  // The tray, the flyout and Usage open Claude's accounts: make sure the filter shows them.
   function openPane(id: string | null) {
-    if (id === ADD_TOKEN_ROUTE || panes.some((p) => p.id === id && AI_GROUPS.includes(p.group))) pick("claude");
+    if (id === ADD_TOKEN_ROUTE && !feed.passes("claude")) feed.setFilter("all");
     if (id === ADD_TOKEN_ROUTE) {
       selected = "accounts";
       store.addTokenRequested = true;
@@ -155,7 +134,7 @@
   }
 
   function reveal(slot: number) {
-    pick("claude");
+    if (!feed.passes("claude")) feed.setFilter("all");
     selected = "accounts";
     store.revealSlot = slot;
   }
@@ -182,19 +161,17 @@
   });
 </script>
 
-<!-- The flyout shares the pick: follow it when it changes there. -->
-<svelte:window onkeydown={onWindowKey} onstorage={(e) => e.key === PROVIDER_KEY && follow(loadProvider())} />
+<svelte:window onkeydown={onWindowKey} />
 
 <div class="dashboard">
   <nav aria-label="Sections">
     <div class="brand"><Lockup size={20} /></div>
-    <div class="tabs"><ProviderTabs {provider} onpick={pick} /></div>
     <!-- One focus stop: Tab lands on the open pane, the arrows move between panes. -->
     <div class="sections" bind:this={navList} role="presentation" onkeydown={onNavKey}>
-      {#each groups.filter((g) => visible.some((p) => p.group === g)) as group (group)}
+      {#each groups as group (group)}
         <h2 class="group caption tertiary" id="nav-{slug(group)}">{group}</h2>
         <ul aria-labelledby="nav-{slug(group)}">
-          {#each visible.filter((p) => p.group === group) as pane (pane.id)}
+          {#each panes.filter((p) => p.group === group) as pane (pane.id)}
             {@const n = listed.findIndex((p) => p.id === pane.id) + 1}
             <li>
               <button
@@ -230,15 +207,29 @@
       <header>
         <h1>{current.title}</h1>
         {#if store.busy}<span class="caption secondary" role="status">{store.busy}…</span>{/if}
-        {#if provider === "claude" && selected === "accounts" && store.accounts.length > 0}
+        {#if selected === "accounts"}
           <div class="tools">
+            <MenuButton sections={addMenu()} ariaLabel="Add an account" title="Add an account to any provider">
+              <Icon name="plus" />Add Account
+            </MenuButton>
+            {#if store.accounts.length > 0}
             <MenuButton sections={switchMenu} ariaLabel="Switch account" title="Switch to another account (Ctrl+])" disabled={!!store.busy}>
               <Icon name="switch" />Switch
             </MenuButton>
-            <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title={store.refreshing ? "Refreshing…" : "Refresh (Ctrl+R)"} disabled={store.refreshing} onclick={refresh}><Icon name="refresh" spinning={store.refreshing} /></button>
+            {/if}
+            <button aria-label="Refresh accounts and usage" aria-keyshortcuts="Control+R F5" title={store.refreshing || feed.loading ? "Refreshing…" : "Refresh (Ctrl+R)"} disabled={store.refreshing} onclick={refresh}><Icon name="refresh" spinning={store.refreshing || feed.loading} /></button>
           </div>
         {/if}
       </header>
+      {#if covered}
+        <p class="covered caption secondary">
+          {#each covered as id (id)}<Icon name={logoOf(id)} size={12} />{/each}
+          For {covered.map((id) => providerName(id, feed.feed)).join(", ")}
+        </p>
+      {/if}
+      {#if feed.outdated && ["accounts", "usage", "sessions", "auto"].includes(current.id)}
+        <div class="banner" role="status">{OUTDATED_NOTICE}</div>
+      {/if}
       {#if store.message}
         <div
           class="banner"
@@ -254,7 +245,7 @@
           {/if}
         </div>
       {/if}
-      {#if provider === "claude" && store.error && !store.list}
+      {#if store.error && !store.list}
         <div class="banner error" role="alert" title={store.error}>
           HaryX couldn't read your accounts. Check that the haryx command-line tool is installed, then refresh.
         </div>
@@ -291,9 +282,6 @@
   }
   .brand {
     padding: 0 8px 12px;
-  }
-  .tabs {
-    margin: 0 4px 8px;
   }
   .sections {
     display: flex;
@@ -352,6 +340,12 @@
     align-items: baseline;
     gap: 12px;
     padding: 20px 20px 8px;
+  }
+  .covered {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: -4px 20px 8px;
   }
   h1 {
     margin: 0;

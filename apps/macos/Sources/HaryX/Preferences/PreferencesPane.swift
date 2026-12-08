@@ -21,6 +21,7 @@ struct PreferencesPane: View {
                 }
                 .onChange(of: theme) { AppTheme.applySaved() }
             }
+            ProvidersSection()
             MenuBarSection()
             CommandLineSection(unsaved: $unsaved)
         }
@@ -36,6 +37,26 @@ struct PreferencesPane: View {
         } catch {
             store.flash("Launch at login: \(error.localizedDescription)", error: true)
             launchAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+}
+
+/// Which AI tools the AI pages and the menu bar panel show. Display only: a hidden provider's
+/// auto-switch still runs. Synced as `providers.hidden`.
+private struct ProvidersSection: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        Section {
+            ForEach(Feed.order, id: \.self) { id in
+                Toggle(isOn: Binding(get: { !store.feed.hidden.contains(id) }, set: { store.feed.setShown(id, $0) })) {
+                    Label { Text("Show \(store.providerName(id))") } icon: { ProviderLogo(provider: id, size: 14) }
+                }
+            }
+        } header: {
+            Text("Providers")
+        } footer: {
+            Text("A provider shows once it has an account. Hiding one only hides it here: its accounts, and its auto-switch, keep working.")
         }
     }
 }

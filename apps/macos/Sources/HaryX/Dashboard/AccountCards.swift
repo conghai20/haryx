@@ -22,13 +22,14 @@ struct ActiveAccountCard: View {
         .padding(18)
         .background(selected ? AnyShapeStyle(Color.accentColor.opacity(0.18)) : AnyShapeStyle(.fill.quaternary),
                     in: .rect(cornerRadius: 16))
+        .badgeRing(selected ? AnyShapeStyle(Color.accentColor.opacity(0.18)) : AnyShapeStyle(.fill.quaternary))
         .contentShape(.rect(cornerRadius: 16))
         .contextMenu { AccountContextMenu(account: account) }
     }
 
     private var identity: some View {
         HStack(alignment: .top, spacing: 14) {
-            MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 96, phase: store.phase(for: account))
+            MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 96, phase: store.phase(for: account), badge: "claude")
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(account.displayName).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
@@ -106,7 +107,7 @@ struct AccountCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 72, phase: store.phase(for: account))
+                MascotView(style: store.style(for: account), mood: store.mood(for: account), size: 72, phase: store.phase(for: account), badge: "claude")
                     .opacity(account.isResting ? 0.55 : 1)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
@@ -146,6 +147,7 @@ struct AccountCard: View {
         .padding(14)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(background, in: .rect(cornerRadius: 16))
+        .badgeRing(background)
         // The whole rounded card is clickable, padding and empty space included (not only its views).
         .contentShape(.rect(cornerRadius: 16))
         .contextMenu { AccountContextMenu(account: account) }
@@ -230,22 +232,44 @@ struct CardTide: View {
     var figureSize: CGFloat = 28
 
     var body: some View {
-        let five = account.usage?.fiveHour?.withPace(windowSeconds: UsageWindow.fiveHourSeconds)
+        CardReading(lead: account.usage?.fiveHour?.withPace(windowSeconds: UsageWindow.fiveHourSeconds), leadLabel: "5-hour",
+                    other: account.usage?.sevenDay, readings: store.weekReadings[account.number] ?? [],
+                    weekPace: account.usage?.sevenDay, off: account.isDisabled, figureSize: figureSize)
+    }
+}
+
+/// Any account's tide reading, laid out the same for every provider so cards stay one size: the lead
+/// window's % in the Display Card face with its label and reset, its Tide Staff, the off-pace line
+/// (reserved), the other window as the Week Staff line, then the weekly pace line (reserved).
+struct CardReading: View {
+    let lead: UsageWindow?
+    let leadLabel: String
+    let other: UsageWindow?
+    var otherTitle = "Week"
+    var otherSeconds = UsageWindow.sevenDaySeconds
+    /// The week's readings for its Week Tide; nil draws the thin staff (a window that is not a week).
+    var readings: [(at: Date, pct: Double)]?
+    /// The weekly window whose pace the last line reads; nil leaves the line empty.
+    var weekPace: UsageWindow?
+    var off = false
+    var figureSize: CGFloat = 28
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .lastTextBaseline) {
-                Text(five?.pct.map { "\(Int($0))%" } ?? "—")
+                Text(lead?.pct.map { "\(Int($0))%" } ?? "—")
                     .font(Brand.display(figureSize, relativeTo: .title).monospacedDigit())
-                    .foregroundStyle(five?.pct == nil ? .tertiary : .primary)
-                Text("5-hour").font(.caption).foregroundStyle(.secondary)
+                    .foregroundStyle(lead?.pct == nil ? .tertiary : .primary)
+                Text(leadLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
-                if let clock = five?.clock {
-                    Text("resets \(clock)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                if let clock = lead?.clock {
+                    Text("resets \(clock)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            TideStaff(window: five, height: 5, off: account.isDisabled)
-            // A reserved line, so cards in a row stay level when one has no 5-hour pace to name.
+            TideStaff(window: lead, height: 5, off: off)
+            // A reserved line, so cards in a row stay level when one has no pace to name.
             HStack {
-                if let d = five?.paceDelta, abs(d) >= UsageWindow.paceThreshold {
+                if let d = lead?.paceDelta, abs(d) >= UsageWindow.paceThreshold {
                     Text(d > 0 ? "\(d) pts ahead of pace" : "\(-d) pts under pace")
                         .foregroundStyle(d > 0 ? Brand.warn : .secondary)
                 } else {
@@ -254,9 +278,8 @@ struct CardTide: View {
                 Spacer()
             }
             .font(.caption)
-            WeekStaff(window: account.usage?.sevenDay, off: account.isDisabled,
-                      readings: store.weekReadings[account.number] ?? [])
-            CardWeeklyPace(window: account.usage?.sevenDay)
+            WeekStaff(window: other, title: otherTitle, windowSeconds: otherSeconds, off: off, readings: readings)
+            CardWeeklyPace(window: weekPace)
         }
         .accessibilityElement(children: .combine)
     }

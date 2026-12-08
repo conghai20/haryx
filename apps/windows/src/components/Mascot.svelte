@@ -10,23 +10,29 @@
     phase,
     pixels,
     poseAt,
-    seededStyle,
     speciesTitle,
     stillPose,
     type Mood,
     type Style,
   } from "../lib/mascot";
   import type { Account } from "../lib/types";
+  import { badgeDiameter, logoOf } from "../lib/feed";
+  import Icon from "./Icon.svelte";
 
-  // `style` previews a choice before it is saved (the inspector's colour slider). A Gemini or
-  // Antigravity account has no Claude `account`: it passes a `seed` (its hashed species) and a `mood`.
+  // `style` previews a choice before it is saved (the inspector's colour slider). Another provider's
+  // account has no Claude `account`: it passes a `seed` (its hashed species), a `mood` and its
+  // `provider`, whose logo sits at the bottom-right (Claude's too: DESIGN.md Provider Badge).
   let {
     account,
     size,
     style,
     seed,
     mood: given,
-  }: { account?: Account; size: number; style?: Style; seed?: string; mood?: Mood } = $props();
+    provider,
+  }: { account?: Account; size: number; style?: Style; seed?: string; mood?: Mood; provider?: string } = $props();
+
+  let badge = $derived(provider ?? (account ? "claude" : null));
+  let diameter = $derived(badgeDiameter(size));
 
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let reduced = $state(motion.matches);
@@ -34,7 +40,7 @@
   let canvas = $state<HTMLCanvasElement>();
 
   let key = $derived(account ? identityKey(account) : (seed ?? ""));
-  let shown = $derived(style ?? (account ? store.styleFor(account) : seededStyle(key)));
+  let shown = $derived(style ?? (account ? store.styleFor(account) : store.styleByKey(key)));
   let mood = $derived(given ?? (account ? store.moodFor(account) : "idle"));
   let pose = $derived(reduced ? stillPose(mood) : poseAt(seconds, mood, phase(key)));
   let grid = $derived(pixels(shown, pose));
@@ -69,12 +75,31 @@
 
 <span class="mascot" role="img" aria-label="{speciesTitle(shown.species)} mascot, {mood}">
   <canvas bind:this={canvas} width={CANVAS} height={CANVAS} style:width="{size}px" style:height="{size}px"></canvas>
+  {#if badge}
+    <span class="logo" style:width="{diameter}px" style:height="{diameter}px">
+      <Icon name={logoOf(badge)} size={Math.round(diameter * 0.7)} />
+    </span>
+  {/if}
 </span>
 
 <style>
   .mascot {
+    position: relative;
     display: block;
     flex-shrink: 0;
+  }
+  /* Cut out of the mascot: the window's background, ringed in the colour of the surface beneath
+     (a card sets --badge-ring). Identity, not state: never cyan, amber or red. */
+  .logo {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--bg);
+    outline: 1.5px solid var(--badge-ring, var(--bg));
+    color: var(--label-2);
   }
   canvas {
     display: block;

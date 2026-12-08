@@ -104,7 +104,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         withObservationTracking {
             guard let button = item.button else { return }
             button.image = store.menuBarImage
-            let pct = store.active?.usage?.fiveHour?.pct ?? store.active?.usage?.sevenDay?.pct
+            // The open row's in-use account when it has a reading, else Claude's.
+            let pct = store.menuBarPct
             let title = Prefs.d.bool(forKey: Prefs.menuBarPercent) ? pct.map { " \(Int($0))%" } ?? "" : ""
             if title != lastTitle { // avoid re-layout when only the image changed
                 button.title = title

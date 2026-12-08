@@ -354,12 +354,6 @@ extension AppStore {
         openTerminal(app, command: command, folder: folder)
     }
 
-    /// `haryx ai --provider gemini run N`: Gemini CLI as that account in `folder`; the default stays.
-    func runGemini(_ account: Gemini.Account, folder: String) {
-        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
-        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider gemini run \(account.num)", folder: folder)
-    }
-
     /// Installs a tool in the app's own install window (live output, an answer field, Cancel), then
     /// re-reads that tool's setup so its banner clears without Check Again. One run per tool.
     func install(_ tool: ToolInstall) {
@@ -378,8 +372,6 @@ extension AppStore {
         }
     }
 
-    func installGemini() { install(.gemini) }
-
     /// Signs an Antigravity account in with Google in the sign-in window: agy runs there, HaryX
     /// picks Google sign-in, and agy is ended once the sign-in is saved
     /// (`login --until-signed-in`). Add Account ends here too, after `add`.
@@ -390,7 +382,7 @@ extension AppStore {
         let args = ["ai", "--provider", "antigravity", "login", "\(account.num)", "--until-signed-in"]
         startInWindow(session, cli.executable, args) { [weak self] finished in
             if case .succeeded(let message) = finished.state { self?.flash(message) }
-            await self?.antigravity.load() // also puts back the old sign-in of a cancelled run
+            await self?.antigravity.reload() // also puts back the old sign-in of a cancelled run
         }
     }
 
@@ -413,14 +405,6 @@ extension AppStore {
             Task { await ended(finished) }
         }
         LoginWindow.show(session, store: self)
-    }
-
-    /// `haryx ai --provider antigravity run [N]` in a terminal, in `folder`. Signing in goes through
-    /// `signInAntigravity(_:)`, installing through `install(.antigravity)`.
-    func runAntigravity(_ action: String, account: Antigravity.Account? = nil, folder: String? = nil) {
-        guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
-        let num = account.map { " \($0.num)" } ?? ""
-        openTerminal(command: "\(shellQuote(cli.executable.path)) ai --provider antigravity \(action)\(num)", folder: folder)
     }
 
     /// Anthropic's Claude Code installer (the command the CLI reports), in the install window.

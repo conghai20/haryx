@@ -264,7 +264,7 @@ fn print_outcomes(outcomes: &[Outcome], json: bool) {
 
 /// A macOS notification for a failure the user should act on. Best effort.
 fn notify(outcome: &Outcome) {
-    if !cfg!(target_os = "macos") || !outcome.notify {
+    if !outcome.notify {
         return;
     }
     let text = if outcome.result == "skip:login" {
@@ -278,6 +278,14 @@ fn notify(outcome: &Outcome) {
             outcome.number, outcome.result
         )
     };
+    notify_text(&text);
+}
+
+/// A macOS notification. Best effort.
+fn notify_text(text: &str) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
     // The text travels as an argument, never as script source.
     if let Err(e) = std::process::Command::new("/usr/bin/osascript")
         .args([
@@ -288,7 +296,7 @@ fn notify(outcome: &Outcome) {
             "-e",
             "end run",
             "--",
-            &text,
+            text,
         ])
         .output()
     {
@@ -314,6 +322,7 @@ fn run_ticks(
         .map_err(fail)?;
         if !dry_run {
             outcomes.iter().for_each(notify);
+            codex_pass();
         }
         if once || dry_run {
             print_outcomes(&outcomes, json);
@@ -331,10 +340,44 @@ fn run_ticks(
     }
 }
 
-fn install(switcher: &Switcher, store: &WakeStore) -> Result<(), CommandError> {
+/// Codex's minute: auto-switch while it is on, and its background server brought up to date. A
+/// failure is logged, never fatal: the wake agent keeps running for Claude.
+fn codex_pass() {
+    use haryx_core::provider::codex::{CodexStore, autoswitch, refresh::Endpoints};
+    let now = Timestamp::now().as_second();
+    let notes = CodexStore::from_process()
+        .and_then(|store| autoswitch::background(&store, &Endpoints::from_env(), now));
+    match notes {
+        Ok(notes) => notes.iter().for_each(|note| {
+            println!("{note}");
+            notify_text(note);
+        }),
+        Err(e) => eprintln!("Codex background check: {e}"),
+    }
+}
+
+/// Installs the background agent when it isn't, `Some(path)` when this call installed it.
+pub(super) fn ensure_agent() -> Result<Option<std::path::PathBuf>, CommandError> {
+    let switcher = Switcher::from_process(false).map_err(fail)?;
+    if agent::is_installed(&switcher.path_env().home) {
+        return Ok(None);
+    }
+    let store = WakeStore::new(switcher.backup_dir());
+    install_agent(&switcher, &store).map(Some)
+}
+
+fn install_agent(
+    switcher: &Switcher,
+    store: &WakeStore,
+) -> Result<std::path::PathBuf, CommandError> {
     let exe = std::env::current_exe().map_err(|e| fail(Error::Io(e)))?;
     let log = store.dir().join("wake.log");
-    let path = agent::install(&switcher.path_env().home, &exe, &log).map_err(fail)?;
+    agent::install(&switcher.path_env().home, &exe, &log).map_err(fail)
+}
+
+fn install(switcher: &Switcher, store: &WakeStore) -> Result<(), CommandError> {
+    let exe = std::env::current_exe().map_err(|e| fail(Error::Io(e)))?;
+    let path = install_agent(switcher, store)?;
     println!("Installed {}", path.display());
     println!(
         "{}",
@@ -352,7 +395,7 @@ fn uninstall(switcher: &Switcher) -> Result<(), CommandError> {
     println!(
         "{}",
         if removed {
-            "Wake agent removed."
+            "Wake agent removed. Codex auto-switch now runs only while HaryX or a haryx command looks."
         } else {
             "Wake agent was not installed."
         }

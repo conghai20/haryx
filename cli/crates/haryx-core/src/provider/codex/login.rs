@@ -138,7 +138,14 @@ pub fn add_api_key(
 /// Replace this process with `codex <args>` (or run it and exit with its status on Windows).
 pub fn exec_codex(store: &CodexStore, args: &[String]) -> Result<()> {
     let bin = store.codex_bin()?;
-    crate::session_manager::exec(&bin, args, &[], &[])
+    // The background server keeps the account it started with; a session of its own starts on the
+    // live one, whatever was switched since.
+    let args: Vec<String> = super::helper::supports_no_daemon(&bin)
+        .then(|| "--no-daemon".to_owned())
+        .into_iter()
+        .chain(args.iter().cloned())
+        .collect();
+    crate::session_manager::exec(&bin, &args, &[], &[])
 }
 
 #[cfg(all(test, unix))]

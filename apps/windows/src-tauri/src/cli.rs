@@ -108,6 +108,13 @@ pub fn locate(candidates: &[PathBuf]) -> Option<PathBuf> {
     candidates.iter().find(|p| p.is_file()).cloned()
 }
 
+/// The bundled haryx in `bundled_dir` when it exists and is not `current`: the second try for a
+/// command a custom (older) haryx does not know.
+pub fn bundled_other(current: &Path, bundled_dir: Option<&Path>) -> Option<PathBuf> {
+    let bundled = bundled_dir?.join(program_name());
+    (bundled.is_file() && bundled != current).then_some(bundled)
+}
+
 /// One CLI, found once.
 #[derive(Debug, Clone)]
 pub struct Cli {
@@ -269,6 +276,30 @@ mod tests {
                 .join("bin")
                 .join(name)
         );
+    }
+
+    #[test]
+    fn bundled_other_is_the_bundled_copy_only_when_it_differs() {
+        let dir = std::env::temp_dir().join(format!("haryx-bundled-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bundled = dir.join(program_name());
+        assert_eq!(
+            bundled_other(Path::new("/custom/haryx"), Some(&dir)),
+            None,
+            "no file yet"
+        );
+        std::fs::write(&bundled, b"").unwrap();
+        assert_eq!(
+            bundled_other(Path::new("/custom/haryx"), Some(&dir)),
+            Some(bundled.clone())
+        );
+        assert_eq!(
+            bundled_other(&bundled, Some(&dir)),
+            None,
+            "already the bundled copy"
+        );
+        assert_eq!(bundled_other(Path::new("/custom/haryx"), None), None);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

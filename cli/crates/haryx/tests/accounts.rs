@@ -1030,3 +1030,63 @@ fn setup_token_for_an_email_in_several_orgs_asks_for_a_slot() {
     assert!(add.err.contains("--slot"), "{}", add.err);
     assert_eq!(slots_of(&s, "a@example.com"), vec!["1", "2"]);
 }
+
+#[test]
+fn a_codex_account_added_while_codex_is_signed_out_becomes_live() {
+    let s = Sandbox::new();
+    let auth = s.dir.path().join(".codex/auth.json");
+    let add = |key: &str| s.run_with_stdin(&["ai", "--provider", "codex", "add-key", "-"], key);
+
+    let first = add("sk-proj-first0000111122223333\n");
+    assert_eq!(first.code, 0, "{}", first.err);
+    assert!(first.out.contains("Codex now uses it."), "{}", first.out);
+    let live = std::fs::read_to_string(&auth).unwrap();
+    assert!(live.contains("sk-proj-first0000111122223333"));
+
+    // Codex is signed in now: a second account waits for a switch.
+    let second = add("sk-proj-second000111122223333\n");
+    assert_eq!(second.code, 0, "{}", second.err);
+    assert!(second.out.contains("Switch to it"), "{}", second.out);
+    assert_eq!(std::fs::read_to_string(&auth).unwrap(), live);
+}
+
+#[test]
+fn the_accounts_feed_lists_every_provider_in_one_shape() {
+    let s = Sandbox::new();
+    let added = s.run_with_stdin(
+        &[
+            "ai",
+            "--provider",
+            "codex",
+            "add-key",
+            "--alias",
+            "api",
+            "-",
+        ],
+        "sk-proj-feed00001111222233334444\n",
+    );
+    assert_eq!(added.code, 0, "{}", added.err);
+
+    let out = s.run_with_stdin(&["ai", "accounts", "--only", "claude,codex", "--json"], "");
+    assert_eq!(out.code, 0, "{}", out.err);
+    let feed: serde_json::Value = serde_json::from_str(&out.out).unwrap();
+    let ids: Vec<&str> = feed["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["claude", "codex"]);
+    let codex = feed["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["provider"] == "codex")
+        .unwrap();
+    assert_eq!(codex["id"], "codex:1");
+    assert_eq!(codex["label"], "api");
+    assert_eq!(codex["active"], true);
+    assert_eq!(codex["credential"], "api_key");
+    assert_eq!(codex["extras"]["keyHint"], "4444");
+    assert!(!out.out.contains("sk-proj-feed"), "no key in the feed");
+}

@@ -1,262 +1,159 @@
 import HaryXCore
 import SwiftUI
 
-/// The menu bar panel with Google or Codex picked. Google: the Google sign-ins as equal cards (agy has
-/// no active account, so none leads), then the API keys and Vertex projects (Gemini CLI's), then
-/// Run and the way into the dashboard. Codex: see `CodexPanelList`. The tide stays Claude's.
-struct ProviderPanelBody: View {
-    let provider: AIProvider
+/// A collapsed row of the menu bar panel: the provider's in-use account (18 pt mascot with its badge),
+/// the provider, the account, and its tightest window's % and reset clock. A click opens the row.
+struct ProviderRow: View {
+    @Environment(AppStore.self) private var store
+    let id: String
+    let open: () -> Void
+    @State private var hovered = false
 
     var body: some View {
-        switch provider {
-        case .google: GooglePanelList()
-        case .codex: CodexPanelList()
-        case .claude: EmptyView()
+        let reading = self.reading
+        Button(action: open) {
+            HStack(spacing: 8) {
+                mascot
+                Text(store.providerName(id)).fontWeight(.medium)
+                Text(reading.name).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 6)
+                Text(reading.pct.map { "\(Int($0))%" } ?? "—")
+                    .foregroundStyle((reading.pct ?? 0) >= 85 ? Brand.usageFill(UsageWindow(pct: reading.pct)) : .primary)
+                Text(reading.clock ?? "").foregroundStyle(.secondary).frame(minWidth: 44, alignment: .trailing)
+                Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .font(.system(size: 12).monospacedDigit())
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(hovered ? AnyShapeStyle(.quaternary.opacity(0.5)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityLabel("\(store.providerName(id)), \(reading.name)\(reading.pct.map { ", \(Int($0)) percent used" } ?? "")")
+        .accessibilityHint("Shows \(store.providerName(id))'s accounts")
+    }
+
+    @ViewBuilder private var mascot: some View {
+        if id == "claude" {
+            if let a = store.active {
+                MascotView(style: store.style(for: a), mood: store.mood(for: a), size: 18, phase: store.phase(for: a), badge: "claude")
+            } else {
+                ProviderLogo(provider: id, size: 18)
+            }
+        } else if let a = store.feed.inUse(id) {
+            ProviderMascot(provider: id, key: a.mascotKey, mood: a.mood, size: 18)
         }
     }
 
-    /// Loads what the picked provider's list shows: on panel open and on a tab change.
-    @MainActor static func load(_ provider: AIProvider, store: AppStore) async {
-        if provider == .codex { return await store.codex.load() }
-        guard provider == .google else { return }
-        async let agy: Void = store.antigravity.load()
-        async let gemini: Void = store.gemini.load()
-        _ = await (agy, gemini)
+    private var reading: (name: String, pct: Double?, clock: String?) {
+        if id == "claude" {
+            guard let a = store.active else { return ("No account in use", nil, nil) }
+            let five = a.usage?.fiveHour, week = a.usage?.sevenDay
+            let weekLeads = (week?.pct ?? -1) > (five?.pct ?? -1)
+            let lead = weekLeads ? week : five
+            return (a.displayName, lead?.pct, weekLeads ? week?.resetsAt.map(Feed.Window.clock) : five?.clock)
+        }
+        guard let a = store.feed.inUse(id) else { return ("No account", nil, nil) }
+        let tight = a.tightest
+        return (a.label, tight?.pct, tight?.resetsAt.map(Feed.Window.clock))
     }
 }
 
-private struct GooglePanelList: View {
+/// The open row of any provider but Claude: its notices, the account in use with each window as a
+/// Usage Bar, the others in Claude's next-in-line columns (Switch, Sign In or Run), then Run and the
+/// way into the dashboard.
+struct ProviderPanelBody: View {
     @Environment(AppStore.self) private var store
-    /// The sign-in card open to its full quota; one at a time.
-    @State private var expanded: Int?
+    let id: String
 
     var body: some View {
-        let agy = store.antigravity, gemini = store.gemini
-        let signIns = agy.accounts ?? [], keys = gemini.accounts ?? []
+        let accounts = store.feed.list(id)
+        let lead = store.feed.inUse(id)
         VStack(alignment: .leading, spacing: 0) {
-            if let problem = agy.doctor?.problem {
-                InstallNote(problem: problem, tool: .antigravity)
-            }
-            if agy.accounts == nil || gemini.accounts == nil {
-                HStack(spacing: 6) {
-                    ProgressView().controlSize(.mini)
-                    Text("Loading Google accounts…").font(.caption).foregroundStyle(.secondary)
-                }
-                .padding(.bottom, 8)
-            }
-            if !signIns.isEmpty {
-                SignInCards(accounts: signIns, expanded: $expanded) { run($0) }
-            } else if agy.accounts != nil, gemini.accounts != nil, keys.isEmpty {
-                Text("No Google accounts yet. Add a Google sign-in or an API key in the dashboard.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            if !keys.isEmpty {
-                if let problem = gemini.doctor?.problem {
-                    InstallNote(problem: problem, tool: .gemini).padding(.top, 10)
-                }
-                OthersTable(title: "API keys · Gemini CLI", accounts: keys, columns: ["Kind"]) { a in
-                    keyCells(a)
-                }
-            }
-            ForEach([agy.error, gemini.error].compactMap { $0 }, id: \.self) { error in
+            ProviderNotices(id: id, compact: true).padding(.bottom, 8)
+            if let lead { LeadAccount(account: lead) }
+            if let error = store.feed.providers[id]?.error {
                 Label(error, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Brand.warn)
                     .lineLimit(3).padding(.top, 8)
             }
+            OthersTable(accounts: accounts.filter { $0.id != lead?.id }, columns: ["Used", "Resets"]) { a in cells(a) }
             HStack(spacing: 8) {
-                runLead(signIns: signIns, keys: keys)
-                Button {
-                    DashboardRouter.shared.provider = .google
-                    DashboardRouter.shared.open(.accounts)
-                } label: {
-                    Label(signIns.isEmpty && keys.isEmpty ? "Add an Account in the Dashboard" : "Manage",
-                          systemImage: "gauge.with.dots.needle.50percent")
-                        .frame(maxWidth: signIns.isEmpty && keys.isEmpty ? .infinity : nil)
+                if let lead, lead.signedIn {
+                    RunLead(name: lead.label, help: "Open \(store.providerName(id)) as \(lead.label) in a terminal, in a folder you pick") {
+                        store.run(lead)
+                    }
+                }
+                Button { DashboardRouter.shared.open(.accounts) } label: {
+                    Label("Manage", systemImage: "gauge.with.dots.needle.50percent")
                 }
                 .buttonStyle(.glass)
-                .help("Open Google accounts in the dashboard")
+                .help("Open \(store.providerName(id)) accounts in the dashboard")
             }
             .padding(.top, 12)
         }
     }
 
-    @ViewBuilder private func keyCells(_ a: Gemini.Account) -> some View {
-        let gemini = store.gemini
-        OtherName(key: a.mascotKey, mood: .idle, name: a.displayName)
-        Text(a.active ? "\(a.kind), default" : a.kind).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+    @ViewBuilder private func cells(_ a: Feed.Account) -> some View {
+        let tight = a.tightest
+        OtherName(provider: id, key: a.mascotKey, mood: a.mood, name: a.label)
+        Group {
+            if !a.signedIn {
+                Text("Signed out").foregroundStyle(Brand.warn)
+            } else {
+                Text(tight?.pct.map { "\(Int($0))%" } ?? (a.isAPIKey ? "Key" : "—"))
+                    .foregroundStyle((tight?.pct ?? 0) >= 85 ? Brand.usageFill(UsageWindow(pct: tight?.pct)) : .primary)
+                    .help(tight.map { "\($0.label): \(Int($0.pct ?? 0))% used" } ?? "")
+            }
+        }
+        Text(tight?.resetsAt.map(Feed.Window.clock) ?? "").foregroundStyle(.secondary)
         HStack(spacing: 4) {
-            if !a.active {
-                Button("Default") { Task { await gemini.makeDefault(a) } }
-                    .disabled(gemini.busy)
-                    .help("Make \(a.displayName) the account a plain `gemini` uses")
+            if !a.signedIn, store.offersSignIn(a) {
+                Button("Sign In") { store.signIn(a) }
+            } else if store.canSwitch(a) {
+                Button("Use") { Task { await store.switchTo(a) } }
+                    .disabled(store.isBusy(id))
+                    .help("Make \(a.label) the account a plain `\(id)` uses")
+            } else {
+                Button("Run…") { store.run(a) }
+                    .disabled(!a.signedIn)
+                    .help("Open \(store.providerName(id)) as \(a.label) in a terminal, in a folder you pick")
             }
-            RunButton(help: "Open Gemini CLI as \(a.displayName) in a terminal, in a folder you pick") { run(a) }
-        }
-    }
-
-    /// Run the sign-in a run starts as; with no sign-ins, the default key.
-    @ViewBuilder private func runLead(signIns: [Antigravity.Account], keys: [Gemini.Account]) -> some View {
-        if let lead = store.antigravity.lead ?? signIns.first {
-            RunLead(name: lead.displayName,
-                    help: "Open Antigravity CLI as \(lead.displayName), the account with the most quota left, in a folder you pick") {
-                run(lead)
-            }
-            .disabled(!lead.signedIn)
-        } else if let lead = keys.first(where: \.active) ?? keys.first {
-            RunLead(name: lead.displayName, help: "Open Gemini CLI as \(lead.displayName) in a terminal, in a folder you pick") {
-                run(lead)
-            }
-        }
-    }
-
-    private func run(_ account: Antigravity.Account) {
-        if let dir = AppStore.chooseFolder(prompt: "Run Antigravity Here") {
-            store.runAntigravity("run", account: account, folder: dir)
-        }
-    }
-
-    private func run(_ account: Gemini.Account) {
-        if let dir = AppStore.chooseFolder(prompt: "Run Gemini Here") { store.runGemini(account, folder: dir) }
-    }
-}
-
-/// A CLI the Google tab runs is missing or too old: say so, with its install window.
-private struct InstallNote: View {
-    @Environment(AppStore.self) private var store
-    let problem: String
-    let tool: ToolInstall
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(problem, systemImage: "exclamationmark.triangle.fill")
-                .font(.callout).foregroundStyle(Brand.warn)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(tool.title) { store.install(tool) }.buttonStyle(.glass).controlSize(.small)
-        }
-        .padding(.bottom, 10)
-    }
-}
-
-/// The Google sign-ins as equal cards: agy has no active account, so none leads. A card opens on
-/// click to its quota by model and its Run or Sign In; "Next run" marks the account a run without
-/// one starts as, when Run picks most quota is on.
-private struct SignInCards: View {
-    @Environment(AppStore.self) private var store
-    let accounts: [Antigravity.Account]
-    @Binding var expanded: Int?
-    let run: (Antigravity.Account) -> Void
-
-    var body: some View {
-        let agy = store.antigravity
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Google sign-ins · Antigravity CLI")
-                .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
-                .padding(.horizontal, 2)
-            ScrollView {
-                VStack(spacing: 6) {
-                    ForEach(accounts) { a in
-                        SignInCard(account: a, isNext: agy.autoSwitch && a.num == agy.next,
-                                   expanded: expanded == a.num) {
-                            withAnimation(.snappy(duration: 0.2)) { expanded = expanded == a.num ? nil : a.num }
-                        } run: { run(a) }
-                    }
-                }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: 340)
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-/// One sign-in: mascot, name, the least quota left and when it resets. Click opens it.
-private struct SignInCard: View {
+/// The account in use (Antigravity: the one a run starts as): mascot, name and kind, then its windows.
+private struct LeadAccount: View {
     @Environment(AppStore.self) private var store
-    let account: Antigravity.Account
-    let isNext: Bool
-    let expanded: Bool
-    let toggle: () -> Void
-    let run: () -> Void
-    @State private var hovered = false
+    let account: Feed.Account
 
     var body: some View {
-        let quota = store.antigravity.quota[account.num]
-        VStack(alignment: .leading, spacing: 0) {
-            Button(action: toggle) {
-                HStack(spacing: 8) {
-                    ProviderMascot(key: account.mascotKey, mood: account.mood(quota), size: 24)
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(account.displayName).font(.callout.weight(.medium))
-                                .lineLimit(1).truncationMode(.middle)
-                            if isNext { LeadLabel(text: "Next run").font(.caption2) }
-                        }
-                        if expanded, let email = account.email, email != account.displayName {
-                            Text(email).font(.caption).foregroundStyle(.secondary)
-                                .lineLimit(1).truncationMode(.middle)
-                        }
-                    }
-                    Spacer(minLength: 6)
-                    summary(quota.flatMap(Antigravity.tightest))
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                ProviderMascot(provider: account.provider, key: account.mascotKey, mood: account.mood, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(account.label).font(.headline).lineLimit(1).truncationMode(.middle)
+                    Text([account.active ? "In use" : account.provider == "antigravity" ? "Most quota left" : nil,
+                          account.plan?.capitalized, store.kind(account)].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-                .contentShape(.rect)
+                Spacer(minLength: 0)
+                FeedPrimaryAction(account: account, prominent: true).controlSize(.small)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(account.displayName)\(isNext ? ", next run" : "")")
-            .accessibilityHint(expanded ? "Hides its quota" : "Shows its quota and Run")
-            if expanded {
-                VStack(alignment: .leading, spacing: 10) {
-                    if account.signedIn { AntigravityQuotaView(num: account.num) }
-                    HStack(spacing: 10) {
-                        if account.signedIn {
-                            Button("Run…", action: run).buttonStyle(.glassProminent)
-                                .help("Open Antigravity CLI as \(account.displayName) in a terminal, in a folder you pick")
-                        }
-                        if account.signedIn {
-                            Button("Sign In Again") { store.signInAntigravity(account) }.buttonStyle(.glass)
-                                .help("Sign in with Google again in Antigravity CLI, in HaryX's sign-in window")
-                        } else {
-                            Button("Sign In") { store.signInAntigravity(account) }.buttonStyle(.glassProminent)
-                                .help("Sign in with Google in Antigravity CLI, in HaryX's sign-in window")
-                        }
-                    }
-                    .controlSize(.small)
-                }
-                .padding(.top, 10)
-                .transition(.opacity)
+            if account.windows.isEmpty {
+                Text(FeedStatusLine.status(account).0 ?? "No reading yet").font(.callout)
+                    .foregroundStyle(account.signedIn ? .secondary : Brand.warn)
+            }
+            ForEach(account.windows.prefix(4), id: \.label) { w in
+                UsageBar(label: w.label, window: w.usage(), off: account.disabled)
             }
         }
-        .padding(10)
-        .background(hovered || expanded ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.fill.quaternary),
-                    in: .rect(cornerRadius: 12))
-        .onHover { hovered = $0 }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// "62% 14:05": the window with least left; "Signed out" in amber when it needs a sign-in.
-    @ViewBuilder private func summary(_ tight: Antigravity.Quota?) -> some View {
-        let agy = store.antigravity
-        if !account.signedIn {
-            Text("Signed out").font(.caption).foregroundStyle(Brand.warn)
-        } else if let tight {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(tight.percentLeft)%").font(.callout.monospacedDigit().weight(.medium))
-                    .foregroundStyle(tight.percentLeft <= 15 ? Color.usage(Double(100 - tight.percentLeft)) : .primary)
-                if let clock = tight.resetClock {
-                    Text(clock).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                }
-            }
-            .help("\(tight.group), \(tight.windowTitle.lowercased()) window: \(tight.percentLeft)% left")
-        } else if agy.quotaErrors[account.num] != nil {
-            Image(systemName: "exclamationmark.circle").foregroundStyle(Brand.warn)
-                .help(agy.quotaErrors[account.num] ?? "")
-        } else if agy.usageLoading {
-            ProgressView().controlSize(.mini)
-        } else {
-            Text("—").foregroundStyle(.secondary)
+        .contentShape(.rect)
+        .onTapGesture {
+            DashboardRouter.shared.open(.accounts)
+            DashboardRouter.shared.showDetails(other: account.id)
         }
+        .help("Click for its details in the dashboard")
     }
 }
 
@@ -298,26 +195,17 @@ struct OthersTable<Item: Identifiable, Cells: View>: View {
 
 /// A table row's mascot and name.
 struct OtherName: View {
+    let provider: String
     let key: String
     let mood: Mood
     let name: String
 
     var body: some View {
         HStack(spacing: 6) {
-            ProviderMascot(key: key, mood: mood, size: 18)
+            ProviderMascot(provider: provider, key: key, mood: mood, size: 18)
             Text(name).lineLimit(1).truncationMode(.middle)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// "Run…": the row's way into a terminal; its help says a folder is asked for first.
-struct RunButton: View {
-    let help: String
-    let action: () -> Void
-
-    var body: some View {
-        Button("Run…", action: action).help(help)
     }
 }
 

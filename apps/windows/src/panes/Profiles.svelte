@@ -385,7 +385,7 @@
   .act { width: 110px; font-weight: 600; }
   .icon-btn { display: inline-flex; }
   .act.remove { color: var(--red); }
-  .warn { color: var(--amber); }
+  .warn { color: var(--amber-text); }
   .intro p { max-width: 72ch; }
   .group { border-top: 1px solid var(--separator); }
   .group summary { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-weight: 600; cursor: pointer; }
@@ -398,5 +398,5 @@
   .item { padding: 5px 0; border-top: 1px solid var(--separator); }
   .detail { padding-left: 16px; }
   .badge.broken { color: var(--red); background: color-mix(in srgb, var(--red) 18%, transparent); }
-  .badge.amber { color: var(--amber); background: color-mix(in srgb, var(--amber) 18%, transparent); }
+  .badge.amber { color: var(--amber-text); background: color-mix(in srgb, var(--amber) 18%, transparent); }
 </style>

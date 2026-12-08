@@ -5,6 +5,7 @@
   // account and an API key's hint, Gemini's key hint or Vertex project, Antigravity's every model
   // window (already among the bars).
   import { untrack } from "svelte";
+  import { feedLimitNote } from "../lib/limit";
   import * as act from "../lib/accountActions";
   import { API_KEY_NOTE, SIGN_IN_NEEDED } from "../lib/feedCard";
   import type { FeedAccount } from "../lib/feed";
@@ -36,8 +37,15 @@
   });
   let switchLabel = $derived(act.switchLabel(a));
   let signIn = $derived(act.signInLabel(a));
+  let limitNote = $derived(a.active ? null : feedLimitNote(a, store.now));
   let status = $derived(
-    a.active ? { text: "In use", cls: "live" } : !a.signedIn ? { text: SIGN_IN_NEEDED, cls: "warn" } : { text: "Ready", cls: "" },
+    a.active
+      ? { text: "In use", cls: "live" }
+      : !a.signedIn
+        ? { text: SIGN_IN_NEEDED, cls: "warn" }
+        : limitNote
+          ? { text: limitNote, cls: "limit" }
+          : { text: "Ready", cls: "" },
   );
 
   function startRename() {
@@ -85,7 +93,10 @@
   </header>
 
   <div class="buttons">
-    {#if switchLabel}<button class="primary" disabled={!!store.busy} onclick={() => run(act.switchTo(a))}>{switchLabel}</button>{/if}
+    {#if switchLabel && limitNote}
+      <!-- At its limit: still switchable, but never the prominent action. -->
+      <button disabled={!!store.busy} title="{limitNote}: switching to it gives no headroom" onclick={() => run(act.switchTo(a))}>{switchLabel}</button>
+    {:else if switchLabel}<button class="primary" disabled={!!store.busy} onclick={() => run(act.switchTo(a))}>{switchLabel}</button>{/if}
     {#if signIn}
       <button class:prominent={!a.signedIn} onclick={() => run(act.signIn(a))}>{signIn}</button>
     {/if}
@@ -177,7 +188,10 @@
     color: var(--cyan-text);
   }
   .state.warn {
-    color: var(--amber);
+    color: var(--amber-text);
+  }
+  .state.limit {
+    color: var(--red-text);
   }
   .rename {
     display: flex;
@@ -205,7 +219,7 @@
     margin: 0;
   }
   .note {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .row {
     display: flex;
@@ -223,7 +237,7 @@
     color: light-dark(white, #1c1c1c);
   }
   .danger {
-    color: var(--red);
+    color: var(--red-text);
   }
   .icon-btn {
     display: inline-flex;

@@ -303,7 +303,7 @@
     margin-bottom: 12px;
   }
   .desktop-missing {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .link {
     background: none;

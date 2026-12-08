@@ -387,11 +387,11 @@
     gap: 2px;
   }
   .amber {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .error-text,
   .danger {
-    color: var(--red);
+    color: var(--red-text);
   }
   .spinner {
     flex: none;

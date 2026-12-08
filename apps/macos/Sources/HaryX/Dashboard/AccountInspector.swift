@@ -190,10 +190,17 @@ private struct InspectorHeader: View {
             }
             HStack {
                 if !account.active {
-                    Button("Switch") { Task { await store.switchTo(account) } }
-                        .buttonStyle(.glassProminent)
-                        .keyboardShortcut(.return, modifiers: .command)
-                        .help("Switch to \(account.displayName) (⌘↩)")
+                    // An account at its limit is still switchable, but never the one prominent action.
+                    if account.isExhausted {
+                        Button("Switch") { Task { await store.switchTo(account) } }
+                            .buttonStyle(.glass)
+                            .help("\(LimitCopy.atLimitUntil(account.limitResetsAt)): switching to it gives no headroom")
+                    } else {
+                        Button("Switch") { Task { await store.switchTo(account) } }
+                            .buttonStyle(.glassProminent)
+                            .keyboardShortcut(.return, modifiers: .command)
+                            .help("Switch to \(account.displayName) (⌘↩)")
+                    }
                 }
                 if account.offersSignIn { SignInAgainButton(account: account) }
                 Menu("Run Claude") {
@@ -226,11 +233,13 @@ private struct InspectorHeader: View {
         if let running { return running }
         if account.needsRelogin { return "Sign-in needed" }
         if account.isDisabled { return "Out of rotation" }
+        if account.isExhausted { return LimitCopy.atLimitUntil(account.limitResetsAt) }
         return "Ready"
     }
 
     private var stateColor: Color {
         if account.active || sessionCount > 0 { return Brand.cyanText }
+        if account.isExhausted && !account.isDisabled { return Brand.limit }
         return account.needsRelogin ? Brand.warn : .secondary
     }
 
@@ -321,6 +330,7 @@ struct MascotControls: View {
 
 private struct UsageSection: View {
     let account: Account
+    @AppStorage(Prefs.refreshSeconds) private var refreshSeconds = 60.0
 
     /// The cards' pace wording, with the same threshold, so the panel never contradicts the bar's colour.
     static func paceText(_ delta: Int) -> String {
@@ -341,8 +351,10 @@ private struct UsageSection: View {
                     UsageBar(label: s.name, window: UsageWindow(pct: s.pct, resetsAt: s.resetsAt), off: account.isDisabled)
                 }
                 if let w = u.fiveHour, w.willLastToReset == false, let end = w.projectedExhaustionAt {
-                    LabeledContent("5-hour run-out", value: end.formatted(date: .omitted, time: .shortened))
-                        .foregroundStyle(Brand.warn)
+                    // Once the time has passed it is a fact, not a warning.
+                    let row = LimitCopy.runOut(end, clock: end.formatted(date: .omitted, time: .shortened))
+                    LabeledContent(row.label, value: row.value)
+                        .foregroundStyle(row.isPast ? AnyShapeStyle(.secondary) : AnyShapeStyle(Brand.warn))
                 }
                 if let w = u.sevenDay, let d = w.paceDelta, let expected = w.expectedPct {
                     LabeledContent("Weekly pace") {
@@ -359,7 +371,16 @@ private struct UsageSection: View {
             }
             if let age = account.usageAgeSeconds {
                 let ago = Date(timeIntervalSinceNow: -age).formatted(.relative(presentation: .named))
-                LabeledContent("Usage fetched", value: account.usageFetchedWhere.map { "\(ago), \($0)" } ?? ago)
+                let stale = LimitCopy.isStale(ageSeconds: age, refreshSeconds: refreshSeconds)
+                LabeledContent("Usage fetched") {
+                    Label {
+                        Text(account.usageFetchedWhere.map { "\(ago), \($0)" } ?? ago)
+                    } icon: {
+                        if stale { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.warn) }
+                    }
+                    .foregroundStyle(stale ? AnyShapeStyle(Brand.warn) : AnyShapeStyle(.secondary))
+                    .help(stale ? "Older than three refreshes: the figures above may be out of date" : "")
+                }
             }
         }
     }

@@ -10,6 +10,7 @@
   import ClaudeSetupBanner from "../components/ClaudeSetupBanner.svelte";
   import { accountGroups, groupNames, groupSections, groupsInUse, isInGroup, listSections } from "../lib/groups";
   import { bestTarget, exhausted, resting } from "../lib/handoff";
+  import { claudeLimitNote, readingCue } from "../lib/limit";
   import {
     FIVE_HOUR_S,
     HIGH_PCT,
@@ -166,7 +167,7 @@
     <button
       class="mini use"
       disabled={!!store.busy || resting(a)}
-      title={exhausted(a) ? `${displayName(a)} is at its limit` : undefined}
+      title={exhausted(a) ? `${displayName(a)}: ${(claudeLimitNote(a, store.now) ?? "at limit").toLowerCase()}` : undefined}
       onclick={() => actions.use(a)}
       aria-label="Use {displayName(a)}">Use</button
     >
@@ -227,7 +228,11 @@
         <span class="display big" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>
           {pctLabel(lead?.pct)}
         </span>
-        <span class="secondary figure">{weekLeads ? "of weekly limit" : "of 5-hour window"}</span>
+        <span class="secondary figure"
+          >{weekLeads ? "of weekly limit" : "of 5-hour window"}{#if readingCue(lead?.pct, false)}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}
+              > · {readingCue(lead?.pct, false)}</span
+            >{/if}</span
+        >
         <span class="spacer"></span>
         {#if leadClock ?? lead?.countdown}
           <span class="clock display">{leadClock ?? lead?.countdown}</span>
@@ -549,10 +554,11 @@
   }
   .big.warn,
   .warn-text {
-    color: var(--amber);
+    color: var(--amber-text);
   }
-  .big.limit {
-    color: var(--red);
+  .big.limit,
+  .limit-text {
+    color: var(--red-text);
   }
   .clock {
     font-size: 18px;
@@ -578,7 +584,7 @@
   }
   .note {
     margin-top: 8px;
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .sign-in {
     margin-top: 8px;
@@ -660,7 +666,7 @@
     gap: 6px;
   }
   .stuck-row {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .event {
     margin: 8px 0 0;

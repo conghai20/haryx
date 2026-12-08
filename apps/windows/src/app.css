@@ -18,8 +18,13 @@
   --cyan: light-dark(#0891b2, #22d3ee);
   --cyan-ink: light-dark(#0e7490, #0e7490);
   --cyan-text: light-dark(#155e75, #22d3ee);
+  /* Amber for fills (staffs, ticks, badges); amber text is darker in light mode, since #c25e00 is
+     3.5-3.9:1 on the window and card. #9a4a00 is 5.6:1 on #f3f3f3, 5.1:1 on a card (#e7e7e7). */
   --amber: light-dark(#c25e00, #ff9f0a);
+  --amber-text: light-dark(#9a4a00, #ff9f0a);
   --red: light-dark(#d13438, #ff453a);
+  /* Red text: #d13438 is 4.0:1 on a light card; #a4262c is 6:1+. */
+  --red-text: light-dark(#a4262c, #ff453a);
 
   --bg: light-dark(#f3f3f3, #202020);
   --surface: light-dark(#fbfbfb, #2b2b2b);
@@ -30,7 +35,8 @@
   --selected: light-dark(rgb(14 116 144 / 0.18), rgb(34 211 238 / 0.16));
   --label: light-dark(rgb(0 0 0 / 0.9), rgb(255 255 255 / 0.92));
   --label-2: light-dark(rgb(0 0 0 / 0.62), rgb(255 255 255 / 0.66));
-  --label-3: light-dark(rgb(0 0 0 / 0.45), rgb(255 255 255 / 0.46));
+  /* Tertiary is still body-size text (12px captions): 0.56 keeps it at 4.5:1 on a card. */
+  --label-3: light-dark(rgb(0 0 0 / 0.56), rgb(255 255 255 / 0.56));
   --separator: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.09));
   --track: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
 
@@ -173,7 +179,7 @@ select {
 
 /* AT LIMIT: a window used up, in Limit Red (DESIGN.md: red only at the limit). */
 .badge.limit {
-  color: var(--red);
+  color: var(--red-text);
   background: color-mix(in srgb, var(--red) 18%, transparent);
 }
 
@@ -256,5 +262,57 @@ input.switch:disabled {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Windows high contrast (forced colours): fills and tints vanish, so every control and pill keeps a
+   border in a system colour, and the switch draws itself in system colours. */
+@media (forced-colors: active) {
+  button,
+  .badge {
+    border: 1px solid ButtonText;
+  }
+  button.plain,
+  .card button.hit {
+    border-color: transparent;
+  }
+  .card {
+    border: 1px solid CanvasText;
+  }
+  .card.selected {
+    outline: 2px solid Highlight;
+  }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline-color: Highlight;
+  }
+  .dot {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .hairline {
+    background: CanvasText;
+  }
+  input.switch {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: ButtonFace;
+  }
+  input.switch::after {
+    background: ButtonText;
+  }
+  input.switch:checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  input.switch:checked::after {
+    background: HighlightText;
+  }
+  input.switch:disabled {
+    border-color: GrayText;
+  }
+  input.switch:disabled::after {
+    background: GrayText;
   }
 }

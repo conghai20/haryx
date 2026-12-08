@@ -123,7 +123,7 @@
     text-overflow: ellipsis;
   }
   .warn-text {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .pct {
     text-align: right;

@@ -211,7 +211,7 @@
     font-family: var(--font-mono, ui-monospace, monospace);
   }
   .problem {
-    color: var(--red);
+    color: var(--red-text);
   }
   .token {
     display: flex;

@@ -4,6 +4,7 @@
   // window as a Usage Bar, the others in Claude's next-in-line columns with Use, Sign In or Run…,
   // then Run and the way into the dashboard. Every figure is % used.
   import * as act from "../lib/accountActions";
+  import { feedAtLimit, feedLimitNote } from "../lib/limit";
   import { api } from "../lib/api";
   import { providerName, tightestWindow, type FeedAccount } from "../lib/feed";
   import { SIGN_IN_NEEDED, feedStatus } from "../lib/feedCard";
@@ -99,7 +100,12 @@
             {#if !a.signedIn && act.offersSignIn(a)}
               <button class="mini" onclick={() => run(act.signIn(a))}>Sign In</button>
             {:else if act.switchLabel(a)}
-              <button class="mini" disabled={!!store.busy} title="Make {a.label} the account a plain {id} uses" onclick={() => run(act.switchTo(a))}>Use</button>
+              <button
+                class="mini"
+                disabled={!!store.busy || feedAtLimit(a)}
+                title={feedAtLimit(a) ? `${a.label}: ${(feedLimitNote(a, store.now) ?? "at limit").toLowerCase()}` : `Make ${a.label} the account a plain ${id} uses`}
+                onclick={() => run(act.switchTo(a))}>Use</button
+              >
             {:else if act.canRun(a)}
               <button class="mini" disabled={!a.signedIn} title="Open {name} as {a.label} in a terminal, in a folder you pick" onclick={() => run(act.runInFolder(a))}
                 >Run…</button
@@ -158,7 +164,7 @@
     color: var(--label-2);
   }
   .warn-text {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .error {
     margin: 0;

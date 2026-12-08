@@ -328,9 +328,9 @@
     gap: 6px;
   }
   .error-text {
-    color: var(--red);
+    color: var(--red-text);
   }
   .danger {
-    color: var(--red);
+    color: var(--red-text);
   }
 </style>

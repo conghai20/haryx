@@ -269,7 +269,7 @@
 
   .outcome.failed p {
     margin: 0 0 6px;
-    color: var(--amber);
+    color: var(--amber-text);
   }
 
   pre {

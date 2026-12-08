@@ -126,6 +126,7 @@ struct FeedStatusLine: View {
         if !a.signedIn { return ("Sign-in needed", true) }
         if a.disabled { return ("Off: out of rotation", false) }
         if let error = a.usageError { return (error, true) }
+        if a.isAtLimit { return (LimitCopy.atLimitUntil(a.limitResetsAt), false) }
         if a.windows.isEmpty { return (a.isAPIKey ? "API key: billed per token, no 5-hour or weekly limit" : "No reading yet", false) }
         if let stale = a.windows.first(where: \.stale) { return ("\(stale.label): last reading shown", false) }
         if let group = a.tightest?.group { return ("Closest to its limit: \(group)", false) }
@@ -146,14 +147,20 @@ struct FeedPrimaryAction: View {
                 .help("Sign \(account.label) in again; it keeps its number and name")
         } else if store.canSwitch(account) {
             Group {
-                if prominent {
+                if account.isAtLimit && !account.active {
+                    // Still switchable, but never the prominent action: it has no headroom.
+                    Button("Switch") { Task { await store.switchTo(account) } }
+                        .buttonStyle(.borderless).foregroundStyle(.secondary)
+                } else if prominent {
                     Button("Switch") { Task { await store.switchTo(account) } }.buttonStyle(.glassProminent)
                 } else {
                     Button("Switch") { Task { await store.switchTo(account) } }.buttonStyle(.glass)
                 }
             }
             .disabled(store.isBusy(account.provider))
-            .help("Make \(account.label) the account a plain `\(account.provider)` uses")
+            .help(account.isAtLimit && !account.active
+                  ? "\(LimitCopy.atLimitUntil(account.limitResetsAt)): switching to it gives no headroom"
+                  : "Make \(account.label) the account a plain `\(account.provider)` uses")
         }
     }
 }

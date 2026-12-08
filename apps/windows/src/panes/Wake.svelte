@@ -290,7 +290,7 @@
     gap: 2px;
   }
   .fail {
-    color: var(--red);
+    color: var(--red-text);
   }
   .events li {
     display: grid;

@@ -106,7 +106,7 @@
     gap: 8px;
   }
   .problem {
-    color: var(--red);
+    color: var(--red-text);
   }
   .buttons {
     display: flex;

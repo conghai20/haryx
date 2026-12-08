@@ -119,7 +119,7 @@
     margin: 0;
   }
   .problem {
-    color: var(--red);
+    color: var(--red-text);
   }
   .field {
     display: grid;

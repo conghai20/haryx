@@ -84,4 +84,19 @@
     stroke-linejoin: round;
     stroke-linecap: round;
   }
+  @media (forced-colors: active) {
+    .tide {
+      border: 1px solid CanvasText;
+    }
+    svg {
+      forced-color-adjust: none;
+      --c: Highlight;
+    }
+    svg.unknown {
+      --c: transparent;
+    }
+    .pace {
+      stroke: CanvasText;
+    }
+  }
 </style>

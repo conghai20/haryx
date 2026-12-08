@@ -80,7 +80,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    color: var(--amber);
+    color: var(--amber-text);
     margin: 0 0 6px;
   }
   .line > span:not(.icon) {

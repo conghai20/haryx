@@ -80,7 +80,7 @@
     align-self: flex-start;
   }
   .error-text {
-    color: var(--red);
+    color: var(--red-text);
   }
   .buttons {
     display: flex;

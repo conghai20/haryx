@@ -246,6 +246,6 @@
     gap: 2px;
   }
   .error-text {
-    color: var(--red);
+    color: var(--red-text);
   }
 </style>

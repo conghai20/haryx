@@ -6,6 +6,8 @@ colors:
   electric-cyan-light: "#0891B2"
   cyan-ink: "#0E7490"
   cyan-text-light: "#155E75"
+  amber-text-light: "#9A4A00"
+  red-text-light: "#B3261E"
   midnight-navy: "#101827"
   soft-white: "#F1F5F9"
   pace-amber: "#FF9F0A"
@@ -407,6 +409,8 @@ One live hue against the system's neutrals, with the system's warning colours ca
 ### Tertiary
 - **Pace Amber** (system orange): usage ahead of the predicted pace, usage at or past 85%, statuses that need attention (re-login needed), and the tint of the prominent "Sign In Again" button.
 - **Limit Red** (system red): a window at 100%, and error banners and cards. Nothing else.
+- **Amber Text (light)** `#9A4A00` and **Red Text (light)** `#B3261E` (Windows `#A4262C`): amber and red used as text in the light appearance, as Cyan Text is for cyan. System orange is about 2:1 on light glass and the Windows fill amber `#C25E00` 3.5:1 on a light card; these hold 5:1 or better on `#E7E7E7`. Fills (staffs, ticks, Week Tide) keep system orange and red. In dark mode text returns to the fill colour.
+- **The tier in words.** A reading at 85% or more says "near limit", at 100% "at limit", beside its label (and "ahead of pace" where the pace has no line of its own), so the tier reads without colour and in Windows high contrast.
 
 ### Neutral
 - **System label tiers** (primary / secondary / tertiary / quaternary): all text and the empty track of the tide staff. HaryX defines no neutral greys of its own; the system's hierarchical styles adapt to glass and appearance.

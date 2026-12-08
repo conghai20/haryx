@@ -123,6 +123,11 @@ struct AccountCard: View {
                     Button("Turn On") { Task { await store.setDisabled(account, false) } }
                         .buttonStyle(.glass)
                         .help("Put this account back in rotation")
+                } else if account.isExhausted {
+                    // Still switchable, but the card says why it would not help.
+                    Button("Switch") { Task { await store.switchTo(account) } }
+                        .buttonStyle(.borderless).foregroundStyle(.secondary)
+                        .help("\(LimitCopy.atLimitUntil(account.limitResetsAt)): switching to it gives no headroom")
                 } else {
                     Button("Switch") { Task { await store.switchTo(account) } }.buttonStyle(.glass)
                 }
@@ -168,6 +173,7 @@ private struct CardNote: View {
     var body: some View {
         let fallback = account.isDisabled
             ? "Off: out of rotation"
+            : account.isExhausted ? LimitCopy.atLimitUntil(account.limitResetsAt)
             : store.wake?.account(account.number)?.summary()
         Text(account.statusNote ?? fallback ?? " ")
             .font(.caption).foregroundStyle(account.statusNote != nil ? Brand.warn : .secondary)
@@ -251,13 +257,18 @@ struct CardReading: View {
     var off = false
     var figureSize: CGFloat = 28
 
+    /// Ahead of pace has its own line under the staff; the cue names the figure's tier.
+    private var leadCue: String? { LimitCopy.cue(pct: lead?.pct, aheadOfPace: false) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .lastTextBaseline) {
                 Text(lead?.pct.map { "\(Int($0))%" } ?? "—")
                     .font(Brand.display(figureSize, relativeTo: .title).monospacedDigit())
                     .foregroundStyle(lead?.pct == nil ? .tertiary : .primary)
-                Text(leadLabel).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                // "near limit" / "at limit" in words too, so the tier reads without colour.
+                Text("\(Text(leadLabel).foregroundStyle(.secondary))\(Text(leadCue.map { " · \($0)" } ?? "").foregroundStyle(Brand.usageTextFill(lead)))")
+                    .font(.caption).lineLimit(2)
                 Spacer(minLength: 4)
                 if let clock = lead?.clock {
                     Text("resets \(clock)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()

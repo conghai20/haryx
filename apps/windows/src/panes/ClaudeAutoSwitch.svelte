@@ -244,7 +244,7 @@
   }
   .log li.problem,
   .log li.problem .ev-icon {
-    color: var(--red);
+    color: var(--red-text);
   }
   .empty {
     margin-top: 24px;

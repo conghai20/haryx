@@ -164,7 +164,7 @@
     background: var(--fill);
   }
   .menu .danger {
-    color: var(--red);
+    color: var(--red-text);
   }
   .detail {
     margin-left: auto;

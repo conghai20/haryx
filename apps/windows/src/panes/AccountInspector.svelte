@@ -14,14 +14,17 @@
     displayName,
     needsRelogin,
     offersSignIn,
+    isAheadOfPace,
     pctLabel,
     statusNote,
+    tier,
     usageFetchedLabel,
     weeklyPace,
   } from "../lib/tide";
   import { SPECIES, baseHue, speciesTitle, type Mood } from "../lib/mascot";
   import { isShared, parseShared, sharedBadge } from "../lib/team";
   import { teams } from "../lib/team.svelte";
+  import { claudeLimitNote, isStale, readingCue, runOutRow } from "../lib/limit";
   import type { Account } from "../lib/types";
   import Mascot from "../components/Mascot.svelte";
   import TideStaff from "../components/TideStaff.svelte";
@@ -77,6 +80,8 @@
     store.sessions.sessions.filter((s) => s.account === a.number).sort((x, y) => y.startedAt - x.startedAt),
   );
 
+  /** "At limit until 21:00" for an account with no headroom; null otherwise. */
+  let limitNote = $derived(a.active ? null : claudeLimitNote(a, store.now));
   let stateText = $derived.by(() => {
     const n = sessions.length;
     const running = n === 0 ? null : `${n} session${n === 1 ? "" : "s"} running`;
@@ -84,9 +89,11 @@
     if (running) return running;
     if (needsRelogin(a)) return "Sign-in needed";
     if (a.disabled) return "Out of rotation";
+    if (limitNote) return limitNote;
     return "Ready";
   });
-  let stateClass = $derived(a.active || sessions.length > 0 ? "live" : needsRelogin(a) ? "warn" : "");
+  let stateClass = $derived(a.active || sessions.length > 0 ? "live" : needsRelogin(a) ? "warn" : limitNote && !a.disabled ? "limit" : "");
+  let stale = $derived(isStale(a.usageAgeSeconds, store.prefs?.refreshSeconds));
 
   /** The email and organisation when the title is an alias; else just the organisation. */
   let detail = $derived(
@@ -206,7 +213,10 @@
   {/if}
 
   <div class="buttons">
-    {#if !a.active}
+    {#if !a.active && limitNote}
+      <!-- At its limit: still switchable, but never the prominent action. -->
+      <button disabled={!!store.busy} title="{limitNote}: switching to it gives no headroom" onclick={() => actions.use(a)}>Switch</button>
+    {:else if !a.active}
       <button class="primary" disabled={!!store.busy} onclick={() => actions.use(a)}>Switch</button>
     {/if}
     {#if offersSignIn(a, store.now) && !isShared(a)}
@@ -226,7 +236,7 @@
     {#each [{ label: "5-hour", w: a.usage?.fiveHour, s: FIVE_HOUR_S }, { label: "Week", w: a.usage?.sevenDay, s: SEVEN_DAY_S }] as bar (bar.label)}
       <div class="bar">
         <div class="bar-label caption">
-          <span class="secondary">{bar.label}</span>
+          <span class="secondary">{bar.label}{#if readingCue(bar.w?.pct, isAheadOfPace(bar.w, bar.s, store.now))}<span class:note={tier(bar.w, bar.s, store.now) === "warn"} class:limit-text={tier(bar.w, bar.s, store.now) === "limit"}> · {readingCue(bar.w?.pct, isAheadOfPace(bar.w, bar.s, store.now))}</span>{/if}</span>
           {#if bar.w?.countdown}<span class="tertiary">resets in {bar.w.countdown}</span>{/if}
         </div>
         <div class="bar-row">
@@ -235,8 +245,11 @@
         </div>
       </div>
     {/each}
-    {#if a.usage?.fiveHour?.willLastToReset === false && when(a.usage.fiveHour.projectedExhaustionAt)}
-      <p class="row"><span>5-hour run-out</span><span class="note">{when(a.usage.fiveHour.projectedExhaustionAt)}</span></p>
+    {#if a.usage?.fiveHour?.willLastToReset === false && a.usage.fiveHour.projectedExhaustionAt}
+      {@const end = a.usage.fiveHour.projectedExhaustionAt}
+      {@const row = runOutRow(end, new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), store.now)}
+      <!-- Once the time has passed it is a fact, not a warning. -->
+      <p class="row"><span>{row.label}</span><span class:note={!row.past} class:secondary={row.past}>{row.value}</span></p>
     {/if}
     {#if weeklyPace(a.usage?.sevenDay, store.now)}
       {@const pace = weeklyPace(a.usage?.sevenDay, store.now)}
@@ -246,7 +259,12 @@
       <p class="row"><span>Projected run-out</span><span class="secondary">{when(a.usage.sevenDay.projectedExhaustionAt)}</span></p>
     {/if}
     {#if when(a.loginExpiresAt)}<p class="caption secondary">Login expires {when(a.loginExpiresAt)}</p>{/if}
-    {#if usageFetchedLabel(a)}<p class="caption secondary">{usageFetchedLabel(a)}</p>{/if}
+    {#if usageFetchedLabel(a)}
+      <p class="caption" class:secondary={!stale} class:note={stale} title={stale ? "Older than three refreshes: the figures above may be out of date" : undefined}>
+        {#if stale}<Icon name="warning" size={12} />{/if}
+        {usageFetchedLabel(a)}
+      </p>
+    {/if}
   </section>
 
   {#if store.wake}
@@ -487,7 +505,11 @@
     color: var(--cyan-text);
   }
   .state.warn {
-    color: var(--amber);
+    color: var(--amber-text);
+  }
+  .state.limit,
+  .limit-text {
+    color: var(--red-text);
   }
   header .plain {
     align-self: flex-start;
@@ -539,7 +561,7 @@
     font-variant-numeric: tabular-nums;
   }
   .note {
-    color: var(--amber);
+    color: var(--amber-text);
     margin: 0;
   }
   p {
@@ -556,7 +578,7 @@
     color: light-dark(white, #1c1c1c);
   }
   .danger {
-    color: var(--red);
+    color: var(--red-text);
   }
   .line {
     display: flex;

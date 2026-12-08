@@ -116,7 +116,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: var(--amber);
+    color: var(--amber-text);
     font-weight: 600;
     white-space: nowrap;
   }

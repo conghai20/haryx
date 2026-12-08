@@ -118,7 +118,7 @@ private struct WeekRow: View {
     private var percent: some View {
         Text(week?.pct.map { "\(Int($0))%" } ?? "—")
             .font(.body.monospacedDigit().weight(.medium))
-            .foregroundStyle((week?.pct ?? 0) >= 85 ? AnyShapeStyle(Brand.usageFill(week)) : AnyShapeStyle(.primary))
+            .foregroundStyle((week?.pct ?? 0) >= 85 ? AnyShapeStyle(Brand.usageTextFill(week)) : AnyShapeStyle(.primary))
     }
 
     private var paceText: some View {

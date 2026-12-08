@@ -156,7 +156,7 @@
   }
 
   .outcome.failed {
-    color: var(--amber);
+    color: var(--amber-text);
   }
 
   pre {

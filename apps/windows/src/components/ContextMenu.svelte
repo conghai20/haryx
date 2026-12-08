@@ -81,7 +81,7 @@
     background: var(--fill);
   }
   .danger {
-    color: var(--red);
+    color: var(--red-text);
   }
   .sep {
     height: 1px;

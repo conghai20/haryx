@@ -412,7 +412,7 @@
     font-weight: 600;
   }
   .warn-line {
-    color: var(--amber);
+    color: var(--amber-text);
   }
   .problem {
     display: flex;
@@ -432,7 +432,7 @@
   }
   .danger:not(:disabled),
   .mini.danger:not(:disabled) {
-    color: var(--red);
+    color: var(--red-text);
     font-weight: 600;
   }
 </style>

@@ -165,7 +165,7 @@
     gap: 6px;
   }
   .error-text {
-    color: var(--red);
+    color: var(--red-text);
   }
   .buttons {
     display: flex;

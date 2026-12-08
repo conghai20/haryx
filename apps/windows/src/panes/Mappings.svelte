@@ -102,6 +102,6 @@
     flex-wrap: wrap;
   }
   .danger:not(:disabled) {
-    color: var(--red);
+    color: var(--red-text);
   }
 </style>

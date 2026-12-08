@@ -122,6 +122,53 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Fixed
 
+- Design critique, phase 1 (behaviour, accessibility, copy, parity):
+  - An account at its limit (5-hour or week at 100%, or exhausted) never offers Switch as the
+    lead action: macOS and Windows cards, inspectors and the menu bar panel / tray flyout's Use
+    step back to a quiet button, with "At limit until 21:00" as the card note and inspector state.
+    A reading past 100% keeps its number, explained by "at limit". CLI: no UI, not applicable.
+  - The provider filter on Accounts closes the details of an account it hides, and Claude's
+    toolbar tools (filter, New group, Switch) show only while Claude is shown, on macOS and
+    Windows. The filter stays one setting for Accounts, Usage and Sessions, shown on each and
+    saying so in its tooltip. CLI: no UI, not applicable.
+  - Readings name their tier in words beside the label ("near limit", "at limit", "ahead of
+    pace"), on macOS and Windows, so they read without colour. Windows: Windows high contrast
+    (forced colours) keeps the Tide Staff track, fill and pace tick, the Week Tide, cards, pills,
+    buttons and switches; amber and red text get darker light-mode text tokens (`#9A4A00`,
+    `#A4262C`, 5:1 and up on a card) and tertiary text is raised to 4.5:1. macOS: amber and red
+    text use the same deeper light-mode colours (`#9A4A00`, `#B3261E`), staffs keep system orange
+    and red. CLI: no UI, not applicable.
+  - Auto-switch decisions read in plain words: the CLI's `no switch: below-threshold (7d 38% <
+    50%)` is now "Stayed: week 38%, switches at 50%" (the `--json` event is unchanged). macOS and
+    Windows show the same words, fold each run of routine checks into "Checked 47 times since
+    21:00, no switch needed (…)" under "Hide routine checks", show log times as hour and minute,
+    and show what a blank "Weekly switch line" (the line above's value) or "Also watch model
+    limits" (none) means instead of "default". The Windows flyout's last auto-switch line gains
+    its time, as on macOS.
+  - Dead ends: a Wake row that failed signed out (401) carries Sign In Again; a 5-hour run-out
+    time that has passed reads "Ran out at 21:01" in secondary; "Usage fetched" older than three
+    refreshes is marked with a warning. macOS and Windows; CLI: no UI, not applicable.
+  - Copy: "Out of rotation" is the one name for an account auto-switch leaves out (Windows said
+    "Not used by auto-switch"); Windows status notes and notifications say "Sign in again" to
+    match its button (macOS keeps "Sign In Again"); the week section's empty line no longer says
+    "verdict"; pills read in sentence case ("In use", "Plus", "Admin") on both apps; a team's
+    Admin pill is no longer live cyan; your own row on Team no longer repeats your fingerprint; an
+    unknown API price reads "Unknown price".
+  - Windows Accounts: one titled action per card (Switch, Sign in again, Turn on) with Run,
+    Share and Desktop as icon buttons with tooltips, as macOS; the bottom add row is gone (every
+    add path is in the header's Add Account menu, New group is a header button); the Status and
+    Group filters show past 6 accounts; the empty state matches macOS ("No accounts yet", one Sign
+    in button), as does the flyout's.
+  - Windows parity: the flyout header has macOS's More menu (Open dashboard, Next account, Most
+    headroom, Next available, Quit) and a chevron beside Dashboard that opens a chosen section
+    (macOS: hold the button); Preferences › Providers shows each provider's logo and macOS's
+    footer copy; Launch at login and the tray mascot are switches; a `--font-mono` token replaces
+    seven repeated monospace stacks.
+  - macOS: the Codex header spinner could run for good. The CLI runner now stops reading when
+    the CLI exits (a background process holding its pipes kept the read open), the feed read
+    times out after 90 s, and a failed Codex read no longer re-triggers itself through the auth
+    file watcher. Windows already stops a CLI call at 60 s.
+
 - Windows: the "may run out early" notice gave its time in UTC; it now uses local time, as macOS.
 - Codex: an account added while Codex had no sign-in stayed in HaryX only, so `codex` in a
   terminal still asked you to log in. `add` and `add-key` now make it the account Codex uses when

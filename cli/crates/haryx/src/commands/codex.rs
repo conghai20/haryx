@@ -609,6 +609,18 @@ fn print_usage(payload: &Value) {
     );
 }
 
+/// The used % at which Codex auto-switch moves on: 50–100, as both apps offer it. Lower would
+/// switch away from an account with half its window left.
+fn codex_threshold(value: f64) -> Result<f64, CommandError> {
+    if value.is_finite() && (50.0..=100.0).contains(&value) {
+        Ok(value)
+    } else {
+        Err(fail(Error::Validation(format!(
+            "threshold must be between 50 and 100, got {value}"
+        ))))
+    }
+}
+
 fn auto(
     store: &CodexStore,
     on: Option<bool>,
@@ -622,7 +634,7 @@ fn auto(
         settings.auto_switch = on;
     }
     if let Some(t) = threshold {
-        settings.threshold = t;
+        settings.threshold = codex_threshold(t)?;
     }
     if let Some(k) = api_keys {
         settings.api_keys_as_overflow = k;

@@ -497,7 +497,7 @@ haryx ai --provider codex run home -- --model gpt-5-codex # switch, then start c
 haryx ai --provider codex sessions --limit 5        # recent sessions, their account, limit reached
 haryx ai --provider codex handoff <session-id> work # switch, then `codex resume <session-id>`
 haryx ai --provider codex usage --by model --since 7d # tokens and estimated API cost
-haryx ai --provider codex auto on --threshold 95    # auto-switch (off until you turn it on)
+haryx ai --provider codex auto on --threshold 95    # auto-switch at 50–100% used (off until you turn it on)
 haryx ai --provider codex repair                    # put the active account back (see below)
 haryx ai --provider codex doctor                    # Codex installed, and how it stores its sign-in
 haryx ai --provider codex alias 2 work              # rename (--unset clears the name)

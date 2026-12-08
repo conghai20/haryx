@@ -249,3 +249,21 @@ fn endpoint_overrides_apply_to_debug_builds_only() {
     assert_eq!(got.auth, want);
     assert_eq!(got.chatgpt, CHATGPT_BASE);
 }
+
+#[test]
+fn the_token_request_never_follows_a_redirect() {
+    let stub = Stub::start(|r| {
+        if r.path.starts_with("/elsewhere") {
+            Reply::json(200, r#"{"access_token":"x"}"#)
+        } else {
+            Reply::json(307, "{}").header("Location", "/elsewhere")
+        }
+    });
+    let (_sb, s) = store();
+    let (a, _) = s
+        .save(&expiring("a@x.com", NOW - 10), None, None, 1)
+        .unwrap();
+    let err = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap_err();
+    assert!(matches!(err, RefreshError::Transient(_)), "{err:?}");
+    assert_eq!(stub.requests().len(), 1, "the redirect was not followed");
+}

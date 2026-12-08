@@ -192,9 +192,19 @@ fn map_transport(err: ureq::Error) -> FetchError {
 }
 
 fn agent(timeout: Duration) -> ureq::Agent {
+    agent_with(timeout, DEFAULT_MAX_REDIRECTS)
+}
+
+/// ureq's own default.
+const DEFAULT_MAX_REDIRECTS: u32 = 10;
+
+/// `max_redirects` 0: a 3xx comes back as [`FetchError::Http`] and is never followed, so a token
+/// request or a request carrying a bearer token never reaches another URL.
+fn agent_with(timeout: Duration, max_redirects: u32) -> ureq::Agent {
     use ureq::tls::{RootCerts, TlsConfig};
     ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
+        .max_redirects(max_redirects)
         .http_status_as_error(false)
         .tls_config(
             TlsConfig::builder()
@@ -247,6 +257,35 @@ pub(crate) fn post(
     let req = headers
         .iter()
         .fold(agent(timeout).post(url), |r, (k, v)| r.header(*k, *v));
+    collect(req.send(body).map_err(map_transport)?)
+}
+
+/// [`get`] that never follows a redirect.
+pub(crate) fn get_no_redirect(
+    url: &str,
+    headers: &[(&str, &str)],
+    timeout: Duration,
+) -> Result<HttpResponse, FetchError> {
+    let req = headers
+        .iter()
+        .fold(agent_with(timeout, 0).get(url), |r, (k, v)| {
+            r.header(*k, *v)
+        });
+    collect(req.call().map_err(map_transport)?)
+}
+
+/// [`post`] that never follows a redirect.
+pub(crate) fn post_no_redirect(
+    url: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+    timeout: Duration,
+) -> Result<HttpResponse, FetchError> {
+    let req = headers
+        .iter()
+        .fold(agent_with(timeout, 0).post(url), |r, (k, v)| {
+            r.header(*k, *v)
+        });
     collect(req.send(body).map_err(map_transport)?)
 }
 

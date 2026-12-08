@@ -227,7 +227,7 @@ pub fn fetch(
     if let Some(id) = account_id {
         headers.push(("chatgpt-account-id", id));
     }
-    let body = http::get(&url, &headers, TIMEOUT)?.json()?;
+    let body = http::get_no_redirect(&url, &headers, TIMEOUT)?.json()?;
     let reading = parse_api(&body, now);
     if reading.is_none() {
         log_unknown_shape(&body);

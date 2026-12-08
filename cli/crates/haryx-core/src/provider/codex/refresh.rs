@@ -224,7 +224,7 @@ fn request(
     })
     .to_string();
     let headers = [("Content-Type", "application/json")];
-    match http::post(&url, &headers, body.as_bytes(), TIMEOUT) {
+    match http::post_no_redirect(&url, &headers, body.as_bytes(), TIMEOUT) {
         Ok(resp) => {
             let v = resp
                 .json()

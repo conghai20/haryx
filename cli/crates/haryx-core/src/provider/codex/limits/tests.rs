@@ -164,3 +164,21 @@ fn failures_back_off_and_never_fail_the_read() {
     read_all(&s, &ep, NOW + 60, true);
     assert_eq!(stub.requests().len(), 1, "backed off after a 429");
 }
+
+#[test]
+fn the_usage_request_never_follows_a_redirect() {
+    let stub = Stub::start(|r| {
+        if r.path.starts_with("/elsewhere") {
+            Reply::json(200, &wham(1.0).to_string())
+        } else {
+            Reply::json(302, "{}").header("Location", "/elsewhere")
+        }
+    });
+    let endpoints = Endpoints {
+        auth: stub.base().to_owned(),
+        chatgpt: stub.base().to_owned(),
+    };
+    let err = fetch(&endpoints, "tok", None, NOW).unwrap_err();
+    assert_eq!(err.status(), Some(302));
+    assert_eq!(stub.requests().len(), 1);
+}

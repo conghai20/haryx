@@ -246,20 +246,16 @@ fn write_rows(
     Ok(())
 }
 
-/// `team share <account> [--to member…] [--accept-risk]`. Sharing an account already shared in
-/// the team extends that share. Setup tokens need `accept_risk` ([`super::TERMS_WARNING`]).
+/// `team share <account> [--to member…]`. Sharing an account already shared in the team extends
+/// that share.
 pub fn share(
     ctx: &TeamContext<'_>,
     detail: &TeamDetail,
     account: &str,
     to: &[String],
-    accept_risk: bool,
 ) -> TeamResult<Shared> {
     require_admin(detail)?;
     let src = source(ctx, account)?;
-    if src.kind == KIND_SETUP_TOKEN && !accept_risk {
-        return Err(TeamError::TermsUnconfirmed);
-    }
     let me = detail
         .members
         .iter()

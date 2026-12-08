@@ -7,9 +7,9 @@
 //! with two Google accounts side by side, 2026-12-04, agy 1.5.23). Both are undocumented, so
 //! `doctor` pins a known-good minimum version.
 //!
-//! Antigravity's terms forbid third-party software from using its OAuth tokens, so HaryX never
-//! opens the token file: it only checks that the file exists (signed in), reads the email from
-//! agy's own log, reads quota through `agy usage --json`, and launches the unmodified `agy`.
+//! HaryX never opens the token file: it only checks that the file exists (signed in), reads the
+//! email from agy's own log, reads quota through `agy usage --json`, and launches the unmodified
+//! `agy`.
 //!
 //! Layout: the registry is `providers/antigravity/accounts.json` under the store root; the
 //! profiles are where agy puts them, under `~/.gemini/`.

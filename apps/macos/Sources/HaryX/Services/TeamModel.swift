@@ -133,15 +133,13 @@ final class TeamModel {
 
     // MARK: shares
 
-    /// Shares an account with `members` (user ids), or with everyone when nil. Setup tokens need
-    /// `acceptRisk`, which the Share sheet sets only after the terms warning is confirmed.
-    func share(account: String, teamId: String, members: [String]?, acceptRisk: Bool) async -> String? {
+    /// Shares an account with `members` (user ids), or with everyone when nil.
+    func share(account: String, teamId: String, members: [String]?) async -> String? {
         guard let cli else { return CLIError.notFound.localizedDescription }
         working = true
         defer { working = false }
         var args = ["team", "share", account, "--team", teamId]
         for m in members ?? [] { args += ["--to", m] }
-        if acceptRisk { args.append("--accept-risk") }
         args.append("--json")
         switch await cli.reply(ShareResult.self, args) {
         case .success:

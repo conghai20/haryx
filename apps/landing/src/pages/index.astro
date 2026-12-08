@@ -47,17 +47,16 @@ const PLATFORMS = [
   },
 ] as const;
 
-const TERMS = [
-  ["Your own accounts only.", "Use HaryX with subscriptions you hold and pay for yourself. Never share a login."],
+const NOTES = [
   [
     "Claude Code does the work.",
     "HaryX sends no model requests. It keeps each login on your machine and chooses which one the official Claude Code uses.",
   ],
+  ["Auto-switch is yours to start.", "It is off until you turn it on, and moves work only at the threshold you set."],
   [
-    "Plan limits still apply.",
-    "Auto-switch is off until you start it. Don't use it to get more out of a plan than the plan allows.",
+    "Sync stays between your machines.",
+    "Each machine signs in to Claude itself; a Claude browser login is never copied.",
   ],
-  ["Anthropic decides.", "Anthropic may warn, throttle or close accounts it believes break its terms."],
 ] as const;
 ---
 
@@ -127,18 +126,14 @@ const TERMS = [
         </dl>
       </section>
 
-      <section class="frame terms" aria-labelledby="terms-title">
-        <div class="terms-head" data-reveal>
-          <h2 id="terms-title" class="section-title">Your accounts. Your&nbsp;plans.</h2>
-          <p class="lede">
-            HaryX is an independent project, not made, endorsed or supported by Anthropic. Read the{" "}
-            <a href="https://www.anthropic.com/legal/consumer-terms">Consumer Terms</a> and the{" "}
-            <a href="https://www.anthropic.com/legal/aup">Usage Policy</a> before you use it.
-          </p>
+      <section class="frame notes" aria-labelledby="notes-title">
+        <div class="notes-head" data-reveal>
+          <h2 id="notes-title" class="section-title">Your accounts. Your&nbsp;plans.</h2>
+          <p class="lede">HaryX is an independent project, not made, endorsed or supported by Anthropic.</p>
         </div>
-        <ul class="terms-list">
+        <ul class="notes-list">
           {
-            TERMS.map(([head, body], i) => (
+            NOTES.map(([head, body], i) => (
               <li data-reveal style={`--i:${i + 1}`}>
                 <strong>{head}</strong> {body}
               </li>
@@ -229,19 +224,19 @@ const TERMS = [
     color: var(--ink-3);
   }
 
-  .terms {
+  .notes {
     padding-top: var(--space-section);
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     column-gap: clamp(16px, 2vw, 32px);
     row-gap: 40px;
   }
-  .terms-head {
+  .notes-head {
     grid-column: 1 / span 6;
     display: grid;
     gap: 22px;
   }
-  .terms-list {
+  .notes-list {
     grid-column: 7 / -1;
     list-style: none;
     margin: 0;
@@ -251,7 +246,7 @@ const TERMS = [
     color: var(--ink-2);
     align-content: end;
   }
-  .terms-list strong {
+  .notes-list strong {
     color: var(--ink);
     font-weight: 600;
   }
@@ -306,8 +301,8 @@ const TERMS = [
     .tide-plate,
     .platforms .section-title,
     .plat-list,
-    .terms-head,
-    .terms-list,
+    .notes-head,
+    .notes-list,
     .close-copy {
       grid-column: 1 / -1;
     }

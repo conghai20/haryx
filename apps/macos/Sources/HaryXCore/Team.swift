@@ -237,7 +237,6 @@ public enum TeamError {
         case "not_in_team": "You're not in that team any more."
         case "team_ambiguous": "You're in more than one team. Pick one first."
         case "not_admin": "Only a team admin can do that."
-        case "terms_unconfirmed": "Sharing a setup token needs you to accept the risk first."
         case "not_token_account": "Only setup-token and API-key accounts can be shared. Browser logins stay on this Mac."
         case "shared_read_only": "This account was shared with you, so its token and email can't be changed here."
         case "sync_locked", "no_recipient": "Unlock sync first"

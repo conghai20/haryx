@@ -79,8 +79,6 @@ pub enum TeamAction {
         account: String,
         #[serde(default)]
         to: Vec<String>,
-        #[serde(default, rename = "acceptRisk")]
-        accept_risk: bool,
     },
     Unshare {
         team: String,
@@ -142,14 +140,10 @@ impl TeamAction {
                 team,
                 account: acct,
                 to,
-                accept_risk,
             } => {
                 push(&["share", account(acct)?, "--team", id(team)?]);
                 for member in to {
                     push(&["--to", id(member)?]);
-                }
-                if *accept_risk {
-                    push(&["--accept-risk"]);
                 }
             }
             TeamAction::Unshare {
@@ -372,18 +366,10 @@ mod tests {
         );
         assert_eq!(
             argv(&format!(
-                r#"{{"action":"share","team":"{TEAM}","account":"3","to":["{MEMBER}"],"acceptRisk":true}}"#
+                r#"{{"action":"share","team":"{TEAM}","account":"3","to":["{MEMBER}"]}}"#
             )),
             [
-                "team",
-                "share",
-                "3",
-                "--team",
-                TEAM,
-                "--to",
-                MEMBER,
-                "--accept-risk",
-                "--json"
+                "team", "share", "3", "--team", TEAM, "--to", MEMBER, "--json"
             ]
         );
         assert_eq!(

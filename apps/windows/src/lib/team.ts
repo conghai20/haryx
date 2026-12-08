@@ -106,7 +106,7 @@ export type TeamAction =
   | { action: "role"; team: string; member: string; admin: boolean }
   | { action: "leave" | "delete"; team: string }
   | { action: "rename"; team: string; name: string }
-  | { action: "share"; team: string; account: string; to: string[]; acceptRisk: boolean }
+  | { action: "share"; team: string; account: string; to: string[] }
   | { action: "unshare"; team: string; account: string; from: string | null }
   | { action: "rotate"; team: string; account: string };
 
@@ -314,8 +314,6 @@ export function teamErrorMessage(f: Pick<CliFailure, "code" | "message">): strin
       return "You're in more than one team. Pick one first.";
     case "not_admin":
       return "Only a team admin can do that.";
-    case "terms_unconfirmed":
-      return "Sharing a setup token needs you to accept the risk first.";
     case "not_token_account":
       return "Only setup-token and API-key accounts can be shared. Browser logins stay on this PC.";
     case "shared_read_only":
@@ -339,12 +337,6 @@ export function teamErrorMessage(f: Pick<CliFailure, "code" | "message">): strin
       return f.message || "Something went wrong.";
   }
 }
-
-export const SHARE_TERMS_TITLE = "Share a personal Claude subscription?";
-export const SHARE_TERMS_MESSAGE =
-  "Anthropic's Consumer Terms treat a Pro or Max account as personal. Using its token from someone " +
-  "else's machine can get the account suspended. HaryX doesn't block this, and the risk is yours.";
-export const SHARE_TERMS_CONFIRM = "I understand and accept the risk";
 
 export const REMOVE_ROTATE_TITLE = "Rotate the shared accounts?";
 export function removeRotateMessage(label: string): string {

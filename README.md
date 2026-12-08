@@ -36,30 +36,20 @@ history and sync; see [Codex CLI accounts](docs/user-guide.md#codex-cli-accounts
 
 A team view and native mobile apps are on the [roadmap](docs/roadmap.md).
 
-## Use within Anthropic's terms
+## How HaryX works with your accounts
 
 HaryX is an independent project. It is not made, endorsed or supported by Anthropic.
 
-- **Your own accounts only.** Use HaryX with subscriptions that you hold and pay for yourself. Never share
-  a login, and never let other people use your accounts through it. You are responsible for all activity
-  on your accounts.
 - **Claude Code does the work.** HaryX sends no model requests. It stores each account's Claude Code login
   on your machine, reads each account's usage, and chooses which login the official, unmodified Claude Code
   uses.
-- **Plan limits still apply.** Anthropic sets each plan's usage limits for ordinary, individual use, and its
-  terms prohibit tools that route traffic against subscription limits. Auto-switch is off unless you start
-  it; it moves work between your own plans when the active one reaches the threshold you set. Don't use it
-  to get more out of a plan than the plan allows.
+- **Auto-switch is yours to start.** Auto-switch is off unless you start it; it moves work between your
+  plans when the active one reaches the threshold you set.
 - **Sync stays between your machines.** Signing in to HaryX (optional) syncs your settings and account setup
   between your own machines. Each machine signs in to Claude itself; a Claude browser login is never copied.
 - **Gemini: keys and projects only.** For Google's Gemini CLI, HaryX keeps API keys and Vertex AI
-  projects that you pay for, and launches the unmodified `gemini`. It never reads or copies a Google
-  sign-in, and has no auto-switch for Gemini. Google's [Gemini API terms](https://ai.google.dev/gemini-api/terms)
-  and [Gemini CLI terms](https://geminicli.com/docs/resources/tos-privacy) apply to that use.
-- **Anthropic decides.** Anthropic may warn, throttle, suspend or close accounts it believes break its
-  terms. Read the [Consumer Terms](https://www.anthropic.com/legal/consumer-terms), the
-  [Usage Policy](https://www.anthropic.com/legal/aup) and Claude Code's
-  [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) page before you use HaryX.
+  projects, and launches the unmodified `gemini`. It never reads or copies a Google sign-in, and has no
+  auto-switch for Gemini.
 
 ## Install
 

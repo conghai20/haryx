@@ -408,6 +408,7 @@ pub type Skipped = Vec<(String, String)>;
 
 /// How a merged document is applied to this machine; returns what it could not take.
 type Apply<'f> = Box<dyn FnOnce(&Values) -> Result<Skipped, SyncError> + 'f>;
+type Settled<'f> = Box<dyn FnOnce(&Values) -> Result<(), SyncError> + 'f>;
 
 /// Settles fields the three-way merge must not decide by time, given this machine's copy and the
 /// server's: returns both as the merge should see them (`sync/codex.rs`: the newest `rev` wins,
@@ -425,6 +426,9 @@ struct Item<'f> {
     changed_at: i64,
     apply: Apply<'f>,
     resolve: Option<Resolve<'f>>,
+    /// Told what the server holds once the row is written or found current there, whether or not
+    /// anything changed here (`sync/codex.rs`: a refresh lease counts only once the server has it).
+    settled: Option<Settled<'f>>,
 }
 
 /// One pass over every document. `Ok(None)`: another machine wrote first; start over.
@@ -525,6 +529,7 @@ fn pass(
         changed_at: settings_at,
         apply: Box::new(|wanted| sources::write_settings(ctx.root, wanted)),
         resolve: None,
+        settled: None,
     };
     if !sync_item(ctx, key, state, &remote, settings_item, &mut report)? {
         return Ok(None);
@@ -541,6 +546,7 @@ fn pass(
             sources::write_app_prefs(ctx.root, wanted).map(|()| Skipped::new())
         }),
         resolve: None,
+        settled: None,
     };
     if !sync_item(ctx, key, state, &remote, prefs_item, &mut report)? {
         return Ok(None);
@@ -569,6 +575,7 @@ fn account_item<'f>(
                 .map_err(|e| SyncError::Local(e.to_string()))
         }),
         resolve: None,
+        settled: None,
     }
 }
 
@@ -680,6 +687,7 @@ fn credential_item<'f>(
                 .map_err(|e| SyncError::Local(e.to_string()))
         }),
         resolve: None,
+        settled: None,
     }
 }
 
@@ -813,6 +821,9 @@ fn sync_item(
             });
         }
         report.changed(item.kind);
+    }
+    if let Some(settled) = item.settled {
+        settled(&wanted)?;
     }
     report
         .overwritten

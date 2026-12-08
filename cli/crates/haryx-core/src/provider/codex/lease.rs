@@ -4,7 +4,9 @@
 //! account. The lease lives in the account's end-to-end encrypted sync row, written with the
 //! server's compare-and-swap on the row version; sync copies what it last read into
 //! `refresh-leases.json` here, by identity key: `{"by": machine, "mine": bool, "until": unix
-//! seconds}`. Without sync there is no entry, and this machine refreshes as before.
+//! seconds, "confirmed": bool}`. A lease is `confirmed` only once the server returned it; a claim
+//! made here alone never allows a refresh. Without sync there is no entry, and this machine
+//! refreshes as before.
 
 use std::collections::BTreeMap;
 
@@ -26,6 +28,10 @@ pub struct Lease {
     /// Whether this machine holds it.
     pub mine: bool,
     pub until: i64,
+    /// Whether the sync server returned this lease as recorded. A claim made only here is not:
+    /// another machine may have claimed the same slot in the same window.
+    #[serde(default)]
+    pub confirmed: bool,
 }
 
 pub type Leases = BTreeMap<String, Lease>;
@@ -57,10 +63,12 @@ pub fn record(store: &CodexStore, identity_key: &str, lease: Option<Lease>) -> c
     Ok(())
 }
 
-/// Whether this machine may refresh `account` now: not while another machine holds its lease.
+/// Whether this machine may refresh `account` now: not while another machine holds its lease, nor
+/// on a claim of its own the server has not confirmed yet. Without sync there is no lease and
+/// nothing blocks; any lease that has lapsed blocks nothing either.
 pub fn may_refresh(store: &CodexStore, account: &Account, now: i64) -> bool {
     match read(store).get(&account.identity_key()) {
-        Some(lease) => lease.mine || lease.until <= now,
+        Some(lease) => (lease.mine && lease.confirmed) || lease.until <= now,
         None => true,
     }
 }
@@ -79,14 +87,22 @@ mod tests {
             by: "other".into(),
             mine: false,
             until: 200,
+            confirmed: true,
         };
         record(&s, &a.identity_key(), Some(theirs)).unwrap();
         assert!(!may_refresh(&s, &a, 100));
         assert!(may_refresh(&s, &a, 200), "a lapsed lease blocks nothing");
-        let mine = Lease {
+        let claimed = Lease {
             by: "me".into(),
             mine: true,
             until: 200,
+            confirmed: false,
+        };
+        record(&s, &a.identity_key(), Some(claimed.clone())).unwrap();
+        assert!(!may_refresh(&s, &a, 100), "a claim only made here");
+        let mine = Lease {
+            confirmed: true,
+            ..claimed
         };
         record(&s, &a.identity_key(), Some(mine)).unwrap();
         assert!(may_refresh(&s, &a, 100));

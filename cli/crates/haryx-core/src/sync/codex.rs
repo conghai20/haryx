@@ -117,13 +117,14 @@ pub(super) fn codex_items<'f>(
         let row_key = key.row_key(&format!("{PROVIDER}:{identity}"));
         local.insert(row_key.clone(), account.num);
         let held = leases.get(&identity).cloned().or_else(|| {
-            // No lease known here (a new slot, or sync just turned on): claim it. The merge only
-            // applies a row that differs from this copy, so the claim is recorded now; a server
-            // row with another machine's live lease replaces it in the same pass.
+            // No lease known here (a new slot, or sync just turned on): claim it, unconfirmed. It
+            // allows a refresh only once the server returns it as this machine's ([`settle`]); a
+            // server row with another machine's live lease replaces it in the same pass.
             let claim = (account.credential == Kind::ChatGpt).then(|| Lease {
                 by: me.clone(),
                 mine: true,
                 until: ctx.now + LEASE_TTL_S,
+                confirmed: false,
             });
             if let Some(claim) = &claim
                 && let Err(e) = lease::record(store, &identity, Some(claim.clone()))
@@ -219,7 +220,7 @@ fn item<'f>(
         |a| format!("Codex {}", a.name()),
     );
     let num = account.map(|a| a.num);
-    let (me_resolve, me_apply) = (me.to_owned(), me.to_owned());
+    let (me_resolve, me_settle) = (me.to_owned(), me.to_owned());
     let now = ctx.now;
     Item {
         kind: KIND_PROVIDER_CREDENTIAL,
@@ -228,11 +229,40 @@ fn item<'f>(
         secret: true,
         values,
         changed_at,
-        apply: Box::new(move |wanted| apply(store, num, wanted, &me_apply, now)),
+        apply: Box::new(move |wanted| apply(store, num, wanted, now)),
         resolve: Some(Box::new(move |mine, theirs| {
             resolve(mine, theirs, &me_resolve, now)
         })),
+        settled: Some(Box::new(move |on_server| {
+            settle(store, on_server, &me_settle)
+        })),
     }
+}
+
+/// Record the lease as the server now holds it: confirmed, so this machine may refresh only when
+/// the server's row names it.
+fn settle(store: &CodexStore, on_server: &Values, me: &str) -> Result<(), SyncError> {
+    let Some(identity) = on_server
+        .get("token")
+        .and_then(Value::as_str)
+        .and_then(|t| AuthJson::parse(t).ok())
+        .and_then(|a| a.identity().ok())
+    else {
+        return Ok(());
+    };
+    let held = match (
+        on_server.get(LEASE_BY).and_then(Value::as_str),
+        on_server.get(LEASE_UNTIL).and_then(Value::as_i64),
+    ) {
+        (Some(by), Some(until)) => Some(Lease {
+            by: by.to_owned(),
+            mine: by == me,
+            until,
+            confirmed: true,
+        }),
+        _ => None,
+    };
+    lease::record(store, &identity.key(), held).map_err(|e| SyncError::Local(e.to_string()))
 }
 
 /// The order of two copies of a sign-in: the newer tokens ([`AuthJson::age_cmp`], or the rows'
@@ -298,13 +328,12 @@ pub(super) fn resolve(mine: &Values, theirs: &Values, me: &str, now: i64) -> (Va
     (mine, theirs)
 }
 
-/// Take a merged row here: its sign-in when it differs, its alias, its lease; and the live Codex
-/// when the slot is active here.
+/// Take a merged row here: its sign-in when it differs, its alias; and the live Codex when the slot
+/// is active here. Its lease is recorded by [`settle`].
 fn apply(
     store: &CodexStore,
     num: Option<i64>,
     wanted: &Values,
-    me: &str,
     now: i64,
 ) -> Result<Skipped, SyncError> {
     let local_err = |e: crate::Error| SyncError::Local(e.to_string());
@@ -361,19 +390,6 @@ fn apply(
             Err(e) => return Err(local_err(e)),
         }
     }
-
-    let held = match (
-        wanted.get(LEASE_BY).and_then(Value::as_str),
-        wanted.get(LEASE_UNTIL).and_then(Value::as_i64),
-    ) {
-        (Some(by), Some(until)) => Some(Lease {
-            by: by.to_owned(),
-            mine: by == me,
-            until,
-        }),
-        _ => None,
-    };
-    lease::record(store, &account.identity_key(), held).map_err(local_err)?;
 
     if changed && active == Some(account.num) {
         match switch::sync_live(store, codex_running()) {

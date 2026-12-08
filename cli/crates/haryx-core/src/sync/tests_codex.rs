@@ -190,6 +190,36 @@ fn the_first_machine_holds_the_refresh_lease_and_the_other_waits() {
 }
 
 #[test]
+fn a_lease_claimed_only_locally_never_allows_a_refresh() {
+    let (w, a, b) = two_machines();
+    // The same account signed in on both machines before either synced.
+    let first = signed("a@x.com", "a1", "2026-12-01T00:00:00Z");
+    store(&w, &a).save(&first, Some("home"), None, 1).unwrap();
+    store(&w, &b).save(&first, Some("home"), None, 1).unwrap();
+    // B gets in first and holds the lease on the server.
+    w.sync(&b);
+    let (sa, sb) = (store(&w, &a), store(&w, &b));
+    let on_b = sb.resolve("home").unwrap();
+    assert!(lease::read(&sb)[&on_b.identity_key()].confirmed);
+    assert!(lease::may_refresh(&sb, &on_b, NOW));
+    // A claims locally while its sync is in flight: that claim allows nothing.
+    let on_a = sa.resolve("home").unwrap();
+    let claim = lease::Lease {
+        by: crate::machine::machine_id(a.sw.backup_dir()),
+        mine: true,
+        until: NOW + LEASE_TTL_S,
+        confirmed: false,
+    };
+    lease::record(&sa, &on_a.identity_key(), Some(claim)).unwrap();
+    assert!(!lease::may_refresh(&sa, &on_a, NOW));
+    // The server answers with B's lease.
+    w.sync(&a);
+    let held = &lease::read(&sa)[&on_a.identity_key()];
+    assert!(!held.mine && held.confirmed);
+    assert!(!lease::may_refresh(&sa, &on_a, NOW));
+}
+
+#[test]
 fn a_live_lease_survives_a_claim_and_a_lapsed_or_own_one_is_renewed() {
     let row = |by: &str, until: i64| -> Values {
         serde_json::from_value(serde_json::json!({

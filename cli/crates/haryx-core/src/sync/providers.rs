@@ -154,6 +154,7 @@ fn item<'f>(
         changed_at,
         apply: Box::new(move |wanted| apply(store, num, wanted, ctx.now)),
         resolve: None,
+        settled: None,
     }
 }
 

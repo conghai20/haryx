@@ -131,6 +131,7 @@ fn only_the_leaseholder_refreshes_an_account() {
         by: "other-machine".into(),
         mine: false,
         until: NOW + 60,
+        confirmed: true,
     };
     lease::record(&s, &a.identity_key(), Some(theirs)).unwrap();
     let err = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap_err();

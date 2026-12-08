@@ -58,20 +58,20 @@
 </script>
 
 {#if !acct.signedIn}
-  <section aria-labelledby="team-gate">
-    <h2 id="team-gate">Team</h2>
+  <section class="settings-section" aria-labelledby="team-gate">
+    <div class="settings-head"><h2 id="team-gate">Team</h2></div>
     <p class="secondary">Unlock sync first: sign in to HaryX and unlock sync on this PC. Teams seal every shared token with your sync key.</p>
     <div class="row"><button onclick={() => openPane("account")}>Account &amp; sync…</button></div>
   </section>
 {:else if !acct.unlocked}
-  <section aria-labelledby="team-gate">
-    <h2 id="team-gate">Team</h2>
+  <section class="settings-section" aria-labelledby="team-gate">
+    <div class="settings-head"><h2 id="team-gate">Team</h2></div>
     <p class="secondary">Unlock sync first. Teams seal every shared token with your sync key.</p>
     <div class="row"><button onclick={() => openPane("account")}>Account &amp; sync…</button></div>
   </section>
 {:else}
-  <section aria-labelledby="teams-title">
-    <h2 id="teams-title">Your teams</h2>
+  <section class="settings-section" aria-labelledby="teams-title">
+    <div class="settings-head"><h2 id="teams-title">Your teams</h2></div>
     <p class="caption secondary">
       A team admin can share setup-token and API-key accounts with members. Browser logins never leave this PC.
     </p>
@@ -115,10 +115,8 @@
     </div>
   </section>
 
-  <div class="hairline"></div>
-
-  <section aria-labelledby="join-title">
-    <h2 id="join-title">Join a team</h2>
+  <section class="settings-section" aria-labelledby="join-title">
+    <div class="settings-head"><h2 id="join-title">Join a team</h2></div>
     {#each teams.list?.invites ?? [] as i (i.inviteId)}
       <div class="row">
         <span class="grow">Email invite to <strong>{i.teamName}</strong> from {i.invitedBy}</span>
@@ -133,7 +131,6 @@
   </section>
 
   {#if form}
-    <div class="hairline"></div>
     <section aria-labelledby="form-title">
       <form onsubmit={submit}>
         {#if form.kind === "create"}
@@ -169,12 +166,10 @@
   {/if}
 
   {#if selected?.status === "pending"}
-    <div class="hairline"></div>
     <p class="secondary" role="status">
       Waiting for an admin of {selected.name} to approve you. Tell them your fingerprint so they can check it.
     </p>
   {:else if teams.detail}
-    <div class="hairline"></div>
     <TeamDetailView />
   {/if}
 {/if}
@@ -186,11 +181,6 @@
     flex-direction: column;
     gap: 8px;
     max-width: 560px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 600;
   }
   p {
     margin: 0;
@@ -236,9 +226,15 @@
     gap: 8px;
     text-align: start;
   }
+  /* Selection is a fill change, not a ring (DESIGN.md "The Glass Is Chrome Rule"). */
   .team-list button.chosen {
-    outline: 2px solid var(--cyan);
-    outline-offset: -2px;
+    background: color-mix(in srgb, var(--cyan-ink) 18%, transparent);
+  }
+  @media (forced-colors: active) {
+    .team-list button.chosen {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
   .banner {
     display: flex;

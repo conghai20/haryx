@@ -10,9 +10,12 @@
 //! (`utils/secureStorage/macOsKeychainStorage.ts`):
 //!
 //! - [`Security::set_password`] hex-encodes the value (`-X`) and pipes the command through `security -i`
-//!   (stdin) so the secret never appears in process argv. It falls back to argv only when the command would
-//!   overflow `security -i`'s 4096-byte stdin line buffer, which would otherwise truncate mid-argument and
-//!   silently corrupt the entry.
+//!   (stdin) so the secret never appears in process argv. A value too large for `security -i`'s 4096-byte
+//!   stdin line buffer (a Codex sign-in, 4-8 KB before hex) is written in-process through Security.framework
+//!   instead (`SecItemAdd`/`SecItemUpdate`, same service and account). The secret is never put in argv,
+//!   where any local user could read it with `ps`: Claude Code does that for large values, HaryX does not.
+//!   A new item is first created by `security` with a small placeholder, so its access list trusts
+//!   `/usr/bin/security` exactly as a small write would, and only its data is then replaced in-process.
 //! - [`Security::get_password`] uses `find-generic-password ... -w` and treats exit code 44 as "not found"
 //!   (`None`); any *other* non-zero exit is an error so callers can tell a genuine miss from a
 //!   locked/denied/unavailable Keychain.
@@ -128,6 +131,19 @@ pub struct Security {
     bin: PathBuf,
     timeout: Duration,
 }
+
+/// How [`Security::set_password`] writes a value too long for one `security -i` line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LargeWrite {
+    /// Security.framework, in process: the real Keychain behind `/usr/bin/security`.
+    Native,
+    /// One long `security -i` line. Only for a replacement binary (`HARYX_SECURITY_BIN`, tests): a fake
+    /// reads the whole line, and the real tool is never driven this way.
+    LongStdinLine,
+}
+
+/// Placeholder data for an item created by `security` before its real value is written in process.
+const PLACEHOLDER: &str = "{}";
 
 impl Security {
     /// `/usr/bin/security`, or `$HARYX_SECURITY_BIN` when set and non-empty.
@@ -247,37 +263,72 @@ impl Security {
 
     /// Create or update a generic-password item (`-U`).
     ///
-    /// Prefers `security -i` stdin so the secret stays out of argv; falls back to argv only for payloads that
-    /// would overflow the stdin line buffer (hex in argv is recoverable by a determined observer, but silent
-    /// corruption is strictly worse).
+    /// The secret never appears in argv. A value that fits one `security -i` line goes through stdin; a
+    /// larger one through Security.framework (see the module docs). Should neither be possible, this fails
+    /// rather than fall back to argv.
     pub fn set_password(
         &self,
         service: &str,
         account: &str,
         password: &str,
     ) -> Result<(), KeychainError> {
-        let op = "add-generic-password";
-        let hex_value = hex(password.as_bytes());
-        let command = format!(
-            "{op} -U -a {} -s {} -X {hex_value}\n",
+        let command = Self::add_command(service, account, password);
+        if command.len() <= SECURITY_STDIN_LINE_LIMIT {
+            return self.add_via_stdin(command);
+        }
+        match self.large_write() {
+            LargeWrite::LongStdinLine => self.add_via_stdin(command),
+            LargeWrite::Native => self.add_native(service, account, password),
+        }
+    }
+
+    fn add_command(service: &str, account: &str, password: &str) -> String {
+        format!(
+            "add-generic-password -U -a {} -s {} -X {}\n",
             quote(account),
-            quote(service)
-        );
-        let out = if command.len() <= SECURITY_STDIN_LINE_LIMIT {
-            self.checked(op, &["-i"], Some(command), self.timeout)?
-        } else {
-            self.checked(
-                op,
-                &[op, "-U", "-a", account, "-s", service, "-X", &hex_value],
-                None,
-                self.timeout,
-            )?
-        };
+            quote(service),
+            hex(password.as_bytes())
+        )
+    }
+
+    fn add_via_stdin(&self, command: String) -> Result<(), KeychainError> {
+        let op = "add-generic-password";
+        let out = self.checked(op, &["-i"], Some(command), self.timeout)?;
         if out.success() {
             Ok(())
         } else {
             Err(Self::failure(op, &out))
         }
+    }
+
+    fn large_write(&self) -> LargeWrite {
+        if self.bin == Path::new(SYSTEM_SECURITY_BIN) {
+            LargeWrite::Native
+        } else {
+            LargeWrite::LongStdinLine
+        }
+    }
+
+    /// Write a large value in process. A missing item is created first by `security` (placeholder data)
+    /// so it carries the same access list as every other HaryX item; it is removed again if the real write
+    /// fails.
+    fn add_native(
+        &self,
+        service: &str,
+        account: &str,
+        password: &str,
+    ) -> Result<(), KeychainError> {
+        let created = if self.item_exists(service, account) {
+            false
+        } else {
+            self.add_via_stdin(Self::add_command(service, account, PLACEHOLDER))?;
+            true
+        };
+        let written = native::set_generic_password(service, account, password, self.timeout);
+        if written.is_err() && created {
+            let _ = self.delete_password(service, account);
+        }
+        written
     }
 
     /// Delete a generic-password item. rc 44 (already absent) counts as success.
@@ -288,6 +339,52 @@ impl Security {
             Some(0 | NOT_FOUND_RC) => Ok(()),
             _ => Err(Self::failure(op, &out)),
         }
+    }
+}
+
+/// Security.framework writes, bounded like a `security` spawn so a Keychain prompt nobody answers cannot
+/// hang the CLI.
+mod native {
+    use super::KeychainError;
+    use std::time::Duration;
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn set_generic_password(
+        service: &str,
+        account: &str,
+        password: &str,
+        timeout: Duration,
+    ) -> Result<(), KeychainError> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (service, account) = (service.to_string(), account.to_string());
+        let data = password.as_bytes().to_vec();
+        std::thread::spawn(move || {
+            let res =
+                security_framework::passwords::set_generic_password(&service, &account, &data);
+            let _ = tx.send(res.map_err(|e| e.to_string()));
+        });
+        match rx.recv_timeout(timeout) {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(e)) => Err(KeychainError::Failed(format!(
+                "Keychain write (Security.framework) failed: {e}"
+            ))),
+            Err(_) => Err(KeychainError::Timeout(format!(
+                "Keychain write (Security.framework) timed out after {}s",
+                timeout.as_secs_f64()
+            ))),
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub(super) fn set_generic_password(
+        _service: &str,
+        _account: &str,
+        _password: &str,
+        _timeout: Duration,
+    ) -> Result<(), KeychainError> {
+        Err(KeychainError::Failed(
+            "the macOS Keychain is not available on this system".into(),
+        ))
     }
 }
 
@@ -453,25 +550,44 @@ mod tests {
         );
     }
 
+    /// A realistic Codex sign-in (id, access and refresh tokens): ~6 KB, ~12 KB once hex-encoded.
+    fn codex_sized_secret() -> String {
+        let tok = |tag: &str, n: usize| format!("{tag}.{}", "A".repeat(n));
+        format!(
+            "{{\"auth_mode\":\"chatgpt\",\"tokens\":{{\"id_token\":\"{}\",\"access_token\":\"{}\",\
+             \"refresh_token\":\"{}\",\"account_id\":\"acc\"}},\"last_refresh\":\"2026-12-01T00:00:00Z\"}}",
+            tok("eyJid", 2600),
+            tok("eyJacc", 2600),
+            tok("rt_SECRETREFRESH", 700)
+        )
+    }
+
     #[test]
-    fn set_password_large_payload_falls_back_to_argv() {
+    fn set_password_large_payload_never_uses_argv() {
         let fake = Fake::new("exit 0");
-        let big = "x".repeat(SECURITY_STDIN_LINE_LIMIT);
+        let big = codex_sized_secret();
+        assert!(
+            big.len() > 6000
+                && Security::add_command("svc", "acct", &big).len() > SECURITY_STDIN_LINE_LIMIT
+        );
         fake.security.set_password("svc", "acct", &big).unwrap();
         let argv = fake.argv();
+        assert_eq!(argv, ["-i"], "only -i in argv");
+        let joined = argv.join(" ");
+        assert!(!joined.contains("SECRETREFRESH") && !joined.contains(&hex(b"SECRETREFRESH")));
+        assert!(fake.stdin().contains(&hex(big.as_bytes())));
+    }
+
+    #[test]
+    fn large_payload_on_the_system_binary_goes_through_security_framework() {
         assert_eq!(
-            argv[..7],
-            [
-                "add-generic-password",
-                "-U",
-                "-a",
-                "acct",
-                "-s",
-                "svc",
-                "-X"
-            ]
+            Security::with_binary(SYSTEM_SECURITY_BIN).large_write(),
+            LargeWrite::Native
         );
-        assert_eq!(argv[7], hex(big.as_bytes()));
+        assert_eq!(
+            Security::with_binary("/tmp/fake-security").large_write(),
+            LargeWrite::LongStdinLine
+        );
     }
 
     #[test]

@@ -33,6 +33,10 @@ toml = "0.5"
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Writes Keychain items too large for `security -i` without putting the secret in argv (keychain.rs).
+security-framework = "3.7"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 junction.workspace = true

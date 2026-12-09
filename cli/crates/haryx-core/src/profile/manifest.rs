@@ -55,6 +55,26 @@ pub struct IncludeDir {
     pub path: String,
 }
 
+/// Another agent's skill folder (category `other-agents`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentSkill {
+    /// The agent's id, or `shared` for `~/.agents/skills`.
+    pub agent: String,
+    pub name: String,
+    /// Where it is restored (tokenized).
+    pub origin: String,
+    /// Its folder inside the profile (`files/agents/<agent>/skills/<name>`).
+    pub path: String,
+}
+
+/// Another agent's MCP servers, in HaryX's own form (category `other-agents`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentMcps {
+    pub agent: String,
+    /// `files/agents/<agent>/mcp.json`: name → server.
+    pub path: String,
+}
+
 /// Size and hash of one stored file.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileRecord {
@@ -91,6 +111,11 @@ pub struct Manifest {
     pub secrets: Vec<String>,
     #[serde(default)]
     pub has_credentials: bool,
+    /// Other agents' skills. Older haryx ignore this and the `other-agents` category.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agent_skills: Vec<AgentSkill>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agent_mcps: Vec<AgentMcps>,
     /// Every stored file (path relative to the profile root) but the manifest itself.
     #[serde(default)]
     pub files: BTreeMap<String, FileRecord>,
@@ -192,9 +217,29 @@ pub(crate) mod tests {
             requires: vec![],
             secrets: vec![],
             has_credentials: false,
+            agent_skills: Vec::new(),
+            agent_mcps: Vec::new(),
             files: BTreeMap::new(),
             total_bytes: 0,
         }
+    }
+
+    /// An older haryx reads a profile with other agents' parts: it ignores the new fields and the
+    /// category it does not know, and applies the rest.
+    #[test]
+    fn unknown_categories_and_new_fields_are_ignored() {
+        let mut value = serde_json::to_value(sample()).unwrap();
+        value["categories"] = serde_json::json!(["skills", "from-a-later-haryx"]);
+        value["agent_tools"] = serde_json::json!([{"agent": "x"}]);
+        let manifest = Manifest::parse(&value.to_string()).unwrap();
+        assert_eq!(
+            manifest.category_set(),
+            std::collections::BTreeSet::from([Category::Skills])
+        );
+        assert!(manifest.agent_skills.is_empty() && manifest.agent_mcps.is_empty());
+        // A profile without other agents' parts writes neither field.
+        let text = serde_json::to_string(&sample()).unwrap();
+        assert!(!text.contains("agent_skills") && !text.contains("agent_mcps"));
     }
 
     #[test]

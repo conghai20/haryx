@@ -187,8 +187,9 @@ pub fn push(ctx: &Context<'_>, name: &str, file: &[u8]) -> Result<Entry, SyncErr
     let cipher = key.seal_bytes(&framed(name, file))?;
     if cipher.len() > MAX_BYTES {
         return Err(SyncError::Invalid(format!(
-            "Profile '{name}' is {} MB encrypted; the limit is {} MB. Leave plugins as references \
-             and history out.",
+            "Profile '{name}' is {} MB encrypted; the limit is {} MB. Leave plugins as references, \
+             and history and other agents' skills out (save it again with \
+             --exclude history,other-agents).",
             cipher.len() / (1024 * 1024),
             MAX_BYTES / (1024 * 1024)
         )));

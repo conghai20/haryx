@@ -78,6 +78,7 @@ pub fn run(action: &ProfileAction, debug: bool) -> Result<(), CommandError> {
         ProfileAction::Delete { name, yes } => delete(&env, name, *yes),
         ProfileAction::Rollback { backup, list } => rollback(&env, backup.as_deref(), *list),
         ProfileAction::Agents(query) => super::profile_agents::run(&env, query),
+        ProfileAction::Share(query) => super::profile_share::run(&env, query),
     }
 }
 
@@ -431,6 +432,16 @@ fn apply_dir(
 }
 
 /// Ask before writing anything that runs code or removes items.
+pub(super) fn confirm_prompt(question: &str) -> Result<(), CommandError> {
+    match prompt(question) {
+        Some(answer) if matches!(answer.trim(), "y" | "Y" | "yes") => Ok(()),
+        _ => Err(CommandError {
+            message: "Cancelled; nothing was changed.".into(),
+            exit_code: 1,
+        }),
+    }
+}
+
 fn confirm(built: &Plan, yes: bool) -> Result<(), CommandError> {
     let removes = built
         .changes()

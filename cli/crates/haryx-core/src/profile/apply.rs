@@ -15,7 +15,7 @@ use super::{ProfileEnv, walk};
 use crate::error::{Error, Result};
 
 const BACKUP_FILE: &str = "backup.json";
-const CONFIG_LOCK_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const CONFIG_LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// One path a backup can restore.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -37,13 +37,13 @@ struct BackupDoc {
 }
 
 /// Saves the live state of every path an apply touches, once.
-struct Backup {
+pub(crate) struct Backup {
     dir: PathBuf,
     doc: BackupDoc,
 }
 
 impl Backup {
-    fn new(env: &ProfileEnv, profile: &str) -> Result<Self> {
+    pub(crate) fn new(env: &ProfileEnv, profile: &str) -> Result<Self> {
         let root = env.backups_dir();
         walk::mkdirs(&root)?;
         let stamp = jiff::Timestamp::now().strftime("%Y%m%d-%H%M%S").to_string();
@@ -69,7 +69,7 @@ impl Backup {
         })
     }
 
-    fn id(&self) -> String {
+    pub(crate) fn id(&self) -> String {
         self.dir
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -77,7 +77,7 @@ impl Backup {
     }
 
     /// Copy `path` (if present) before it changes.
-    fn keep(&mut self, path: &Path) -> Result<()> {
+    pub(crate) fn keep(&mut self, path: &Path) -> Result<()> {
         if self.doc.records.iter().any(|r| r.path == path) {
             return Ok(());
         }
@@ -144,9 +144,15 @@ pub fn apply(
             Target::Extra { origin, stored } => {
                 // Re-checked here: an included folder never lands outside the allowed places.
                 let live = ctx.check_extra(origin, stored).map_err(Error::Validation)?;
-                apply_extra(ctx, &ctx.dir.join(stored), &live, &mut backup)?;
+                // Another agent's skill may sit there as a link (to a shared or source folder):
+                // it is replaced by the profile's folder, never written through.
+                let unlink = entry.item.category == super::catalog::Category::OtherAgents;
+                apply_extra(ctx, &ctx.dir.join(stored), &live, unlink, &mut backup)?;
             }
             Target::Json { doc, .. } => json_changes.entry(*doc).or_default().push(entry),
+            Target::AgentMcp { agent, key, stored } => {
+                apply_agent_mcp(ctx, agent, key, stored, &mut backup)?;
+            }
             Target::Plugin(_) | Target::Credentials => {}
         }
     }
@@ -162,6 +168,23 @@ pub fn apply(
     }
     outcome.applied = changes.into_iter().cloned().collect();
     Ok(outcome)
+}
+
+/// Write another agent's MCP server from the profile, in that agent's dialect.
+fn apply_agent_mcp(
+    ctx: &Ctx<'_>,
+    agent: &str,
+    key: &str,
+    stored: &str,
+    backup: &mut Backup,
+) -> Result<()> {
+    let agent = crate::agents::AgentId::parse(agent)
+        .ok_or_else(|| Error::Validation(format!("unknown agent {agent}")))?;
+    let Some((server, _)) = super::other_agents::incoming(ctx, stored, key)? else {
+        return Ok(());
+    };
+    let aenv = super::other_agents::agent_env(ctx.env);
+    crate::agents::share::write_server(ctx.env, &aenv, &server, key, agent, backup)
 }
 
 /// Where writes go: through a symlink at the item root, so a linked skill stays linked.
@@ -221,7 +244,21 @@ fn apply_path(
 }
 
 /// An included folder: add and overwrite files, never delete what is already there.
-fn apply_extra(ctx: &Ctx<'_>, stored: &Path, live: &Path, backup: &mut Backup) -> Result<()> {
+fn apply_extra(
+    ctx: &Ctx<'_>,
+    stored: &Path,
+    live: &Path,
+    unlink: bool,
+    backup: &mut Backup,
+) -> Result<()> {
+    if unlink && crate::fsutil::is_link(live) {
+        backup.keep(live)?; // recorded as the link it is; rollback puts the link back
+        crate::fsutil::remove_link(live)?;
+    }
+    // A folder the apply creates is recorded whole, so rollback removes it, not only its files.
+    if live.symlink_metadata().is_err() {
+        backup.keep(live)?;
+    }
     let (files, _) = ctx.item_files(stored)?;
     for (rel, data) in files {
         let path = live.join(&rel);
@@ -391,7 +428,12 @@ pub fn rollback(env: &ProfileEnv, id: Option<&str>) -> Result<(String, String)> 
     }
     for record in &doc.records {
         current.keep(&record.path)?;
-        walk::remove_any(&record.path)?;
+        // A link (a junction on Windows) is removed as a link, never through to what it leads to.
+        if crate::fsutil::is_link(&record.path) {
+            crate::fsutil::remove_link(&record.path)?;
+        } else {
+            walk::remove_any(&record.path)?;
+        }
         if let Some(target) = &record.link {
             walk::ensure_parent(&record.path)?;
             crate::fsutil::make_link(target, &record.path)?;

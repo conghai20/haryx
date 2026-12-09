@@ -69,6 +69,11 @@ pub fn collect(env: &ProfileEnv, dest: &Path, req: &CollectRequest) -> Result<Ma
         Vec::new()
     };
     let include_dirs = copy_include_dirs(dest, &req.include_dirs, &home, &mut book)?;
+    let (agent_skills, agent_mcps) = if req.selection.has(Category::OtherAgents) {
+        super::other_agents::collect(env, dest, &home, &mut book)?
+    } else {
+        (Vec::new(), Vec::new())
+    };
 
     let secrets = SecretsDoc {
         values: book.values().clone(),
@@ -99,6 +104,8 @@ pub fn collect(env: &ProfileEnv, dest: &Path, req: &CollectRequest) -> Result<Ma
         requires: requires(env)?,
         secrets: secrets.values.keys().cloned().collect(),
         has_credentials: secrets.credentials.is_some(),
+        agent_skills,
+        agent_mcps,
         files: BTreeMap::new(),
         total_bytes: 0,
     };
@@ -132,7 +139,12 @@ pub fn finish_manifest(dir: &Path, manifest: Manifest) -> Result<Manifest> {
 }
 
 /// Copy a file or tree, tokenizing the home and redacting secrets in UTF-8 files.
-fn copy_portable(src: &Path, dst: &Path, home: &str, book: &mut SecretBook) -> Result<()> {
+pub(super) fn copy_portable(
+    src: &Path,
+    dst: &Path,
+    home: &str,
+    book: &mut SecretBook,
+) -> Result<()> {
     for entry in walk::files(src)? {
         let target = if entry.rel.is_empty() {
             dst.to_path_buf()

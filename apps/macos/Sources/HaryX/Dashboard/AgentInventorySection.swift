@@ -13,6 +13,10 @@ final class AgentInventoryModel {
     var onlyGaps = false
     var query = ""
     var selection: AgentInventory.Item?
+    /// The share being previewed in its sheet.
+    var share: AgentShareRequest?
+    /// The last share applied, until it is undone or dismissed.
+    var shared: AgentSharePlan?
     /// Only the newest read lands: changing the compare profile mid-read must not show the older answer.
     private var generation = 0
 
@@ -33,6 +37,14 @@ final class AgentInventoryModel {
             self.error = error.localizedDescription
         }
     }
+
+    /// Restores the backup the last share made, then reads the table again. Throws the CLI's error.
+    func undoShare(_ cli: CSwapCLI?) async throws {
+        guard let cli, let backup = shared?.backupId else { return }
+        try await cli.checked(ProfileArgs.rollback(backup))
+        shared = nil
+        await load(cli)
+    }
 }
 
 /// Setup profiles' first section: every skill, MCP server and plugin on this Mac, a column per agent.
@@ -40,6 +52,7 @@ struct AgentInventorySection: View {
     @Environment(AppStore.self) private var store
     @Bindable var model: AgentInventoryModel
     let profiles: [String]
+    @State private var undoing = false
 
     private static let maxTableHeight: CGFloat = 360
     private static let rowHeight: CGFloat = 28
@@ -49,12 +62,13 @@ struct AgentInventorySection: View {
             if let inv = model.inventory, inv.agents.isEmpty, !model.loading, model.error == nil {
                 Text("No coding agent found on this Mac.").foregroundStyle(.secondary)
             } else {
+                if let shared = model.shared { sharedNotice(shared) }
                 controls
                 Toggle(isOn: $model.onlyGaps) {
                     Text("Only gaps")
                     Text("Rows where an agent lacks the item or has a different copy")
                 }
-                SettingRow("Compare with", caption: "A saved profile; Claude Code only for now") {
+                SettingRow("Compare with", caption: "A saved profile; every agent it holds") {
                     Picker("Compare with", selection: $model.against) {
                         Text("None").tag(String?.none)
                         if !profiles.isEmpty { Divider() }
@@ -92,6 +106,35 @@ struct AgentInventorySection: View {
         }
     }
 
+    /// "Shared 12 items · Undo", or which item failed. Undo restores the share's backup.
+    private func sharedNotice(_ shared: AgentSharePlan) -> some View {
+        HStack(spacing: 8) {
+            Label(shared.resultText, systemImage: shared.failed == nil ? "checkmark.circle" : "exclamationmark.triangle")
+                .foregroundStyle(shared.failed == nil ? Color.primary : Brand.warn)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            if shared.backupId != nil {
+                Button("Undo") { Task { await undo() } }
+                    .buttonStyle(.glass)
+                    .help("Restore every file the share changed")
+                    .disabled(undoing)
+            }
+            Button { model.shared = nil } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless)
+                .help("Dismiss")
+                .accessibilityLabel("Dismiss the share notice")
+        }
+    }
+
+    private func undo() async {
+        undoing = true
+        defer { undoing = false }
+        do {
+            try await model.undoShare(store.cli)
+            store.flash("Restored the files the share changed")
+        } catch { store.flash(error.localizedDescription, error: true) }
+    }
+
     private var kindTitle: String { AgentInventory.kinds.first { $0.id == model.kind }?.title ?? model.kind }
 
     private var showsSearch: Bool { (model.inventory?.rows(kind: model.kind).count ?? 0) > 7 }
@@ -117,7 +160,7 @@ struct AgentInventorySection: View {
     private func table(_ inv: AgentInventory) -> some View {
         let rows = inv.rows(kind: model.kind, onlyGaps: model.onlyGaps, query: showsSearch ? model.query : "")
         return VStack(spacing: 0) {
-            AgentTableHeader(inventory: inv)
+            AgentTableHeader(inventory: inv) { model.share = $0 }
             Divider()
             if rows.isEmpty {
                 Text(model.query.isEmpty || !showsSearch ? "No \(kindTitle.lowercased()) to show." : "Nothing matches.")
@@ -146,41 +189,55 @@ struct AgentInventorySection: View {
 /// Fixed widths shared by the header and the rows, so the columns line up.
 enum AgentColumn {
     static let agent: CGFloat = 58
-    static let profile: CGFloat = 84
+    static let profile: CGFloat = 110
     /// The name keeps at least this much, so adding the compare column cannot squeeze it to a stub.
     static let name: CGFloat = 130
 }
 
+/// Column headings; each agent's is a menu that previews copying what that agent lacks.
 struct AgentTableHeader: View {
     let inventory: AgentInventory
+    let share: (AgentShareRequest) -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             Text("Name").frame(minWidth: AgentColumn.name, maxWidth: .infinity, alignment: .leading)
             ForEach(inventory.agents) { agent in
-                HStack(spacing: 2) {
-                    if agent.error != nil {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.warn)
+                Menu {
+                    Button("Copy what \(agent.name) lacks…") { share(AgentShareRequest(to: agent.id)) }
+                    Button("Copy what \(agent.name) lacks, including different copies…") {
+                        share(AgentShareRequest(to: agent.id, replace: true))
                     }
-                    Text(agent.name).lineLimit(2).multilineTextAlignment(.center)
+                } label: {
+                    HStack(spacing: 2) {
+                        if agent.error != nil {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.warn)
+                        }
+                        Text(agent.name).lineLimit(2).multilineTextAlignment(.center)
+                    }
                 }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                 .frame(width: AgentColumn.agent)
-                .help(agent.error ?? agent.home)
-                .accessibilityElement(children: .ignore)
+                .help(agent.error ?? "\(agent.home) · click to copy what \(agent.name) lacks")
                 .accessibilityLabel(agent.error.map { "\(agent.name), could not read everything: \($0)" } ?? agent.name)
+                .accessibilityHint("Opens a menu to copy what \(agent.name) lacks")
             }
             if let against = inventory.against {
                 VStack(spacing: 0) {
                     Text(against.profile).lineLimit(1).truncationMode(.middle)
-                    Text("Claude Code only").font(.caption2).foregroundStyle(.tertiary)
+                    Text(coversText(against)).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                 }
                 .frame(width: AgentColumn.profile)
-                .help("Saved profile \(against.profile), compared for Claude Code only")
+                .help("Saved profile \(against.profile), compared for \(ListFormatter.localizedString(byJoining: against.covers.map(inventory.agentName)))")
             }
         }
         .font(.caption).foregroundStyle(.secondary)
         .padding(.horizontal, 6).padding(.vertical, 4)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    private func coversText(_ against: AgentInventory.Against) -> String {
+        against.covers.count == 1 ? "\(inventory.agentName(against.covers[0])) only" : "\(against.covers.count) agents"
     }
 }
 
@@ -205,11 +262,13 @@ struct AgentTableRow: View {
                     .frame(width: AgentColumn.agent)
                 }
                 if let against = inventory.against {
-                    let state = inventory.compareState(kind: item.kind, name: item.name)
-                    Text(state.map(AgentInventory.compareText) ?? "")
-                        .font(.caption).foregroundStyle(state == "same" ? .secondary : .primary)
+                    let summary = inventory.compareSummary(kind: item.kind, name: item.name)
+                    Text(summary ?? "")
+                        .font(.caption).foregroundStyle(summary == "same" ? .secondary : .primary)
+                        .lineLimit(1).truncationMode(.tail)
                         .frame(width: AgentColumn.profile)
-                        .accessibilityLabel("\(against.profile): \(state.map(AgentInventory.compareText) ?? "not compared")")
+                        .help(summary ?? "")
+                        .accessibilityLabel("\(against.profile): \(summary ?? "not compared")")
                 }
             }
             .padding(.horizontal, 6)

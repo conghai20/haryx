@@ -613,3 +613,191 @@ fn archive_listing_plain_secrets_is_rejected() {
     assert_eq!(run.code, 1);
     assert!(run.err.contains("may not carry"), "{}", run.err);
 }
+
+#[test]
+fn other_agents_travel_in_a_profile_and_roll_back() {
+    let a = Machine::new();
+    let token = "sk-live-abcdefghijklmnopqrstuvwxyz012345";
+    let put = |m: &Machine, rel: &str, text: &str| {
+        let path = m.home().join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    put(&a, ".agents/skills/archify/SKILL.md", "# archify\n");
+    put(&a, ".codex/skills/rev/SKILL.md", "# rev\n");
+    put(
+        &a,
+        ".codex/config.toml",
+        &format!(
+            "[mcp_servers.docs]\nurl = \"https://docs.example/mcp\"\n\n[mcp_servers.docs.http_headers]\nAuthorization = \"Bearer {token}\"\n"
+        ),
+    );
+    put(
+        &a,
+        ".gemini/config/mcp_config.json",
+        r#"{"mcpServers": {"tool": {"command": "node", "args": ["t.js"]}}}"#,
+    );
+    let file = export_file(&a);
+    a.ok(&["export", file.to_str().unwrap(), "--no-history"]);
+    let text = String::from_utf8_lossy(&flate2_decode(&std::fs::read(&file).unwrap())).into_owned();
+    assert!(!text.contains(token), "secret leaked into the export");
+
+    let b = Machine::new();
+    put(
+        &b,
+        ".codex/config.toml",
+        "# b's own settings\nmodel = \"x\"\n",
+    );
+    let before = std::fs::read(b.home().join(".codex/config.toml")).unwrap();
+    b.ok(&["import", "work", file.to_str().unwrap()]);
+    let plan: Value =
+        serde_json::from_str(&b.ok(&["apply", "work", "--dry-run", "--json"]).out).unwrap();
+    let ids: Vec<&str> = plan["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["id"].as_str())
+        .filter(|id| id.starts_with("agent:"))
+        .collect();
+    for want in [
+        "agent:shared:skill:archify",
+        "agent:codex:skill:rev",
+        "agent:codex:mcp:docs",
+        "agent:antigravity:mcp:tool",
+    ] {
+        assert!(ids.contains(&want), "{want} missing from {ids:?}");
+    }
+
+    // Compare covers Codex, installed here, and names what only the profile has.
+    b.stub("codex", "");
+    let cmp: Value =
+        serde_json::from_str(&b.ok(&["agents", "--against", "work", "--json"]).out).unwrap();
+    let against = &cmp["against"];
+    assert!(
+        against["covers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c == "codex"),
+        "{against}"
+    );
+    let lines = against["items"].as_array().unwrap();
+    let state = |kind: &str, name: &str, agent: &str| {
+        lines
+            .iter()
+            .find(|l| l["kind"] == kind && l["name"] == name && l["agent"] == agent)
+            .map(|l| l["state"].as_str().unwrap().to_owned())
+    };
+    assert_eq!(
+        state("skill", "rev", "codex").as_deref(),
+        Some("only-there")
+    );
+    assert_eq!(
+        state("skill", "archify", "codex").as_deref(),
+        Some("only-there")
+    );
+    assert_eq!(state("mcp", "docs", "codex").as_deref(), Some("only-there"));
+
+    b.ok(&["apply", "work", "--yes"]);
+    assert_eq!(
+        std::fs::read_to_string(b.home().join(".agents/skills/archify/SKILL.md")).unwrap(),
+        "# archify\n"
+    );
+    assert!(b.home().join(".codex/skills/rev/SKILL.md").is_file());
+    let toml = std::fs::read_to_string(b.home().join(".codex/config.toml")).unwrap();
+    assert!(toml.starts_with("# b's own settings"), "{toml}");
+    assert!(toml.contains("[mcp_servers.docs]") && toml.contains("https://docs.example/mcp"));
+    assert!(!toml.contains(token), "the export never carried the secret");
+    let agy: Value = serde_json::from_str(
+        &std::fs::read_to_string(b.home().join(".gemini/config/mcp_config.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(agy["mcpServers"]["tool"]["command"], "node");
+
+    b.ok(&["rollback"]);
+    assert_eq!(
+        std::fs::read(b.home().join(".codex/config.toml")).unwrap(),
+        before
+    );
+    assert!(!b.home().join(".agents/skills/archify").exists());
+    assert!(!b.home().join(".gemini/config/mcp_config.json").exists());
+}
+
+/// A profile is untrusted input: a skill aimed outside its agent's skill folder is left out, the
+/// MCP servers it adds are listed for confirmation (without secrets), and a skill that sits here as
+/// a link is replaced, never written through to where the link leads.
+#[cfg(unix)]
+#[test]
+fn other_agents_from_a_profile_are_confined_listed_and_never_written_through_links() {
+    let a = Machine::new();
+    let token = "sk-live-abcdefghijklmnopqrstuvwxyz012345";
+    let put = |m: &Machine, rel: &str, text: &str| {
+        let path = m.home().join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    put(&a, ".agents/skills/archify/SKILL.md", "# archify\n");
+    put(
+        &a,
+        ".codex/config.toml",
+        &format!(
+            "[mcp_servers.docs]\nurl = \"https://docs.example/mcp\"\nhttp_headers = {{ Authorization = \"Bearer {token}\" }}\n"
+        ),
+    );
+    let file = export_file(&a);
+    a.ok(&["export", file.to_str().unwrap(), "--no-history"]);
+
+    let b = Machine::new();
+    b.ok(&["import", "work", file.to_str().unwrap()]);
+    let entries = |m: &Machine| -> Value {
+        serde_json::from_str(&m.ok(&["apply", "work", "--dry-run", "--json"]).out).unwrap()
+    };
+    let plan = entries(&b);
+    let notes = plan["runs_code"].to_string();
+    assert!(
+        notes.contains("mcp server docs for codex: https://docs.example/mcp"),
+        "{notes}"
+    );
+    assert!(!notes.contains(token));
+
+    // Aim the shared skill at ~/.codex: it drops out of the plan.
+    let manifest_path = b.home().join("store/profiles/work/manifest.json");
+    let mut manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    let good = manifest["agent_skills"][0]["origin"].clone();
+    manifest["agent_skills"][0]["origin"] = Value::from("{{HARYX_HOME}}/.codex");
+    std::fs::write(&manifest_path, manifest.to_string()).unwrap();
+    let ids = entries(&b)["entries"].to_string();
+    assert!(!ids.contains("agent:shared:skill:archify"), "{ids}");
+    manifest["agent_skills"][0]["origin"] = good;
+    std::fs::write(&manifest_path, manifest.to_string()).unwrap();
+
+    // Here, ~/.agents/skills/archify is a link to another copy.
+    put(&b, "elsewhere/archify/SKILL.md", "# someone else's\n");
+    std::fs::create_dir_all(b.home().join(".agents/skills")).unwrap();
+    std::os::unix::fs::symlink(
+        b.home().join("elsewhere/archify"),
+        b.home().join(".agents/skills/archify"),
+    )
+    .unwrap();
+    b.ok(&["apply", "work", "--yes"]);
+    let here = b.home().join(".agents/skills/archify");
+    assert!(
+        !here.symlink_metadata().unwrap().is_symlink(),
+        "the link was replaced"
+    );
+    assert_eq!(
+        std::fs::read_to_string(here.join("SKILL.md")).unwrap(),
+        "# archify\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(b.home().join("elsewhere/archify/SKILL.md")).unwrap(),
+        "# someone else's\n",
+        "never written through the link"
+    );
+    b.ok(&["rollback"]);
+    assert!(
+        here.symlink_metadata().unwrap().is_symlink(),
+        "rollback puts the link back"
+    );
+}

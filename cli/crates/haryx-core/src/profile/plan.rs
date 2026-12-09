@@ -155,7 +155,8 @@ impl<'a> Ctx<'a> {
     /// credential and auto-start folders; its stored copy must be `files/extra/<n>`.
     pub fn check_extra(&self, origin: &str, stored: &str) -> std::result::Result<PathBuf, String> {
         let index = stored.strip_prefix("files/extra/").unwrap_or("");
-        if index.is_empty() || !index.bytes().all(|b| b.is_ascii_digit()) {
+        let extra = !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit());
+        if !extra && !super::other_agents::is_skill_path(stored) {
             return Err(format!(
                 "included folder has a bad location in the profile: {stored}"
             ));
@@ -270,6 +271,9 @@ pub fn profile_items(ctx: &Ctx<'_>, selection: &Selection) -> Result<Vec<Item>> 
                 }),
         );
     }
+    if selection.has(Category::OtherAgents) {
+        out.extend(super::other_agents::items(ctx)?);
+    }
     if ctx.manifest.has_credentials && selection.has(Category::Credentials) {
         out.push(Item {
             category: Category::Credentials,
@@ -352,6 +356,7 @@ fn plan_item(
             &ctx.extra_live_path(origin),
         ),
         Target::Json { doc, key } => plan_json(ctx, item, *doc, key, prune),
+        Target::AgentMcp { agent, key, stored } => plan_agent_mcp(ctx, item, agent, key, stored),
         Target::Plugin(p) if installed.contains(&p.id) => {
             Ok(entry(item, Action::Same, Some("installed".into()), vec![]))
         }
@@ -492,6 +497,47 @@ fn plan_json(ctx: &Ctx<'_>, item: &Item, doc: JsonDoc, key: &str, prune: bool) -
     Ok(entry(item, action, None, missing))
 }
 
+/// Another agent's MCP server: added, updated or the same, by what it runs; skipped when the agent
+/// is unknown here or its file cannot be rewritten without losing comments.
+fn plan_agent_mcp(
+    ctx: &Ctx<'_>,
+    item: &Item,
+    agent: &str,
+    key: &str,
+    stored: &str,
+) -> Result<Entry> {
+    let Some(agent) = crate::agents::AgentId::parse(agent) else {
+        return Ok(entry(
+            item,
+            Action::Skip,
+            Some("unknown agent".into()),
+            vec![],
+        ));
+    };
+    let Some((incoming, missing)) = super::other_agents::incoming(ctx, stored, key)? else {
+        return Ok(entry(
+            item,
+            Action::Skip,
+            Some("missing from profile".into()),
+            vec![],
+        ));
+    };
+    let aenv = super::other_agents::agent_env(ctx.env);
+    if let Err(why) = crate::agents::share::can_write(agent, &aenv) {
+        return Ok(entry(item, Action::Skip, Some(why.as_str().into()), vec![]));
+    }
+    let live = crate::agents::share::servers_of(agent, &aenv)
+        .into_iter()
+        .find(|(n, _)| n == key)
+        .map(|(_, s)| s);
+    let action = match live {
+        None => Action::Add,
+        Some(l) if l.print() == incoming.print() => Action::Same,
+        Some(_) => Action::Update,
+    };
+    Ok(entry(item, action, None, missing))
+}
+
 /// Local items of the pruned categories that the profile lacks.
 fn prune_entries(ctx: &Ctx<'_>, selection: &Selection, profile: &[Item]) -> Result<Vec<Entry>> {
     let prunable = Selection {
@@ -593,6 +639,13 @@ fn code_notes(ctx: &Ctx<'_>, entry: &Entry) -> Result<Vec<String>> {
             "folder: {}",
             ctx.extra_live_path(origin).display()
         )]),
+        // Shown from the stored form, so a secret reads as its placeholder, never its value.
+        Target::AgentMcp { agent, key, stored } => {
+            let line = super::other_agents::stored_server(ctx.dir, stored, key)?
+                .map(|s| s.command_line())
+                .unwrap_or_else(|| "(no command)".into());
+            Ok(vec![format!("mcp server {key} for {agent}: {line}")])
+        }
         _ => Ok(Vec::new()),
     }
 }

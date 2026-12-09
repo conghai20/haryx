@@ -4,11 +4,13 @@ import {
   agentName,
   cellState,
   compareState,
+  compareSummary,
   hasGap,
   inventoryArgs,
   isDifferentCopy,
   parseAgentInventory,
   rowsOf,
+  shareChoice,
   viaWords,
 } from "./agentInventory";
 
@@ -23,7 +25,8 @@ describe("agent inventory", () => {
     expect(inv.notInstalled).toContain("cursor");
     expect(item("github").agents[0]?.mcp?.envKeys).toEqual(["GITHUB_TOKEN"]);
     expect(item("review").shadowed).toEqual([{ agent: "codex", source: "~/.agents/skills/review" }]);
-    expect(inv.against?.covers).toEqual(["claude-code"]);
+    expect(inv.against?.covers).toEqual(["claude-code", "codex"]);
+    expect(inv.against?.items.find((c) => c.name === "github")?.agent).toBe("codex");
   });
 
   it("rejects output that is not the inventory", () => {
@@ -66,18 +69,53 @@ describe("agent inventory", () => {
     expect(cellState(item("swarm"), "antigravity").state).toBe("off");
   });
 
-  it("looks up the compared profile's state by kind and name", () => {
-    expect(compareState(inv.against, "skill", "review")).toBe("differs");
-    expect(compareState(inv.against, "mcp", "local-db")).toBe("only-here");
-    expect(compareState(inv.against, "mcp", "review")).toBeNull();
-    expect(compareState(null, "skill", "review")).toBeNull();
+  it("looks up the compared profile's state by kind, name and agent", () => {
+    expect(compareState(inv.against, "skill", "review", "claude-code")).toBe("differs");
+    expect(compareState(inv.against, "mcp", "github", "codex")).toBe("same");
+    expect(compareState(inv.against, "mcp", "github", "claude-code")).toBeNull();
+    expect(compareState(inv.against, "mcp", "review", "claude-code")).toBeNull();
+    expect(compareState(null, "skill", "review", "claude-code")).toBeNull();
   });
 
-  it("adds rows only in the compared profile, with no agent cells", () => {
+  it("reads an older comparison without agents as Claude Code's", () => {
+    const old = parseAgentInventory({ ...fixture, against: { profile: "w", covers: ["claude-code"], items: [{ kind: "skill", name: "x", state: "same" }] } });
+    expect(compareState(old.against, "skill", "x", "claude-code")).toBe("same");
+  });
+
+  it("sums up a row's comparison across agents", () => {
+    expect(compareSummary(inv.against, "skill", "archify")).toEqual({ text: "Same", warn: false });
+    expect(compareSummary(inv.against, "skill", "review")).toEqual({ text: "Differs: Claude Code", warn: true });
+    expect(compareSummary(inv.against, "skill", "deploy")).toEqual({ text: "Only in profile: Claude Code, Codex", warn: true });
+    expect(compareSummary(inv.against, "mcp", "local-db")).toEqual({ text: "Only here: Claude Code", warn: false });
+    expect(compareSummary(inv.against, "mcp", "linear")).toBeNull();
+    expect(compareSummary(null, "skill", "review")).toBeNull();
+    const mixed = {
+      profile: "w",
+      covers: ["claude-code", "codex", "cursor"],
+      items: [
+        { kind: "skill" as const, name: "x", agent: "cursor", state: "only-there" as const },
+        { kind: "skill" as const, name: "x", agent: "codex", state: "differs" as const },
+        { kind: "skill" as const, name: "x", agent: "claude-code", state: "same" as const },
+      ],
+    };
+    expect(compareSummary(mixed, "skill", "x")?.text).toBe("Differs: Codex · Only in profile: Cursor");
+  });
+
+  it("adds rows only in the compared profile once, with no agent cells", () => {
     const skills = rowsOf(inv, "skill").map((r) => r.name);
     expect(skills).toEqual(["archify", "review", "skill-creator", "deploy"]);
     expect(rowsOf(inv, "skill").at(-1)?.agents).toEqual([]);
     expect(rowsOf({ ...inv, against: null }, "skill").map((r) => r.name)).not.toContain("deploy");
+  });
+
+  it("offers Add to an agent that lacks a row and Replace for a different copy", () => {
+    expect(shareChoice(item("archify"), "antigravity")).toBe("add");
+    expect(shareChoice(item("archify"), "codex")).toBeNull();
+    expect(shareChoice(item("review"), "codex")).toBe("replace");
+    expect(shareChoice(item("review"), "claude-code")).toBeNull();
+    expect(shareChoice(item("linear"), "claude-code")).toBe("add");
+    expect(shareChoice(item("swarm"), "codex")).toBeNull(); // plugins are never shared
+    expect(shareChoice({ kind: "skill", agents: [] }, "codex")).toBeNull(); // only in the profile
   });
 
   it("names agents and sources in words", () => {

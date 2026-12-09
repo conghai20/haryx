@@ -11,6 +11,7 @@ pub mod env;
 mod jsonc;
 mod mcp;
 mod plugins;
+pub mod share;
 mod skills;
 pub mod spec;
 

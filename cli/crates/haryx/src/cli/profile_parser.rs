@@ -6,7 +6,7 @@ use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
 use haryx_core::agents::{AgentId, Kind};
 use haryx_core::profile::Category;
 
-pub use crate::commands::AgentsQuery;
+pub use crate::commands::{AgentsQuery, ShareQuery};
 
 use super::help::{self, p, sub_bin};
 use super::{Command, Error, Invocation};
@@ -86,6 +86,7 @@ pub enum ProfileAction {
         list: bool,
     },
     Agents(AgentsQuery),
+    Share(ShareQuery),
 }
 
 #[derive(Parser, Debug)]
@@ -263,9 +264,41 @@ enum Verb {
         /// Only what some agent lacks or holds a different copy of
         #[arg(long)]
         gaps: bool,
-        /// Also compare with a saved profile (Claude Code's part)
+        /// Also compare with a saved profile
         #[arg(long, value_name = "NAME")]
         against: Option<String>,
+        #[arg(long)]
+        json: bool,
+        #[command(subcommand)]
+        action: Option<AgentsVerb>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum AgentsVerb {
+    /// Give an agent the skills and MCP servers another agent has (backup first; undo with rollback)
+    Share {
+        /// The agent to give them to
+        #[arg(long, value_name = "ID", value_parser = parse_agent)]
+        to: AgentId,
+        /// Take every copy from this agent (default: the copy most agents use)
+        #[arg(long, value_name = "ID", value_parser = parse_agent)]
+        from: Option<AgentId>,
+        /// Only skills or only MCP servers
+        #[arg(long, value_name = "KIND", value_parser = parse_kind)]
+        kind: Option<Kind>,
+        /// Only this item (repeatable)
+        #[arg(long, value_name = "NAME")]
+        name: Vec<String>,
+        /// Also replace the different copies the target holds
+        #[arg(long)]
+        replace: bool,
+        /// Show what would be written; write nothing
+        #[arg(long)]
+        dry_run: bool,
+        /// Do not ask for confirmation
+        #[arg(long, short = 'y')]
+        yes: bool,
         #[arg(long)]
         json: bool,
     },
@@ -303,6 +336,7 @@ Examples:
   {ai} profile apply work --prune            make ~/.claude match 'work' (history kept)
   {ai} profile rollback                      undo the last apply
   {ai} profile agents --gaps                 what each coding agent here lacks
+  {ai} profile agents share --to antigravity --dry-run   what giving it all would write
 
 Secrets: placeholders ${HARYX_SECRET_NAME} are filled from the profile, then from the environment
 variable of the same name. HARYX_PROFILE_PASSPHRASE supplies the passphrase without a prompt.")
@@ -430,11 +464,43 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
         Verb::Delete { name, yes } => ProfileAction::Delete { name, yes },
         Verb::Rollback { backup, list } => ProfileAction::Rollback { backup, list },
         Verb::Agents {
+            action:
+                Some(AgentsVerb::Share {
+                    to,
+                    from,
+                    kind,
+                    name,
+                    replace,
+                    dry_run,
+                    yes,
+                    json,
+                }),
+            ..
+        } => {
+            if kind == Some(Kind::Plugin) {
+                return Err(usage_error("plugins cannot be shared between agents"));
+            }
+            if json && !dry_run && !yes {
+                return Err(usage_error("--json needs --dry-run or --yes"));
+            }
+            ProfileAction::Share(ShareQuery {
+                to,
+                from,
+                kind,
+                names: name,
+                replace,
+                dry_run,
+                yes,
+                json,
+            })
+        }
+        Verb::Agents {
             agent,
             kind,
             gaps,
             against,
             json,
+            action: None,
         } => ProfileAction::Agents(AgentsQuery {
             agents: agent,
             kind,
@@ -547,6 +613,43 @@ mod tests {
             .map(|s| s.to_string())
             .collect();
         assert!(parse(&args).is_err());
+    }
+
+    #[test]
+    fn agents_share_takes_its_flags() {
+        assert_eq!(
+            parse_ok(&[
+                "agents",
+                "share",
+                "--to",
+                "codex",
+                "--name",
+                "a",
+                "--name",
+                "b",
+                "--replace",
+                "--dry-run",
+                "--json",
+            ]),
+            ProfileAction::Share(ShareQuery {
+                to: AgentId::Codex,
+                from: None,
+                kind: None,
+                names: vec!["a".into(), "b".into()],
+                replace: true,
+                dry_run: true,
+                yes: false,
+                json: true,
+            })
+        );
+        for bad in [
+            &["agents", "share", "--to", "codex", "--json"][..],
+            &["agents", "share", "--to", "codex", "--kind", "plugin"][..],
+            &["agents", "share"][..],
+        ] {
+            let args: Vec<String> = bad.iter().map(|s| s.to_string()).collect();
+            assert!(parse(&args).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

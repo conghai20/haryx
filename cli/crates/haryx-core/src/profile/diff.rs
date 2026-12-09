@@ -105,6 +105,9 @@ fn fingerprints(ctx: &Ctx<'_>, sel: &Selection) -> Result<BTreeMap<String, (Cate
                     .unwrap_or_default(),
                 Target::Plugin(p) => p.version.clone().unwrap_or_default(),
                 Target::Credentials => "credentials".into(),
+                Target::AgentMcp { key, stored, .. } => {
+                    super::other_agents::stored_text(ctx.dir, stored, key)?
+                }
             };
             Ok((item.id, (item.category, print)))
         })

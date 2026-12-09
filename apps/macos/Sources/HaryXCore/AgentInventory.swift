@@ -71,18 +71,23 @@ public struct AgentInventory: Decodable, Sendable {
         public let source: String
     }
 
-    /// The live Claude Code setup against a saved profile.
+    /// The live setup against a saved profile, for every agent the profile holds (`covers`).
     public struct Against: Decodable, Sendable {
         public let profile: String
         public let covers: [String]
         public let items: [AgainstItem]
     }
 
+    /// One line per (kind, name, agent).
     public struct AgainstItem: Decodable, Sendable, Hashable {
         public let kind: String
         public let name: String
+        /// Absent from CLIs that compared Claude Code only.
+        public let agent: String?
         /// `same`, `differs`, `only-here` or `only-there`.
         public let state: String
+
+        public var agentID: String { agent ?? "claude-code" }
     }
 }
 
@@ -140,21 +145,54 @@ extension AgentInventory {
         return item.agents.contains { differs(item, $0) }
     }
 
-    /// The compare state of one row, when comparing with a profile.
-    public func compareState(kind: String, name: String) -> String? {
-        against?.items.first { $0.kind == kind && $0.name == name }?.state
+    /// The compare state of one item for one agent, when comparing with a profile.
+    public func compareState(kind: String, name: String, agent: String) -> String? {
+        against?.items.first { $0.kind == kind && $0.name == name && $0.agentID == agent }?.state
     }
 
-    /// The rows of one kind: this machine's items, then those only in the compared profile, filtered.
+    /// The compare column: "same" when every agent compared is the same, otherwise each other state
+    /// with its agents ("differs: Codex · only in profile: Cursor"). Nil when no agent has a line.
+    public func compareSummary(kind: String, name: String) -> String? {
+        let lines = (against?.items ?? []).filter { $0.kind == kind && $0.name == name }
+        guard !lines.isEmpty else { return nil }
+        let parts = ["differs", "only-here", "only-there"].compactMap { state -> String? in
+            let names = lines.filter { $0.state == state }.map { agentName($0.agentID) }
+            return names.isEmpty ? nil : "\(Self.compareText(state)): \(names.joined(separator: ", "))"
+        }
+        return parts.isEmpty ? "same" : parts.joined(separator: " · ")
+    }
+
+    /// The rows of one kind: this machine's items, then those only in the compared profile (for any
+    /// agent, listed once), filtered.
     public func rows(kind: String, onlyGaps: Bool = false, query: String = "") -> [Item] {
         let here = items.filter { $0.kind == kind }
-        let names = Set(here.map(\.name))
-        let there = (against?.items ?? [])
-            .filter { $0.kind == kind && $0.state == "only-there" && !names.contains($0.name) }
-            .map { Item(kind: kind, name: $0.name) }
+        var names = Set(here.map(\.name))
+        var there: [Item] = []
+        for line in against?.items ?? [] where line.kind == kind && line.state == "only-there" && names.insert(line.name).inserted {
+            there.append(Item(kind: kind, name: line.name))
+        }
         let q = query.trimmingCharacters(in: .whitespaces)
         return (here + there).filter { item in
             (!onlyGaps || Self.isGap(item, agents: agents)) && (q.isEmpty || item.name.localizedCaseInsensitiveContains(q))
+        }
+    }
+
+    /// What the side panel offers one agent for one row: add when it lacks the item, replace when it
+    /// holds a different copy. Plugins and rows only in a compared profile get nothing.
+    public enum ShareOffer: Equatable, Sendable { case add, replace }
+
+    public static func shareOffer(_ item: Item, agent: String) -> ShareOffer? {
+        guard item.kind != "plugin", !item.agents.isEmpty else { return nil }
+        guard let entry = item.agents.first(where: { $0.agent == agent }) else { return .add }
+        return differs(item, entry) ? .replace : nil
+    }
+
+    public static func kindName(_ kind: String) -> String {
+        switch kind {
+        case "skill": "Skill"
+        case "mcp": "MCP server"
+        case "plugin": "Plugin"
+        default: kind
         }
     }
 

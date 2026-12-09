@@ -118,6 +118,10 @@ pub fn stored(
                 ..basic_row(&item, "plugin")
             },
             Target::Credentials => basic_row(&item, "accounts"),
+            Target::AgentMcp { agent, .. } => Row {
+                detail: vec![format!("for {agent}")],
+                ..basic_row(&item, "mcp")
+            },
         };
         rows.push(mark_placeholders(row, &item, dir, available)?);
     }
@@ -210,6 +214,11 @@ fn mark_placeholders(
                     .collect()
             })
             .unwrap_or_default(),
+        Target::AgentMcp { key, stored, .. } => {
+            secrets::placeholder_names(&super::other_agents::stored_text(dir, stored, key)?)
+                .into_iter()
+                .collect()
+        }
         _ => BTreeSet::new(),
     };
     let missing: Vec<String> = names.difference(available).cloned().collect();

@@ -27,8 +27,9 @@ private typealias Entry = AgentInventory.Entry
         #expect(inv.items.first { $0.name == "review" }?.shadowed.first?.source == "~/.agents/skills/review")
         #expect(inv.items.first { $0.name == "swarm" }?.agents.first?.enabled == false)
         #expect(inv.against?.profile == "work")
-        #expect(inv.against?.covers == ["claude-code"])
-        #expect(inv.against?.items.count == 5)
+        #expect(inv.against?.covers == ["claude-code", "codex"])
+        #expect(inv.against?.items.count == 7)
+        #expect(inv.against?.items.last?.agent == "codex")
     }
 
     @Test func agentsCommandAddsTheProfileOnlyWhenComparing() {
@@ -94,17 +95,55 @@ private typealias Entry = AgentInventory.Entry
         #expect(inv.rows(kind: "plugin", query: "nothing").isEmpty)
     }
 
-    @Test func compareStateLookup() throws {
+    @Test func compareStateLookupPerAgent() throws {
         let inv = try fixture()
-        #expect(inv.compareState(kind: "skill", name: "archify") == "same")
-        #expect(inv.compareState(kind: "skill", name: "review") == "differs")
-        #expect(inv.compareState(kind: "mcp", name: "local-db") == "only-here")
-        #expect(inv.compareState(kind: "skill", name: "deploy") == "only-there")
-        #expect(inv.compareState(kind: "mcp", name: "archify") == nil)
-        #expect(inv.compareState(kind: "mcp", name: "linear") == nil)
+        #expect(inv.compareState(kind: "skill", name: "archify", agent: "claude-code") == "same")
+        #expect(inv.compareState(kind: "skill", name: "archify", agent: "codex") == nil)
+        #expect(inv.compareState(kind: "skill", name: "review", agent: "claude-code") == "differs")
+        #expect(inv.compareState(kind: "mcp", name: "local-db", agent: "claude-code") == "only-here")
+        #expect(inv.compareState(kind: "skill", name: "deploy", agent: "codex") == "only-there")
+        #expect(inv.compareState(kind: "mcp", name: "github", agent: "codex") == "same")
+        #expect(inv.compareState(kind: "mcp", name: "github", agent: "claude-code") == nil)
+        #expect(inv.compareState(kind: "mcp", name: "archify", agent: "claude-code") == nil)
         #expect(AgentInventory.compareText("only-here") == "only here")
         #expect(AgentInventory.compareText("only-there") == "only in profile")
         #expect(AgentInventory.compareText("same") == "same")
+    }
+
+    @Test func compareSummaryPerRow() throws {
+        let inv = try fixture()
+        #expect(inv.compareSummary(kind: "skill", name: "archify") == "same")
+        #expect(inv.compareSummary(kind: "mcp", name: "github") == "same")
+        #expect(inv.compareSummary(kind: "skill", name: "review") == "differs: Claude Code")
+        #expect(inv.compareSummary(kind: "skill", name: "deploy") == "only in profile: Claude Code, Codex")
+        #expect(inv.compareSummary(kind: "mcp", name: "local-db") == "only here: Claude Code")
+        #expect(inv.compareSummary(kind: "mcp", name: "linear") == nil)
+    }
+
+    @Test func compareSummaryJoinsStatesAndReadsOldLines() throws {
+        let json = #"""
+        {"schemaVersion":1,"agents":[],"notInstalled":[],"items":[],"against":{"profile":"p","covers":["claude-code","codex","cursor"],
+         "items":[{"kind":"skill","name":"x","agent":"codex","state":"differs"},
+                  {"kind":"skill","name":"x","agent":"claude-code","state":"same"},
+                  {"kind":"skill","name":"x","agent":"cursor","state":"only-there"},
+                  {"kind":"skill","name":"old","state":"differs"}]}}
+        """#
+        let inv = try ProfileJSON.decoder.decode(AgentInventory.self, from: Data(json.utf8))
+        #expect(inv.compareSummary(kind: "skill", name: "x") == "differs: Codex · only in profile: Cursor")
+        // A line without `agent` (an older CLI) is Claude Code's.
+        #expect(inv.compareState(kind: "skill", name: "old", agent: "claude-code") == "differs")
+    }
+
+    @Test func shareOffers() throws {
+        let inv = try fixture()
+        let item = { (name: String) in try #require(inv.items.first { $0.name == name }) }
+        #expect(AgentInventory.shareOffer(try item("archify"), agent: "antigravity") == .add)
+        #expect(AgentInventory.shareOffer(try item("archify"), agent: "codex") == nil)
+        #expect(AgentInventory.shareOffer(try item("review"), agent: "codex") == .replace)
+        #expect(AgentInventory.shareOffer(try item("review"), agent: "claude-code") == nil)
+        #expect(AgentInventory.shareOffer(try item("claude-mem"), agent: "antigravity") == nil)
+        let deploy = try #require(inv.rows(kind: "skill").last)
+        #expect(AgentInventory.shareOffer(deploy, agent: "codex") == nil)
     }
 
     @Test func wordsForViaStatusAndNames() throws {

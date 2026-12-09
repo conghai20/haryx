@@ -40,9 +40,11 @@ export interface InventoryItem {
   shadowed: { agent: string; source: string }[];
 }
 
+/** One line of a comparison: one (kind, name, agent). */
 export interface CompareItem {
   kind: ItemKind;
   name: string;
+  agent: string;
   state: CompareState;
 }
 
@@ -95,8 +97,15 @@ export function parseAgentInventory(value: unknown): AgentInventory {
     agents: v.agents as InventoryAgent[],
     notInstalled: Array.isArray(v.notInstalled) ? (v.notInstalled as string[]) : [],
     items: v.items as InventoryItem[],
-    against: (v.against ?? null) as Against | null,
+    against: parseAgainst(v.against),
   };
+}
+
+/** A haryx from before per-agent comparisons sent no `agent`: its lines were Claude Code's. */
+function parseAgainst(value: unknown): Against | null {
+  if (!value) return null;
+  const a = value as Against;
+  return { ...a, items: a.items.map((c) => ({ ...c, agent: c.agent ?? "claude-code" })) };
 }
 
 /** A row has a gap when some listed agent has no entry for it, or its entries' copies differ. */
@@ -128,9 +137,45 @@ export function cellState(item: Pick<InventoryItem, "agents">, agent: string): {
   return { state: isDifferentCopy(item, entry) ? "differs" : "uses", entry };
 }
 
-/** The compared profile's state for a row, or null when the comparison does not mention it. */
-export function compareState(against: Against | null, kind: ItemKind, name: string): CompareState | null {
-  return against?.items.find((c) => c.kind === kind && c.name === name)?.state ?? null;
+/** The compared profile's state for one agent's copy of a row, or null when not mentioned. */
+export function compareState(against: Against | null, kind: ItemKind, name: string, agent: string): CompareState | null {
+  return against?.items.find((c) => c.kind === kind && c.name === name && c.agent === agent)?.state ?? null;
+}
+
+/** The order a row's summary names its differences in. */
+const SUMMARY_ORDER: CompareState[] = ["differs", "only-here", "only-there"];
+
+/**
+ * The compare column's words for a row: "Same" when every agent the comparison mentions is the
+ * same, otherwise each difference with its agents ("Differs: Codex · Only in profile: Cursor").
+ * `warn` marks a row that differs or is missing here. Null when the comparison does not mention it.
+ */
+export function compareSummary(against: Against | null, kind: ItemKind, name: string): { text: string; warn: boolean } | null {
+  if (!against) return null;
+  const lines = against.items.filter((c) => c.kind === kind && c.name === name);
+  if (lines.length === 0) return null;
+  const order = (agent: string) => {
+    const i = against.covers.indexOf(agent);
+    return i < 0 ? against.covers.length : i;
+  };
+  const parts = SUMMARY_ORDER.flatMap((state) => {
+    const agents = lines.filter((c) => c.state === state).map((c) => c.agent).sort((a, b) => order(a) - order(b));
+    return agents.length > 0 ? [`${COMPARE_WORDS[state]}: ${agents.map(agentName).join(", ")}`] : [];
+  });
+  if (parts.length === 0) return { text: COMPARE_WORDS.same, warn: false };
+  return { text: parts.join(" · "), warn: lines.some((c) => c.state === "differs" || c.state === "only-there") };
+}
+
+/**
+ * What the side panel offers an agent for a row: "add" when it lacks the item, "replace" when it
+ * holds a different copy, null otherwise. Plugins are never shared, and a row only in the compared
+ * profile has no copy on this PC to share from.
+ */
+export function shareChoice(item: Pick<InventoryItem, "kind" | "agents">, agent: string): "add" | "replace" | null {
+  if (item.kind === "plugin" || item.agents.length === 0) return null;
+  const entry = item.agents.find((e) => e.agent === agent);
+  if (!entry) return "add";
+  return isDifferentCopy(item, entry) ? "replace" : null;
 }
 
 export const COMPARE_WORDS: Record<CompareState, string> = {
@@ -148,13 +193,18 @@ export const STATUS_WORDS: Record<string, string> = {
   unknown: "Unknown",
 };
 
-/** The table's rows for one kind: this PC's items, then the compared profile's items missing here. */
+/**
+ * The table's rows for one kind: this PC's items, then the compared profile's items no agent here
+ * has, once each however many of the profile's agents hold them.
+ */
 export function rowsOf(inv: AgentInventory, kind: ItemKind): InventoryItem[] {
   const here = inv.items.filter((i) => i.kind === kind);
+  const names = new Set(here.map((i) => i.name));
   const there = (inv.against?.items ?? [])
-    .filter((c) => c.kind === kind && c.state === "only-there" && !here.some((i) => i.name === c.name))
-    .map((c): InventoryItem => ({ kind, name: c.name, origin: null, agents: [], shadowed: [] }));
-  return [...here, ...there];
+    .filter((c) => c.kind === kind && c.state === "only-there" && !names.has(c.name))
+    .map((c) => c.name);
+  const extra = [...new Set(there)].map((name): InventoryItem => ({ kind, name, origin: null, agents: [], shadowed: [] }));
+  return [...here, ...extra];
 }
 
 /** Where an entry comes from, in words. */

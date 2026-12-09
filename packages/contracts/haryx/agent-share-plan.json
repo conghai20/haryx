@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "to": "antigravity",
+  "dryRun": true,
+  "backupId": null,
+  "done": [],
+  "actions": [
+    {
+      "kind": "skill",
+      "name": "archify",
+      "from": "claude-code",
+      "action": "link",
+      "target": "~/.gemini/config/skills/archify",
+      "secret": false,
+      "notes": [],
+      "skipReason": null,
+      "snippet": null
+    },
+    {
+      "kind": "skill",
+      "name": "review",
+      "from": "claude-code",
+      "action": "replace",
+      "target": "~/.gemini/config/skills/review",
+      "secret": false,
+      "notes": [
+        "the copy there moves into the backup"
+      ],
+      "skipReason": null,
+      "snippet": null
+    },
+    {
+      "kind": "skill",
+      "name": "mem-search",
+      "from": "claude-code",
+      "action": "skip",
+      "target": "~/.gemini/config/skills/mem-search",
+      "secret": false,
+      "notes": [],
+      "skipReason": "from-plugin",
+      "snippet": null
+    },
+    {
+      "kind": "mcp",
+      "name": "github",
+      "from": "claude-code",
+      "action": "add",
+      "target": "~/.gemini/config/mcp_config.json",
+      "secret": true,
+      "notes": [
+        "holds a secret: written to ~/.gemini/config/mcp_config.json"
+      ],
+      "skipReason": null,
+      "snippet": null
+    },
+    {
+      "kind": "mcp",
+      "name": "docs",
+      "from": "gemini-cli",
+      "action": "skip",
+      "target": "~/.copilot/mcp-config.json",
+      "secret": false,
+      "notes": [],
+      "skipReason": "file-has-comments",
+      "snippet": "\"docs\": {\n  \"type\": \"sse\",\n  \"url\": \"https://docs.example/sse\",\n  \"headers\": {\"Authorization\": \"${Authorization}\"}\n}"
+    }
+  ],
+  "failed": null
+}

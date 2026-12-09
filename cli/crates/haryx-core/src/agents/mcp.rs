@@ -70,7 +70,7 @@ pub(crate) fn read(file: &McpFile, env: &AgentEnv) -> Result<Vec<Found>, String>
         .collect())
 }
 
-fn parse(text: &str, dialect: Dialect) -> Result<Value, String> {
+pub(crate) fn parse(text: &str, dialect: Dialect) -> Result<Value, String> {
     if dialect == Dialect::CodexToml {
         let toml: toml::Value = toml::from_str(text).map_err(|e| e.to_string())?;
         return serde_json::to_value(toml).map_err(|e| e.to_string());
@@ -79,7 +79,7 @@ fn parse(text: &str, dialect: Dialect) -> Result<Value, String> {
 }
 
 /// (name, declaration) pairs, in file order.
-fn servers(doc: &Value, dialect: Dialect) -> Vec<(String, Value)> {
+pub(crate) fn servers(doc: &Value, dialect: Dialect) -> Vec<(String, Value)> {
     let map: Option<&Map<String, Value>> = match dialect {
         Dialect::Standard | Dialect::GeminiCli => doc.get("mcpServers").and_then(Value::as_object),
         Dialect::VsCode => doc.get("servers").and_then(Value::as_object),
@@ -171,7 +171,7 @@ fn describe(v: &Value, dialect: Dialect) -> (McpInfo, Vec<String>, Option<String
     (info, args, url)
 }
 
-fn transport_of(kind: &str) -> Option<&'static str> {
+pub(crate) fn transport_of(kind: &str) -> Option<&'static str> {
     match kind {
         "local" | "stdio" => Some("stdio"),
         "http" | "remote" | "streamable-http" | "streamableHttp" => Some("http"),
@@ -181,7 +181,7 @@ fn transport_of(kind: &str) -> Option<&'static str> {
 }
 
 /// `command` as a string with `args`, or as an array (OpenCode).
-fn command_and_args(v: &Value) -> (Option<String>, Vec<String>) {
+pub(crate) fn command_and_args(v: &Value) -> (Option<String>, Vec<String>) {
     let strings = |a: &Vec<Value>| -> Vec<String> {
         a.iter()
             .filter_map(Value::as_str)
@@ -212,7 +212,7 @@ fn command_and_args(v: &Value) -> (Option<String>, Vec<String>) {
 }
 
 /// The server URL and the transport it implies in this dialect.
-fn url_of(v: &Value, dialect: Dialect) -> (Option<String>, Option<&'static str>) {
+pub(crate) fn url_of(v: &Value, dialect: Dialect) -> (Option<String>, Option<&'static str>) {
     let get = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
     if let Some(u) = get("httpUrl") {
         return (Some(u), Some("http"));
@@ -262,7 +262,7 @@ fn env_keys(v: &Value) -> Vec<String> {
 }
 
 /// `disabled: true` (Antigravity, Cursor) or `enabled: false` (Codex, OpenCode) turn a server off.
-fn enabled(v: &Value) -> Option<bool> {
+pub(crate) fn enabled(v: &Value) -> Option<bool> {
     if v.get("disabled").and_then(Value::as_bool) == Some(true) {
         return Some(false);
     }

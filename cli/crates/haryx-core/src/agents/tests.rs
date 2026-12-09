@@ -7,17 +7,17 @@ use tempfile::TempDir;
 use super::*;
 use crate::paths::PathEnv;
 
-fn write(path: &Path, text: &str) {
+pub(crate) fn write(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();
 }
 
-fn skill(dir: &Path, body: &str) {
+pub(crate) fn skill(dir: &Path, body: &str) {
     write(&dir.join("SKILL.md"), body);
 }
 
 /// A program `name` in `bin` that `spawn::resolve` accepts.
-fn exe(bin: &Path, name: &str) {
+pub(crate) fn exe(bin: &Path, name: &str) {
     let file = if cfg!(windows) {
         bin.join(format!("{name}.exe"))
     } else {
@@ -31,13 +31,13 @@ fn exe(bin: &Path, name: &str) {
     }
 }
 
-struct Fixture {
-    _tmp: TempDir,
-    home: PathBuf,
-    env: AgentEnv,
+pub(crate) struct Fixture {
+    pub _tmp: TempDir,
+    pub home: PathBuf,
+    pub env: AgentEnv,
 }
 
-fn fixture(programs: &[&str]) -> Fixture {
+pub(crate) fn fixture(programs: &[&str]) -> Fixture {
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().to_path_buf();
     let bin = home.join("bin");
@@ -58,7 +58,7 @@ const GITHUB: &str = r#""github": {"command": "npx", "args": ["-y", "@modelconte
     "env": {"GITHUB_TOKEN": "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB"}}"#;
 
 /// Claude Code, Codex and Antigravity, as on the owner's machine.
-fn machine() -> Fixture {
+pub(crate) fn machine() -> Fixture {
     let f = fixture(&["claude", "codex", "agy"]);
     let h = &f.home;
     skill(&h.join(".agents/skills/archify"), "archify");
@@ -127,7 +127,7 @@ enabled = true
     f
 }
 
-fn item<'a>(inv: &'a Inventory, kind: Kind, name: &str) -> &'a Item {
+pub(crate) fn item<'a>(inv: &'a Inventory, kind: Kind, name: &str) -> &'a Item {
     inv.items
         .iter()
         .find(|i| i.kind == kind && i.name == name)

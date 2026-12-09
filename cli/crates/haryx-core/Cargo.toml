@@ -29,6 +29,8 @@ flate2 = "1.1.11"
 regex = "1.13.2"
 age = "0.12.1"
 toml = "0.5"
+# Format-preserving edits of other tools' TOML (Codex config.toml): `toml` would drop comments.
+toml_edit = "0.25"
 
 # Codex sign-in staging homes (provider/codex/login.rs).
 tempfile.workspace = true

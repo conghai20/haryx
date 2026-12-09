@@ -15,7 +15,7 @@ use super::{ProfileEnv, walk};
 use crate::error::{Error, Result};
 
 const BACKUP_FILE: &str = "backup.json";
-const CONFIG_LOCK_TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const CONFIG_LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// One path a backup can restore.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -37,13 +37,13 @@ struct BackupDoc {
 }
 
 /// Saves the live state of every path an apply touches, once.
-struct Backup {
+pub(crate) struct Backup {
     dir: PathBuf,
     doc: BackupDoc,
 }
 
 impl Backup {
-    fn new(env: &ProfileEnv, profile: &str) -> Result<Self> {
+    pub(crate) fn new(env: &ProfileEnv, profile: &str) -> Result<Self> {
         let root = env.backups_dir();
         walk::mkdirs(&root)?;
         let stamp = jiff::Timestamp::now().strftime("%Y%m%d-%H%M%S").to_string();
@@ -69,7 +69,7 @@ impl Backup {
         })
     }
 
-    fn id(&self) -> String {
+    pub(crate) fn id(&self) -> String {
         self.dir
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -77,7 +77,7 @@ impl Backup {
     }
 
     /// Copy `path` (if present) before it changes.
-    fn keep(&mut self, path: &Path) -> Result<()> {
+    pub(crate) fn keep(&mut self, path: &Path) -> Result<()> {
         if self.doc.records.iter().any(|r| r.path == path) {
             return Ok(());
         }

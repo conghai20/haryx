@@ -2,14 +2,21 @@
   // Setup profiles' "This machine": every skill, MCP server and plugin a coding agent on this PC can
   // use, one column per agent (`haryx ai profile agents --json`), with a side panel for the row picked
   // and an optional column comparing with a saved profile. Read when the page opens and on Refresh.
+  // The side panel's Add / Replace buttons and each agent column's menu open the share preview
+  // (`haryx ai profile agents share`); after a share a notice offers Undo.
   import { onMount } from "svelte";
   import { api } from "../lib/api";
   import { describeError } from "../lib/errors";
+  import { store } from "../lib/store.svelte";
   import {
-    agentName, cellState, COMPARE_WORDS, compareState, hasGap, inventoryArgs, KINDS, parseAgentInventory, rowsOf,
-    STATUS_WORDS, viaWords, type AgentInventory, type CellState, type InventoryItem, type ItemKind,
+    agentName, cellState, COMPARE_WORDS, compareState, compareSummary, hasGap, inventoryArgs, KINDS, parseAgentInventory,
+    rowsOf, shareChoice, STATUS_WORDS, viaWords, type AgentInventory, type CellState, type InventoryItem, type ItemKind,
   } from "../lib/agentInventory";
+  import { rollbackArgs, sharedNotice, type SharePlan, type ShareRequest } from "../lib/agentShare";
   import Icon, { type IconName } from "../components/Icon.svelte";
+  import ContextMenu from "../components/ContextMenu.svelte";
+  import type { MenuSection } from "../components/MenuButton.svelte";
+  import AgentShareDialog from "../components/AgentShareDialog.svelte";
 
   let { profiles }: { profiles: string[] } = $props();
 
@@ -37,7 +44,16 @@
   let showSearch = $derived(allRows.length > SEARCH_FROM);
   const keyOf = (r: InventoryItem) => `${r.kind}:${r.name}`;
   let selected = $derived(rows.find((r) => keyOf(r) === selectedKey) ?? null);
-  let coversNote = $derived(inv?.against ? `${inv.against.covers.map(agentName).join(", ")} only` : "");
+  let coversNote = $derived(inv?.against ? inv.against.covers.map(agentName).join(", ") : "");
+  /** Skills and MCP servers can be shared; plugins cannot. */
+  let shareKind = $derived(kind === "plugin" ? null : kind);
+  /** The share preview being shown. */
+  let shareRequest = $state<ShareRequest | null>(null);
+  /** After a share: what it did and the backup Undo restores. */
+  let notice = $state<{ text: string; failed: boolean; backupId: string | null } | null>(null);
+  let undoing = $state(false);
+  /** An agent column's open menu, at its header button. */
+  let columnMenu = $state<{ agent: string; x: number; y: number; trigger: HTMLElement } | null>(null);
 
   async function load() {
     const mine = ++request;
@@ -69,6 +85,47 @@
     return { state, icon: secret ? ("key" as const) : CELL[state].icon, label: `${agentName(agent)} ${words}` };
   }
 
+  function share(to: string, names: string[], replace: boolean) {
+    if (shareKind) shareRequest = { to, kind: shareKind, names, replace };
+  }
+
+  function shared(plan: SharePlan) {
+    notice = { text: sharedNotice(plan), failed: plan.failed !== null, backupId: plan.backupId };
+    void load();
+  }
+
+  async function undo(backupId: string) {
+    undoing = true;
+    const ok = await store.run("Undoing the share", rollbackArgs(backupId), { success: "Restored what the share changed" });
+    undoing = false;
+    if (ok) {
+      notice = null;
+      void load();
+    }
+  }
+
+  function openColumnMenu(e: MouseEvent, agent: string) {
+    const trigger = e.currentTarget as HTMLElement;
+    const r = trigger.getBoundingClientRect();
+    columnMenu = { agent, x: r.left, y: r.bottom + 4, trigger };
+  }
+
+  function closeColumnMenu() {
+    columnMenu?.trigger.focus();
+    columnMenu = null;
+  }
+
+  function columnSections(agent: string): MenuSection[] {
+    const n = nameOf(agent);
+    return [{
+      heading: null,
+      items: [
+        { label: `Copy what ${n} lacks…`, onpick: () => share(agent, [], false) },
+        { label: `Copy what ${n} lacks, including different copies…`, onpick: () => share(agent, [], true) },
+      ],
+    }];
+  }
+
   const nameOf = (id: string) => inv?.agents.find((a) => a.id === id)?.name ?? agentName(id);
   const kindTitle = (k: ItemKind) => KINDS.find((x) => x.kind === k)?.title ?? k;
   // "Search MCP servers" keeps its acronym; the others read in lower case.
@@ -81,6 +138,13 @@
 <section class="settings-section machine-section" aria-labelledby="machine-title">
   <div class="settings-head"><h2 id="machine-title">This machine</h2></div>
   <p class="caption secondary lede">What each coding agent on this PC can use: skills, MCP servers and plugins.</p>
+  {#if notice}
+    <div class="banner notice" class:error={notice.failed} role="status">
+      <span class="grow">{notice.text}</span>
+      {#if notice.backupId}{@const id = notice.backupId}<button class="mini" disabled={undoing} onclick={() => undo(id)}>Undo</button>{/if}
+      <button class="plain icon-btn" aria-label="Dismiss" title="Dismiss" onclick={() => (notice = null)}><Icon name="close" size={12} /></button>
+    </div>
+  {/if}
 
   <div class="tools">
     <div class="filter" role="group" aria-label="Show">
@@ -127,7 +191,7 @@
               <th scope="col" class="name-col">{kindTitle(kind)}</th>
               {#each inv.agents as a (a.id)}
                 <th scope="col" class="agent-col">
-                  <span class="head">{a.name}{#if a.error}<span class="warn" role="img" aria-label="Could not read some files: {a.error}" title={a.error}><Icon name="warning" size={12} /></span>{/if}</span>
+                  <span class="head">{#if shareKind}<button class="plain col-btn" aria-haspopup="menu" aria-expanded={columnMenu?.agent === a.id} title="Share with {a.name}" onclick={(e) => openColumnMenu(e, a.id)}>{a.name}<span class="chev"><Icon name="chevronRight" size={10} /></span></button>{:else}{a.name}{/if}{#if a.error}<span class="warn" role="img" aria-label="Could not read some files: {a.error}" title={a.error}><Icon name="warning" size={12} /></span>{/if}</span>
                 </th>
               {/each}
               {#if inv.against}
@@ -137,7 +201,7 @@
           </thead>
           <tbody>
             {#each rows as r (keyOf(r))}
-              {@const cmp = compareState(inv.against, r.kind, r.name)}
+              {@const cmp = compareSummary(inv.against, r.kind, r.name)}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
               <tr class:selected={selectedKey === keyOf(r)} onclick={() => (selectedKey = selectedKey === keyOf(r) ? null : keyOf(r))}>
                 <th scope="row" class="name-col">
@@ -152,7 +216,7 @@
                   </td>
                 {/each}
                 {#if inv.against}
-                  <td class="agent-col caption cmp {cmp ?? ''}">{cmp ? COMPARE_WORDS[cmp] : ""}</td>
+                  <td class="caption cmp" class:warn={cmp?.warn}>{cmp?.text ?? ""}</td>
                 {/if}
               </tr>
             {:else}
@@ -176,18 +240,31 @@
           {#if selected.agents.length === 0 && inv.against}
             <p class="caption secondary">Only in profile {inv.against.profile}, not on this PC.</p>
           {/if}
-          {#each selected.agents as e (e.agent)}
+          {#each inv.agents as a (a.id)}
+            {@const e = selected.agents.find((x) => x.agent === a.id)}
+            {@const choice = shareChoice(selected, a.id)}
+            {@const cmp = compareState(inv.against, selected.kind, selected.name, a.id)}
             <section>
-              <h3>{nameOf(e.agent)}</h3>
-              <div class="row"><span class="secondary">Source</span><code class="truncate" title={e.source}>{e.source}</code></div>
-              <div class="row"><span class="secondary">Via</span><span>{viaWords(e.via)}</span></div>
-              <div class="row"><span class="secondary">Status</span><span class:warn={e.status !== "ok"}>{STATUS_WORDS[e.status] ?? e.status}</span></div>
-              {#if enabledWords(e.enabled)}<div class="row"><span class="secondary">Enabled</span><span>{enabledWords(e.enabled)}</span></div>{/if}
-              {#if e.mcp}
-                <div class="row"><span class="secondary">Transport</span><span>{e.mcp.transport}</span></div>
-                {#if e.mcp.host}<div class="row"><span class="secondary">Host</span><code class="truncate" title={e.mcp.host}>{e.mcp.host}</code></div>
-                {:else if e.mcp.command}<div class="row"><span class="secondary">Command</span><code class="truncate" title={e.mcp.command}>{e.mcp.command}</code></div>{/if}
-                {#if e.mcp.envKeys.length > 0}<div class="row"><span class="secondary">Variables</span><code class="wrap">{e.mcp.envKeys.join(", ")}</code></div>{/if}
+              <h3>{a.name}</h3>
+              {#if cmp && inv.against}<div class="row"><span class="secondary">In {inv.against.profile}</span><span class:warn={cmp === "differs" || cmp === "only-there"}>{COMPARE_WORDS[cmp]}</span></div>{/if}
+              {#if !e}
+                <p class="caption secondary">Does not have it.</p>
+              {:else}
+                <div class="row"><span class="secondary">Source</span><code class="truncate" title={e.source}>{e.source}</code></div>
+                <div class="row"><span class="secondary">Via</span><span>{viaWords(e.via)}</span></div>
+                <div class="row"><span class="secondary">Status</span><span class:warn={e.status !== "ok"}>{STATUS_WORDS[e.status] ?? e.status}</span></div>
+                {#if enabledWords(e.enabled)}<div class="row"><span class="secondary">Enabled</span><span>{enabledWords(e.enabled)}</span></div>{/if}
+                {#if e.mcp}
+                  <div class="row"><span class="secondary">Transport</span><span>{e.mcp.transport}</span></div>
+                  {#if e.mcp.host}<div class="row"><span class="secondary">Host</span><code class="truncate" title={e.mcp.host}>{e.mcp.host}</code></div>
+                  {:else if e.mcp.command}<div class="row"><span class="secondary">Command</span><code class="truncate" title={e.mcp.command}>{e.mcp.command}</code></div>{/if}
+                  {#if e.mcp.envKeys.length > 0}<div class="row"><span class="secondary">Variables</span><code class="wrap">{e.mcp.envKeys.join(", ")}</code></div>{/if}
+                {/if}
+              {/if}
+              {#if choice === "add"}
+                <button class="mini act" onclick={() => share(a.id, [selected.name], false)}>Add to {a.name}</button>
+              {:else if choice === "replace"}
+                <button class="mini act" onclick={() => share(a.id, [selected.name], true)}>Replace {a.name}'s copy</button>
               {/if}
             </section>
           {/each}
@@ -207,6 +284,13 @@
     {/if}
   {/if}
 </section>
+
+{#if columnMenu}
+  <ContextMenu sections={columnSections(columnMenu.agent)} x={columnMenu.x} y={columnMenu.y} label="Share with {nameOf(columnMenu.agent)}" onclose={closeColumnMenu} />
+{/if}
+{#if shareRequest}
+  <AgentShareDialog request={shareRequest} onclose={() => (shareRequest = null)} onapplied={shared} />
+{/if}
 
 <style>
   .machine-section { margin-bottom: 28px; min-width: 0; }
@@ -251,7 +335,12 @@
   .cell.differs { color: var(--amber-text); }
   .cell.off { color: var(--label-2); }
   .cell.problem, .warn { color: var(--amber-text); }
-  .cmp.differs, .cmp.only-there { color: var(--amber-text); }
+  .cmp { min-width: 72px; max-width: 240px; }
+  .cmp.warn { color: var(--amber-text); }
+  .notice { margin-bottom: 10px; }
+  .col-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0; font: inherit; color: inherit; background: transparent; }
+  .chev { display: inline-flex; transform: rotate(90deg); color: var(--label-3); }
+  .act { align-self: flex-start; }
   aside { padding: 14px; border-radius: var(--radius-card); background: var(--fill); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   aside header { display: flex; align-items: flex-start; gap: 8px; }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

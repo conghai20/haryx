@@ -415,3 +415,105 @@ fn toml_value(v: &Value) -> Option<toml_edit::Value> {
         Value::Null => return None,
     })
 }
+
+impl Server {
+    /// HaryX's own form, the one a profile stores: no agent's dialect.
+    pub fn to_neutral(&self) -> Value {
+        json!({
+            "transport": self.transport,
+            "command": self.command,
+            "args": self.args,
+            "env": self.env,
+            "url": self.url,
+            "headers": self.headers,
+            "enabled": self.enabled,
+        })
+    }
+
+    pub fn from_neutral(v: &Value) -> Option<Server> {
+        let transport = v
+            .get("transport")
+            .and_then(Value::as_str)
+            .and_then(mcp::transport_of)?;
+        let text = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
+        let map = |k: &str| {
+            v.get(k)
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default()
+        };
+        Some(Server {
+            transport,
+            command: text("command"),
+            args: v
+                .get("args")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default(),
+            env: map("env"),
+            url: text("url"),
+            headers: map("headers"),
+            enabled: v.get("enabled").and_then(Value::as_bool),
+            dropped: Vec::new(),
+        })
+    }
+
+    /// What it runs, for telling copies apart whatever their dialect: values of variables and
+    /// headers are left out, so a redacted copy and the live one compare equal.
+    pub fn print(&self) -> String {
+        let mut env: Vec<&String> = self.env.keys().chain(self.headers.keys()).collect();
+        env.sort();
+        format!(
+            "{}\n{} {}\n{}\n{:?}",
+            self.transport,
+            self.command.as_deref().unwrap_or(""),
+            self.args.join(" "),
+            self.url.as_deref().unwrap_or(""),
+            env
+        )
+    }
+}
+
+/// Every server `agent` declares in its own files (not its plugins'), first copy of a name wins.
+pub fn servers_of(agent: AgentId, env: &AgentEnv) -> Vec<(String, Server)> {
+    let mut out: Vec<(String, Server)> = Vec::new();
+    for file in spec::mcp_files(agent, env) {
+        let Ok(text) = std::fs::read_to_string(&file.path) else {
+            continue;
+        };
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        let Ok(doc) = mcp::parse(text, file.dialect) else {
+            continue;
+        };
+        for (name, value) in mcp::servers(&doc, file.dialect) {
+            if !out.iter().any(|(n, _)| *n == name) {
+                out.push((name, Server::from_value(&value, file.dialect)));
+            }
+        }
+    }
+    out
+}
+
+/// Whether `agent`'s server file can be rewritten without losing anything.
+pub fn can_write(agent: AgentId, env: &AgentEnv) -> std::result::Result<(), SkipReason> {
+    let (file, dialect) = target(agent, env);
+    writable(&file, dialect)
+}
+
+/// Merge `server` into `agent`'s file as `name`, after backing the file up.
+pub(crate) fn write_server(
+    profile_env: &ProfileEnv,
+    env: &AgentEnv,
+    server: &Server,
+    name: &str,
+    agent: AgentId,
+    backup: &mut Backup,
+) -> Result<()> {
+    let (file, _) = target(agent, env);
+    write(profile_env, server, name, &file, agent, backup)
+}

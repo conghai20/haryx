@@ -21,10 +21,12 @@ pub enum Category {
     Signed,
     ClaudeJson,
     Cache,
+    /// Other coding agents' skills and MCP servers (`docs/agent-share-plan.md`).
+    OtherAgents,
 }
 
 impl Category {
-    pub const ALL: [Category; 16] = [
+    pub const ALL: [Category; 17] = [
         Category::Settings,
         Category::Hooks,
         Category::Skills,
@@ -41,6 +43,7 @@ impl Category {
         Category::Signed,
         Category::ClaudeJson,
         Category::Cache,
+        Category::OtherAgents,
     ];
 
     pub fn name(self) -> &'static str {
@@ -61,6 +64,7 @@ impl Category {
             Category::Signed => "signed",
             Category::ClaudeJson => "claude-json",
             Category::Cache => "cache",
+            Category::OtherAgents => "other-agents",
         }
     }
 
@@ -94,7 +98,11 @@ impl Category {
     pub fn prunable(self) -> bool {
         !matches!(
             self,
-            Category::History | Category::Credentials | Category::Plugins | Category::Cache
+            Category::History
+                | Category::Credentials
+                | Category::Plugins
+                | Category::Cache
+                | Category::OtherAgents
         )
     }
 }

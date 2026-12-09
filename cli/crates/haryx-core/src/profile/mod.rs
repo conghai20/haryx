@@ -26,6 +26,7 @@ pub mod inventory;
 pub mod items;
 pub mod manifest;
 pub mod merge;
+pub mod other_agents;
 pub mod plan;
 pub mod plugins;
 pub mod secrets;

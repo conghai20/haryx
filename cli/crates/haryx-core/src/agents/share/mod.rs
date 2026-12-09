@@ -16,7 +16,8 @@ use crate::error::{Error, Result};
 use crate::profile::ProfileEnv;
 use crate::profile::apply::Backup;
 
-pub use mcp_out::Server;
+pub(crate) use mcp_out::write_server;
+pub use mcp_out::{Server, can_write, servers_of};
 
 /// What the user asked to share.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

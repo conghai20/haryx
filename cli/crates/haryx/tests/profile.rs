@@ -613,3 +613,82 @@ fn archive_listing_plain_secrets_is_rejected() {
     assert_eq!(run.code, 1);
     assert!(run.err.contains("may not carry"), "{}", run.err);
 }
+
+#[test]
+fn other_agents_travel_in_a_profile_and_roll_back() {
+    let a = Machine::new();
+    let token = "sk-live-abcdefghijklmnopqrstuvwxyz012345";
+    let put = |m: &Machine, rel: &str, text: &str| {
+        let path = m.home().join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    put(&a, ".agents/skills/archify/SKILL.md", "# archify\n");
+    put(&a, ".codex/skills/rev/SKILL.md", "# rev\n");
+    put(
+        &a,
+        ".codex/config.toml",
+        &format!(
+            "[mcp_servers.docs]\nurl = \"https://docs.example/mcp\"\n\n[mcp_servers.docs.http_headers]\nAuthorization = \"Bearer {token}\"\n"
+        ),
+    );
+    put(
+        &a,
+        ".gemini/config/mcp_config.json",
+        r#"{"mcpServers": {"tool": {"command": "node", "args": ["t.js"]}}}"#,
+    );
+    let file = export_file(&a);
+    a.ok(&["export", file.to_str().unwrap(), "--no-history"]);
+    let text = String::from_utf8_lossy(&flate2_decode(&std::fs::read(&file).unwrap())).into_owned();
+    assert!(!text.contains(token), "secret leaked into the export");
+
+    let b = Machine::new();
+    put(
+        &b,
+        ".codex/config.toml",
+        "# b's own settings\nmodel = \"x\"\n",
+    );
+    let before = std::fs::read(b.home().join(".codex/config.toml")).unwrap();
+    b.ok(&["import", "work", file.to_str().unwrap()]);
+    let plan: Value =
+        serde_json::from_str(&b.ok(&["apply", "work", "--dry-run", "--json"]).out).unwrap();
+    let ids: Vec<&str> = plan["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["id"].as_str())
+        .filter(|id| id.starts_with("agent:"))
+        .collect();
+    for want in [
+        "agent:shared:skill:archify",
+        "agent:codex:skill:rev",
+        "agent:codex:mcp:docs",
+        "agent:antigravity:mcp:tool",
+    ] {
+        assert!(ids.contains(&want), "{want} missing from {ids:?}");
+    }
+
+    b.ok(&["apply", "work", "--yes"]);
+    assert_eq!(
+        std::fs::read_to_string(b.home().join(".agents/skills/archify/SKILL.md")).unwrap(),
+        "# archify\n"
+    );
+    assert!(b.home().join(".codex/skills/rev/SKILL.md").is_file());
+    let toml = std::fs::read_to_string(b.home().join(".codex/config.toml")).unwrap();
+    assert!(toml.starts_with("# b's own settings"), "{toml}");
+    assert!(toml.contains("[mcp_servers.docs]") && toml.contains("https://docs.example/mcp"));
+    assert!(!toml.contains(token), "the export never carried the secret");
+    let agy: Value = serde_json::from_str(
+        &std::fs::read_to_string(b.home().join(".gemini/config/mcp_config.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(agy["mcpServers"]["tool"]["command"], "node");
+
+    b.ok(&["rollback"]);
+    assert_eq!(
+        std::fs::read(b.home().join(".codex/config.toml")).unwrap(),
+        before
+    );
+    assert!(!b.home().join(".agents/skills/archify").exists());
+    assert!(!b.home().join(".gemini/config/mcp_config.json").exists());
+}

@@ -147,6 +147,9 @@ pub fn apply(
                 apply_extra(ctx, &ctx.dir.join(stored), &live, &mut backup)?;
             }
             Target::Json { doc, .. } => json_changes.entry(*doc).or_default().push(entry),
+            Target::AgentMcp { agent, key, stored } => {
+                apply_agent_mcp(ctx, agent, key, stored, &mut backup)?;
+            }
             Target::Plugin(_) | Target::Credentials => {}
         }
     }
@@ -162,6 +165,23 @@ pub fn apply(
     }
     outcome.applied = changes.into_iter().cloned().collect();
     Ok(outcome)
+}
+
+/// Write another agent's MCP server from the profile, in that agent's dialect.
+fn apply_agent_mcp(
+    ctx: &Ctx<'_>,
+    agent: &str,
+    key: &str,
+    stored: &str,
+    backup: &mut Backup,
+) -> Result<()> {
+    let agent = crate::agents::AgentId::parse(agent)
+        .ok_or_else(|| Error::Validation(format!("unknown agent {agent}")))?;
+    let Some((server, _)) = super::other_agents::incoming(ctx, stored, key)? else {
+        return Ok(());
+    };
+    let aenv = super::other_agents::agent_env(ctx.env);
+    crate::agents::share::write_server(ctx.env, &aenv, &server, key, agent, backup)
 }
 
 /// Where writes go: through a symlink at the item root, so a linked skill stays linked.
@@ -222,6 +242,10 @@ fn apply_path(
 
 /// An included folder: add and overwrite files, never delete what is already there.
 fn apply_extra(ctx: &Ctx<'_>, stored: &Path, live: &Path, backup: &mut Backup) -> Result<()> {
+    // A folder the apply creates is recorded whole, so rollback removes it, not only its files.
+    if live.symlink_metadata().is_err() {
+        backup.keep(live)?;
+    }
     let (files, _) = ctx.item_files(stored)?;
     for (rel, data) in files {
         let path = live.join(&rel);

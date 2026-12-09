@@ -47,7 +47,7 @@ the backup. On failure the banner says which item failed and that the earlier on
 still restores them all.
 
 **Across machines.** Saving, exporting or pushing a profile now also takes the other agents' skills
-and MCP servers (category **Other agents**, on by default). On the second machine, **Compare with**
+and MCP servers (category **Other agents**, `other-agents`, on by default). On the second machine, **Compare with**
 that profile fills every agent's column, not only Claude Code's. **Apply** on a profile shows the
 same preview, now with the other agents' lines. A skill arriving from another machine is copied
 (there is no folder to link to yet) into the agent's own folder, or into `~/.agents/skills` when it
@@ -87,11 +87,14 @@ haryx ai profile agents share --to AGENT [--from AGENT] [--kind skill|mcp] [--na
 
 ### Profile manifest, additive (schema stays 1)
 
-- New category `agents`. Its files: `files/agents/shared/skills/<name>/…` (skills read from
+- New category `other-agents` (the name `agents` is already Claude Code's subagents). Its files: `files/agents/shared/skills/<name>/…` (skills read from
   `~/.agents/skills`, stored once), `files/agents/<agent>/skills/<name>/…` (an agent's own skills),
   `files/agents/<agent>/mcp.json` (that agent's servers in one HaryX form: `transport`, `command`,
   `args`, `env`, `url`, `headers`, `enabled`), with home paths and secrets tokenized as today.
-- Manifest field `agents: ["codex", …]`.
+- Manifest fields `agent_skills: [{agent, name, origin, path}]` and `agent_mcps: [{agent, path}]`,
+  left out when empty. Skills are applied as included folders (`Target::Extra`, whose stored path may
+  now also be `files/agents/<agent>/skills/<name>`); servers through `Target::AgentMcp` and the share
+  writers. A folder an apply creates is recorded whole in the backup, so rollback removes it.
 - An older haryx ignores the category: `Manifest::category_set` drops names it cannot parse, so it
   applies the Claude Code part only. A test pins that.
 
@@ -140,8 +143,8 @@ Tasks 6 and 7 run in parallel. Each task is one commit.
 - **Sync size.** A synced profile is capped at 10 MB (`sync/profiles.rs` `MAX_BYTES`). Skill folders
   on the owner's machine total about 200 MB (`~/.claude/skills` alone is 77 MB), so a push with
   skills can already exceed the cap. Exported files have no cap. The plan does not change the cap.
-  A push that would exceed it fails with the size and the largest skills, and the user can push
-  with `--exclude agents` or `--only` as today. *Decision for later if this bites: store skills by
+  A push that would exceed it fails with the size and says to save the profile again with
+  `--exclude history,other-agents` (the largest skills are not listed). *Decision for later if this bites: store skills by
   reference (repo + commit) instead of by content.*
 - **Windows links.** A directory junction needs no privilege (HaryX already makes them for session
   profiles); only a volume without reparse points refuses, and then the skill is copied and can

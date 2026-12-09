@@ -109,6 +109,12 @@ pub enum Target {
     Plugin(PluginRef),
     /// The accounts of the haryx store.
     Credentials,
+    /// One MCP server of another agent (`agent` id), stored in `stored` (HaryX's own form).
+    AgentMcp {
+        agent: String,
+        key: String,
+        stored: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]

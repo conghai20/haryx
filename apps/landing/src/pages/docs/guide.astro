@@ -265,7 +265,10 @@ haryx ai help                     # every command`} />
   <p><strong>Set up</strong></p>
   <ul>
     <li>
-      <strong>Setup profiles</strong>: your current <code>~/.claude</code> and saved profiles, with warnings (broken hooks,
+      <strong>Setup profiles</strong>: <strong>This machine</strong> shows every coding agent installed here (Claude Code,
+      Codex, Gemini CLI, Antigravity, OpenCode, GitHub Copilot, Cursor, Windsurf) and which skills, MCP servers and plugins
+      each can use, which it lacks and where two hold different copies; share them from one agent to another and compare
+      with a saved profile. Below it, your current <code>~/.claude</code> and saved profiles, with warnings (broken hooks,
       exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply, and roll back
       the last apply.
     </li>
@@ -423,6 +426,31 @@ haryx ai profile rollback                                  # undo the last apply
     confirm before it is applied.
   </p>
   <p>In the app, <strong>Profiles</strong> does all of this.</p>
+
+  <h3 id="agents">What each coding agent can use</h3>
+  <Cmd code={`haryx ai profile agents                    # skills, MCP servers, plugins: one column per agent
+haryx ai profile agents --gaps             # only what some agent lacks or holds a different copy of
+haryx ai profile agents --kind mcp         # skill, mcp or plugin
+haryx ai profile agents --against work     # also compare with the saved profile 'work'`} />
+  <p>
+    It reads each agent's own files and changes nothing. A skill counts for every agent that reads the folder it sits
+    in: Codex, Gemini CLI, OpenCode, Copilot, Cursor and Windsurf all read <code>~/.agents/skills</code>, Antigravity does
+    not. MCP servers show their program or host and the names of the variables they are given, never the values.
+  </p>
+
+  <h3 id="agents-share">Give one agent what another has</h3>
+  <Cmd code={`haryx ai profile agents share --to antigravity --dry-run     # what would be written; nothing changes
+haryx ai profile agents share --to antigravity               # asks, then writes (backup first)
+haryx ai profile agents share --to codex --name review --replace   # replace Codex's different copy
+haryx ai profile rollback <backup id>                        # undo; the id is printed after a share`} />
+  <p>
+    A skill is linked to its one real folder, so a change shows up in every agent. An MCP server is written in the
+    target agent's own format; a server that holds a token or key is copied with it, and the plan says which file it
+    goes into. A file with comments is never rewritten: the plan shows the block to paste yourself. In the app, select a
+    row in <strong>This machine</strong> and use <strong>Add to …</strong> or <strong>Replace …'s copy</strong>, or open
+    an agent's column heading. Profiles now also carry the other agents' skills and MCP servers
+    (<strong>Other agents</strong>, on by default; <code>--exclude other-agents</code> leaves them out).
+  </p>
 
   <h2 id="more">9. More features</h2>
 

@@ -16,6 +16,7 @@ mod guard;
 mod listing;
 mod privacy;
 mod profile;
+mod profile_agents;
 mod profile_view;
 mod sessions;
 mod statusline;
@@ -30,6 +31,8 @@ use std::fmt;
 use haryx_core::{AI_PROG, PROG};
 
 use crate::cli::Command;
+
+pub use profile_agents::AgentsQuery;
 
 /// A command that could not complete: the message for stderr and the process exit code.
 #[derive(Debug, Clone, PartialEq, Eq)]

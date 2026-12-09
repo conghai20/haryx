@@ -23,6 +23,7 @@ pub mod printer;
 
 // Core.
 pub mod account;
+pub mod agents;
 pub mod autoswitch;
 pub mod claude_setup;
 pub mod contracts;

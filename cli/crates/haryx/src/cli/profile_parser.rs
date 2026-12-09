@@ -3,7 +3,10 @@
 
 use clap::error::ErrorKind;
 use clap::{Args, CommandFactory, Parser, Subcommand, ValueEnum};
+use haryx_core::agents::{AgentId, Kind};
 use haryx_core::profile::Category;
+
+pub use crate::commands::AgentsQuery;
 
 use super::help::{self, p, sub_bin};
 use super::{Command, Error, Invocation};
@@ -82,6 +85,7 @@ pub enum ProfileAction {
         backup: Option<String>,
         list: bool,
     },
+    Agents(AgentsQuery),
 }
 
 #[derive(Parser, Debug)]
@@ -94,7 +98,7 @@ pub enum ProfileAction {
     after_help = profile_epilog(),
     help_template = help::HELP_TEMPLATE,
     disable_help_subcommand = true,
-    subcommand_value_name = "{list,show,save,export,import,apply,diff,delete,rollback}",
+    subcommand_value_name = "{list,show,save,export,import,apply,diff,delete,rollback,agents}",
     subcommand_help_heading = "Actions",
 )]
 struct ProfileArgs {
@@ -247,6 +251,35 @@ enum Verb {
         #[arg(long)]
         list: bool,
     },
+    /// What every coding agent here can use: skills, MCP servers, plugins
+    Agents {
+        /// Only this agent (repeatable): claude-code, codex, gemini-cli, antigravity, opencode,
+        /// copilot, cursor, windsurf
+        #[arg(long, value_name = "ID", value_parser = parse_agent)]
+        agent: Vec<AgentId>,
+        /// Only skills, MCP servers or plugins
+        #[arg(long, value_name = "KIND", value_parser = parse_kind)]
+        kind: Option<Kind>,
+        /// Only what some agent lacks or holds a different copy of
+        #[arg(long)]
+        gaps: bool,
+        /// Also compare with a saved profile (Claude Code's part)
+        #[arg(long, value_name = "NAME")]
+        against: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+fn parse_agent(text: &str) -> Result<AgentId, String> {
+    AgentId::parse(text).ok_or_else(|| {
+        let ids: Vec<&str> = AgentId::ALL.iter().map(|a| a.as_str()).collect();
+        format!("unknown agent '{text}' (one of {})", ids.join(", "))
+    })
+}
+
+fn parse_kind(text: &str) -> Result<Kind, String> {
+    Kind::parse(text).ok_or_else(|| format!("unknown kind '{text}' (skill, mcp or plugin)"))
 }
 
 /// One `--only`/`--exclude` value: a comma list of categories.
@@ -269,6 +302,7 @@ Examples:
   {ai} profile import work work.haryx-profile --apply
   {ai} profile apply work --prune            make ~/.claude match 'work' (history kept)
   {ai} profile rollback                      undo the last apply
+  {ai} profile agents --gaps                 what each coding agent here lacks
 
 Secrets: placeholders ${HARYX_SECRET_NAME} are filled from the profile, then from the environment
 variable of the same name. HARYX_PROFILE_PASSPHRASE supplies the passphrase without a prompt.")
@@ -395,6 +429,19 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
         Verb::Diff { name, other, json } => ProfileAction::Diff { name, other, json },
         Verb::Delete { name, yes } => ProfileAction::Delete { name, yes },
         Verb::Rollback { backup, list } => ProfileAction::Rollback { backup, list },
+        Verb::Agents {
+            agent,
+            kind,
+            gaps,
+            against,
+            json,
+        } => ProfileAction::Agents(AgentsQuery {
+            agents: agent,
+            kind,
+            gaps,
+            against,
+            json,
+        }),
     };
     Ok(Invocation {
         debug: args.debug,
@@ -475,6 +522,27 @@ mod tests {
             .collect();
         assert!(parse(&args).is_err());
         let args: Vec<String> = ["import", "w", "f", "--dry-run", "--apply"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert!(parse(&args).is_err());
+    }
+
+    #[test]
+    fn agents_takes_filters() {
+        assert_eq!(
+            parse_ok(&[
+                "agents", "--agent", "codex", "--kind", "mcp", "--gaps", "--json"
+            ]),
+            ProfileAction::Agents(AgentsQuery {
+                agents: vec![AgentId::Codex],
+                kind: Some(Kind::Mcp),
+                gaps: true,
+                against: None,
+                json: true,
+            })
+        );
+        let args: Vec<String> = ["agents", "--agent", "vim"]
             .iter()
             .map(|s| s.to_string())
             .collect();

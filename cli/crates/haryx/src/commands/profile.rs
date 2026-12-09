@@ -77,6 +77,7 @@ pub fn run(action: &ProfileAction, debug: bool) -> Result<(), CommandError> {
         ProfileAction::Diff { name, other, json } => diff_cmd(&env, name, other, *json),
         ProfileAction::Delete { name, yes } => delete(&env, name, *yes),
         ProfileAction::Rollback { backup, list } => rollback(&env, backup.as_deref(), *list),
+        ProfileAction::Agents(query) => super::profile_agents::run(&env, query),
     }
 }
 

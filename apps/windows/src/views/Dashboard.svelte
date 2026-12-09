@@ -56,7 +56,7 @@
   ] as const satisfies readonly { id: PaneId; icon: IconName; [k: string]: unknown }[];
 
   /** Pages for some providers only say which, under the title ("For Claude"), from the feed's `supports`. */
-  const LIMITED: Partial<Record<PaneId, keyof FeedSupports>> = { wake: "wake", mappings: "mappings", profiles: "profiles" };
+  const LIMITED: Partial<Record<PaneId, keyof FeedSupports>> = { wake: "wake", mappings: "mappings" };
 
   /** The providers a limited page covers; Claude alone until the feed says otherwise. */
   function coveredBy(id: PaneId): string[] | null {

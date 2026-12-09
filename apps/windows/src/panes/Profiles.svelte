@@ -1,6 +1,8 @@
 <script lang="ts">
-  // `haryx ai profile`: saved profiles, the inventory of the selected one (default = the live
-  // .claude), and inline forms for save, export, import, apply (dry-run plan first) and diff.
+  // `haryx ai profile`: This machine (every coding agent's skills, MCP servers and plugins, in
+  // AgentInventory), then saved profiles of the Claude Code setup, the inventory of the selected one
+  // (default = the live .claude), and inline forms for save, export, import, apply (dry-run plan
+  // first) and diff.
   import { onMount } from "svelte";
   import { ask, open, save } from "@tauri-apps/plugin-dialog";
   import { api } from "../lib/api";
@@ -13,6 +15,7 @@
   import Disclosure from "../components/Disclosure.svelte";
   import Setting from "../components/Setting.svelte";
   import SettingSwitch from "../components/SettingSwitch.svelte";
+  import AgentInventory from "./AgentInventory.svelte";
 
   interface Summary { name: string; created_at: string; total_bytes: number; secrets: string; plugins: string; has_credentials: boolean; source_os: string; last_applied: boolean }
   interface Item { category: string; id: string; kind: string; size: number; files: number; status: string; detail: string[] }
@@ -237,6 +240,13 @@
   onMount(reload);
 </script>
 
+<AgentInventory profiles={profiles.map((p) => p.name)} />
+
+<div class="saved-head">
+  <h2>Saved profiles</h2>
+  <p class="caption secondary">Copies of the Claude Code setup (settings, hooks, MCP servers, plugins) to restore or move to another PC.</p>
+</div>
+
 <div class="bar">
   <label class="sr" for="profile-pick">Profile</label>
   <select id="profile-pick" value={selected} onchange={(e) => select(e.currentTarget.value)}>
@@ -420,6 +430,8 @@
 <style>
   .bar, .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .bar { flex-wrap: wrap; margin-bottom: 10px; }
+  .saved-head h2 { margin: 0 0 2px; font: 600 14px/1.3 var(--font-body); }
+  .saved-head p { margin: 0 0 10px; }
   .spacer, .grow { flex: 1; min-width: 0; }
   .end { justify-content: flex-end; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

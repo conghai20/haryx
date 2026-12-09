@@ -239,7 +239,7 @@ fn names_in_tree(path: &Path) -> Result<BTreeSet<String>> {
 }
 
 /// Whether the JSON holds a secret in clear text (redaction would change it).
-fn has_plain_secret(value: &Value) -> bool {
+pub(crate) fn has_plain_secret(value: &Value) -> bool {
     let mut book = secrets::SecretBook::default();
     let wrapped = serde_json::json!({ "v": value });
     book.redact_json(&wrapped);
@@ -260,7 +260,7 @@ pub fn missing_paths(command: &str, home: &str) -> Vec<String> {
 }
 
 /// The program of an MCP command line when it is neither on PATH nor an existing path.
-fn missing_program(line: &str, home: &str) -> Option<String> {
+pub(crate) fn missing_program(line: &str, home: &str) -> Option<String> {
     let first = line.split_whitespace().next()?;
     if first.starts_with("http://") || first.starts_with("https://") {
         return None;

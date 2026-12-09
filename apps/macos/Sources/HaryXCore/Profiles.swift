@@ -199,6 +199,11 @@ public enum ProfileArgs {
 
     public static func diff(_ name: String) -> [String] { ["ai", "profile", "diff", name, "--json"] }
 
+    /// Every agent's skills, MCP servers and plugins; `against` adds a saved profile's Claude Code part.
+    public static func agents(against profile: String? = nil) -> [String] {
+        ["ai", "profile", "agents", "--json"] + (profile.map { ["--against", $0] } ?? [])
+    }
+
     public static func delete(_ name: String) -> [String] { ["ai", "profile", "delete", name, "--yes"] }
 
     public static func rollback() -> [String] { ["ai", "profile", "rollback"] }

@@ -11,6 +11,25 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- See what every coding agent on this machine can use (plan: `docs/agent-inventory-plan.md`).
+  - CLI: `haryx ai profile agents [--kind skill|mcp|plugin] [--gaps] [--agent ID] [--against NAME]
+    [--json]` reads, and never writes, the skills, MCP servers and plugins of Claude Code, Codex,
+    Gemini CLI, Antigravity, OpenCode, GitHub Copilot (CLI and VS Code), Cursor and Windsurf,
+    whichever are installed. It counts every folder an agent reads, in its order (Codex, Gemini CLI,
+    OpenCode, Copilot, Cursor and Windsurf also read `~/.agents/skills`; Antigravity does not), marks
+    different copies of the same skill or server, and names the copies an agent does not use. MCP
+    servers show their program or host and the names of their variables, never the values.
+    `--against NAME` compares with a saved profile (Claude Code's part, as that is what a profile
+    holds). JSON: `agent-inventory.json`.
+  - macOS and Windows apps: Setup profiles opens with a **This machine** table: one column per
+    agent, filters for skills, MCP servers and plugins, "Only gaps", search, Compare with a saved
+    profile, and a side panel with where each copy comes from. The page no longer says "For Claude".
+  - Checked against Codex, Gemini CLI 0.72.0, Antigravity CLI 1.5.25, OpenCode 1.18.7 and Cursor's
+    `cursor-agent` on macOS. Windsurf and the Windows paths are from the vendors' docs and tests
+    only, not yet seen on a real install.
+
 ## [0.3.13] - 2026-12-09
 
 ### Added

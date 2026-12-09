@@ -216,9 +216,12 @@ only one provider shows.
 - **Folder mappings**: tie folders to accounts. For Claude.
 
 **Set up**
-- **Setup profiles**: your current `~/.claude` and saved profiles, with warnings (broken hooks,
+- **Setup profiles**: **This machine** shows every coding agent installed here (Claude Code, Codex,
+  Gemini CLI, Antigravity, OpenCode, GitHub Copilot, Cursor, Windsurf) and which skills, MCP servers
+  and plugins each can use, which it lacks and where two hold different copies; compare it with a
+  saved profile. Below it, your current `~/.claude` and saved profiles, with warnings (broken hooks,
   exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply,
-  and roll back the last apply. For Claude.
+  and roll back the last apply. Saved profiles are for Claude Code.
 - **AI settings**: every `haryx ai config` key, **Live usage** (the Claude Code statusline),
   notifications, the terminal HaryX opens (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm,
   Alacritty) and its shell, and Claude Desktop.
@@ -387,6 +390,21 @@ files, the whole `~/.claude.json` and caches go in only when you choose. Everyth
 is listed for you to confirm before it is applied.
 
 In the app, **Profiles** does all of this.
+
+### What each coding agent can use
+
+```sh
+haryx ai profile agents                    # skills, MCP servers, plugins: one column per agent
+haryx ai profile agents --gaps             # only what some agent lacks or holds a different copy of
+haryx ai profile agents --kind mcp         # skill, mcp or plugin
+haryx ai profile agents --against work     # also compare with the saved profile 'work'
+```
+
+It reads each agent's own files and changes nothing. A skill counts for every agent that reads the
+folder it sits in: Codex, Gemini CLI, OpenCode, Copilot, Cursor and Windsurf all read
+`~/.agents/skills`, Antigravity does not. MCP servers show their program or host and the names of
+the variables they are given, never the values. The comparison with a saved profile covers Claude
+Code only, because a profile holds Claude Code's setup.
 
 ---
 

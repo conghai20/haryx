@@ -1,0 +1,247 @@
+import HaryXCore
+import SwiftUI
+
+/// State of the This machine section: the agent inventory, its filters and the row in the side panel.
+@MainActor @Observable
+final class AgentInventoryModel {
+    var inventory: AgentInventory?
+    var loading = false
+    var error: String?
+    /// The saved profile to compare with, or nil.
+    var against: String?
+    var kind = "skill"
+    var onlyGaps = false
+    var query = ""
+    var selection: AgentInventory.Item?
+    /// Only the newest read lands: changing the compare profile mid-read must not show the older answer.
+    private var generation = 0
+
+    func load(_ cli: CSwapCLI?) async {
+        guard let cli else { return }
+        generation += 1
+        let mine = generation
+        loading = true
+        error = nil
+        defer { if mine == generation { loading = false } }
+        do {
+            let inv = try await cli.json(AgentInventory.self, ProfileArgs.agents(against: against), decoder: ProfileJSON.decoder)
+            guard mine == generation else { return }
+            inventory = inv
+            selection = selection.flatMap { s in inv.rows(kind: s.kind).first { $0.id == s.id } }
+        } catch {
+            guard mine == generation else { return }
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Setup profiles' first section: every skill, MCP server and plugin on this Mac, a column per agent.
+struct AgentInventorySection: View {
+    @Environment(AppStore.self) private var store
+    @Bindable var model: AgentInventoryModel
+    let profiles: [String]
+
+    private static let maxTableHeight: CGFloat = 360
+    private static let rowHeight: CGFloat = 28
+
+    var body: some View {
+        Section {
+            if let inv = model.inventory, inv.agents.isEmpty, !model.loading, model.error == nil {
+                Text("No coding agent found on this Mac.").foregroundStyle(.secondary)
+            } else {
+                controls
+                Toggle(isOn: $model.onlyGaps) {
+                    Text("Only gaps")
+                    Text("Rows where an agent lacks the item or has a different copy")
+                }
+                SettingRow("Compare with", caption: "A saved profile; Claude Code only for now") {
+                    Picker("Compare with", selection: $model.against) {
+                        Text("None").tag(String?.none)
+                        if !profiles.isEmpty { Divider() }
+                        ForEach(profiles, id: \.self) { Text($0).tag(Optional($0)) }
+                    }
+                }
+                if showsSearch {
+                    TextField("Search", text: $model.query, prompt: Text("Search \(model.kind == "mcp" ? kindTitle : kindTitle.lowercased())"))
+                        .textFieldStyle(.roundedBorder)
+                }
+                tableArea
+            }
+        } header: {
+            Text("This machine")
+        } footer: {
+            if let inv = model.inventory, !inv.notInstalled.isEmpty {
+                Text("Not on this Mac: " + ListFormatter.localizedString(byJoining: inv.notInstalled.map(inv.agentName)))
+            }
+        }
+    }
+
+    private var controls: some View {
+        HStack {
+            Picker("Show", selection: $model.kind) {
+                ForEach(AgentInventory.kinds, id: \.id) { Text($0.title).tag($0.id) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            Spacer()
+            Button { Task { await model.load(store.cli) } } label: {
+                Label("Refresh", systemImage: "arrow.clockwise").spinning(model.loading)
+            }
+            .buttonStyle(.glass)
+            .help("Read every agent's setup again")
+            .disabled(model.loading)
+        }
+    }
+
+    private var kindTitle: String { AgentInventory.kinds.first { $0.id == model.kind }?.title ?? model.kind }
+
+    private var showsSearch: Bool { (model.inventory?.rows(kind: model.kind).count ?? 0) > 7 }
+
+    @ViewBuilder private var tableArea: some View {
+        if let error = model.error {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Brand.limit)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Retry") { Task { await model.load(store.cli) } }.buttonStyle(.glass)
+            }
+        } else if model.loading || model.inventory == nil {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(model.against.map { "Comparing with \($0)…" } ?? "Reading this Mac's agents…").foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 160)
+        } else if let inv = model.inventory {
+            table(inv)
+        }
+    }
+
+    private func table(_ inv: AgentInventory) -> some View {
+        let rows = inv.rows(kind: model.kind, onlyGaps: model.onlyGaps, query: showsSearch ? model.query : "")
+        return VStack(spacing: 0) {
+            AgentTableHeader(inventory: inv)
+            Divider()
+            if rows.isEmpty {
+                Text(model.query.isEmpty || !showsSearch ? "No \(kindTitle.lowercased()) to show." : "Nothing matches.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: Self.rowHeight * 2)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(rows) { item in
+                            AgentTableRow(inventory: inv, item: item, selected: model.selection?.id == item.id) {
+                                model.selection = item
+                            }
+                            .frame(height: Self.rowHeight)
+                            Divider()
+                        }
+                    }
+                }
+                // paneFrame disables scrolling for everything inside the page; this list scrolls on its own.
+                .environment(\.isScrollEnabled, true)
+                .frame(height: min(CGFloat(rows.count) * (Self.rowHeight + 1), Self.maxTableHeight))
+            }
+        }
+    }
+}
+
+/// Fixed widths shared by the header and the rows, so the columns line up.
+enum AgentColumn {
+    static let agent: CGFloat = 58
+    static let profile: CGFloat = 84
+    /// The name keeps at least this much, so adding the compare column cannot squeeze it to a stub.
+    static let name: CGFloat = 130
+}
+
+struct AgentTableHeader: View {
+    let inventory: AgentInventory
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("Name").frame(minWidth: AgentColumn.name, maxWidth: .infinity, alignment: .leading)
+            ForEach(inventory.agents) { agent in
+                HStack(spacing: 2) {
+                    if agent.error != nil {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.warn)
+                    }
+                    Text(agent.name).lineLimit(2).multilineTextAlignment(.center)
+                }
+                .frame(width: AgentColumn.agent)
+                .help(agent.error ?? agent.home)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(agent.error.map { "\(agent.name), could not read everything: \($0)" } ?? agent.name)
+            }
+            if let against = inventory.against {
+                VStack(spacing: 0) {
+                    Text(against.profile).lineLimit(1).truncationMode(.middle)
+                    Text("Claude Code only").font(.caption2).foregroundStyle(.tertiary)
+                }
+                .frame(width: AgentColumn.profile)
+                .help("Saved profile \(against.profile), compared for Claude Code only")
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
+        .padding(.horizontal, 6).padding(.vertical, 4)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct AgentTableRow: View {
+    let inventory: AgentInventory
+    let item: AgentInventory.Item
+    let selected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: 0) {
+                Text(item.name).lineLimit(1).truncationMode(.middle)
+                    .frame(minWidth: AgentColumn.name, maxWidth: .infinity, alignment: .leading)
+                ForEach(inventory.agents) { agent in
+                    Group {
+                        // A row only in the compared profile has no agent cells.
+                        if !item.agents.isEmpty {
+                            AgentCellMark(cell: AgentInventory.cell(item, agent: agent.id), agent: agent.name)
+                        }
+                    }
+                    .frame(width: AgentColumn.agent)
+                }
+                if let against = inventory.against {
+                    let state = inventory.compareState(kind: item.kind, name: item.name)
+                    Text(state.map(AgentInventory.compareText) ?? "")
+                        .font(.caption).foregroundStyle(state == "same" ? .secondary : .primary)
+                        .frame(width: AgentColumn.profile)
+                        .accessibilityLabel("\(against.profile): \(state.map(AgentInventory.compareText) ?? "not compared")")
+                }
+            }
+            .padding(.horizontal, 6)
+            .frame(maxHeight: .infinity)
+            .background(selected ? Color.accentColor.opacity(0.18) : .clear)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// One cell: an SF Symbol for the state, its words for VoiceOver and the hover help.
+struct AgentCellMark: View {
+    let cell: AgentInventory.Cell
+    let agent: String
+
+    var body: some View {
+        mark
+            .help(cell.words.prefix(1).uppercased() + cell.words.dropFirst())
+            .accessibilityLabel("\(agent): \(cell.words)")
+    }
+
+    @ViewBuilder private var mark: some View {
+        switch cell {
+        case .uses: Image(systemName: "checkmark").foregroundStyle(.primary)
+        case .missing: Image(systemName: "circle.fill").font(.system(size: 4)).foregroundStyle(.tertiary)
+        case .differs: Image(systemName: "notequal").foregroundStyle(.primary)
+        case .off: Image(systemName: "slash.circle").foregroundStyle(.secondary)
+        case .problem(let status):
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(status == "broken" ? Brand.limit : Brand.warn)
+        }
+    }
+}

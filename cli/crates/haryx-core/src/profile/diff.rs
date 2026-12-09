@@ -38,8 +38,13 @@ pub struct Line {
 
 /// A saved profile (left) against the live setup (right).
 pub fn against_live(ctx: &Ctx<'_>) -> Result<Vec<Line>> {
+    against_live_in(ctx, Selection::everything())
+}
+
+/// [`against_live`] over only the selected categories.
+pub fn against_live_in(ctx: &Ctx<'_>, selection: Selection) -> Result<Vec<Line>> {
     let req = ApplyRequest {
-        selection: Selection::everything(),
+        selection,
         prune: true,
     };
     let built = plan::build(ctx, &req)?;

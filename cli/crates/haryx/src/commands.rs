@@ -17,6 +17,7 @@ mod listing;
 mod privacy;
 mod profile;
 mod profile_agents;
+mod profile_share;
 mod profile_view;
 mod sessions;
 mod statusline;
@@ -33,6 +34,7 @@ use haryx_core::{AI_PROG, PROG};
 use crate::cli::Command;
 
 pub use profile_agents::AgentsQuery;
+pub use profile_share::ShareQuery;
 
 /// A command that could not complete: the message for stderr and the process exit code.
 #[derive(Debug, Clone, PartialEq, Eq)]

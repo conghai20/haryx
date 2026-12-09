@@ -1,19 +1,56 @@
 {
   "schemaVersion": 1,
   "agents": [
-    { "id": "claude-code", "name": "Claude Code", "home": "~/.claude", "error": null },
-    { "id": "codex", "name": "Codex", "home": "~/.codex", "error": null },
-    { "id": "antigravity", "name": "Antigravity", "home": "~/.gemini/config", "error": "~/.gemini/config/mcp_config.json: expected value at line 1 column 1" }
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "home": "~/.claude",
+      "error": null
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "home": "~/.codex",
+      "error": null
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "home": "~/.gemini/config",
+      "error": "~/.gemini/config/mcp_config.json: expected value at line 1 column 1"
+    }
   ],
-  "notInstalled": ["gemini-cli", "opencode", "copilot", "cursor", "windsurf"],
+  "notInstalled": [
+    "gemini-cli",
+    "opencode",
+    "copilot",
+    "cursor",
+    "windsurf"
+  ],
   "items": [
     {
       "kind": "skill",
       "name": "archify",
       "origin": "tt-a1i/archify",
       "agents": [
-        { "agent": "claude-code", "source": "~/.agents/skills/archify", "via": "own", "hash": "sha256:4f1c", "status": "ok", "enabled": null, "mcp": null },
-        { "agent": "codex", "source": "~/.agents/skills/archify", "via": "shared", "hash": "sha256:4f1c", "status": "ok", "enabled": null, "mcp": null }
+        {
+          "agent": "claude-code",
+          "source": "~/.agents/skills/archify",
+          "via": "own",
+          "hash": "sha256:4f1c",
+          "status": "ok",
+          "enabled": null,
+          "mcp": null
+        },
+        {
+          "agent": "codex",
+          "source": "~/.agents/skills/archify",
+          "via": "shared",
+          "hash": "sha256:4f1c",
+          "status": "ok",
+          "enabled": null,
+          "mcp": null
+        }
       ],
       "shadowed": []
     },
@@ -22,11 +59,30 @@
       "name": "review",
       "origin": null,
       "agents": [
-        { "agent": "claude-code", "source": "~/.claude/skills/review", "via": "own", "hash": "sha256:9a02", "status": "ok", "enabled": null, "mcp": null },
-        { "agent": "codex", "source": "~/.codex/skills/review", "via": "own", "hash": "sha256:77be", "status": "ok", "enabled": null, "mcp": null }
+        {
+          "agent": "claude-code",
+          "source": "~/.claude/skills/review",
+          "via": "own",
+          "hash": "sha256:9a02",
+          "status": "ok",
+          "enabled": null,
+          "mcp": null
+        },
+        {
+          "agent": "codex",
+          "source": "~/.codex/skills/review",
+          "via": "own",
+          "hash": "sha256:77be",
+          "status": "ok",
+          "enabled": null,
+          "mcp": null
+        }
       ],
       "shadowed": [
-        { "agent": "codex", "source": "~/.agents/skills/review" }
+        {
+          "agent": "codex",
+          "source": "~/.agents/skills/review"
+        }
       ]
     },
     {
@@ -34,7 +90,15 @@
       "name": "skill-creator",
       "origin": null,
       "agents": [
-        { "agent": "codex", "source": "~/.codex/skills/.system/skill-creator", "via": "builtin", "hash": "sha256:0d3e", "status": "ok", "enabled": null, "mcp": null }
+        {
+          "agent": "codex",
+          "source": "~/.codex/skills/.system/skill-creator",
+          "via": "builtin",
+          "hash": "sha256:0d3e",
+          "status": "ok",
+          "enabled": null,
+          "mcp": null
+        }
       ],
       "shadowed": []
     },
@@ -44,12 +108,36 @@
       "origin": null,
       "agents": [
         {
-          "agent": "claude-code", "source": "~/.claude.json", "via": "own", "hash": "sha256:51aa", "status": "secret", "enabled": null,
-          "mcp": { "transport": "stdio", "command": "npx", "host": null, "envKeys": ["GITHUB_TOKEN"] }
+          "agent": "claude-code",
+          "source": "~/.claude.json",
+          "via": "own",
+          "hash": "sha256:51aa",
+          "status": "secret",
+          "enabled": null,
+          "mcp": {
+            "transport": "stdio",
+            "command": "npx",
+            "host": null,
+            "envKeys": [
+              "GITHUB_TOKEN"
+            ]
+          }
         },
         {
-          "agent": "codex", "source": "~/.codex/config.toml", "via": "own", "hash": "sha256:51aa", "status": "ok", "enabled": null,
-          "mcp": { "transport": "stdio", "command": "npx", "host": null, "envKeys": ["GITHUB_TOKEN"] }
+          "agent": "codex",
+          "source": "~/.codex/config.toml",
+          "via": "own",
+          "hash": "sha256:51aa",
+          "status": "ok",
+          "enabled": null,
+          "mcp": {
+            "transport": "stdio",
+            "command": "npx",
+            "host": null,
+            "envKeys": [
+              "GITHUB_TOKEN"
+            ]
+          }
         }
       ],
       "shadowed": []
@@ -60,8 +148,18 @@
       "origin": null,
       "agents": [
         {
-          "agent": "codex", "source": "~/.codex/config.toml", "via": "own", "hash": "sha256:c3d1", "status": "ok", "enabled": null,
-          "mcp": { "transport": "http", "command": null, "host": "mcp.linear.app", "envKeys": [] }
+          "agent": "codex",
+          "source": "~/.codex/config.toml",
+          "via": "own",
+          "hash": "sha256:c3d1",
+          "status": "ok",
+          "enabled": null,
+          "mcp": {
+            "transport": "http",
+            "command": null,
+            "host": "mcp.linear.app",
+            "envKeys": []
+          }
         }
       ],
       "shadowed": []
@@ -72,8 +170,18 @@
       "origin": null,
       "agents": [
         {
-          "agent": "claude-code", "source": "~/.claude.json", "via": "own", "hash": "sha256:e810", "status": "broken", "enabled": null,
-          "mcp": { "transport": "stdio", "command": "/opt/tools/db-mcp", "host": null, "envKeys": [] }
+          "agent": "claude-code",
+          "source": "~/.claude.json",
+          "via": "own",
+          "hash": "sha256:e810",
+          "status": "broken",
+          "enabled": null,
+          "mcp": {
+            "transport": "stdio",
+            "command": "/opt/tools/db-mcp",
+            "host": null,
+            "envKeys": []
+          }
         }
       ],
       "shadowed": []
@@ -83,8 +191,24 @@
       "name": "claude-mem",
       "origin": null,
       "agents": [
-        { "agent": "claude-code", "source": "thedotmack", "via": "own", "hash": null, "status": "ok", "enabled": true, "mcp": null },
-        { "agent": "codex", "source": "claude-mem-local", "via": "own", "hash": null, "status": "ok", "enabled": true, "mcp": null }
+        {
+          "agent": "claude-code",
+          "source": "thedotmack",
+          "via": "own",
+          "hash": null,
+          "status": "ok",
+          "enabled": true,
+          "mcp": null
+        },
+        {
+          "agent": "codex",
+          "source": "claude-mem-local",
+          "via": "own",
+          "hash": null,
+          "status": "ok",
+          "enabled": true,
+          "mcp": null
+        }
       ],
       "shadowed": []
     },
@@ -93,20 +217,68 @@
       "name": "swarm",
       "origin": null,
       "agents": [
-        { "agent": "antigravity", "source": "~/.gemini/config/plugins/swarm", "via": "own", "hash": null, "status": "ok", "enabled": false, "mcp": null }
+        {
+          "agent": "antigravity",
+          "source": "~/.gemini/config/plugins/swarm",
+          "via": "own",
+          "hash": null,
+          "status": "ok",
+          "enabled": false,
+          "mcp": null
+        }
       ],
       "shadowed": []
     }
   ],
   "against": {
     "profile": "work",
-    "covers": ["claude-code"],
+    "covers": [
+      "claude-code",
+      "codex"
+    ],
     "items": [
-      { "kind": "skill", "name": "archify", "state": "same" },
-      { "kind": "skill", "name": "review", "state": "differs" },
-      { "kind": "skill", "name": "deploy", "state": "only-there" },
-      { "kind": "mcp", "name": "local-db", "state": "only-here" },
-      { "kind": "plugin", "name": "claude-mem", "state": "same" }
+      {
+        "kind": "skill",
+        "name": "archify",
+        "agent": "claude-code",
+        "state": "same"
+      },
+      {
+        "kind": "skill",
+        "name": "review",
+        "agent": "claude-code",
+        "state": "differs"
+      },
+      {
+        "kind": "skill",
+        "name": "deploy",
+        "agent": "claude-code",
+        "state": "only-there"
+      },
+      {
+        "kind": "mcp",
+        "name": "local-db",
+        "agent": "claude-code",
+        "state": "only-here"
+      },
+      {
+        "kind": "plugin",
+        "name": "claude-mem",
+        "agent": "claude-code",
+        "state": "same"
+      },
+      {
+        "kind": "mcp",
+        "name": "github",
+        "agent": "codex",
+        "state": "same"
+      },
+      {
+        "kind": "skill",
+        "name": "deploy",
+        "agent": "codex",
+        "state": "only-there"
+      }
     ]
   }
 }

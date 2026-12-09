@@ -59,6 +59,11 @@ pub fn run(env: &ProfileEnv, query: &ShareQuery) -> Result<(), CommandError> {
     }
     let outcome = share::apply(env, query.to, &actions).map_err(fail)?;
     report(query, &actions, Some(&outcome))?;
+    // With --json the failure is in the document (`failed`), and the apps need the backup id from
+    // it to offer Undo, so the exit status stays 0.
+    if query.json {
+        return Ok(());
+    }
     match &outcome.failed {
         Some((name, message)) => Err(CommandError {
             message: format!("Stopped at {name}: {message}"),

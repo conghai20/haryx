@@ -276,7 +276,7 @@ struct DashboardView: View {
                 case .autoSwitch: AutoSwitchPane()
                 case .wake: ForProviders(\.wake) { WakePane() }
                 case .mappings: ForProviders(\.mappings) { MappingsPane() }
-                case .profiles: ForProviders(\.profiles) { ProfilesPane() }
+                case .profiles: ProfilesPane()
                 case .config: ConfigPane()
                 case .maintenance: MaintenancePane()
                 case .haryxAccount: HaryXAccountPane()

@@ -38,6 +38,7 @@ struct ProfilesPane: View {
     @State private var confirmDelete = false
     @State private var confirmRollback = false
     @State private var toggled: Set<String> = []
+    @State private var agents = AgentInventoryModel()
 
     var body: some View {
         Group {
@@ -49,7 +50,15 @@ struct ProfilesPane: View {
             }
         }
         .task { await model.reload(store.cli) }
+        .task { await agents.load(store.cli) }
         .onChange(of: model.selected) { Task { await model.reload(store.cli) } }
+        .onChange(of: agents.against) { Task { await agents.load(store.cli) } }
+        // The side panel follows the table: a row of another kind is no longer on screen.
+        .onChange(of: agents.kind) { if agents.selection?.kind != agents.kind { agents.selection = nil } }
+        .onChange(of: model.profiles) {
+            // A compared profile that was deleted leaves the menu on None.
+            if let name = agents.against, !model.profiles.contains(where: { $0.name == name }) { agents.against = nil }
+        }
         .sheet(item: $sheet) { kind in
             ProfileSheetView(kind: kind, model: model) { sheet = nil }
         }
@@ -63,11 +72,22 @@ struct ProfilesPane: View {
 
     private var content: some View {
         Form {
-            if model.profiles.isEmpty, !model.loading, model.error == nil { intro }
+            AgentInventorySection(model: agents, profiles: model.profiles.map(\.name))
+            if showsIntro { intro }
             header
             inventorySections
         }
         .paneFrame()
+        .inspector(isPresented: Binding(get: { agents.selection != nil }, set: { if !$0 { agents.selection = nil } })) {
+            Group {
+                if let inventory = agents.inventory, let item = agents.selection {
+                    AgentItemInspector(inventory: inventory, item: item)
+                } else {
+                    ContentUnavailableView("Select a row", systemImage: "tablecells")
+                }
+            }
+            .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button("Save Snapshot…") { sheet = .save }
@@ -85,6 +105,17 @@ struct ProfilesPane: View {
         }
     }
 
+    private var showsIntro: Bool { model.profiles.isEmpty && !model.loading && model.error == nil }
+
+    /// The saved-profiles part's heading, on whichever of its sections comes first.
+    private var savedHeading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Saved profiles")
+            Text("Copies of your Claude Code setup, to restore later or take to another machine")
+                .font(.caption).fontWeight(.regular).foregroundStyle(.secondary)
+        }
+    }
+
     /// Shown until the first profile is saved or imported: what a profile is, and the two ways to get one.
     private var intro: some View {
         Section {
@@ -97,7 +128,7 @@ struct ProfilesPane: View {
                 }
             }
             .padding(.vertical, 4)
-        }
+        } header: { savedHeading }
     }
 
     private var header: some View {
@@ -131,6 +162,8 @@ struct ProfilesPane: View {
                     }
                 }
             }
+        } header: {
+            if !showsIntro { savedHeading }
         }
     }
 

@@ -2,8 +2,10 @@
 
 Status: **built 2026-12-09, not merged**, branch `feat/agent-share` (worktree `../haryx-agent-share`).
 Tasks 1–8 done (one commit each, plus a fix: `share --json` keeps exit 0 so the apps can offer Undo).
-Task 9: checks green on all three surfaces; macOS on screen pending in this session; independent
-review pending (the subagent quota ran out mid-session). Not yet seen: Windows on a Windows machine. Branch
+Task 9: checks green on all three surfaces; independent review done and its findings fixed (see
+Lessons); macOS seen on screen (side panel Add to …, the column menu, the preview sheet for a skill
+link and for an MCP server that holds a secret; previews only, nothing applied on the owner's
+machine). Not yet seen: an apply and Undo from the app on a real setup, Windows on a Windows machine. Branch
 `feat/agent-share` (worktree `../haryx-agent-share`), on top of `feat/agent-inventory` (PR #50),
 which it needs.
 

@@ -668,6 +668,36 @@ fn other_agents_travel_in_a_profile_and_roll_back() {
         assert!(ids.contains(&want), "{want} missing from {ids:?}");
     }
 
+    // Compare covers Codex, installed here, and names what only the profile has.
+    b.stub("codex", "");
+    let cmp: Value =
+        serde_json::from_str(&b.ok(&["agents", "--against", "work", "--json"]).out).unwrap();
+    let against = &cmp["against"];
+    assert!(
+        against["covers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c == "codex"),
+        "{against}"
+    );
+    let lines = against["items"].as_array().unwrap();
+    let state = |kind: &str, name: &str, agent: &str| {
+        lines
+            .iter()
+            .find(|l| l["kind"] == kind && l["name"] == name && l["agent"] == agent)
+            .map(|l| l["state"].as_str().unwrap().to_owned())
+    };
+    assert_eq!(
+        state("skill", "rev", "codex").as_deref(),
+        Some("only-there")
+    );
+    assert_eq!(
+        state("skill", "archify", "codex").as_deref(),
+        Some("only-there")
+    );
+    assert_eq!(state("mcp", "docs", "codex").as_deref(), Some("only-there"));
+
     b.ok(&["apply", "work", "--yes"]);
     assert_eq!(
         std::fs::read_to_string(b.home().join(".agents/skills/archify/SKILL.md")).unwrap(),

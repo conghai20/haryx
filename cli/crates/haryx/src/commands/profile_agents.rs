@@ -26,11 +26,11 @@ pub struct AgentsQuery {
 
 pub fn run(env: &ProfileEnv, query: &AgentsQuery) -> Result<(), CommandError> {
     let agent_env = AgentEnv::from_process().map_err(fail)?;
-    let inventory = narrow(agents::read(&agent_env), query);
+    let full = agents::read(&agent_env);
     let against = query
         .against
         .as_deref()
-        .map(|name| compare::against(env, name))
+        .map(|name| compare::against(env, name, &full))
         .transpose()
         .map_err(fail)?
         .map(|a| Against {
@@ -38,9 +38,11 @@ pub fn run(env: &ProfileEnv, query: &AgentsQuery) -> Result<(), CommandError> {
                 .items
                 .into_iter()
                 .filter(|c| query.kind.is_none_or(|k| c.kind == k))
+                .filter(|c| query.agents.is_empty() || query.agents.contains(&c.agent))
                 .collect(),
             ..a
         });
+    let inventory = narrow(full, query);
     if query.json {
         print_json(&to_json(&inventory, against.as_ref()));
     } else {
@@ -92,6 +94,7 @@ pub fn to_json(inv: &Inventory, against: Option<&Against>) -> Value {
             "items": a.items.iter().map(|c| json!({
                 "kind": c.kind.as_str(),
                 "name": c.name,
+                "agent": c.agent.as_str(),
                 "state": c.standing.as_str(),
             })).collect::<Vec<_>>(),
         })),
@@ -229,7 +232,7 @@ fn print_against(a: &Against) {
     println!(
         "\n{} {}",
         bolded(&format!("Compared with profile '{}'", a.profile)),
-        muted(&format!("({} only)", covers.join(", ")))
+        muted(&format!("({})", covers.join(", ")))
     );
     let changed: Vec<_> = a
         .items
@@ -247,7 +250,13 @@ fn print_against(a: &Against) {
             compare::Standing::Differs => "differs",
             compare::Standing::Same => "same",
         };
-        println!("  {} {}  {}", c.kind.as_str(), c.name, muted(label));
+        println!(
+            "  {} {} ({})  {}",
+            c.kind.as_str(),
+            c.name,
+            c.agent.name(),
+            muted(label)
+        );
     }
 }
 

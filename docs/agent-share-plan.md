@@ -1,6 +1,9 @@
 # Plan: share skills and MCP servers between coding agents, and across machines
 
-Status: **approved 2026-12-09; building.** Branch
+Status: **built 2026-12-09, not merged**, branch `feat/agent-share` (worktree `../haryx-agent-share`).
+Tasks 1–8 done (one commit each, plus a fix: `share --json` keeps exit 0 so the apps can offer Undo).
+Task 9: checks green on all three surfaces; macOS on screen pending in this session; independent
+review pending (the subagent quota ran out mid-session). Not yet seen: Windows on a Windows machine. Branch
 `feat/agent-share` (worktree `../haryx-agent-share`), on top of `feat/agent-inventory` (PR #50),
 which it needs.
 

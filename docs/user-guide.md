@@ -403,8 +403,32 @@ haryx ai profile agents --against work     # also compare with the saved profile
 It reads each agent's own files and changes nothing. A skill counts for every agent that reads the
 folder it sits in: Codex, Gemini CLI, OpenCode, Copilot, Cursor and Windsurf all read
 `~/.agents/skills`, Antigravity does not. MCP servers show their program or host and the names of
-the variables they are given, never the values. The comparison with a saved profile covers Claude
-Code only, because a profile holds Claude Code's setup.
+the variables they are given, never the values. The comparison with a saved profile covers every agent
+the profile carries (a profile saved by an older HaryX carries Claude Code only).
+
+### Give one agent what another has
+
+```sh
+haryx ai profile agents share --to antigravity --dry-run     # what would be written; nothing changes
+haryx ai profile agents share --to antigravity               # asks, then writes (backup first)
+haryx ai profile agents share --to codex --kind mcp --name github
+haryx ai profile agents share --to codex --name review --replace   # replace Codex's different copy
+haryx ai profile rollback <backup id>                        # undo; the id is printed after a share
+```
+
+A skill is linked to its one real folder, so a change shows up in every agent. An MCP server is
+written in the target agent's own format; a server that holds a token or key is copied with it,
+and the plan says which file it goes into. A file with comments (Copilot's or VS Code's JSON) is
+never rewritten: the plan shows the block to paste yourself. Skills that come from a plugin or ship
+with an agent are not shared.
+
+In the app, select a row in **This machine** and use **Add to …** or **Replace …'s copy** in the
+side panel, or open an agent's column heading for **Copy what … lacks**. A preview comes first, and
+**Undo** stays on screen after the share.
+
+Profiles now also carry the other agents' skills and MCP servers (**Other agents**, on by
+default), so `export`/`import`, `apply` and `sync profile push/pull` move them to another machine.
+Leave them out with `--exclude other-agents`.
 
 ---
 

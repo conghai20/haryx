@@ -13,6 +13,27 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- Share skills and MCP servers between coding agents, and carry every agent's setup in a profile
+  (plan: `docs/agent-share-plan.md`).
+  - CLI: `haryx ai profile agents share --to AGENT [--from AGENT] [--kind skill|mcp] [--name NAME]...
+    [--replace] [--dry-run] [--yes] [--json]`.
+    - A skill is linked to its one real folder (a junction on Windows, no privilege needed); where no
+      link can be made, it is copied.
+    - An MCP server is written in the target agent's own format: Codex's `config.toml` is edited in
+      place, so its comments stay. A JSON file with comments is left alone, and the plan shows the
+      block to paste by hand instead.
+    - Secret values are copied as they are, and the plan names each server that holds one.
+    - One backup per run; `haryx ai profile rollback <id>` undoes it. JSON: `agent-share-plan.json`.
+  - Profiles: new category `other-agents`, on by default. It carries the skills and MCP servers of
+    Codex, Gemini CLI, Antigravity, OpenCode, Copilot, Cursor, Windsurf and `~/.agents/skills`, so
+    `ai profile apply`, `export`/`import` and `sync profile push/pull` move them between machines.
+    `agents --against NAME` compares every agent the profile carries, one line per agent. Older
+    haryx ignore the category and apply the rest.
+  - macOS and Windows: Add to / Replace in the side panel, "Copy what <agent> lacks" in each
+    column heading, a preview with secrets flagged and replacements unticked, and Undo.
+  - Fixed on the way: rolling back an apply now removes a folder the apply created, not only its
+    files.
+
 - See what every coding agent on this machine can use (plan: `docs/agent-inventory-plan.md`).
   - CLI: `haryx ai profile agents [--kind skill|mcp|plugin] [--gaps] [--agent ID] [--against NAME]
     [--json]` reads, and never writes, the skills, MCP servers and plugins of Claude Code, Codex,

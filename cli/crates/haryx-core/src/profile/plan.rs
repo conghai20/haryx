@@ -639,6 +639,13 @@ fn code_notes(ctx: &Ctx<'_>, entry: &Entry) -> Result<Vec<String>> {
             "folder: {}",
             ctx.extra_live_path(origin).display()
         )]),
+        // Shown from the stored form, so a secret reads as its placeholder, never its value.
+        Target::AgentMcp { agent, key, stored } => {
+            let line = super::other_agents::stored_server(ctx.dir, stored, key)?
+                .map(|s| s.command_line())
+                .unwrap_or_else(|| "(no command)".into());
+            Ok(vec![format!("mcp server {key} for {agent}: {line}")])
+        }
         _ => Ok(Vec::new()),
     }
 }

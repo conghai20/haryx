@@ -79,10 +79,12 @@ describe("agent share", () => {
   });
 
   it("counts what an apply wrote and names a failure", () => {
-    const done = { ...plan, dryRun: false, backupId: "b1" };
+    // The count comes from the names the CLI wrote, not from the plan's lines.
+    const done = { ...plan, dryRun: false, backupId: "b1", done: ["archify", "review", "github"] };
     expect(sharedCount(done)).toBe(3);
     expect(sharedNotice(done)).toBe("Shared 3 items with Antigravity.");
-    const failed = { ...done, failed: { name: "github", message: "permission denied" } };
+    // It stopped at github: only what came before it was written.
+    const failed = { ...done, done: ["archify", "review"], failed: { name: "github", message: "permission denied" } };
     expect(sharedCount(failed)).toBe(2);
     expect(sharedNotice(failed)).toBe("Shared 2 items with Antigravity. github failed: permission denied. The items before it were kept.");
   });

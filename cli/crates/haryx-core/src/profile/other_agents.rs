@@ -130,13 +130,23 @@ fn skill_dirs(dir: &Path) -> Vec<(String, PathBuf)> {
     out
 }
 
-/// The category's items in a stored profile.
+/// The category's items in a stored profile. A profile may come from anywhere, so each skill must
+/// be restored exactly at `<that agent's own skill folder>/<name>` (or `~/.agents/skills/<name>`),
+/// and each agent must be one HaryX knows; anything else is left out.
 pub fn items(ctx: &Ctx<'_>) -> Result<Vec<Item>> {
+    let aenv = agent_env(ctx.env);
     let mut out: Vec<Item> = ctx
         .manifest
         .agent_skills
         .iter()
+        .filter(|s| s.path == skill_path(&s.agent, &s.name))
         .filter(|s| ctx.check_extra(&s.origin, &s.path).is_ok())
+        .filter(|s| {
+            let live = ctx.extra_live_path(&s.origin);
+            allowed_roots(&s.agent, &aenv)
+                .iter()
+                .any(|root| live == root.join(&s.name))
+        })
         .map(|s| Item {
             category: Category::OtherAgents,
             id: format!("agent:{}:skill:{}", s.agent, s.name),
@@ -147,8 +157,9 @@ pub fn items(ctx: &Ctx<'_>) -> Result<Vec<Item>> {
         })
         .collect();
     for doc in &ctx.manifest.agent_mcps {
-        if doc.path != mcp_path(&doc.agent) {
-            continue; // only the one place a profile ever stores it
+        let known = AgentId::parse(&doc.agent).is_some_and(|a| a != AgentId::ClaudeCode);
+        if !known || doc.path != mcp_path(&doc.agent) {
+            continue; // an agent HaryX knows, at the one place a profile stores it
         }
         let Some(Value::Object(map)) = super::items::read_json(&ctx.dir.join(&doc.path))? else {
             continue;
@@ -166,6 +177,22 @@ pub fn items(ctx: &Ctx<'_>) -> Result<Vec<Item>> {
     Ok(out)
 }
 
+/// The folders a stored skill of `agent` may be restored into: `~/.agents/skills` for `shared`,
+/// else that agent's own skill folders. None for Claude Code or an agent HaryX does not know.
+fn allowed_roots(agent: &str, aenv: &AgentEnv) -> Vec<PathBuf> {
+    if agent == SHARED {
+        return vec![aenv.agents_skills()];
+    }
+    match AgentId::parse(agent) {
+        Some(a) if a != AgentId::ClaudeCode => spec::skill_roots(a, aenv)
+            .into_iter()
+            .filter(|r| r.via == "own")
+            .map(|r| r.dir)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// The stored server `key`, home and secrets filled in, with the secrets no value was found for.
 pub fn incoming(ctx: &Ctx<'_>, stored: &str, key: &str) -> Result<Option<(Server, Vec<String>)>> {
     let Some(doc) = super::items::read_json(&ctx.dir.join(stored))? else {
@@ -176,6 +203,12 @@ pub fn incoming(ctx: &Ctx<'_>, stored: &str, key: &str) -> Result<Option<(Server
     };
     let (resolved, missing) = ctx.materialize_json(value);
     Ok(Server::from_neutral(&resolved).map(|s| (s, missing)))
+}
+
+/// The stored server as the profile holds it: home paths and secrets still as placeholders.
+pub fn stored_server(dir: &Path, stored: &str, key: &str) -> Result<Option<Server>> {
+    Ok(super::items::read_json(&dir.join(stored))?
+        .and_then(|d| d.get(key).and_then(Server::from_neutral)))
 }
 
 /// The stored server's text, for a fingerprint (`diff`) and the secrets it names.
@@ -200,6 +233,41 @@ pub fn is_skill_path(stored: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_skill_restores_only_into_its_agents_own_folder() {
+        let aenv = AgentEnv::with_path_env(&crate::paths::PathEnv::with_home("/h"));
+        let codex = allowed_roots("codex", &aenv);
+        assert!(codex.contains(&PathBuf::from("/h/.codex/skills")));
+        assert!(!codex.iter().any(|r| r == &PathBuf::from("/h/.codex")));
+        assert_eq!(
+            allowed_roots(SHARED, &aenv),
+            vec![PathBuf::from("/h/.agents/skills")]
+        );
+        assert!(allowed_roots("claude-code", &aenv).is_empty());
+        assert!(allowed_roots("../../x", &aenv).is_empty());
+    }
+
+    /// A token in a URL query or a command argument never reaches the stored profile.
+    #[test]
+    fn stored_servers_carry_no_secret_values() {
+        let token = "sk-live-abcdefghijklmnopqrstuvwxyz012345";
+        let server = Server::from_neutral(&serde_json::json!({
+            "transport": "http",
+            "url": format!("https://x.example/mcp?api_key={token}"),
+            "headers": {"Authorization": format!("Bearer {token}")}
+        }))
+        .unwrap();
+        let stdio = Server::from_neutral(&serde_json::json!({
+            "transport": "stdio", "command": "srv", "args": [format!("--token={token}")]
+        }))
+        .unwrap();
+        let mut book = SecretBook::default();
+        for s in [server, stdio] {
+            let stored = book.redact_json(&tokenize_json(&s.to_neutral(), "/h"));
+            assert!(!stored.to_string().contains(token), "{stored}");
+        }
+    }
 
     #[test]
     fn only_the_agents_skill_layout_is_accepted() {

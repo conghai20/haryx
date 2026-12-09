@@ -27,6 +27,8 @@ public struct AgentSharePlan: Decodable, Sendable {
     public let to: String
     public let dryRun: Bool
     public let backupId: String?
+    /// Names written, in order (empty for a dry run; absent from an older CLI).
+    public let done: [String]?
     public let actions: [Action]
     public let failed: Failure?
 
@@ -99,6 +101,13 @@ extension AgentSharePlan.Action {
 extension AgentSharePlan {
     public var defaultTicks: Set<String> { Set(actions.filter(\.isTickedByDefault).map(\.id)) }
 
+    /// The lines ticked when the sheet opens: links, copies and adds; a replacement only when the
+    /// user asked for that very one by name ("Replace Codex's copy"). Same rule on Windows.
+    public func defaultTicks(for request: AgentShareRequest) -> Set<String> {
+        let named = actions.filter { $0.action == "replace" && request.names.contains($0.name) }
+        return defaultTicks.union(named.map(\.id))
+    }
+
     /// The apply for the ticked lines: their names, `--replace` when a replacement is ticked, and the
     /// kind when the ticked lines share one (so a skill and a server of the same name stay apart).
     /// ponytail: ticking one of a same-named skill and server, with both kinds in the plan, sends both
@@ -118,7 +127,7 @@ extension AgentSharePlan {
             let kept = backupId == nil ? "The items before it were kept." : "The items before it were kept; Undo restores them."
             return "Could not share \(failed.name): \(failed.message). \(kept)"
         }
-        let count = actions.filter(\.isSelectable).count
+        let count = done?.count ?? actions.filter(\.isSelectable).count
         return "Shared \(count) item\(count == 1 ? "" : "s")"
     }
 }

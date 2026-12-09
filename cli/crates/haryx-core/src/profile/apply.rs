@@ -144,7 +144,10 @@ pub fn apply(
             Target::Extra { origin, stored } => {
                 // Re-checked here: an included folder never lands outside the allowed places.
                 let live = ctx.check_extra(origin, stored).map_err(Error::Validation)?;
-                apply_extra(ctx, &ctx.dir.join(stored), &live, &mut backup)?;
+                // Another agent's skill may sit there as a link (to a shared or source folder):
+                // it is replaced by the profile's folder, never written through.
+                let unlink = entry.item.category == super::catalog::Category::OtherAgents;
+                apply_extra(ctx, &ctx.dir.join(stored), &live, unlink, &mut backup)?;
             }
             Target::Json { doc, .. } => json_changes.entry(*doc).or_default().push(entry),
             Target::AgentMcp { agent, key, stored } => {
@@ -241,7 +244,17 @@ fn apply_path(
 }
 
 /// An included folder: add and overwrite files, never delete what is already there.
-fn apply_extra(ctx: &Ctx<'_>, stored: &Path, live: &Path, backup: &mut Backup) -> Result<()> {
+fn apply_extra(
+    ctx: &Ctx<'_>,
+    stored: &Path,
+    live: &Path,
+    unlink: bool,
+    backup: &mut Backup,
+) -> Result<()> {
+    if unlink && crate::fsutil::is_link(live) {
+        backup.keep(live)?; // recorded as the link it is; rollback puts the link back
+        crate::fsutil::remove_link(live)?;
+    }
     // A folder the apply creates is recorded whole, so rollback removes it, not only its files.
     if live.symlink_metadata().is_err() {
         backup.keep(live)?;
@@ -415,7 +428,12 @@ pub fn rollback(env: &ProfileEnv, id: Option<&str>) -> Result<(String, String)> 
     }
     for record in &doc.records {
         current.keep(&record.path)?;
-        walk::remove_any(&record.path)?;
+        // A link (a junction on Windows) is removed as a link, never through to what it leads to.
+        if crate::fsutil::is_link(&record.path) {
+            crate::fsutil::remove_link(&record.path)?;
+        } else {
+            walk::remove_any(&record.path)?;
+        }
         if let Some(target) = &record.link {
             walk::ensure_parent(&record.path)?;
             crate::fsutil::make_link(target, &record.path)?;

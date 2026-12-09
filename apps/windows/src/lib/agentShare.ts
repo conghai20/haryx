@@ -27,6 +27,8 @@ export interface SharePlan {
   to: string;
   dryRun: boolean;
   backupId: string | null;
+  /** Names written, in order (empty for a dry run). */
+  done: string[];
   actions: ShareAction[];
   failed: { name: string; message: string } | null;
 }
@@ -53,6 +55,7 @@ export function parseSharePlan(value: unknown): SharePlan {
     to: v.to,
     dryRun: v.dryRun === true,
     backupId: typeof v.backupId === "string" ? v.backupId : null,
+    done: Array.isArray(v.done) ? v.done.filter((n): n is string => typeof n === "string") : [],
     actions: (v.actions as ShareAction[]).map((a) => ({ ...a, notes: a.notes ?? [], snippet: a.snippet ?? null, skipReason: a.skipReason ?? null })),
     failed: (v.failed ?? null) as SharePlan["failed"],
   };
@@ -125,8 +128,9 @@ export function actionNotes(a: ShareAction): string[] {
 }
 
 /** How many items an apply wrote: every non-skipped line but the one that failed. */
+/** How many items the apply wrote: the CLI lists them, so a run that stopped partway counts right. */
 export function sharedCount(plan: SharePlan): number {
-  return plan.actions.filter((a) => a.action !== "skip" && a.name !== plan.failed?.name).length;
+  return plan.done.length;
 }
 
 /** The inline notice after an apply. */

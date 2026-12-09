@@ -95,6 +95,7 @@ pub fn to_json(to: AgentId, actions: &[Action], outcome: Option<&Outcome>) -> Va
         "to": to.as_str(),
         "dryRun": outcome.is_none(),
         "backupId": outcome.map(|o| o.backup_id.clone()),
+        "done": outcome.map(|o| o.done.clone()).unwrap_or_default(),
         "actions": actions.iter().map(action_json).collect::<Vec<_>>(),
         "failed": outcome.and_then(|o| o.failed.as_ref()).map(|(name, message)| json!({
             "name": name,

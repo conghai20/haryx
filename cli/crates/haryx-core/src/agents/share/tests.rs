@@ -234,3 +234,28 @@ fn each_agent_gets_its_own_shape() {
     );
     assert_eq!(codex.dropped, vec!["bearer_token_env_var"]);
 }
+
+#[test]
+fn a_replace_keeps_what_only_the_target_entry_has() {
+    let f = claude_and_codex();
+    write(
+        &f.home.join(".codex/config.toml"),
+        "[mcp_servers.docs]\nurl = \"https://old.example/mcp\"\nstartup_timeout_sec = 30 # mine\n\n[mcp_servers.docs.tools.search]\napproval = \"never\"\n",
+    );
+    let inv = read(&f.env);
+    let req = ShareRequest {
+        names: vec!["docs".into()],
+        replace: true,
+        from: Some(AgentId::ClaudeCode),
+        ..request(AgentId::Codex)
+    };
+    let actions = plan(&f.env, &inv, &req).unwrap();
+    assert_eq!(find(&actions, "docs").verb, Verb::Replace);
+    apply(&profile_env(&f), AgentId::Codex, &actions).unwrap();
+    let toml = std::fs::read_to_string(f.home.join(".codex/config.toml")).unwrap();
+    assert!(toml.contains("https://docs.example/mcp") && !toml.contains("old.example"));
+    assert!(toml.contains("startup_timeout_sec = 30 # mine"), "{toml}");
+    assert!(
+        toml.contains("[mcp_servers.docs.tools.search]") && toml.contains("approval = \"never\"")
+    );
+}

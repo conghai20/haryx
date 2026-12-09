@@ -81,7 +81,7 @@ struct AgentShareSheet: View {
         do {
             let p = try await cli.json(AgentSharePlan.self, ProfileArgs.sharePreview(request), decoder: ProfileJSON.decoder)
             plan = p
-            ticked = p.defaultTicks
+            ticked = p.defaultTicks(for: request)
         } catch { self.error = error.localizedDescription }
     }
 

@@ -154,6 +154,19 @@ Tasks 6 and 7 run in parallel. Each task is one commit.
   drift; the preview says so. Not yet seen on a real Windows machine.
 - **Replacing a skill folder** moves the old one into the backup first, never deletes it.
 
+## Lessons
+
+- The first build trusted a profile's `origin` for other agents' skills, so an imported profile
+  could restore a "skill" anywhere in the home folder that the include-dir denylist does not name
+  (e.g. `~/.codex`, with a `config.toml` inside). The independent review caught it before merge.
+  A stored skill must now restore exactly at its agent's own skill folder plus its name, and an
+  agent's name must be one HaryX knows. The rule to keep: anything a profile names is untrusted
+  input, checked against where HaryX itself would put it, not against a denylist.
+- The same review found that the apply confirmation listed Claude Code's MCP commands but not the
+  other agents', that applying over a skill link wrote through to the linked folder, that a replace
+  dropped keys only the target had, and that the apps counted shared items differently. All fixed,
+  each with a test; the share JSON now lists `done`.
+
 ## Out of scope
 
 - Plugins, hooks, instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`), subagents, commands.

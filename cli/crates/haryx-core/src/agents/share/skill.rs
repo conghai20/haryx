@@ -45,6 +45,18 @@ pub(super) fn plan(
         );
     }
     let real = expand(env, &source.source);
+    // Replacing a folder that holds (or is) the source would delete the source.
+    let canonical =
+        |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    if replacing && at.exists() && canonical(&real).starts_with(canonical(&at)) {
+        return skip(
+            item.kind,
+            &item.name,
+            Some(source.agent),
+            target,
+            SkipReason::Exists,
+        );
+    }
     let parent = root
         .dir
         .ancestors()
@@ -52,6 +64,15 @@ pub(super) fn plan(
         .unwrap_or(&env.home);
     let linkable = fsutil::can_junction(parent, Some(&real));
     let mut notes = Vec::new();
+    // The agent's skill folder is itself a link: the new skill lands where it leads, which other
+    // agents may read too.
+    if fsutil::is_link(&root.dir) {
+        notes.push(format!(
+            "{} leads to {}: the skill is put there",
+            env.tilde(&root.dir),
+            env.tilde(&canonical(&root.dir))
+        ));
+    }
     if !linkable {
         notes.push("copied: this folder cannot hold a link".to_owned());
     }

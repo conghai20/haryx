@@ -33,6 +33,23 @@ const UNCARRIED: &[&str] = &[
     "disabledTools",
 ];
 
+/// The keys that say what a server runs, in any dialect: a replace takes these from the source and
+/// keeps every other key of the target's entry.
+const SHAPE_KEYS: &[&str] = &[
+    "type",
+    "command",
+    "args",
+    "env",
+    "environment",
+    "url",
+    "httpUrl",
+    "serverUrl",
+    "headers",
+    "http_headers",
+    "enabled",
+    "disabled",
+];
+
 /// One MCP server in no agent's dialect, values included.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Server {
@@ -246,7 +263,7 @@ pub(super) fn plan(
         notes.push(format!("not carried: {}", server.dropped.join(", ")));
     }
     if replacing {
-        notes.push("replaces the entry there".to_owned());
+        notes.push("replaces the entry there; settings only that copy has stay".to_owned());
     }
     Action {
         kind: item.kind,
@@ -361,7 +378,21 @@ fn json_with(text: &str, name: &str, value: Value, to: AgentId) -> Result<String
     let map = container
         .as_object_mut()
         .ok_or_else(|| Error::Config("its server list is not a JSON object".into()))?;
-    map.insert(name.to_owned(), value);
+    let merged = match (map.get(name), value) {
+        // A replace keeps what only the target has (timeouts, tool lists); the keys that say what
+        // the server runs come from the source.
+        (Some(Value::Object(old)), Value::Object(new)) => {
+            let mut kept: Map<String, Value> = old
+                .iter()
+                .filter(|(k, _)| !SHAPE_KEYS.contains(&k.as_str()))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            kept.extend(new);
+            Value::Object(kept)
+        }
+        (_, value) => value,
+    };
+    map.insert(name.to_owned(), merged);
     Ok(format!("{}\n", serde_json::to_string_pretty(&doc)?))
 }
 
@@ -379,13 +410,22 @@ fn toml_with(text: &str, name: &str, value: &Value) -> Result<String> {
         })
         .as_table_mut()
         .ok_or_else(|| Error::Config("config.toml: mcp_servers is not a table".into()))?;
-    let mut table = toml_edit::Table::new();
+    // A replace edits the existing table: other keys, sub-tables and comments stay.
+    if !servers.get(name).is_some_and(toml_edit::Item::is_table) {
+        servers.insert(name, toml_edit::Item::Table(toml_edit::Table::new()));
+    }
+    let table = servers
+        .get_mut(name)
+        .and_then(toml_edit::Item::as_table_mut)
+        .ok_or_else(|| Error::Config(format!("config.toml: mcp_servers.{name} is not a table")))?;
+    for key in SHAPE_KEYS {
+        table.remove(key);
+    }
     for (k, v) in value.as_object().into_iter().flatten() {
         if let Some(item) = toml_value(v) {
             table.insert(k, toml_edit::value(item));
         }
     }
-    servers.insert(name, toml_edit::Item::Table(table));
     Ok(doc.to_string())
 }
 
@@ -461,6 +501,18 @@ impl Server {
             enabled: v.get("enabled").and_then(Value::as_bool),
             dropped: Vec::new(),
         })
+    }
+
+    /// The program and its arguments, or the URL, as one line for a confirmation.
+    pub fn command_line(&self) -> String {
+        match (&self.command, &self.url) {
+            (Some(c), _) => std::iter::once(c.as_str())
+                .chain(self.args.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join(" "),
+            (None, Some(u)) => u.clone(),
+            (None, None) => String::new(),
+        }
     }
 
     /// What it runs, for telling copies apart whatever their dialect: values of variables and

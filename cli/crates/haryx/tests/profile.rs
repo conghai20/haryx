@@ -722,3 +722,82 @@ fn other_agents_travel_in_a_profile_and_roll_back() {
     assert!(!b.home().join(".agents/skills/archify").exists());
     assert!(!b.home().join(".gemini/config/mcp_config.json").exists());
 }
+
+/// A profile is untrusted input: a skill aimed outside its agent's skill folder is left out, the
+/// MCP servers it adds are listed for confirmation (without secrets), and a skill that sits here as
+/// a link is replaced, never written through to where the link leads.
+#[cfg(unix)]
+#[test]
+fn other_agents_from_a_profile_are_confined_listed_and_never_written_through_links() {
+    let a = Machine::new();
+    let token = "sk-live-abcdefghijklmnopqrstuvwxyz012345";
+    let put = |m: &Machine, rel: &str, text: &str| {
+        let path = m.home().join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    put(&a, ".agents/skills/archify/SKILL.md", "# archify\n");
+    put(
+        &a,
+        ".codex/config.toml",
+        &format!(
+            "[mcp_servers.docs]\nurl = \"https://docs.example/mcp\"\nhttp_headers = {{ Authorization = \"Bearer {token}\" }}\n"
+        ),
+    );
+    let file = export_file(&a);
+    a.ok(&["export", file.to_str().unwrap(), "--no-history"]);
+
+    let b = Machine::new();
+    b.ok(&["import", "work", file.to_str().unwrap()]);
+    let entries = |m: &Machine| -> Value {
+        serde_json::from_str(&m.ok(&["apply", "work", "--dry-run", "--json"]).out).unwrap()
+    };
+    let plan = entries(&b);
+    let notes = plan["runs_code"].to_string();
+    assert!(
+        notes.contains("mcp server docs for codex: https://docs.example/mcp"),
+        "{notes}"
+    );
+    assert!(!notes.contains(token));
+
+    // Aim the shared skill at ~/.codex: it drops out of the plan.
+    let manifest_path = b.home().join("store/profiles/work/manifest.json");
+    let mut manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    let good = manifest["agent_skills"][0]["origin"].clone();
+    manifest["agent_skills"][0]["origin"] = Value::from("{{HARYX_HOME}}/.codex");
+    std::fs::write(&manifest_path, manifest.to_string()).unwrap();
+    let ids = entries(&b)["entries"].to_string();
+    assert!(!ids.contains("agent:shared:skill:archify"), "{ids}");
+    manifest["agent_skills"][0]["origin"] = good;
+    std::fs::write(&manifest_path, manifest.to_string()).unwrap();
+
+    // Here, ~/.agents/skills/archify is a link to another copy.
+    put(&b, "elsewhere/archify/SKILL.md", "# someone else's\n");
+    std::fs::create_dir_all(b.home().join(".agents/skills")).unwrap();
+    std::os::unix::fs::symlink(
+        b.home().join("elsewhere/archify"),
+        b.home().join(".agents/skills/archify"),
+    )
+    .unwrap();
+    b.ok(&["apply", "work", "--yes"]);
+    let here = b.home().join(".agents/skills/archify");
+    assert!(
+        !here.symlink_metadata().unwrap().is_symlink(),
+        "the link was replaced"
+    );
+    assert_eq!(
+        std::fs::read_to_string(here.join("SKILL.md")).unwrap(),
+        "# archify\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(b.home().join("elsewhere/archify/SKILL.md")).unwrap(),
+        "# someone else's\n",
+        "never written through the link"
+    );
+    b.ok(&["rollback"]);
+    assert!(
+        here.symlink_metadata().unwrap().is_symlink(),
+        "rollback puts the link back"
+    );
+}

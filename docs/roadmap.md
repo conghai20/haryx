@@ -12,9 +12,9 @@ across machines through one file. Plan: [ai-profile-plan.md](ai-profile-plan.md)
 
 ## What every coding agent can use
 `haryx ai profile agents` and the This machine table on Setup profiles: the skills, MCP servers and
-plugins of every installed coding agent, read only. Built 2026-12-09 (part 1). Still to do: a hand
-test on Windows for the paths the docs do not give, and Windsurf on a real install. Part 2, built
-2026-12-09: `ai profile agents share` gives one agent another's skills and MCP servers, and
+plugins of every installed coding agent, read only. Shipped in 0.3.14 (part 1). Still to do: a hand
+test on Windows for the paths the docs do not give, and Windsurf on a real install. Part 2, shipped
+in 0.3.14: `ai profile agents share` gives one agent another's skills and MCP servers, and
 profiles carry every agent's setup (`other-agents`) so machines compare and apply across every
 agent. Still to do for both parts: a hand test on Windows, Windsurf on a real install. Plans:
 [agent-inventory-plan.md](agent-inventory-plan.md), [agent-share-plan.md](agent-share-plan.md).

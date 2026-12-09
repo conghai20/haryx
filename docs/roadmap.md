@@ -10,6 +10,14 @@ Shipped in 0.1.0; both apps run `haryx`.
 `haryx ai profile`: list, save, export, import and apply a Claude Code setup (skills, hooks, MCPs, plugins)
 across machines through one file. Plan: [ai-profile-plan.md](ai-profile-plan.md).
 
+## What every coding agent can use
+`haryx ai profile agents` and the This machine table on Setup profiles: the skills, MCP servers and
+plugins of every installed coding agent, read only. Built 2026-12-09 (part 1). Still to do: a hand
+test on Windows for the paths the docs do not give, and Windsurf on a real install. Next, part 2:
+copy skills and MCP servers from one agent to another through `ai profile plan/apply`, and carry
+the other agents' setup in a profile so machines compare across every agent. Plan:
+[agent-inventory-plan.md](agent-inventory-plan.md).
+
 ## Continue a session on another account
 When the account of a `haryx run` session runs out, end that stuck session and resume the same
 conversation on another account in one click, in its group first. A plain `claude` session needs

@@ -101,14 +101,12 @@ enum DashboardSection: String, CaseIterable, Identifiable {
 
 extension View {
     /// The frame every settings-style pane uses (DESIGN.md "Settings Row"): the Form in the HaryX
-    /// settings style, one column at most `maxWidth` wide and aligned to the leading edge under the
-    /// pane title, inside a scroll area that fills the window.
-    func paneFrame(maxWidth: CGFloat = 680) -> some View {
+    /// settings style, one column as wide as the window, inside a scroll area that fills it.
+    func paneFrame() -> some View {
         ScrollView {
             // The tide style is a plain stack, so the page scrolls as one; a list inside it (the
             // This machine table) keeps its own scrolling.
             formStyle(.tide)
-                .frame(maxWidth: maxWidth, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

@@ -12,7 +12,9 @@ struct MenuBarPanel: View {
     var body: some View {
         let rows = store.shownProviders
         let open = store.panelRow
-        GlassEffectContainer(spacing: 12) {
+        // Spacing is the distance at which glass shapes melt into one; the panel's button rows sit
+        // 8 pt apart, so anything above 0 stitches neighbours (Run + Manage) together.
+        GlassEffectContainer(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 header(open)
                 Hairline().padding(.vertical, 10)

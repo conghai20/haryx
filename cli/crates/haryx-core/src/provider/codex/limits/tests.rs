@@ -105,10 +105,20 @@ fn json_has_the_contract_fields() {
     assert_eq!(five["willLastToReset"], true);
 }
 
+/// The log is dated `NOW`, so a test that reads "now" from it runs on the fixture's clock, not the
+/// real one: the fixture sign-in (refreshed 2026-12-01) would look 8 days stale from 2026-12-09.
 fn write_rollout(home: &std::path::Path, body: &str) {
     let day = home.join("sessions/2026/12/05");
     std::fs::create_dir_all(&day).unwrap();
-    std::fs::write(day.join("rollout-2026-12-05T10-00-00-abc.jsonl"), body).unwrap();
+    let file = day.join("rollout-2026-12-05T10-00-00-abc.jsonl");
+    std::fs::write(&file, body).unwrap();
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(NOW as u64);
+    std::fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(at)
+        .unwrap();
 }
 
 #[test]
@@ -130,7 +140,8 @@ fn active_account_reads_the_newest_log_and_inactive_ones_the_api() {
     s.log_switch(0, a.num).unwrap();
     write_rollout(s.codex_home(), &sample("acct-a", "user-a", 71.0));
 
-    let now = rollout::mtime(&s.codex_home().join("sessions")).unwrap_or(NOW) + 10;
+    // The log is dated NOW (see write_rollout): ten seconds later it is the newest reading.
+    let now = NOW + 10;
     let all = read_all(&s, &ep, now, true);
     assert_eq!(all[&a.num].source, Source::Log);
     assert_eq!(all[&a.num].five_hour.as_ref().unwrap().used_pct, 71.0);

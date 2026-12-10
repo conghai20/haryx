@@ -128,6 +128,9 @@ fn entry_json(e: &Entry) -> Value {
             "host": m.host,
             "envKeys": m.env_keys,
         })),
+        // A skill folder's size and newest file, so a person can tell which different copy is newer.
+        "bytes": e.stats.map(|s| s.bytes),
+        "modified": e.stats.and_then(|s| s.modified).and_then(|t| jiff::Timestamp::from_second(t).ok()).map(|t| t.to_string()),
     })
 }
 
@@ -263,7 +266,7 @@ fn print_against(a: &Against) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haryx_core::agents::{AgentReport, McpInfo};
+    use haryx_core::agents::{AgentReport, FolderStats, McpInfo};
 
     fn entry(agent: AgentId, hash: &str) -> Entry {
         Entry {
@@ -274,6 +277,7 @@ mod tests {
             status: Status::Ok,
             enabled: None,
             mcp: None,
+            stats: None,
         }
     }
 
@@ -291,7 +295,16 @@ mod tests {
                     kind: Kind::Skill,
                     name: "both".into(),
                     origin: None,
-                    agents: vec![entry(AgentId::ClaudeCode, "a"), entry(AgentId::Codex, "a")],
+                    agents: vec![
+                        Entry {
+                            stats: Some(FolderStats {
+                                bytes: 2048,
+                                modified: Some(1_765_270_800),
+                            }),
+                            ..entry(AgentId::ClaudeCode, "a")
+                        },
+                        entry(AgentId::Codex, "a"),
+                    ],
                     shadowed: vec![],
                 },
                 Item {
@@ -362,6 +375,13 @@ mod tests {
         let mcp = &v["items"][1]["agents"][0]["mcp"];
         assert_eq!(mcp["envKeys"][0], "TOKEN");
         assert_eq!(mcp["host"], "h.dev");
+        assert!(
+            v["items"][1]["agents"][0]["modified"].is_null(),
+            "a server has no folder stats"
+        );
+        let skill = &v["items"][0]["agents"][0];
+        assert_eq!(skill["bytes"], 2048);
+        assert_eq!(skill["modified"], "2025-12-09T09:00:00Z");
         assert!(v["against"].is_null());
     }
 

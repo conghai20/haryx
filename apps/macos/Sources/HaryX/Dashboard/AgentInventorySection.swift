@@ -172,7 +172,8 @@ struct AgentInventorySection: View {
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(rows) { item in
-                                AgentTableRow(inventory: inv, item: item, selected: model.selection?.id == item.id) {
+                                AgentTableRow(inventory: inv, item: item, selected: model.selection?.id == item.id,
+                                              emphasized: tableFocused) {
                                     model.selection = item
                                     tableFocused = true
                                 }
@@ -186,6 +187,9 @@ struct AgentInventorySection: View {
                     .frame(height: CGFloat(min(rows.count, Self.visibleRows)) * (Self.rowHeight + 1))
                     .focusable()
                     .focused($tableFocused)
+                    // A selected row shows the focus, as in a native list (accent while focused,
+                    // grey when not); the box keeps a ring only while focused with nothing selected.
+                    .focusEffectDisabled(model.selection != nil)
                     .onMoveCommand { move($0, in: rows, proxy: proxy) }
                     .onExitCommand { model.selection = nil }
                 }
@@ -221,7 +225,8 @@ struct AgentInventorySection: View {
 
 /// Fixed widths shared by the header and the rows, so the columns line up.
 enum AgentColumn {
-    static let agent: CGFloat = 58
+    /// Wide enough for "Antigravity" and the menu chevron on one line.
+    static let agent: CGFloat = 68
     static let profile: CGFloat = 110
     /// The name keeps at least this much, so adding the compare column cannot squeeze it to a stub.
     static let name: CGFloat = 130
@@ -297,6 +302,8 @@ struct AgentTableRow: View {
     let inventory: AgentInventory
     let item: AgentInventory.Item
     let selected: Bool
+    /// The table has keyboard focus: the selection is drawn in the accent, otherwise in grey.
+    var emphasized = true
     let select: () -> Void
 
     var body: some View {
@@ -325,7 +332,7 @@ struct AgentTableRow: View {
             }
             .padding(.horizontal, 6)
             .frame(maxHeight: .infinity)
-            .background(selected ? Color.accentColor.opacity(0.18) : .clear)
+            .background(selected ? (emphasized ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.08)) : .clear)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

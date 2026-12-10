@@ -45,9 +45,13 @@ public struct AgentInventory: Decodable, Sendable {
         public let status: String
         public let enabled: Bool?
         public let mcp: MCP?
+        /// A skill folder's size; absent for MCP servers, plugins and older CLIs.
+        public let bytes: Int64?
+        /// When the skill folder's newest file changed (ISO 8601); absent like `bytes`.
+        public let modified: String?
 
         public init(agent: String, source: String = "", via: String = "own", hash: String? = nil, status: String = "ok",
-                    enabled: Bool? = nil, mcp: MCP? = nil) {
+                    enabled: Bool? = nil, mcp: MCP? = nil, bytes: Int64? = nil, modified: String? = nil) {
             self.agent = agent
             self.source = source
             self.via = via
@@ -55,7 +59,11 @@ public struct AgentInventory: Decodable, Sendable {
             self.status = status
             self.enabled = enabled
             self.mcp = mcp
+            self.bytes = bytes
+            self.modified = modified
         }
+
+        public var modifiedDate: Date? { modified.flatMap { try? Date($0, strategy: .iso8601) } }
     }
 
     /// An MCP server's shape. `envKeys` holds env var and header names; the CLI never sends values.
@@ -127,6 +135,25 @@ extension AgentInventory {
         return hash != reference
     }
 
+    /// The copy to keep when a row's copies differ: the one changed last. Nil while every copy is the
+    /// same, or when the newest cannot be told apart (no dates, or a tie).
+    public static func newest(_ item: Item) -> String? {
+        guard Set(item.agents.compactMap(\.hash)).count > 1 else { return nil }
+        let dated = item.agents.compactMap { e in e.modifiedDate.map { (e.agent, $0) } }
+        guard let latest = dated.map(\.1).max(), dated.filter({ $0.1 == latest }).count == 1 else { return nil }
+        return dated.first { $0.1 == latest }?.0
+    }
+
+    /// A search ignores case and accents, so a query typed with a Vietnamese keyboard ("có") still
+    /// finds "codegraph". Đ is a letter of its own to Foundation, so it is mapped to d first.
+    public static func matches(_ name: String, query: String) -> Bool {
+        func fold(_ s: String) -> String {
+            s.replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "D")
+                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        }
+        return fold(name).contains(fold(query))
+    }
+
     /// A problem wins over off, off over a different copy.
     public static func cell(_ item: Item, agent: String) -> Cell {
         guard let entry = item.agents.first(where: { $0.agent == agent }) else { return .missing }
@@ -173,7 +200,7 @@ extension AgentInventory {
         }
         let q = query.trimmingCharacters(in: .whitespaces)
         return (here + there).filter { item in
-            (!onlyGaps || Self.isGap(item, agents: agents)) && (q.isEmpty || item.name.localizedCaseInsensitiveContains(q))
+            (!onlyGaps || Self.isGap(item, agents: agents)) && (q.isEmpty || Self.matches(item.name, query: q))
         }
     }
 

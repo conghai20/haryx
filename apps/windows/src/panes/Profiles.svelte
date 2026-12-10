@@ -9,7 +9,7 @@
   import { describeError } from "../lib/errors";
   import { store } from "../lib/store.svelte";
   import { canExport, exportArgs, MIN_PASSPHRASE, saveArgs, type ProfileParts } from "../lib/profiles";
-  import { hookSummary, tildePath } from "../lib/text";
+  import { bytesText, hookSummary, tildePath } from "../lib/text";
   import Icon from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
   import Disclosure from "../components/Disclosure.svelte";
@@ -88,12 +88,7 @@
 
   const titleOf = (c: string) => CATEGORIES.find(([n]) => n === c)?.[1] ?? c;
   const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
-  function bytes(n: number): string {
-    const units = ["bytes", "KB", "MB", "GB"];
-    let v = n, u = 0;
-    while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
-    return u === 0 ? `${n} bytes` : `${v.toFixed(1)} ${units[u]}`;
-  }
+  const bytes = bytesText;
   let parts = $derived<ProfileParts>({ history, bundle, credentials, claudeJson, signed, cache, dirs });
   let exportOk = $derived(canExport(parts, encryptExport, exportPass, exportAgain));
 

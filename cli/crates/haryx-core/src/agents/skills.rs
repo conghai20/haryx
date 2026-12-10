@@ -9,7 +9,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::env::AgentEnv;
-use super::{Found, Kind, Status};
+use super::{FolderStats, Found, Kind, Status};
 use crate::profile::catalog::ignored_child;
 use crate::profile::walk::tree_hash;
 
@@ -20,18 +20,25 @@ const SKIPPED_DIRS: &[&str] = &[".git", "node_modules"];
 /// Files hashed per skill at most; a bigger folder is fingerprinted by its first files, in order.
 const MAX_FILES: usize = 10_000;
 
+/// A read skill folder: its hash, size and newest file.
+type Hashed = Option<(String, FolderStats)>;
+
 /// Hashes by real folder, so a skill several agents read is hashed once per [`super::read`].
 #[derive(Default)]
-pub(crate) struct HashCache(RefCell<BTreeMap<PathBuf, Option<String>>>);
+pub(crate) struct HashCache(RefCell<BTreeMap<PathBuf, Hashed>>);
 
 impl HashCache {
-    fn hash(&self, real: &Path) -> Option<String> {
+    fn hash(&self, real: &Path) -> Hashed {
         if let Some(hit) = self.0.borrow().get(real) {
             return hit.clone();
         }
-        let hash = folder_hash(real).ok().map(|h| format!("sha256:{h}"));
-        self.0.borrow_mut().insert(real.to_path_buf(), hash.clone());
-        hash
+        let hashed = folder_hash(real)
+            .ok()
+            .map(|(h, stats)| (format!("sha256:{h}"), stats));
+        self.0
+            .borrow_mut()
+            .insert(real.to_path_buf(), hashed.clone());
+        hashed
     }
 }
 
@@ -102,6 +109,7 @@ fn skill(
             status: Status::Broken,
             enabled: None,
             mcp: None,
+            stats: None,
             name,
         });
     }
@@ -109,7 +117,7 @@ fn skill(
         return None;
     }
     let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let hash = cache.hash(&real);
+    let (hash, stats) = cache.hash(&real).unzip();
     // A folder that could not be read has no hash; say so rather than show it as fine.
     let status = if hash.is_some() {
         Status::Ok
@@ -125,18 +133,21 @@ fn skill(
         status,
         enabled: None,
         mcp: None,
+        stats,
         name,
     })
 }
 
 /// Hash of a skill folder: every file's relative path and content, in order. Symlinks are followed,
 /// each real folder once (so a link back to a parent cannot loop); `.git` and `node_modules` are left
-/// out; files are read in chunks, never whole.
-fn folder_hash(root: &Path) -> std::io::Result<String> {
+/// out; files are read in chunks, never whole. Also sums the hashed files' sizes and finds the
+/// newest of them.
+fn folder_hash(root: &Path) -> std::io::Result<(String, FolderStats)> {
     let mut parts = Vec::new();
     let mut visited = BTreeSet::new();
-    hash_dir(root, "", &mut visited, &mut parts)?;
-    Ok(tree_hash(parts))
+    let mut stats = FolderStats::default();
+    hash_dir(root, "", &mut visited, &mut parts, &mut stats)?;
+    Ok((tree_hash(parts), stats))
 }
 
 fn hash_dir(
@@ -144,6 +155,7 @@ fn hash_dir(
     prefix: &str,
     visited: &mut BTreeSet<PathBuf>,
     parts: &mut Vec<(String, String)>,
+    stats: &mut FolderStats,
 ) -> std::io::Result<()> {
     if !visited.insert(std::fs::canonicalize(dir)?) {
         return Ok(());
@@ -168,12 +180,20 @@ fn hash_dir(
             continue;
         };
         if meta.is_dir() {
-            hash_dir(&path, &rel, visited, parts)?;
+            hash_dir(&path, &rel, visited, parts, stats)?;
         } else if meta.is_file() {
             parts.push((rel, file_hash(&path)?));
+            stats.bytes += meta.len();
+            let modified = meta.modified().ok().and_then(unix_seconds);
+            stats.modified = stats.modified.max(modified);
         }
     }
     Ok(())
+}
+
+fn unix_seconds(t: std::time::SystemTime) -> Option<i64> {
+    let secs = t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    i64::try_from(secs).ok()
 }
 
 fn file_hash(path: &Path) -> std::io::Result<String> {

@@ -25,9 +25,10 @@ struct AgentItemInspector: View {
             if item.agents.isEmpty, let against = inventory.against {
                 Section { Text("Only in the saved profile \(against.profile); no agent on this Mac has it.").foregroundStyle(.secondary) }
             }
-            ForEach(inventory.agents) { agent in
+            ForEach(inventory.agents.filter { !lacking.contains($0) }) { agent in
                 agentSection(agent)
             }
+            if !lacking.isEmpty { lackingSection }
             if !item.shadowed.isEmpty {
                 Section("Not used (an earlier copy wins)") {
                     ForEach(item.shadowed, id: \.self) { copy in
@@ -37,6 +38,33 @@ struct AgentItemInspector: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Agents with no copy and nothing to say against a compared profile: one line for all of them,
+    /// rather than a "Does not have it" block each.
+    private var lacking: [AgentInventory.Agent] {
+        inventory.agents.filter { agent in
+            !item.agents.contains { $0.agent == agent.id }
+                && inventory.compareState(kind: item.kind, name: item.name, agent: agent.id) == nil
+        }
+    }
+
+    @ViewBuilder private var lackingSection: some View {
+        let addable = lacking.filter { AgentInventory.shareOffer(item, agent: $0.id) == .add }
+        Section("Does not have it") {
+            Text(ListFormatter.localizedString(byJoining: lacking.map(\.name))).foregroundStyle(.secondary)
+            if !addable.isEmpty {
+                Menu("Add to…") {
+                    ForEach(addable) { agent in
+                        Button("\(agent.name)…") {
+                            share(AgentShareRequest(to: agent.id, kind: item.kind, names: [item.name]))
+                        }
+                    }
+                }
+                .fixedSize()
+                .help("Preview giving one of these agents this \(AgentInventory.kindName(item.kind).lowercased())")
+            }
+        }
     }
 
     /// One agent's block: its copy (or that it has none), its compare state, and the share button.
@@ -66,6 +94,16 @@ struct AgentItemInspector: View {
     @ViewBuilder private func entryRows(_ entry: AgentInventory.Entry) -> some View {
         LabeledContent("Source") { path(entry.source) }
         LabeledContent("Via", value: AgentInventory.viaText(entry.via))
+        if let changed = changedText(entry) {
+            LabeledContent("Changed") {
+                // The newest of copies that differ is the one to keep; say which.
+                if AgentInventory.newest(item) == entry.agent {
+                    Text("\(changed) · newest").fontWeight(.semibold)
+                } else {
+                    Text(changed)
+                }
+            }
+        }
         LabeledContent("Status") {
             Text(AgentInventory.statusText(entry.status))
                 .foregroundStyle(entry.status == "ok" ? .secondary : entry.status == "broken" ? Brand.limit : Brand.warn)
@@ -78,6 +116,13 @@ struct AgentItemInspector: View {
             LabeledContent(mcp.transport == "stdio" ? "Env vars" : "Env vars and headers",
                            value: mcp.envKeys.isEmpty ? "none" : mcp.envKeys.joined(separator: ", "))
         }
+    }
+
+    /// "9 Dec 2026 · 576 KB" for a skill folder; nil when the CLI sent neither.
+    private func changedText(_ entry: AgentInventory.Entry) -> String? {
+        let parts = [entry.modifiedDate?.formatted(date: .abbreviated, time: .omitted),
+                     entry.bytes?.formatted(.byteCount(style: .file))].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func path(_ text: String) -> some View {

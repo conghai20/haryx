@@ -30,6 +30,10 @@ export interface InventoryEntry {
   status: string;
   enabled: boolean | null;
   mcp: McpInfo | null;
+  /** A skill folder's size; absent for MCP servers, plugins and older CLIs. */
+  bytes?: number | null;
+  /** When the skill folder's newest file changed (ISO 8601); absent like `bytes`. */
+  modified?: string | null;
 }
 
 export interface InventoryItem {
@@ -205,6 +209,28 @@ export function rowsOf(inv: AgentInventory, kind: ItemKind): InventoryItem[] {
     .map((c) => c.name);
   const extra = [...new Set(there)].map((name): InventoryItem => ({ kind, name, origin: null, agents: [], shadowed: [] }));
   return [...here, ...extra];
+}
+
+/**
+ * The copy to keep when a row's copies differ: the agent whose copy changed last. Null while every
+ * copy is the same, or when the newest cannot be told apart (no dates, or a tie). Same rule as macOS.
+ */
+export function newestAgent(item: Pick<InventoryItem, "agents">): string | null {
+  if (new Set(item.agents.map((e) => e.hash).filter((h) => h !== null)).size < 2) return null;
+  const dated = item.agents.flatMap((e) => (e.modified ? [{ agent: e.agent, at: Date.parse(e.modified) }] : []))
+    .filter((d) => !Number.isNaN(d.at));
+  const latest = Math.max(...dated.map((d) => d.at));
+  const top = dated.filter((d) => d.at === latest);
+  return top.length === 1 ? top[0]!.agent : null;
+}
+
+/**
+ * A search ignores case and accents, so a query typed with a Vietnamese keyboard ("có") still finds
+ * "codegraph". Đ has no decomposition, so it is mapped to d first. Same rule as macOS.
+ */
+export function matchesQuery(name: string, query: string): boolean {
+  const fold = (s: string) => s.replace(/[đĐ]/g, "d").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return fold(name).includes(fold(query.trim()));
 }
 
 /**

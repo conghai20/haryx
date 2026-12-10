@@ -104,3 +104,11 @@ export function wakeFailedSignedOut(result: string | null | undefined): boolean 
   const r = result?.toLowerCase() ?? "";
   return r.startsWith("failed") && /401|signed|relogin|unauthorized/.test(r);
 }
+
+/** A size in the units the Profiles pane uses: "512 bytes", "1.5 KB", "77.4 MB". */
+export function bytesText(n: number): string {
+  const units = ["bytes", "KB", "MB", "GB"];
+  let v = n, u = 0;
+  while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
+  return u === 0 ? `${n} bytes` : `${v.toFixed(1)} ${units[u]}`;
+}

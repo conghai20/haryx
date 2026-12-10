@@ -10,12 +10,13 @@
   import { store } from "../lib/store.svelte";
   import {
     agentName, cellState, COMPARE_WORDS, compareState, compareSummary, hasGap, inventoryArgs, KINDS, parseAgentInventory,
-    rowsOf, shareChoice, STATUS_WORDS, stepRow, viaWords, type AgentInventory, type CellState, type InventoryItem, type ItemKind,
+    rowsOf, shareChoice, STATUS_WORDS, stepRow, matchesQuery, newestAgent, viaWords, type AgentInventory, type CellState, type InventoryItem, type ItemKind,
   } from "../lib/agentInventory";
+  import { bytesText } from "../lib/text";
   import { rollbackArgs, sharedNotice, type SharePlan, type ShareRequest } from "../lib/agentShare";
   import Icon, { type IconName } from "../components/Icon.svelte";
   import ContextMenu from "../components/ContextMenu.svelte";
-  import type { MenuSection } from "../components/MenuButton.svelte";
+  import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
   import AgentShareDialog from "../components/AgentShareDialog.svelte";
 
   let { profiles }: { profiles: string[] } = $props();
@@ -39,7 +40,7 @@
   let rows = $derived(
     allRows
       .filter((r) => !onlyGaps || hasGap(r, agentIds))
-      .filter((r) => !query.trim() || r.name.toLowerCase().includes(query.trim().toLowerCase())),
+      .filter((r) => !query.trim() || matchesQuery(r.name, query)),
   );
   let showSearch = $derived(allRows.length > SEARCH_FROM);
   const keyOf = (r: InventoryItem) => `${r.kind}:${r.name}`;
@@ -154,6 +155,20 @@
   const kindTitle = (k: ItemKind) => KINDS.find((x) => x.kind === k)?.title ?? k;
   // "Search MCP servers" keeps its acronym; the others read in lower case.
   let searchNoun = $derived(kind === "mcp" ? kindTitle(kind) : kindTitle(kind).toLowerCase());
+  /** "9 Dec 2026 · 576.0 KB" for a skill folder; null when the CLI sent neither. */
+  function changedWords(e: { modified?: string | null; bytes?: number | null }): string | null {
+    const date = e.modified ? new Date(e.modified).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : null;
+    const parts = [date, e.bytes != null ? bytesText(e.bytes) : null].filter((p) => p !== null);
+    return parts.length > 0 ? parts.join(" · ") : null;
+  }
+  /** Agents with no copy and nothing to say against a compared profile: one line for all of them. */
+  let lacking = $derived(
+    selected && inv
+      ? inv.agents.filter((a) => !selected.agents.some((e) => e.agent === a.id) && !compareState(inv?.against ?? null, selected.kind, selected.name, a.id))
+      : [],
+  );
+  let addable = $derived(selected ? lacking.filter((a) => shareChoice(selected, a.id) === "add") : []);
+  let newest = $derived(selected ? newestAgent(selected) : null);
   const enabledWords = (on: boolean | null) => (on === null ? null : on ? "On" : "Off");
 
   onMount(load);
@@ -266,7 +281,7 @@
           {#if selected.agents.length === 0 && inv.against}
             <p class="caption secondary">Only in profile {inv.against.profile}, not on this PC.</p>
           {/if}
-          {#each inv.agents as a (a.id)}
+          {#each inv.agents.filter((x) => !lacking.includes(x)) as a (a.id)}
             {@const e = selected.agents.find((x) => x.agent === a.id)}
             {@const choice = shareChoice(selected, a.id)}
             {@const cmp = compareState(inv.against, selected.kind, selected.name, a.id)}
@@ -278,6 +293,8 @@
               {:else}
                 <div class="row"><span class="secondary">Source</span><code class="truncate" title={e.source}>{e.source}</code></div>
                 <div class="row"><span class="secondary">Via</span><span>{viaWords(e.via)}</span></div>
+                {@const changed = changedWords(e)}
+                {#if changed}<div class="row"><span class="secondary">Changed</span><span class:strong={newest === a.id}>{changed}{newest === a.id ? " · newest" : ""}</span></div>{/if}
                 <div class="row"><span class="secondary">Status</span><span class:warn={e.status !== "ok"}>{STATUS_WORDS[e.status] ?? e.status}</span></div>
                 {#if enabledWords(e.enabled)}<div class="row"><span class="secondary">Enabled</span><span>{enabledWords(e.enabled)}</span></div>{/if}
                 {#if e.mcp}
@@ -294,6 +311,16 @@
               {/if}
             </section>
           {/each}
+          {#if lacking.length > 0}
+            <section>
+              <h3>Does not have it</h3>
+              <p class="caption secondary">{lacking.map((a) => a.name).join(", ")}</p>
+              {#if addable.length > 0}
+                {@const name = selected.name}
+                <span class="act"><MenuButton label="Add to…" align="start" sections={[{ heading: null, items: addable.map((a) => ({ label: `${a.name}…`, onpick: () => share(a.id, [name], false) })) }]} /></span>
+              {/if}
+            </section>
+          {/if}
           {#if selected.shadowed.length > 0}
             <section>
               <h3>Not used (an earlier copy wins)</h3>
@@ -372,6 +399,7 @@
   .col-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0; font: inherit; color: inherit; background: transparent; }
   .chev { display: inline-flex; transform: rotate(90deg); color: var(--label-3); }
   .act { align-self: flex-start; }
+  .strong { font-weight: 600; }
   aside { padding: 14px; border-radius: var(--radius-card); background: var(--fill); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   aside header { display: flex; align-items: flex-start; gap: 8px; }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

@@ -11,6 +11,12 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- `haryx ai profile agents --json` gives each skill copy its size and the date of its newest file
+  (`bytes`, `modified`). Both apps show them in the side panel as "Changed", and when a row's copies
+  differ they mark the newest, so "Replace Codex's copy" is a choice you can judge.
+
 ### Changed
 
 - Settings pages (App preferences, Team, Wake, Folder mappings and the rest) fill the dashboard
@@ -40,6 +46,14 @@ cannot be released without one. Sections, in this order, only when they have ent
   as on Windows, and both apps name it ("Copy the skills Codex lacks…"). A key under the table
   explains each mark, and the arrow keys move the selection and its side panel (Escape closes it).
   macOS has one Refresh, in the toolbar, which now reads the agents as well as the saved profiles.
+
+- Setup profiles, both apps: the This machine search ignores accents as well as case: a query typed
+  with a Vietnamese keyboard ("có", "ước") no longer empties the table.
+- Setup profiles, both apps: the side panel lists the agents that lack an item once ("Does not have
+  it: Codex, Gemini CLI, …") with one Add to… menu, instead of a block per agent.
+- Setup profiles, macOS: a clicked table no longer keeps a blue ring around its box; the selected
+  row shows the focus as in a native list. The agent column headings no longer break mid-word
+  ("Antigrav-ity"). Windows never had either problem.
 
 ## [0.3.14] - 2026-12-09
 

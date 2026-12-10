@@ -134,7 +134,7 @@ struct LiveUsageSection: View {
             .help(loadError ?? "")
             .disabled(status == nil || working || store.cli == nil)
         } header: { Text("Live usage") } footer: {
-            Text("Claude Code reads your usage from every reply it gets. With this on, its statusline hands that to HaryX, so the account a session runs on is current without asking the usage endpoint. Sessions pick it up on their next update.")
+            Text("Claude Code reads your usage from every reply it gets. With this on, its statusline hands that to HaryX, so the account a session runs on is current without asking the usage endpoint. Near your switch line, HaryX still asks it after a minute with no new reading: a session that hits its limit gets no more replies to read from. Sessions pick it up on their next update.")
         }
         .task { await load() }
     }

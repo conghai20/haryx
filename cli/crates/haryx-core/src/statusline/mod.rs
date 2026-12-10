@@ -14,6 +14,10 @@
 //! usage never falls, so a lower figure for the same window is an older reading and is dropped,
 //! and a reading equal to the stored one says nothing new. While readings keep arriving the
 //! collector does not poll the account (a [`HOLD_S`] hold); once they stop, polling resumes.
+//!
+//! Near a switch line the hold is [`NEAR_LINE_HOLD_S`] and the account is due when it ends: a
+//! request refused at the limit hands the statusline no new reading, so readings stop exactly when
+//! the account runs out, and only the endpoint can then say so.
 
 mod install;
 mod owner;
@@ -33,7 +37,7 @@ use crate::error::Result;
 use crate::oauth::{build_usage_result, iso_utc, parse_iso_epoch, py_num};
 use crate::paths;
 use crate::switcher::Switcher;
-use crate::usage_store::Identity;
+use crate::usage_store::{Identity, LiveHold};
 
 /// `lastGood["source"]` of a reading taken from Claude Code's statusline input.
 pub const SOURCE: &str = "statusline";
@@ -42,6 +46,10 @@ pub const SOURCE: &str = "statusline";
 /// slowest poll cadence ([`crate::poll_policy::ACTIVE_MAX_INTERVAL_S`]), so a session that stops
 /// sending readings costs no more than one skipped poll.
 pub const HOLD_S: f64 = crate::poll_policy::ACTIVE_MAX_INTERVAL_S;
+
+/// The hold near a switch line ([`crate::poll_policy::near_a_line`]): the engine's urgent cadence,
+/// so an account that ran out is switched away from as soon as without Live usage.
+pub const NEAR_LINE_HOLD_S: f64 = crate::poll_policy::URGENT_INTERVAL_S;
 
 /// Resets this close together are the same window (the endpoint and the headers round the
 /// reset differently).
@@ -154,6 +162,16 @@ pub fn advance(stored: Option<&Value>, fresh: &Map<String, Value>) -> Option<Val
     Some(Value::Object(merged))
 }
 
+/// How a stored reading holds its account off the collectors: [`HOLD_S`], then the account's plan;
+/// near a switch line [`NEAR_LINE_HOLD_S`], then due (module docs).
+pub fn hold_for(usage: &Value, threshold: f64, weekly: Option<f64>, models: &[String]) -> LiveHold {
+    if crate::poll_policy::near_a_line(Some(usage), models, threshold, weekly) {
+        LiveHold::ThenDue(NEAR_LINE_HOLD_S)
+    } else {
+        LiveHold::ThenPlan(HOLD_S)
+    }
+}
+
 /// `(email, organizationUuid)` of the login in the session's config home.
 fn session_identity(switcher: &Switcher) -> Option<(String, String)> {
     let path = paths::global_config_path_in(switcher.path_env());
@@ -236,15 +254,18 @@ pub fn feed(switcher: &Switcher, input: &Value) -> Result<Fed> {
     };
     let stored = match reading(input) {
         Some(fresh) => {
+            let (threshold, weekly, models) = switcher.poll_policy_inputs();
             switcher
                 .usage_store
-                .advance_live(&slot, &identity, HOLD_S, |old, now| {
+                .advance_live(&slot, &identity, |old, now| {
                     let trusted = match owner(old, &fresh, now) {
                         Owner::Same => true,
                         Owner::Other => false,
                         Owner::Unknown => answered_since(switched_at(switcher), transcript(input)),
                     };
-                    trusted.then(|| advance(old, &fresh)).flatten()
+                    let usage = trusted.then(|| advance(old, &fresh)).flatten()?;
+                    let hold = hold_for(&usage, threshold, weekly, &models);
+                    Some((usage, hold))
                 })?
         }
         None => false,

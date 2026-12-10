@@ -103,6 +103,20 @@ pub const RESET_SLACK_S: f64 = 60.0;
 pub const SCOPED_PROBE_RETRY_S: f64 = 3600.0;
 pub const SCOPED_PROBE_MAX_PAUSE_S: f64 = 7.0 * 86400.0;
 
+/// Whether any relevant window of `usage` is within [`ESCALATION_MARGIN_PCT`] of its own switch
+/// line (or past it): the band where the engine refreshes every candidate and a reading must not
+/// be left to age.
+pub fn near_a_line(
+    usage: Option<&Value>,
+    models: &[String],
+    threshold: f64,
+    weekly_threshold: Option<f64>,
+) -> bool {
+    relevant_windows(usage, models).iter().any(|w| {
+        w.pct >= window_line(&w.label, threshold, weekly_threshold) - ESCALATION_MARGIN_PCT
+    })
+}
+
 /// Utilization of the binding (worst) relevant window, or `None`.
 pub fn binding_pct(usage: Option<&Value>, models: &[String]) -> Option<f64> {
     account_headroom(usage, models).map(|h| 100.0 - h)

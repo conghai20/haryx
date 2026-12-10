@@ -8,7 +8,9 @@ use serde_json::{Value, json};
 use super::{AutoSwitchEngine, Event, EventBody, TickOutcome};
 use crate::oauth::tests::stub::{Reply, Stub};
 use crate::settings::AutoSwitchSettings;
+use crate::statusline::HOLD_S;
 use crate::switcher::test_support::{TestSwitcher, creds, sample};
+use crate::usage_store::LiveHold;
 
 const FUTURE_MS: i64 = 9_999_999_999_000;
 
@@ -217,4 +219,38 @@ fn best_keeps_most_headroom_beyond_the_hysteresis() {
     let (outcome, events) = run_tick(&s, AutoSwitchSettings::default(), true);
     assert_eq!(outcome, TickOutcome::Switched, "{events:?}");
     assert_eq!(last_switch(&events).unwrap()["to"]["number"], 2);
+}
+
+/// Store a live (statusline) reading of `five` % for account 1, held as `hold` says.
+fn feed_live(s: &TestSwitcher, five: f64, hold: LiveHold) {
+    let live = json!({"five_hour": {"pct": five, "resets_at": "2099-01-01T00:00:00Z"},
+                      "seven_day": {"pct": 10.0, "resets_at": WEEK_RESET}});
+    let id = ("account1@example.com".to_owned(), String::new());
+    assert!(
+        s.switcher
+            .usage_store
+            .advance_live("1", &id, |_, _| Some((live, hold)))
+            .unwrap()
+    );
+}
+
+#[test]
+fn a_held_live_reading_stands_in_for_the_endpoint() {
+    let (s, _stub) = setup(100.0, 5.0);
+    feed_live(&s, 85.0, LiveHold::ThenPlan(HOLD_S));
+    let (outcome, events) = run_tick(&s, AutoSwitchSettings::default(), false);
+    assert_eq!(outcome, TickOutcome::NoAction, "{events:?}");
+    assert_eq!(s.current_account_number().unwrap().as_deref(), Some("1"));
+}
+
+#[test]
+fn an_account_that_ran_out_after_its_last_live_reading_is_left_once_its_hold_ends() {
+    // The last reading (85%, near the 90% line) came before the session was refused at the
+    // limit; a refused request sends none, so only the endpoint can say the account is spent.
+    // A zero hold stands for the near-line hold having run out.
+    let (s, _stub) = setup(100.0, 5.0);
+    feed_live(&s, 85.0, LiveHold::ThenDue(0.0));
+    let (outcome, events) = run_tick(&s, AutoSwitchSettings::default(), false);
+    assert_eq!(outcome, TickOutcome::Switched, "{events:?}");
+    assert_eq!(s.current_account_number().unwrap().as_deref(), Some("2"));
 }

@@ -480,10 +480,10 @@ fn live_reading_counts_as_measured_now_and_holds_the_slot() {
     let id = ident()["1"].clone();
     let stored = f
         .store
-        .advance_live("1", &id, 300.0, |old, now| {
+        .advance_live("1", &id, |old, now| {
             assert_eq!(now, f.clock.now());
             assert_eq!(old, Some(&json!({"five_hour": {"pct": 20.0}})));
-            Some(usage())
+            Some((usage(), LiveHold::ThenPlan(300.0)))
         })
         .unwrap();
     assert!(stored);
@@ -502,7 +502,7 @@ fn a_refused_live_reading_leaves_the_row_alone() {
     f.record("1", ok(usage()));
     let before = f.raw();
     let id = ident()["1"].clone();
-    assert!(!f.store.advance_live("1", &id, 300.0, |_, _| None).unwrap());
+    assert!(!f.store.advance_live("1", &id, |_, _| None).unwrap());
     assert_eq!(f.raw(), before);
 }
 
@@ -516,8 +516,66 @@ fn a_live_reading_is_this_machines_not_the_peer_that_read_the_last_one() {
     let id = ident()["1"].clone();
     assert!(
         f.store
-            .advance_live("1", &id, 300.0, |_, _| Some(usage()))
+            .advance_live("1", &id, |_, _| Some((usage(), LIVE_HOLD)))
             .unwrap()
     );
     assert!(f.raw()["accounts"]["1"].get("fetchedBy").is_none());
+}
+
+const LIVE_HOLD: LiveHold = LiveHold::ThenPlan(300.0);
+
+/// The engine's scheduled pass: plans not respected, overslept plans repaired.
+fn engine_reserve(f: &Fixture) -> BTreeMap<String, String> {
+    f.store.reserve(&s("1"), &ident(), false, true).unwrap()
+}
+
+#[test]
+fn a_live_reading_near_a_line_is_due_when_its_hold_ends() {
+    let f = fixture();
+    f.record("1", ok(usage()));
+    f.plan("1", (Some(f.clock.now() + 600.0), Some(600.0)));
+    f.clock.advance(10.0);
+    let id = ident()["1"].clone();
+    let fed = f.clock.now();
+    assert!(
+        f.store
+            .advance_live("1", &id, |_, _| Some((usage(), LiveHold::ThenDue(60.0))))
+            .unwrap()
+    );
+    let row = &f.raw()["accounts"]["1"];
+    assert_eq!(row["heldUntil"], json!(fed + 60.0));
+    assert_eq!(row["nextPollAt"], json!(fed + 60.0));
+    f.clock.advance(30.0);
+    assert!(engine_reserve(&f).is_empty(), "still held");
+    // Readings stopped (a session refused at the limit sends none): the endpoint is asked though
+    // the live reading is well inside the freshness floor.
+    f.clock.advance(31.0);
+    assert!(f.clock.now() - fed < SERVE_TTL_S);
+    assert_eq!(engine_reserve(&f).len(), 1);
+}
+
+#[test]
+fn a_live_reading_near_a_line_never_puts_an_earlier_poll_off() {
+    let f = fixture();
+    f.record("1", ok(usage()));
+    let planned = f.clock.now() + 20.0;
+    f.plan("1", (Some(planned), Some(60.0)));
+    let id = ident()["1"].clone();
+    f.store
+        .advance_live("1", &id, |_, _| Some((usage(), LiveHold::ThenDue(60.0))))
+        .unwrap();
+    assert_eq!(f.raw()["accounts"]["1"]["nextPollAt"], json!(planned));
+}
+
+#[test]
+fn a_live_reading_far_from_a_line_keeps_the_plan() {
+    let f = fixture();
+    f.record("1", ok(usage()));
+    let planned = f.clock.now() + 600.0;
+    f.plan("1", (Some(planned), Some(600.0)));
+    let id = ident()["1"].clone();
+    f.store
+        .advance_live("1", &id, |_, _| Some((usage(), LIVE_HOLD)))
+        .unwrap();
+    assert_eq!(f.raw()["accounts"]["1"]["nextPollAt"], json!(planned));
 }

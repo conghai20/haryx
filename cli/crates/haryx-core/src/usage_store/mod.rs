@@ -63,6 +63,15 @@ pub const LEGACY_CLAIM_TTL_S: f64 = 10.0;
 /// Ceiling on deliberate staleness: a forever-failing account must eventually read as unknown, even
 /// past a longer Retry-After — trust must never be server-controlled and unbounded.
 pub const TRUST_MAX_AGE_S: f64 = 3600.0;
+
+/// What a stored live reading ([`UsageStore::advance_live`]) does to its slot's polling.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LiveHold {
+    /// No collector fetches the slot for this many seconds; then its stored plan applies.
+    ThenPlan(f64),
+    /// No collector fetches the slot for this many seconds; then it is due, whatever its plan.
+    ThenDue(f64),
+}
 /// Fallback ceiling for 429-stale data. A usage-endpoint 429 throttles polling without moving the
 /// account's windows, and usage only rises within a window, so a 429-stale reading is a lower bound
 /// trusted until its earliest window reset — never past this age.
@@ -453,23 +462,23 @@ impl UsageStore {
     /// [`crate::statusline`]), when `advance` accepts it against the stored `lastGood`.
     ///
     /// `advance` sees the stored reading (identity-checked) and the store's clock, and returns the
-    /// reading to store, or `None` to leave the row untouched; the decision is made under the store
-    /// lock, so two bridges racing cannot store a reading older than the other's. An accepted
-    /// reading counts as measured now by this machine, is held for `hold_s` (no collector fetches the slot meanwhile; see [`Self::adopt`] for
-    /// the hold's bounds) and is added to the quota history. No request is made, so the request
-    /// ledger is untouched. Returns whether the reading was stored.
+    /// reading to store with its [`LiveHold`], or `None` to leave the row untouched; the decision
+    /// is made under the store lock, so two bridges racing cannot store a reading older than the
+    /// other's. An accepted reading counts as measured now by this machine, is held as the
+    /// [`LiveHold`] says (no collector fetches the slot meanwhile; see [`Self::adopt`] for the
+    /// hold's bounds) and is added to the quota history. No request is made, so the request ledger
+    /// is untouched. Returns whether the reading was stored.
     pub fn advance_live(
         &self,
         num: &str,
         identity: &Identity,
-        hold_s: f64,
-        advance: impl FnOnce(Option<&Value>, f64) -> Option<Value>,
+        advance: impl FnOnce(Option<&Value>, f64) -> Option<(Value, LiveHold)>,
     ) -> Result<bool> {
         let now = self.now();
         let _lock = self.lock()?;
         let mut rows = self.read_rows();
         let row = matching_row(&mut rows, num, identity);
-        let Some(usage) = advance(row.get("lastGood"), now) else {
+        let Some((usage, hold)) = advance(row.get("lastGood"), now) else {
             return Ok(false);
         };
         row.insert("lastGood".into(), usage);
@@ -477,7 +486,13 @@ impl UsageStore {
         // This machine read it, not the peer that read the last one.
         row.shift_remove("fetchedBy");
         row.shift_remove("fetchedOn");
-        apply_hold(row, hold_s, now);
+        match hold {
+            LiveHold::ThenPlan(hold_s) => apply_hold(row, hold_s, now),
+            LiveHold::ThenDue(hold_s) => {
+                apply_hold(row, hold_s, now);
+                due_when_hold_ends(row, now);
+            }
+        }
         let sample = Value::Object(row.clone());
         self.write_rows(rows)?;
         if let (Ok(n), Some(store_root)) = (num.parse(), self.path.parent().and_then(Path::parent))
@@ -637,6 +652,15 @@ fn adopt_reading(row: &mut Row, usage: &Value, age_s: f64, now: f64) -> bool {
         row.insert("backoffUntil".into(), number(deadline));
     }
     true
+}
+
+/// Bring the slot's planned poll forward to the end of its hold (now, without one). The engine's
+/// scheduled pass fetches a due slot however fresh its reading, and a live reading was no request,
+/// so it is no reason to wait out a plan made before it.
+fn due_when_hold_ends(row: &mut Row, now: f64) {
+    let until = num(row.get("heldUntil")).unwrap_or(now);
+    let next = num(row.get("nextPollAt")).map_or(until, |at| at.min(until));
+    row.insert("nextPollAt".into(), number(next));
 }
 
 fn apply_hold(row: &mut Row, hold_s: f64, now: f64) {

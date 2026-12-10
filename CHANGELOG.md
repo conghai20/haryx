@@ -11,8 +11,17 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Changed
+
+- Settings pages (App preferences, Team, Wake, Folder mappings and the rest) fill the dashboard
+  window's width on macOS and Windows, instead of a 680-wide column that left an empty band on the
+  right of a wide window. `DESIGN.md` "Settings Row" says so.
+
 ### Fixed
 
+- macOS menu bar panel: side-by-side buttons (Run and Manage on a provider, Switch and Terminal on
+  Claude) no longer melt into one glass shape. The Windows tray flyout has no glass and was not
+  affected.
 - Auto-switch with Live usage on could leave an account that had run out in use for up to about
   five minutes, with its sessions stopped at the limit. Each live reading kept HaryX off the usage
   endpoint for five minutes, and a session refused at its limit sends no new reading. Near the

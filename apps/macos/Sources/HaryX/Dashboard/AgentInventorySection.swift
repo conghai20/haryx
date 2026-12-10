@@ -9,7 +9,8 @@ final class AgentInventoryModel {
     var error: String?
     /// The saved profile to compare with, or nil.
     var against: String?
-    var kind = "skill"
+    /// A search typed for one kind does not carry over to another, where it would hide every row.
+    var kind = "skill" { didSet { if kind != oldValue { query = "" } } }
     var onlyGaps = false
     var query = ""
     var selection: AgentInventory.Item?
@@ -54,8 +55,9 @@ struct AgentInventorySection: View {
     let profiles: [String]
     @State private var undoing = false
 
-    private static let maxTableHeight: CGFloat = 360
     private static let rowHeight: CGFloat = 28
+    /// Rows shown before the table scrolls: a whole number, so the last one is never cut in half.
+    private static let visibleRows = 12
 
     var body: some View {
         Section {
@@ -93,7 +95,9 @@ struct AgentInventorySection: View {
     private var controls: some View {
         HStack {
             Picker("Show", selection: $model.kind) {
-                ForEach(AgentInventory.kinds, id: \.id) { Text($0.title).tag($0.id) }
+                ForEach(AgentInventory.kinds, id: \.id) { kind in
+                    Text(model.inventory.map { "\(kind.title) \($0.rows(kind: kind.id).count)" } ?? kind.title).tag(kind.id)
+                }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             Spacer()
@@ -163,9 +167,7 @@ struct AgentInventorySection: View {
             AgentTableHeader(inventory: inv) { model.share = $0 }
             Divider()
             if rows.isEmpty {
-                Text(model.query.isEmpty || !showsSearch ? "No \(kindTitle.lowercased()) to show." : "Nothing matches.")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: Self.rowHeight * 2)
+                emptyTable
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -178,11 +180,26 @@ struct AgentInventorySection: View {
                         }
                     }
                 }
-                // paneFrame disables scrolling for everything inside the page; this list scrolls on its own.
-                .environment(\.isScrollEnabled, true)
-                .frame(height: min(CGFloat(rows.count) * (Self.rowHeight + 1), Self.maxTableHeight))
+                // Shown while the list overflows, so the rows past the box are not a secret.
+                .scrollIndicators(.visible)
+                .frame(height: CGFloat(min(rows.count, Self.visibleRows)) * (Self.rowHeight + 1))
             }
         }
+    }
+
+    /// Why the table is empty, in the words the Windows app uses, with a way out of a search.
+    private var emptyTable: some View {
+        let query = showsSearch ? model.query.trimmingCharacters(in: .whitespaces) : ""
+        return VStack(spacing: 6) {
+            Text(!query.isEmpty ? "Nothing matches \u{201C}\(query)\u{201D}."
+                 : model.onlyGaps ? "No gaps: every agent has the same copy."
+                 : "No \(kindTitle.lowercased()) found.")
+                .foregroundStyle(.secondary)
+            if !query.isEmpty {
+                Button("Clear Search") { model.query = "" }.buttonStyle(.glass).controlSize(.small)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: Self.rowHeight * 3)
     }
 }
 
@@ -214,6 +231,8 @@ struct AgentTableHeader: View {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.warn)
                         }
                         Text(agent.name).lineLimit(2).multilineTextAlignment(.center)
+                        // The heading is a menu; the chevron says so, as on Windows.
+                        Image(systemName: "chevron.down").font(.system(size: 7, weight: .semibold)).foregroundStyle(.tertiary)
                     }
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
@@ -297,7 +316,7 @@ struct AgentCellMark: View {
         switch cell {
         case .uses: Image(systemName: "checkmark").foregroundStyle(.primary)
         case .missing: Image(systemName: "circle.fill").font(.system(size: 4)).foregroundStyle(.tertiary)
-        case .differs: Image(systemName: "notequal").foregroundStyle(.primary)
+        case .differs: Image(systemName: "notequal").foregroundStyle(Brand.warn)
         case .off: Image(systemName: "slash.circle").foregroundStyle(.secondary)
         case .problem(let status):
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(status == "broken" ? Brand.limit : Brand.warn)

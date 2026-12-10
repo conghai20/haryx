@@ -149,7 +149,7 @@
   <div class="tools">
     <div class="filter" role="group" aria-label="Show">
       {#each KINDS as k (k.kind)}
-        <button class="seg" class:on={kind === k.kind} aria-pressed={kind === k.kind} onclick={() => (kind = k.kind)}>
+        <button class="seg" class:on={kind === k.kind} aria-pressed={kind === k.kind} onclick={() => { if (kind !== k.kind) { kind = k.kind; query = ""; } }}>
           {k.title}{#if inv}<span class="n">{rowsOf(inv, k.kind).length}</span>{/if}
         </button>
       {/each}
@@ -222,6 +222,7 @@
             {:else}
               <tr><td class="secondary" colspan={inv.agents.length + (inv.against ? 2 : 1)}>
                 {query.trim() ? `Nothing matches “${query.trim()}”.` : onlyGaps ? "No gaps: every agent has the same copy." : `No ${kindTitle(kind).toLowerCase()} found.`}
+                {#if query.trim()}<button class="mini" onclick={() => (query = "")}>Clear search</button>{/if}
               </td></tr>
             {/each}
           </tbody>

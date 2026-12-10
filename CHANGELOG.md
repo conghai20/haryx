@@ -18,6 +18,14 @@ cannot be released without one. Sections, in this order, only when they have ent
   endpoint for five minutes, and a session refused at its limit sends no new reading. Near the
   switch line, HaryX now asks the endpoint after one minute with no new reading. The CLI changes;
   both apps word the Live usage setting to match.
+- Setup profiles: the This machine table on macOS could not be scrolled, so only the first 12
+  skills, MCP servers or plugins showed. It now scrolls in its own box of 12 whole rows with its
+  scroll bar shown, the Skills · MCP servers · Plugins switch gives each count, each agent's column
+  heading shows the chevron of its share menu, and a different copy is marked in amber. The saved
+  profile's categories are hairline rows again instead of sections spaced apart.
+- Setup profiles, both apps: a search no longer follows you to another kind of item, where it hid
+  every row; an empty search result names what was searched and offers Clear Search. The CLI is
+  unchanged.
 
 ## [0.3.14] - 2026-12-09
 

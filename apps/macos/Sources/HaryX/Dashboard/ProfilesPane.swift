@@ -177,8 +177,9 @@ struct ProfilesPane: View {
         if let error = model.error {
             Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
         } else if let inventory = model.inventory {
-            ForEach(inventory.grouped, id: \.category) { group in
-                Section {
+            // One section, so the categories are hairline rows rather than sections 28pt apart.
+            Section {
+                ForEach(inventory.grouped, id: \.category) { group in
                     Fold(isExpanded: expansion(group.category, startsOpen: group.items.contains(where: \.isProblem))) {
                         LabeledContent(categoryTitle(group.category), value: ProfileInventory.summary(group.items))
                     } content: {

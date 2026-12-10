@@ -495,7 +495,9 @@ the same staff preview as Auto-switch, with a "skips here" line at the cap.
 ### Claude Code statusline
 
 `haryx ai statusline install` shows live usage and the account name in Claude Code's statusline. In
-the apps, it is the **Live usage** switch.
+the apps, it is the **Live usage** switch. While its readings keep coming, HaryX does not ask the
+usage endpoint about that account. Near the switch line it asks again after a minute with no new
+reading, because a session refused at its limit hands over none.
 
 ### Usage history
 

@@ -4,8 +4,10 @@ use serde_json::{Map, Value, json};
 
 use super::install::{apply_install, apply_uninstall, bridge_command, is_bridge};
 use super::{
-    Owner, SOURCE, SWITCH_SETTLE_S, advance, answered_since, default_line, owner, reading,
+    HOLD_S, NEAR_LINE_HOLD_S, Owner, SOURCE, SWITCH_SETTLE_S, advance, answered_since,
+    default_line, hold_for, owner, reading,
 };
+use crate::usage_store::LiveHold;
 
 /// Epoch seconds of 2026-12-01T20:40:00Z and 2026-12-02T11:00:00Z.
 const FIVE_RESET: i64 = 1_796_157_600;
@@ -289,4 +291,33 @@ fn bridge_command_uses_stable_paths() {
             "\"/Applications/Hary X.app/Contents/MacOS/haryx\" ai statusline run"
         );
     }
+}
+
+// --- hold_for --------------------------------------------------------------------------------
+
+fn hold(five: f64, week: f64, weekly: Option<f64>) -> LiveHold {
+    hold_for(&Value::Object(fresh(five, week)), 95.0, weekly, &[])
+}
+
+#[test]
+fn far_from_every_line_a_reading_holds_the_account_then_its_plan_applies() {
+    assert_eq!(hold(79.0, 50.0, None), LiveHold::ThenPlan(HOLD_S));
+}
+
+#[test]
+fn near_a_line_a_reading_holds_briefly_then_the_account_is_due() {
+    // A session refused at the limit sends no further reading, so the endpoint has to take over
+    // within the urgent cadence, not after a full hold.
+    assert_eq!(hold(80.0, 50.0, None), LiveHold::ThenDue(NEAR_LINE_HOLD_S));
+    assert_eq!(hold(10.0, 99.0, None), LiveHold::ThenDue(NEAR_LINE_HOLD_S));
+    assert_eq!(hold(100.0, 50.0, None), LiveHold::ThenDue(NEAR_LINE_HOLD_S));
+}
+
+#[test]
+fn the_weekly_window_is_measured_against_its_own_line() {
+    assert_eq!(hold(10.0, 84.0, Some(100.0)), LiveHold::ThenPlan(HOLD_S));
+    assert_eq!(
+        hold(10.0, 85.0, Some(100.0)),
+        LiveHold::ThenDue(NEAR_LINE_HOLD_S)
+    );
 }

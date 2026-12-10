@@ -11,6 +11,14 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Fixed
+
+- Auto-switch with Live usage on could leave an account that had run out in use for up to about
+  five minutes, with its sessions stopped at the limit. Each live reading kept HaryX off the usage
+  endpoint for five minutes, and a session refused at its limit sends no new reading. Near the
+  switch line, HaryX now asks the endpoint after one minute with no new reading. The CLI changes;
+  both apps word the Live usage setting to match.
+
 ## [0.3.14] - 2026-12-09
 
 ### Added

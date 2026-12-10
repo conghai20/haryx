@@ -7,9 +7,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::error::Result;
-use crate::lines::window_line;
 use crate::oauth;
-use crate::poll_policy::{self, ESCALATION_MARGIN_PCT, binding_pct, limiting_reset_ts};
+use crate::poll_policy::{self, binding_pct, limiting_reset_ts};
 use crate::settings::log_unrecognized_keys;
 use crate::usage_store::{UsageEntry, due_candidate, plan_oversleeps_interval};
 
@@ -84,9 +83,7 @@ impl AutoSwitchEngine<'_> {
         let active_value = dict_of(&usage, current);
         let active_headroom = oauth::account_headroom(active_value, &self.models);
         let weekly = self.settings.weekly_threshold;
-        let near_a_line = oauth::relevant_windows(active_value, &self.models)
-            .iter()
-            .any(|w| w.pct >= window_line(&w.label, threshold, weekly) - ESCALATION_MARGIN_PCT);
+        let near_a_line = poll_policy::near_a_line(active_value, &self.models, threshold, weekly);
         let expired = sentinel_of(&usage, current) == Some(USAGE_TOKEN_EXPIRED);
         let escalate = !candidates.is_empty()
             && ((active_headroom.is_none() && !expired)

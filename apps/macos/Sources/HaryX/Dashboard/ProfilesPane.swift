@@ -99,11 +99,18 @@ struct ProfilesPane: View {
                     .help("Write a .haryx-profile file for another machine")
                 Button("Import…") { importFile() }
                     .help("Store a .haryx-profile file from another machine")
-                Button { Task { await model.reload(store.cli) } } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise").spinning(model.loading)
+                // The page's one Refresh: this Mac's agents and the saved profiles together.
+                Button {
+                    Task {
+                        async let profiles: Void = model.reload(store.cli)
+                        async let machine: Void = agents.load(store.cli)
+                        _ = await (profiles, machine)
+                    }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise").spinning(model.loading || agents.loading)
                 }
-                .help("Read the profiles again")
-                .disabled(model.loading)
+                .help("Read this Mac's agents and the saved profiles again")
+                .disabled(model.loading || agents.loading)
             }
         }
     }

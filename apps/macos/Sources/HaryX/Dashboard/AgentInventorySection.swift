@@ -54,6 +54,8 @@ struct AgentInventorySection: View {
     @Bindable var model: AgentInventoryModel
     let profiles: [String]
     @State private var undoing = false
+    /// Set when a row is clicked, so the arrow keys move from there.
+    @FocusState private var tableFocused: Bool
 
     private static let rowHeight: CGFloat = 28
     /// Rows shown before the table scrolls: a whole number, so the last one is never cut in half.
@@ -86,28 +88,25 @@ struct AgentInventorySection: View {
         } header: {
             Text("This machine")
         } footer: {
-            if let inv = model.inventory, !inv.notInstalled.isEmpty {
-                Text("Not on this Mac: " + ListFormatter.localizedString(byJoining: inv.notInstalled.map(inv.agentName)))
+            if let inv = model.inventory, !inv.agents.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    AgentCellLegend()
+                    if !inv.notInstalled.isEmpty {
+                        Text("Not on this Mac: " + ListFormatter.localizedString(byJoining: inv.notInstalled.map(inv.agentName)))
+                    }
+                }
             }
         }
     }
 
+    /// The kind switch. The page has one Refresh, in the toolbar, and it reads this table too.
     private var controls: some View {
-        HStack {
-            Picker("Show", selection: $model.kind) {
-                ForEach(AgentInventory.kinds, id: \.id) { kind in
-                    Text(model.inventory.map { "\(kind.title) \($0.rows(kind: kind.id).count)" } ?? kind.title).tag(kind.id)
-                }
+        Picker("Show", selection: $model.kind) {
+            ForEach(AgentInventory.kinds, id: \.id) { kind in
+                Text(model.inventory.map { "\(kind.title) \($0.rows(kind: kind.id).count)" } ?? kind.title).tag(kind.id)
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-            Spacer()
-            Button { Task { await model.load(store.cli) } } label: {
-                Label("Refresh", systemImage: "arrow.clockwise").spinning(model.loading)
-            }
-            .buttonStyle(.glass)
-            .help("Read every agent's setup again")
-            .disabled(model.loading)
         }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
     }
 
     /// "Shared 12 items · Undo", or which item failed. Undo restores the share's backup.
@@ -164,27 +163,44 @@ struct AgentInventorySection: View {
     private func table(_ inv: AgentInventory) -> some View {
         let rows = inv.rows(kind: model.kind, onlyGaps: model.onlyGaps, query: showsSearch ? model.query : "")
         return VStack(spacing: 0) {
-            AgentTableHeader(inventory: inv) { model.share = $0 }
+            AgentTableHeader(inventory: inv, kind: model.kind) { model.share = $0 }
             Divider()
             if rows.isEmpty {
                 emptyTable
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows) { item in
-                            AgentTableRow(inventory: inv, item: item, selected: model.selection?.id == item.id) {
-                                model.selection = item
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(rows) { item in
+                                AgentTableRow(inventory: inv, item: item, selected: model.selection?.id == item.id) {
+                                    model.selection = item
+                                    tableFocused = true
+                                }
+                                .frame(height: Self.rowHeight)
+                                Divider()
                             }
-                            .frame(height: Self.rowHeight)
-                            Divider()
                         }
                     }
+                    // Shown while the list overflows, so the rows past the box are not a secret.
+                    .scrollIndicators(.visible)
+                    .frame(height: CGFloat(min(rows.count, Self.visibleRows)) * (Self.rowHeight + 1))
+                    .focusable()
+                    .focused($tableFocused)
+                    .onMoveCommand { move($0, in: rows, proxy: proxy) }
+                    .onExitCommand { model.selection = nil }
                 }
-                // Shown while the list overflows, so the rows past the box are not a secret.
-                .scrollIndicators(.visible)
-                .frame(height: CGFloat(min(rows.count, Self.visibleRows)) * (Self.rowHeight + 1))
             }
         }
+    }
+
+    /// Up and down step the selection (and the side panel) through the rows shown, keeping it in view.
+    private func move(_ direction: MoveCommandDirection, in rows: [AgentInventory.Item], proxy: ScrollViewProxy) {
+        let step = direction == .down ? 1 : direction == .up ? -1 : 0
+        guard step != 0, !rows.isEmpty else { return }
+        let current = model.selection.flatMap { s in rows.firstIndex { $0.id == s.id } }
+        let next = current.map { min(max($0 + step, 0), rows.count - 1) } ?? 0
+        model.selection = rows[next]
+        proxy.scrollTo(rows[next].id)
     }
 
     /// Why the table is empty, in the words the Windows app uses, with a way out of a search.
@@ -214,32 +230,23 @@ enum AgentColumn {
 /// Column headings; each agent's is a menu that previews copying what that agent lacks.
 struct AgentTableHeader: View {
     let inventory: AgentInventory
+    /// The kind on show: a column's share copies only that kind, as on Windows.
+    let kind: String
     let share: (AgentShareRequest) -> Void
+
+    /// Skills and MCP servers can be shared; plugins cannot.
+    private var shareable: Bool { kind != "plugin" }
 
     var body: some View {
         HStack(spacing: 0) {
             Text("Name").frame(minWidth: AgentColumn.name, maxWidth: .infinity, alignment: .leading)
             ForEach(inventory.agents) { agent in
-                Menu {
-                    Button("Copy what \(agent.name) lacks…") { share(AgentShareRequest(to: agent.id)) }
-                    Button("Copy what \(agent.name) lacks, including different copies…") {
-                        share(AgentShareRequest(to: agent.id, replace: true))
-                    }
-                } label: {
-                    HStack(spacing: 2) {
-                        if agent.error != nil {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.warn)
-                        }
-                        Text(agent.name).lineLimit(2).multilineTextAlignment(.center)
-                        // The heading is a menu; the chevron says so, as on Windows.
-                        Image(systemName: "chevron.down").font(.system(size: 7, weight: .semibold)).foregroundStyle(.tertiary)
-                    }
+                Group {
+                    if shareable { menu(agent) } else { heading(agent, chevron: false) }
                 }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                 .frame(width: AgentColumn.agent)
-                .help(agent.error ?? "\(agent.home) · click to copy what \(agent.name) lacks")
+                .help(agent.error ?? (shareable ? "\(agent.home) · click to copy what \(agent.name) lacks" : agent.home))
                 .accessibilityLabel(agent.error.map { "\(agent.name), could not read everything: \($0)" } ?? agent.name)
-                .accessibilityHint("Opens a menu to copy what \(agent.name) lacks")
             }
             if let against = inventory.against {
                 VStack(spacing: 0) {
@@ -253,6 +260,32 @@ struct AgentTableHeader: View {
         .font(.caption).foregroundStyle(.secondary)
         .padding(.horizontal, 6).padding(.vertical, 4)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    private func menu(_ agent: AgentInventory.Agent) -> some View {
+        let noun = AgentInventory.kinds.first { $0.id == kind }?.title ?? kind
+        let what = kind == "mcp" ? noun : noun.lowercased()
+        return Menu {
+            Button("Copy the \(what) \(agent.name) lacks…") { share(AgentShareRequest(to: agent.id, kind: kind)) }
+            Button("Copy the \(what) \(agent.name) lacks, including different copies…") {
+                share(AgentShareRequest(to: agent.id, kind: kind, replace: true))
+            }
+        } label: { heading(agent, chevron: true) }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .accessibilityHint("Opens a menu to copy the \(what) \(agent.name) lacks")
+    }
+
+    private func heading(_ agent: AgentInventory.Agent, chevron: Bool) -> some View {
+        HStack(spacing: 2) {
+            if agent.error != nil {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.warn)
+            }
+            Text(agent.name).lineLimit(2).multilineTextAlignment(.center)
+            // The heading is a menu; the chevron says so, as on Windows.
+            if chevron {
+                Image(systemName: "chevron.down").font(.system(size: 7, weight: .semibold)).foregroundStyle(.tertiary)
+            }
+        }
     }
 
     private func coversText(_ against: AgentInventory.Against) -> String {
@@ -321,5 +354,19 @@ struct AgentCellMark: View {
         case .problem(let status):
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(status == "broken" ? Brand.limit : Brand.warn)
         }
+    }
+}
+
+/// The key to the cell symbols, one caption line under the table, drawn as the cells draw them.
+struct AgentCellLegend: View {
+    var body: some View {
+        Text("""
+        \(Text(Image(systemName: "checkmark"))) uses it   \
+        \(Text(Image(systemName: "notequal")).foregroundStyle(Brand.warn)) different copy   \
+        \(Text(Image(systemName: "circle.fill")).font(.system(size: 4)).baselineOffset(3).foregroundStyle(.tertiary)) does not have it   \
+        \(Text(Image(systemName: "slash.circle"))) off   \
+        \(Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(Brand.warn)) needs attention
+        """)
+        .accessibilityLabel("Key: checkmark, uses it; not equal, different copy; dot, does not have it; slashed circle, off; warning, needs attention")
     }
 }

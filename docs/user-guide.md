@@ -423,7 +423,8 @@ never rewritten: the plan shows the block to paste yourself. Skills that come fr
 with an agent are not shared.
 
 In the app, select a row in **This machine** and use **Add to …** or **Replace …'s copy** in the
-side panel, or open an agent's column heading for **Copy what … lacks**. A preview comes first, and
+side panel, or open an agent's column heading for **Copy the skills … lacks** (MCP servers on that tab). The
+key under the table says what each mark means, and the arrow keys move through the rows. A preview comes first, and
 **Undo** stays on screen after the share.
 
 Profiles now also carry the other agents' skills and MCP servers (**Other agents**, on by

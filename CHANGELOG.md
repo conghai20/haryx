@@ -35,6 +35,11 @@ cannot be released without one. Sections, in this order, only when they have ent
 - Setup profiles, both apps: a search no longer follows you to another kind of item, where it hid
   every row; an empty search result names what was searched and offers Clear Search. The CLI is
   unchanged.
+- Setup profiles, both apps: an agent column's share menu on macOS offered skills and MCP servers
+  together, and appeared on Plugins, which cannot be shared; it now copies only the kind on show,
+  as on Windows, and both apps name it ("Copy the skills Codex lacks…"). A key under the table
+  explains each mark, and the arrow keys move the selection and its side panel (Escape closes it).
+  macOS has one Refresh, in the toolbar, which now reads the agents as well as the saved profiles.
 
 ## [0.3.14] - 2026-12-09
 

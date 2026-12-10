@@ -10,6 +10,7 @@ import {
   isDifferentCopy,
   parseAgentInventory,
   rowsOf,
+  stepRow,
   shareChoice,
   viaWords,
 } from "./agentInventory";
@@ -123,5 +124,15 @@ describe("agent inventory", () => {
     expect(agentName("vim")).toBe("vim");
     expect(viaWords("builtin")).toBe("Built-in");
     expect(viaWords("plugin:superpowers")).toBe("From plugin superpowers");
+  });
+
+  it("steps the selection with the arrow keys, held at the ends", () => {
+    const keys = ["skill:a", "skill:b", "skill:c"];
+    expect(stepRow(keys, null, 1)).toBe("skill:a");
+    expect(stepRow(keys, "skill:gone", -1)).toBe("skill:a");
+    expect(stepRow(keys, "skill:a", 1)).toBe("skill:b");
+    expect(stepRow(keys, "skill:a", -1)).toBe("skill:a");
+    expect(stepRow(keys, "skill:c", 1)).toBe("skill:c");
+    expect(stepRow([], null, 1)).toBeNull();
   });
 });

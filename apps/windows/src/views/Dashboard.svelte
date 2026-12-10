@@ -35,24 +35,24 @@
   import { addMenu } from "../lib/addActions";
 
   // Sidebar sections, in the macOS app's order and words. Monitor, Automate and Set up hold the AI
-  // panes (the `haryx ai` commands); later domains become siblings of them. `wide` panes (cards,
-  // charts, file lists) use the whole width; form panes are 720px, centred.
+  // panes (the `haryx ai` commands); later domains become siblings of them. Every pane uses the
+  // whole width of the window.
   const groups = ["Monitor", "Automate", "Set up", "HaryX"] as const;
   const panes = [
-    { id: "accounts", group: "Monitor", title: "Accounts", icon: "accounts", wide: true, component: Accounts },
-    { id: "usage", group: "Monitor", title: "Usage", icon: "usage", wide: true, component: Usage },
-    { id: "sessions", group: "Monitor", title: "Sessions", icon: "sessions", wide: true, component: Sessions },
-    { id: "auto", group: "Automate", title: "Auto-switch", icon: "autoSwitch", wide: true, component: AutoSwitch },
-    { id: "wake", group: "Automate", title: "Wake", icon: "wake", wide: false, component: Wake },
-    { id: "mappings", group: "Automate", title: "Folder mappings", icon: "mappings", wide: false, component: Mappings },
-    { id: "profiles", group: "Set up", title: "Setup profiles", icon: "profiles", wide: false, component: Profiles },
-    { id: "settings", group: "Set up", title: "AI settings", icon: "settings", wide: false, component: AiSettings },
-    { id: "tools", group: "Set up", title: "Backup & maintenance", icon: "backup", wide: false, component: Tools },
+    { id: "accounts", group: "Monitor", title: "Accounts", icon: "accounts", component: Accounts },
+    { id: "usage", group: "Monitor", title: "Usage", icon: "usage", component: Usage },
+    { id: "sessions", group: "Monitor", title: "Sessions", icon: "sessions", component: Sessions },
+    { id: "auto", group: "Automate", title: "Auto-switch", icon: "autoSwitch", component: AutoSwitch },
+    { id: "wake", group: "Automate", title: "Wake", icon: "wake", component: Wake },
+    { id: "mappings", group: "Automate", title: "Folder mappings", icon: "mappings", component: Mappings },
+    { id: "profiles", group: "Set up", title: "Setup profiles", icon: "profiles", component: Profiles },
+    { id: "settings", group: "Set up", title: "AI settings", icon: "settings", component: AiSettings },
+    { id: "tools", group: "Set up", title: "Backup & maintenance", icon: "backup", component: Tools },
     // Reached from the sidebar footer, not listed.
-    { id: "account", group: "", title: "HaryX account", icon: "account", wide: false, component: Account },
-    { id: "team", group: "HaryX", title: "Team", icon: "team", wide: false, component: Team },
-    { id: "preferences", group: "HaryX", title: "App preferences", icon: "preferences", wide: false, component: Preferences },
-    { id: "about", group: "HaryX", title: "About & updates", icon: "about", wide: false, component: About },
+    { id: "account", group: "", title: "HaryX account", icon: "account", component: Account },
+    { id: "team", group: "HaryX", title: "Team", icon: "team", component: Team },
+    { id: "preferences", group: "HaryX", title: "App preferences", icon: "preferences", component: Preferences },
+    { id: "about", group: "HaryX", title: "About & updates", icon: "about", component: About },
   ] as const satisfies readonly { id: PaneId; icon: IconName; [k: string]: unknown }[];
 
   /** Pages for some providers only say which, under the title ("For Claude"), from the feed's `supports`. */
@@ -212,8 +212,7 @@
   </nav>
 
   <main>
-    <!-- The title and banners line up with the pane: 720px and centred over a form pane. -->
-    <div class="top" class:framed={!current.wide}>
+    <div class="top">
       <header>
         <h1>{current.title}</h1>
         {#if store.busy}<span class="caption secondary" role="status">{store.busy}…</span>{/if}
@@ -270,9 +269,7 @@
       {/if}
     </div>
     <div class="pane">
-      <div class="frame" class:wide={current.wide}>
-        <Component />
-      </div>
+      <Component />
     </div>
   </main>
 </div>
@@ -382,10 +379,6 @@
     align-items: center;
     gap: 6px;
   }
-  .top.framed {
-    width: 100%;
-    max-width: calc(680px + 40px);
-  }
   .top > .banner {
     margin: 0 20px 8px;
     display: flex;
@@ -397,15 +390,6 @@
   }
   .dismiss {
     padding: 2px 4px;
-  }
-  /* Settings panes: one left-aligned column at most 680px wide, under the pane title rather than
-     centred in a wide window (same as macOS paneFrame). Data panes (cards, charts, file lists) use
-     the whole width. */
-  .frame {
-    max-width: 680px;
-  }
-  .frame.wide {
-    max-width: none;
   }
   .pane {
     flex: 1;

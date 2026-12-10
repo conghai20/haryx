@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-10
+
 ### Added
 
 - `haryx ai profile agents --json` gives each skill copy its size and the date of its newest file
@@ -1330,7 +1332,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.14...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.15...HEAD
+[0.3.15]: https://github.com/conghai20/haryx/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/conghai20/haryx/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/conghai20/haryx/compare/v0.3.12...v0.3.13
 [0.3.12]: https://github.com/conghai20/haryx/compare/v0.3.11...v0.3.12

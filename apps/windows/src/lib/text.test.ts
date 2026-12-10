@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hookSummary, liveUsageCaption, middleTruncate, relativeTime, tildePath, wakeFailedSignedOut, wakeResultText, wakeStatusLine } from "./text";
+import { bytesText, hookSummary, liveUsageCaption, middleTruncate, relativeTime, tildePath, wakeFailedSignedOut, wakeResultText, wakeStatusLine } from "./text";
 
 describe("text", () => {
   it("shows the home folder as ~", () => {
@@ -66,5 +66,10 @@ describe("wake failures", () => {
     expect(wakeFailedSignedOut("failed:http 401")).toBe(true);
     expect(wakeFailedSignedOut("failed:timeout")).toBe(false);
     expect(wakeFailedSignedOut("woke")).toBe(false);
+  });
+
+  it("writes sizes in the Profiles pane's units", () => {
+    expect(bytesText(512)).toBe("512 bytes");
+    expect(bytesText(1536)).toBe("1.5 KB");
   });
 });

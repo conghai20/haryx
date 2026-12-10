@@ -40,7 +40,9 @@
           "hash": "sha256:4f1c",
           "status": "ok",
           "enabled": null,
-          "mcp": null
+          "mcp": null,
+          "bytes": 1200,
+          "modified": "2026-12-01T09:00:00Z"
         },
         {
           "agent": "codex",
@@ -49,7 +51,9 @@
           "hash": "sha256:4f1c",
           "status": "ok",
           "enabled": null,
-          "mcp": null
+          "mcp": null,
+          "bytes": 1200,
+          "modified": "2026-12-01T09:00:00Z"
         }
       ],
       "shadowed": []
@@ -66,7 +70,9 @@
           "hash": "sha256:9a02",
           "status": "ok",
           "enabled": null,
-          "mcp": null
+          "mcp": null,
+          "bytes": 3600,
+          "modified": "2026-12-03T09:00:00Z"
         },
         {
           "agent": "codex",
@@ -75,7 +81,9 @@
           "hash": "sha256:77be",
           "status": "ok",
           "enabled": null,
-          "mcp": null
+          "mcp": null,
+          "bytes": 4800,
+          "modified": "2026-12-04T09:00:00Z"
         }
       ],
       "shadowed": [
@@ -97,7 +105,9 @@
           "hash": "sha256:0d3e",
           "status": "ok",
           "enabled": null,
-          "mcp": null
+          "mcp": null,
+          "bytes": 6000,
+          "modified": "2026-12-05T09:00:00Z"
         }
       ],
       "shadowed": []
@@ -121,7 +131,9 @@
             "envKeys": [
               "GITHUB_TOKEN"
             ]
-          }
+          },
+          "bytes": null,
+          "modified": null
         },
         {
           "agent": "codex",
@@ -137,7 +149,9 @@
             "envKeys": [
               "GITHUB_TOKEN"
             ]
-          }
+          },
+          "bytes": null,
+          "modified": null
         }
       ],
       "shadowed": []
@@ -159,7 +173,9 @@
             "command": null,
             "host": "mcp.linear.app",
             "envKeys": []
-          }
+          },
+          "bytes": null,
+          "modified": null
         }
       ],
       "shadowed": []
@@ -181,7 +197,9 @@
             "command": "/opt/tools/db-mcp",
             "host": null,
             "envKeys": []
-          }
+          },
+          "bytes": null,
+          "modified": null
         }
       ],
       "shadowed": []
@@ -198,7 +216,9 @@
           "hash": null,
           "status": "ok",
           "enabled": true,
-          "mcp": null
+          "mcp": null,
+          "bytes": null,
+          "modified": null
         },
         {
           "agent": "codex",
@@ -207,7 +227,9 @@
           "hash": null,
           "status": "ok",
           "enabled": true,
-          "mcp": null
+          "mcp": null,
+          "bytes": null,
+          "modified": null
         }
       ],
       "shadowed": []
@@ -224,7 +246,9 @@
           "hash": null,
           "status": "ok",
           "enabled": false,
-          "mcp": null
+          "mcp": null,
+          "bytes": null,
+          "modified": null
         }
       ],
       "shadowed": []

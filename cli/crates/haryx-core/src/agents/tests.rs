@@ -181,6 +181,20 @@ fn the_first_copy_wins_and_a_different_later_one_is_shadowed() {
 }
 
 #[test]
+fn a_skill_copy_carries_its_size_and_newest_file_and_a_server_does_not() {
+    let inv = read(&machine().env);
+    let review = item(&inv, Kind::Skill, "review");
+    let codex = review.entry(AgentId::Codex).unwrap().stats.unwrap();
+    assert_eq!(codex.bytes, "codex review".len() as u64);
+    assert!(
+        codex.modified.is_some_and(|t| t > 1_700_000_000),
+        "a real modification time"
+    );
+    let github = item(&inv, Kind::Mcp, "github");
+    assert!(github.entry(AgentId::ClaudeCode).unwrap().stats.is_none());
+}
+
+#[test]
 fn builtin_and_plugin_skills_say_how_they_arrive() {
     let inv = read(&machine().env);
     let creator = item(&inv, Kind::Skill, "skill-creator");

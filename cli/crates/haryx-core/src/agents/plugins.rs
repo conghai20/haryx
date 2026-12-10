@@ -48,6 +48,7 @@ fn copy(name: &str, source: String, enabled: Option<bool>, dir: Option<PathBuf>)
             status: Status::Ok,
             enabled,
             mcp: None,
+            stats: None,
         },
         dir,
     }

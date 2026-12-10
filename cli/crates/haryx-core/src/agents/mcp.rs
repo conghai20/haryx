@@ -147,6 +147,7 @@ fn found(name: String, value: &Value, file: &McpFile, env: &AgentEnv, home: &str
         status,
         enabled: enabled(value),
         mcp: Some(info),
+        stats: None,
         name,
     }
 }

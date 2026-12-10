@@ -32,6 +32,29 @@ private typealias Entry = AgentInventory.Entry
         #expect(inv.against?.items.last?.agent == "codex")
     }
 
+    @Test func aSkillCopyCarriesItsSizeAndDate() throws {
+        let review = try #require(try fixture().items.first { $0.name == "review" })
+        #expect(review.agents.map(\.bytes) == [3600, 4800])
+        #expect(review.agents[1].modifiedDate == (try? Date("2026-12-04T09:00:00Z", strategy: .iso8601)))
+    }
+
+    @Test func theNewestCopyIsNamedOnlyWhenCopiesDiffer() throws {
+        let inv = try fixture()
+        let review = try #require(inv.items.first { $0.name == "review" })
+        #expect(AgentInventory.newest(review) == "codex")
+        let archify = try #require(inv.items.first { $0.name == "archify" })
+        #expect(AgentInventory.newest(archify) == nil, "the same copy everywhere")
+        let undated = Item(kind: "skill", name: "x", agents: [Entry(agent: "claude-code", hash: "a"), Entry(agent: "codex", hash: "b")])
+        #expect(AgentInventory.newest(undated) == nil)
+    }
+
+    @Test func searchIgnoresCaseAndVietnameseAccents() {
+        #expect(AgentInventory.matches("codegraph", query: "có"))
+        #expect(AgentInventory.matches("codegraph", query: "CODE"))
+        #expect(AgentInventory.matches("drawio", query: "đraw"))
+        #expect(!AgentInventory.matches("drawio", query: "tét"))
+    }
+
     @Test func agentsCommandAddsTheProfileOnlyWhenComparing() {
         #expect(ProfileArgs.agents() == ["ai", "profile", "agents", "--json"])
         #expect(ProfileArgs.agents(against: "work") == ["ai", "profile", "agents", "--json", "--against", "work"])

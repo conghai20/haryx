@@ -11,6 +11,8 @@ import {
   parseAgentInventory,
   rowsOf,
   stepRow,
+  newestAgent,
+  matchesQuery,
   shareChoice,
   viaWords,
 } from "./agentInventory";
@@ -134,5 +136,23 @@ describe("agent inventory", () => {
     expect(stepRow(keys, "skill:a", -1)).toBe("skill:a");
     expect(stepRow(keys, "skill:c", 1)).toBe("skill:c");
     expect(stepRow([], null, 1)).toBeNull();
+  });
+
+  it("names the newest copy only when copies differ and dates tell them apart", () => {
+    const inv = parseAgentInventory(fixture);
+    const row = (name: string) => inv.items.find((i) => i.name === name)!;
+    expect(newestAgent(row("review"))).toBe("codex");
+    expect(newestAgent(row("archify"))).toBeNull();
+    expect(newestAgent({ agents: [
+      { agent: "a", source: "", via: "own", hash: "x", status: "ok", enabled: null, mcp: null },
+      { agent: "b", source: "", via: "own", hash: "y", status: "ok", enabled: null, mcp: null },
+    ] })).toBeNull();
+  });
+
+  it("searches without case or Vietnamese accents", () => {
+    expect(matchesQuery("codegraph", "có")).toBe(true);
+    expect(matchesQuery("codegraph", " CODE ")).toBe(true);
+    expect(matchesQuery("drawio", "đraw")).toBe(true);
+    expect(matchesQuery("drawio", "tét")).toBe(false);
   });
 });

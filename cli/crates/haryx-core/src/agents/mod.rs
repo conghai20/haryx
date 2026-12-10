@@ -60,6 +60,16 @@ pub struct McpInfo {
     pub env_keys: Vec<String>,
 }
 
+/// A skill folder's size and its newest file: what tells two different copies apart for a person
+/// choosing which one to keep.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FolderStats {
+    /// Bytes of the files hashed.
+    pub bytes: u64,
+    /// The newest of those files' modification times, in Unix seconds; `None` when none could be read.
+    pub modified: Option<i64>,
+}
+
 /// One copy of an item, as one agent reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -73,6 +83,8 @@ pub struct Entry {
     /// On or off where the agent records it; `None` when it keeps no such switch in a file.
     pub enabled: Option<bool>,
     pub mcp: Option<McpInfo>,
+    /// For a skill folder that could be read; `None` for MCP servers and plugins.
+    pub stats: Option<FolderStats>,
 }
 
 /// A copy an agent does not use because an earlier one of the same name wins.
@@ -157,6 +169,7 @@ pub(crate) struct Found {
     pub status: Status,
     pub enabled: Option<bool>,
     pub mcp: Option<McpInfo>,
+    pub stats: Option<FolderStats>,
 }
 
 /// Read every installed agent. One agent's unreadable file fills its `error` and nothing else.
@@ -229,6 +242,7 @@ fn group(
                     status: f.status,
                     enabled: f.enabled,
                     mcp: f.mcp,
+                    stats: f.stats,
                 });
             }
         }

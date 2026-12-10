@@ -1,6 +1,6 @@
 [package]
 name = "haryx-windows"
-version = "0.3.14"
+version = "0.3.15"
 edition = "2024"
 license = "MIT"
 description = "HaryX for Windows: tray app over the haryx CLI"

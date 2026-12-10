@@ -222,7 +222,6 @@ struct AutoSwitchPane: View {
                     if ids.contains("antigravity") { AntigravityAutoSwitchSection() }
                 }
                 .formStyle(.tide)
-                .scrollDisabled(true)
             }
             .frame(minWidth: 380, maxWidth: 680)
             .task { if ids.contains("codex") { await store.codex.reloadAuto() } }

@@ -10,7 +10,7 @@
   import { store } from "../lib/store.svelte";
   import {
     agentName, cellState, COMPARE_WORDS, compareState, compareSummary, hasGap, inventoryArgs, KINDS, parseAgentInventory,
-    rowsOf, shareChoice, STATUS_WORDS, viaWords, type AgentInventory, type CellState, type InventoryItem, type ItemKind,
+    rowsOf, shareChoice, STATUS_WORDS, stepRow, viaWords, type AgentInventory, type CellState, type InventoryItem, type ItemKind,
   } from "../lib/agentInventory";
   import { rollbackArgs, sharedNotice, type SharePlan, type ShareRequest } from "../lib/agentShare";
   import Icon, { type IconName } from "../components/Icon.svelte";
@@ -77,6 +77,16 @@
     problem: { icon: "warning", words: "has a problem" },
   };
 
+  /** The key under the table, in the cells' own symbols and colours. */
+  const LEGEND: { state: CellState | "secret"; icon: IconName; words: string }[] = [
+    { state: "uses", icon: "check", words: "uses it" },
+    { state: "differs", icon: "differs", words: "different copy" },
+    { state: "none", icon: "minus", words: "does not have it" },
+    { state: "off", icon: "power", words: "off" },
+    { state: "secret", icon: "key", words: "holds a secret" },
+    { state: "problem", icon: "warning", words: "needs attention" },
+  ];
+
   function cell(row: InventoryItem, agent: string) {
     const { state, entry } = cellState(row, agent);
     const status = entry && state === "problem" ? STATUS_WORDS[entry.status] ?? entry.status : null;
@@ -120,10 +130,24 @@
     return [{
       heading: null,
       items: [
-        { label: `Copy what ${n} lacks…`, onpick: () => share(agent, [], false) },
-        { label: `Copy what ${n} lacks, including different copies…`, onpick: () => share(agent, [], true) },
+        { label: `Copy the ${searchNoun} ${n} lacks…`, onpick: () => share(agent, [], false) },
+        { label: `Copy the ${searchNoun} ${n} lacks, including different copies…`, onpick: () => share(agent, [], true) },
       ],
     }];
+  }
+
+  /** Up and down step the selection (and the side panel) through the rows shown; Escape closes it. */
+  function rowKeys(e: KeyboardEvent) {
+    if (e.key === "Escape" && selectedKey) {
+      selectedKey = null;
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const next = stepRow(rows.map(keyOf), selectedKey, e.key === "ArrowDown" ? 1 : -1);
+    if (next === null) return;
+    selectedKey = next;
+    (e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-key="${CSS.escape(next)}"]`)?.focus();
   }
 
   const nameOf = (id: string) => inv?.agents.find((a) => a.id === id)?.name ?? agentName(id);
@@ -149,7 +173,7 @@
   <div class="tools">
     <div class="filter" role="group" aria-label="Show">
       {#each KINDS as k (k.kind)}
-        <button class="seg" class:on={kind === k.kind} aria-pressed={kind === k.kind} onclick={() => (kind = k.kind)}>
+        <button class="seg" class:on={kind === k.kind} aria-pressed={kind === k.kind} onclick={() => { if (kind !== k.kind) { kind = k.kind; query = ""; } }}>
           {k.title}{#if inv}<span class="n">{rowsOf(inv, k.kind).length}</span>{/if}
         </button>
       {/each}
@@ -199,13 +223,14 @@
               {/if}
             </tr>
           </thead>
-          <tbody>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <tbody onkeydown={rowKeys}>
             {#each rows as r (keyOf(r))}
               {@const cmp = compareSummary(inv.against, r.kind, r.name)}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
               <tr class:selected={selectedKey === keyOf(r)} onclick={() => (selectedKey = selectedKey === keyOf(r) ? null : keyOf(r))}>
                 <th scope="row" class="name-col">
-                  <button class="plain row-btn truncate" aria-expanded={selectedKey === keyOf(r)} title={r.name}>{r.name}</button>
+                  <button class="plain row-btn truncate" data-key={keyOf(r)} aria-expanded={selectedKey === keyOf(r)} title={r.name}>{r.name}</button>
                 </th>
                 {#each inv.agents as a (a.id)}
                   <td class="agent-col">
@@ -222,6 +247,7 @@
             {:else}
               <tr><td class="secondary" colspan={inv.agents.length + (inv.against ? 2 : 1)}>
                 {query.trim() ? `Nothing matches “${query.trim()}”.` : onlyGaps ? "No gaps: every agent has the same copy." : `No ${kindTitle(kind).toLowerCase()} found.`}
+                {#if query.trim()}<button class="mini" onclick={() => (query = "")}>Clear search</button>{/if}
               </td></tr>
             {/each}
           </tbody>
@@ -279,6 +305,9 @@
         </aside>
       {/if}
     </div>
+    <p class="caption secondary legend">
+      {#each LEGEND as l (l.state)}<span class="key"><span class="cell {l.state}"><Icon name={l.icon} size={12} /></span>{l.words}</span>{/each}
+    </p>
     {#if inv.notInstalled.length > 0}
       <p class="caption secondary">Not on this PC: {inv.notInstalled.map(agentName).join(", ")}</p>
     {/if}
@@ -334,10 +363,12 @@
   .cell.none { color: var(--label-3); }
   .cell.differs { color: var(--amber-text); }
   .cell.off { color: var(--label-2); }
-  .cell.problem, .warn { color: var(--amber-text); }
+  .cell.problem, .cell.secret, .warn { color: var(--amber-text); }
   .cmp { min-width: 72px; max-width: 240px; }
   .cmp.warn { color: var(--amber-text); }
   .notice { margin-bottom: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 4px; }
+  .key { display: inline-flex; align-items: center; gap: 4px; }
   .col-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0; font: inherit; color: inherit; background: transparent; }
   .chev { display: inline-flex; transform: rotate(90deg); color: var(--label-3); }
   .act { align-self: flex-start; }

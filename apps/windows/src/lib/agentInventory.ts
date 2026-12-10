@@ -207,6 +207,17 @@ export function rowsOf(inv: AgentInventory, kind: ItemKind): InventoryItem[] {
   return [...here, ...extra];
 }
 
+/**
+ * The row an arrow key lands on: one step from `current` (`step` is 1 for down, -1 for up), held at
+ * the ends. With no row selected, or the selected one filtered away, it starts at the first row.
+ */
+export function stepRow(keys: string[], current: string | null, step: 1 | -1): string | null {
+  if (keys.length === 0) return null;
+  const at = current === null ? -1 : keys.indexOf(current);
+  if (at === -1) return keys[0] ?? null;
+  return keys[Math.min(Math.max(at + step, 0), keys.length - 1)] ?? null;
+}
+
 /** Where an entry comes from, in words. */
 export function viaWords(via: string): string {
   if (via === "own") return "Own";

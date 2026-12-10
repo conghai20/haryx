@@ -104,8 +104,9 @@ extension View {
     /// settings style, one column as wide as the window, inside a scroll area that fills it.
     func paneFrame() -> some View {
         ScrollView {
+            // The tide style is a plain stack, so the page scrolls as one; a list inside it (the
+            // This machine table) keeps its own scrolling.
             formStyle(.tide)
-                .scrollDisabled(true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

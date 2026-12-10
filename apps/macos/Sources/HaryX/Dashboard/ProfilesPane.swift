@@ -99,11 +99,18 @@ struct ProfilesPane: View {
                     .help("Write a .haryx-profile file for another machine")
                 Button("Import…") { importFile() }
                     .help("Store a .haryx-profile file from another machine")
-                Button { Task { await model.reload(store.cli) } } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise").spinning(model.loading)
+                // The page's one Refresh: this Mac's agents and the saved profiles together.
+                Button {
+                    Task {
+                        async let profiles: Void = model.reload(store.cli)
+                        async let machine: Void = agents.load(store.cli)
+                        _ = await (profiles, machine)
+                    }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise").spinning(model.loading || agents.loading)
                 }
-                .help("Read the profiles again")
-                .disabled(model.loading)
+                .help("Read this Mac's agents and the saved profiles again")
+                .disabled(model.loading || agents.loading)
             }
         }
     }
@@ -177,8 +184,9 @@ struct ProfilesPane: View {
         if let error = model.error {
             Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
         } else if let inventory = model.inventory {
-            ForEach(inventory.grouped, id: \.category) { group in
-                Section {
+            // One section, so the categories are hairline rows rather than sections 28pt apart.
+            Section {
+                ForEach(inventory.grouped, id: \.category) { group in
                     Fold(isExpanded: expansion(group.category, startsOpen: group.items.contains(where: \.isProblem))) {
                         LabeledContent(categoryTitle(group.category), value: ProfileInventory.summary(group.items))
                     } content: {

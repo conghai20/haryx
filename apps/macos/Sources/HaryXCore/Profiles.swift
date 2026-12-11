@@ -219,6 +219,46 @@ public enum ProfileArgs {
     }
 }
 
+/// A saved profile uploaded with `haryx sync profile push` (contract
+/// `packages/contracts/haryx/sync-profiles.json`). `bytes` is the export file's size.
+public struct ServerProfile: Decodable, Sendable, Identifiable, Hashable {
+    public let name: String
+    public let bytes: UInt64
+    /// Unix seconds.
+    public let pushedAt: Int64
+    public var id: String { name }
+    public var pushedDate: Date { Date(timeIntervalSince1970: TimeInterval(pushedAt)) }
+}
+
+public struct ServerProfileList: Decodable, Sendable {
+    public let profiles: [ServerProfile]
+}
+
+/// `haryx sync profile …`: saved profiles kept on the HaryX server, at most `limit` of them.
+public enum ServerProfiles {
+    /// The server's cap, as `haryx_core::sync::profiles::MAX_PROFILES`.
+    public static let limit = 3
+
+    public static func list() -> [String] { ["sync", "profile", "list", "--json"] }
+    public static func push(_ name: String) -> [String] { ["sync", "profile", "push", name] }
+    public static func pull(_ name: String, force: Bool) -> [String] {
+        ["sync", "profile", "pull", name] + (force ? ["--force"] : [])
+    }
+    public static func remove(_ name: String) -> [String] { ["sync", "profile", "remove", name] }
+
+    /// Why saved profile `name` cannot be uploaded now, or nil. Re-uploading one already there
+    /// replaces it, so only a new name is refused when the server is full.
+    public static func uploadBlocked(_ name: String, server: [ServerProfile]) -> String? {
+        guard server.count >= limit, !server.contains(where: { $0.name == name }) else { return nil }
+        return "The server keeps \(limit) profiles. Remove one under On the server to upload another."
+    }
+
+    /// The section's caption line: how full the server is.
+    public static func countText(_ server: [ServerProfile]) -> String {
+        "\(server.count) of \(limit) kept." + (server.count >= limit ? " Full: remove one to upload another." : "")
+    }
+}
+
 /// `1.2 MB` style sizes, matching the CLI.
 public func profileByteString(_ bytes: UInt64) -> String {
     ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .binary)

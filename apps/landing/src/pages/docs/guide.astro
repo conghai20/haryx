@@ -270,7 +270,11 @@ haryx ai help                     # every command`} />
       each can use, which it lacks and where two hold different copies; share them from one agent to another and compare
       with a saved profile. Below it, your current <code>~/.claude</code> and saved profiles, with warnings (broken hooks,
       exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply, and roll back
-      the last apply.
+      the last apply. <strong>On the server</strong> keeps up to 3 saved profiles on your HaryX account (encrypted;
+      secrets redacted, no history): <strong>Upload to sync</strong> on a saved profile (on Windows, in its More menu)
+      puts it there, <strong>Get</strong> brings one back as a saved profile (asking before replacing one of the same
+      name; it is not applied), <strong>Remove</strong> deletes the server's copy. It needs sign-in and unlocked
+      <a href="#sync">sync</a>.
     </li>
     <li>
       <strong>AI settings</strong>: every <code>haryx ai config</code> key, including <strong>Live usage</strong> (the Claude
@@ -378,9 +382,9 @@ haryx ai help                     # every command`} />
         <tr><td>Accounts</td><td>Every account and its latest 5-hour / weekly readings</td><td>Yes</td></tr>
         <tr><td>Usage</td><td>Usage reports by day, account and model</td><td>Yes</td></tr>
         <tr><td>Profiles</td><td>Synced setup profiles</td><td>Yes</td></tr>
-        <tr><td>Team</td><td>Teams, members, invites (no tokens)</td><td>No</td></tr>
+        <tr><td>Team</td><td>Teams, members, invites and shared accounts (no tokens)</td><td>For account names</td></tr>
         <tr><td>Machines</td><td>Signed-in machines (name, OS, HaryX version, last seen)</td><td>No</td></tr>
-        <tr><td>Privacy</td><td>Granted consents, withdraw a consent, download your data</td><td>No</td></tr>
+        <tr><td>Privacy</td><td>Consents (sync, machines, release mail) with their history, allow or withdraw one, download your data</td><td>No</td></tr>
       </tbody>
     </table>
   </div>
@@ -393,8 +397,12 @@ haryx ai help                     # every command`} />
 haryx account consent grant sync   # allow sync
 haryx sync unlock                  # first machine sets the passphrase; later machines enter it
 haryx sync                         # sync now
-haryx sync profile push work       # push a setup profile (secrets redacted, no history)`} />
-  <p>In the app, <strong>HaryX account</strong> does all of this.</p>
+haryx sync profile push work       # push a setup profile (secrets redacted, no history)
+haryx sync profile list            # the server keeps up to 3; pull NAME [--force], remove NAME`} />
+  <p>
+    In the app, <strong>HaryX account</strong> does all of this; setup profiles go up and come back in
+    <strong>Setup profiles › On the server</strong>.
+  </p>
   <p>
     <strong>What syncs</strong> (end-to-end encrypted, opened only by your passphrase): settings, app preferences,
     account settings, API-key and setup-token accounts, setup profiles, and a monthly usage summary per machine (tokens
@@ -407,7 +415,17 @@ haryx sync profile push work       # push a setup profile (secrets redacted, no 
   <p><strong>Privacy:</strong></p>
   <ul>
     <li>Showing your machines on HaryX web is a separate consent from sync.</li>
-    <li>Withdrawing a consent deletes that data on the server.</li>
+    <li>Withdrawing a consent deletes that data on the server, and HaryX mails you a receipt.</li>
+    <li>
+      Release mail (an email when a new HaryX version is out) is a third consent, off until you allow it:
+      <code>haryx account consent grant mail_releases</code>, the <strong>Email me about new HaryX versions</strong>
+      switch in the app, or HaryX web's Privacy page. Each mail has an unsubscribe link; withdrawing it erases nothing.
+    </li>
+    <li>
+      Account mail goes to your verified WeCoAp address without a consent: a welcome, new sign-ins, the first sync
+      upload from each new sign-in, machines signed out, withdrawal and sync-reset receipts, privacy policy changes, and
+      warnings before unused data is erased.
+    </li>
     <li><code>haryx account export</code> downloads everything the server holds about you.</li>
     <li>The servers are in Vietnam (<code>sso.wecoap.com</code>, <code>haryx.wecoap.com</code>).</li>
   </ul>
@@ -489,6 +507,10 @@ haryx ai wake install                                     # macOS: background jo
 haryx ai usage quota     # 5-hour and weekly readings over time
 haryx ai usage summary   # this week per account: tokens, cost, times out of quota`} />
   <p>History is read from Claude Code's own transcripts and stays on this machine.</p>
+  <p>
+    In the apps, <strong>Weekly summary notification</strong> on the Usage page (off by default) sends that summary as
+    a notification once every seven days. It is local to the app: no mail is sent.
+  </p>
 
   <h3 id="google">Google: Gemini CLI and Antigravity CLI</h3>
   <p>
@@ -509,7 +531,8 @@ haryx ai usage summary   # this week per account: tokens, cost, times out of quo
     }{" "}
     Personal Google sign-ins (free, Google One AI Pro and Ultra) run in
     Antigravity CLI (<code>agy</code>), each in its own profile; API keys and Vertex AI projects run in Gemini CLI.
-    HaryX never reads a Google login.
+    HaryX never reads a Google login. Sign-ins never sync, but an Antigravity account's name does: it travels between
+    machines whose Antigravity profiles are signed in to the same Google account.
   </p>
   <Cmd code={`haryx ai --provider antigravity add --alias personal   # sign in with Google in agy
 haryx ai --provider antigravity usage                  # quota left per account and model
@@ -617,8 +640,15 @@ haryx team rotate work@example.com             # send a new token to everyone ho
     </li>
     <li>
       In the apps: the <strong>Team</strong> pane (first under HaryX) and <strong>Share</strong> on a token account. On
-      the web: the <strong>Team</strong> page for members and invites, and the join page
+      the web: the <strong>Team</strong> page for members, invites and shared accounts, and the join page
       <code>/platform/join/&lt;code&gt;</code>. The web never handles tokens.
+    </li>
+    <li>
+      <strong>Shared accounts</strong> lists each account by its alias (else its email) and kind. Admins see every
+      shared account and who holds it; a member sees the accounts they hold. On the web the names show once you unlock
+      sync and hide again when it locks. An account shared with an older HaryX reads "An account shared before this
+      version" until that admin's app syncs once with this version. Removing a member or leaving names the accounts
+      that go. <code>haryx team show</code> lists the shares you hold as a member too.
     </li>
   </ul>
 

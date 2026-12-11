@@ -14,13 +14,26 @@ export const PURPOSES: Record<ConsentPurpose, { title: string; grants: string; e
     grants: "Lists your machines (name, system, version, last seen) here and lets you sign them out.",
     erases: "your machine list",
   },
+  // Nothing to erase: withdrawing it only stops the mail, so it needs no warning.
+  mail_releases: {
+    title: "Release mail",
+    grants: "Emails you when a new HaryX version is out. Each mail has a one-click unsubscribe link.",
+    erases: "",
+  },
 };
+
+/** The API lists purposes past sync and machines only to a client that names them, so older CLIs
+ * never meet a purpose they cannot decode. Every consents call the web makes names them all. */
+const WITH = "with=mail_releases";
+
+/** `GET` this for the consents the Privacy center lists. */
+export const CONSENTS_PATH = `/consents?${WITH}`;
 
 export type ConsentRequest = { method: "PUT"; path: string; body: string } | { method: "DELETE"; path: string };
 
 /** The API call that turns a consent on or off. The server records the source (web) itself. */
 export function consentRequest(purpose: ConsentPurpose, grant: boolean): ConsentRequest {
-  const path = `/consents/${purpose}`;
+  const path = `/consents/${purpose}?${WITH}`;
   return grant ? { method: "PUT", path, body: JSON.stringify({ version: POLICY_VERSION }) } : { method: "DELETE", path };
 }
 

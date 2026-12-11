@@ -46,6 +46,8 @@ func TestPermissions(t *testing.T) {
 		{"PUT", p + "/shares/" + share + "/" + userA, map[string]string{"scope": "members", "body": b64}, true, nil},
 		{"DELETE", p + "/shares/" + otherID, nil, true, nil},
 		{"DELETE", p + "/shares/" + otherID + "/" + userB, nil, true, nil},
+		{"GET", p + "/share-labels", nil, false, nil},
+		{"PUT", p + "/share-labels/" + share, map[string]any{"label": b64, "epoch": 1}, true, nil},
 		{"GET", p + "/keys/me", nil, false, nil},
 		{"PUT", p + "/keys", map[string]any{"epoch": 1, "wrapped": map[string]string{userA: b64}}, true, nil},
 		{"GET", p + "/rows?kind=usage", nil, false, nil},
@@ -60,7 +62,8 @@ func TestPermissions(t *testing.T) {
 			(select string_agg(name || epoch, ',') from teams),
 			(select string_agg(user_id::text || role || status, ',' order by user_id) from team_members),
 			(select count(*) from team_invites), (select string_agg(scope || version, ',') from team_shares),
-			(select count(*) from team_keys), (select count(*) from team_rows))`).Scan(&s)
+			(select count(*) from team_keys), (select count(*) from team_rows),
+			(select string_agg(epoch || ':' || version, ',') from team_share_labels))`).Scan(&s)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,6 +114,8 @@ func TestMalformedIDsAndNoCaller(t *testing.T) {
 	e.expect(e.do(userA, "GET", "/api/v1/teams/not-a-uuid", nil), http.StatusNotFound, "not_member")
 	e.expect(e.do(userA, "POST", "/api/v1/teams/"+team+"/members/x/approve", nil), http.StatusNotFound, "not_found")
 	e.expect(e.do(userA, "PUT", "/api/v1/teams/"+team+"/shares/x/"+userA, map[string]string{"scope": "all", "body": b64}), http.StatusNotFound, "not_found")
+	e.expect(e.do(userA, "PUT", "/api/v1/teams/"+team+"/share-labels/x", map[string]any{"label": b64, "epoch": 1}), http.StatusNotFound, "not_found")
+	e.expect(e.do(userA, "PUT", "/api/v1/teams/"+team+"/share-labels/"+otherID, "{"), http.StatusBadRequest, "invalid_json")
 	e.expect(e.do(userA, "GET", "/api/v1/teams/"+team+"/elsewhere", nil), http.StatusNotFound, "not_found")
 	e.expect(e.do("", "GET", "/api/v1/teams", nil), http.StatusUnauthorized, "unauthorized")
 	e.expect(e.do(userA, "POST", "/api/v1/teams", "{"), http.StatusBadRequest, "invalid_json")

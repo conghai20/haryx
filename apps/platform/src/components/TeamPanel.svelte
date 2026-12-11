@@ -3,7 +3,11 @@
   // admins the approvals (first, as their own list), roles, invites, and a "Manage team" menu with
   // rename and delete. Fingerprints are recomputed here from
   // each member's recipient; a server value that differs is shown as an error, never trusted.
+  // Shared accounts: admins see every one and who holds it, a member the ones they hold. Their
+  // names come from share labels, opened with the team key while sync is unlocked; the names are
+  // dropped when it locks, and the team key is never kept (lib/teams.ts teamLabels).
   import { onMount } from "svelte";
+  import { holderNames, sharesHeldBy, type TeamDetail as WinTeam } from "@win/lib/team";
   import State from "./State.svelte";
   import TeamInvites from "./TeamInvites.svelte";
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
@@ -15,7 +19,20 @@
   import { ApiError } from "../lib/api";
   import { exactTime, validateName } from "../lib/machines";
   import { Notice } from "../lib/notice.svelte";
-  import { checkFingerprint, createTeamsApi, teamErrorMessage, type FingerprintCheck, type TeamDetail, type TeamMember } from "../lib/teams";
+  import { syncLock } from "../lib/synclock";
+  import {
+    accountName,
+    checkFingerprint,
+    createTeamsApi,
+    sharedAccounts,
+    teamErrorMessage,
+    teamLabels,
+    type FingerprintCheck,
+    type ShareLabel,
+    type ShareRow,
+    type TeamDetail,
+    type TeamMember,
+  } from "../lib/teams";
 
   let { teamId, onChanged, onLeft }: { teamId: string; onChanged: () => void; onLeft: () => void } = $props();
 
@@ -40,12 +57,57 @@
   const waiting = $derived(isAdmin ? (team?.members.filter((m) => m.status === "pending" && m.userId !== auth.userId) ?? []) : []);
   const listed = $derived(team?.members.filter((m) => !waiting.includes(m)) ?? []);
 
+  let rows = $state.raw<ShareRow[]>([]);
+  let labels = $state.raw<Map<string, ShareLabel>>(new Map());
+  let names = $state<"locked" | "loading" | "ready" | "failed">("locked");
+  const accounts = $derived(sharedAccounts(rows));
+  // The team and its shares in the shape the Windows app's helpers read (`@win/lib/team`).
+  const shaped = $derived<WinTeam | null>(
+    team && {
+      ...team,
+      myUserId: auth.userId ?? null,
+      invites: [],
+      shares: accounts.map((a) => ({ ...a, email: labels.get(a.shareId)?.email ?? "", kind: labels.get(a.shareId)?.kind ?? "setup-token" })),
+    },
+  );
+  const nameOf = (shareId: string) => accountName(labels.get(shareId), names === "ready");
+  /** The names of the accounts `userId` holds; leaving, an admin keeps the ones they shared. */
+  function heldNames(userId: string, leaving = false): string[] {
+    if (!shaped) return [];
+    return sharesHeldBy(shaped, userId)
+      .filter((s) => !leaving || labels.get(s.shareId)?.sharedBy !== me?.label)
+      .map((s) => nameOf(s.shareId));
+  }
+
+  // Names while sync is unlocked; none the moment it locks. Reloading the team reads them again.
+  $effect(() => {
+    const key = syncLock.key;
+    const loaded = team;
+    labels = new Map();
+    names = "locked";
+    if (syncLock.status !== "unlocked" || !key || !loaded) return;
+    let live = true;
+    names = "loading";
+    teamLabels(teams, teamId, key).then(
+      (m) => {
+        if (live) [labels, names] = [m, "ready"];
+      },
+      () => {
+        if (live) names = "failed";
+      },
+    );
+    return () => {
+      live = false;
+    };
+  });
+
   async function load() {
     failed = false;
     try {
-      const t = await teams.get(teamId);
+      const [t, r] = await Promise.all([teams.get(teamId), teams.shares(teamId)]);
       const checks = await Promise.all(t.members.map(async (m) => [m.userId, await checkFingerprint(m)] as const));
       prints = Object.fromEntries(checks);
+      rows = r;
       team = t;
     } catch (e) {
       if (e instanceof ApiError && e.kind === "unauthorized") return;
@@ -114,10 +176,12 @@
         return { title: `Make ${who} an admin?`, body: "Admins can invite, approve and remove members, share accounts and delete the team.", action: "Make admin", danger: false };
       case "demote":
         return { title: `Make ${who} a member?`, body: "They keep the accounts shared with them but can no longer manage the team.", action: "Make member", danger: false };
-      case "remove":
-        return { title: `Remove ${who} from ${name}?`, body: "Their shares are deleted from HaryX and the accounts leave their machines on the next sync. A token they already used could still be copied: rotate shared accounts from the HaryX app afterwards.", action: "Remove", danger: true };
+      case "remove": {
+        const going = p.member?.status === "active" ? heldNames(p.member.userId) : [];
+        return { title: `Remove ${who} from ${name}?`, body: "Their shares are deleted from HaryX and the accounts leave their machines on the next sync. A token they already used could still be copied: rotate shared accounts from the HaryX app afterwards.", action: "Remove", danger: true, going, goingTitle: `Leaving ${who}'s machines` };
+      }
       case "leave":
-        return { title: `Leave ${name}?`, body: "Accounts the team shared with you leave your machines on their next sync. Rejoining needs a new invite.", action: "Leave", danger: true };
+        return { title: `Leave ${name}?`, body: "Accounts the team shared with you leave your machines on their next sync. Rejoining needs a new invite.", action: "Leave", danger: true, going: heldNames(auth.userId ?? "", true), goingTitle: "Leaving your machines" };
       default:
         return { title: `Delete ${name}?`, body: "Every member, invite and share of the team is deleted, and shared accounts leave members' machines on their next sync. This can't be undone.", action: "Delete team", danger: true };
     }
@@ -238,6 +302,32 @@
       </ul>
     </section>
 
+    <section aria-labelledby="team-shares-h" class="grid gap-3">
+      <h3 id="team-shares-h" class="text-lg font-semibold">Shared accounts <span class="text-ink-3 ml-1 font-normal">{accounts.length}</span></h3>
+      {#if accounts.length === 0}
+        <p class="text-ink-3 max-w-[40rem] text-sm">{isAdmin ? "Nothing shared yet. Share a setup-token or API-key account from the HaryX app." : "Nothing is shared with you in this team yet."}</p>
+      {:else}
+        {#if names === "locked"}
+          <p class="text-ink-2 max-w-[40rem] text-sm" role="status">Unlock sync to see which accounts these are.</p>
+        {:else if names === "failed"}
+          <p class="text-red-text max-w-[40rem] text-sm" role="alert">Could not read the account names. Reload the page to try again.</p>
+        {/if}
+        <ul class="border-rule border-b">
+          {#each accounts as a (a.shareId)}
+            {@const l = labels.get(a.shareId)}
+            {@const s = shaped?.shares.find((x) => x.shareId === a.shareId)}
+            <li class="border-rule grid gap-1 border-t py-4">
+              <p class={["text-[17px] font-semibold break-words", !l && "text-ink-2"]}>{nameOf(a.shareId)}</p>
+              <p class="text-ink-3 text-sm break-words">
+                {#if l}{l.kind === "api-key" ? "API key" : "Setup token"}{l.alias ? ` · ${l.email}` : ""} ·{/if}
+                {#if isAdmin && shaped && s}{holderNames(shaped, s)}{:else if l}Shared with you by {l.sharedBy}{:else}Shared with you{/if}
+              </p>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+
     {#if isAdmin}
       <TeamInvites {teamId} invites={team.invites ?? []} onChanged={load} />
     {/if}
@@ -251,6 +341,14 @@
         <AlertDialog.Title>{dialog.title}</AlertDialog.Title>
         <AlertDialog.Description>{dialog.body}</AlertDialog.Description>
       </AlertDialog.Header>
+      {#if "going" in dialog && dialog.going && dialog.going.length > 0}
+        <div class="grid gap-1 text-sm">
+          <p class="font-semibold">{dialog.goingTitle}</p>
+          <ul class="text-ink-2 list-disc pl-5">
+            {#each dialog.going as n, i (i)}<li class="break-words">{n}</li>{/each}
+          </ul>
+        </div>
+      {/if}
       {#if confirming.kind === "approve" && confirming.member}
         {@const c = prints[confirming.member.userId]}
         <p class="text-center font-mono text-2xl tracking-wide" aria-label="Fingerprint">{c?.state === "ok" ? c.value : "—"}</p>

@@ -114,19 +114,23 @@ export function mood(a: Account, running: boolean): Mood {
   return "idle";
 }
 
+const OVERLAY_CYCLE = 6;
+
 export const fps = (m: Mood) => (m === "running" ? RUNNING_FPS : IDLE_FPS);
 
 /** The frame at `seconds` (macOS `Pose.at`); `phase` de-synchronises mascots. */
 export function poseAt(seconds: number, m: Mood, phase: number): Pose {
   const tick = Math.floor(seconds * fps(m)) + phase;
   const base = { altLegs: false, squat: false, blink: false, mood: m };
-  if (m === "running") return { ...base, altLegs: tick % 2 === 1, squat: tick % 2 === 0, overlayPhase: tick };
+  // Overlays read `% 2` and `% 3`, so wrapping at 6 keeps the frame (macOS `Pose.overlayCycle`).
+  const cycle = (n: number) => n % OVERLAY_CYCLE;
+  if (m === "running") return { ...base, altLegs: tick % 2 === 1, squat: tick % 2 === 0, overlayPhase: cycle(tick) };
   // Stomping, the mark throbbing in time.
-  if (m === "angry") return { ...base, squat: tick % 2 === 0, overlayPhase: tick };
+  if (m === "angry") return { ...base, squat: tick % 2 === 0, overlayPhase: cycle(tick) };
   if (m === "sleeping")
-    return { ...base, squat: Math.floor(tick / 4) % 2 === 1, blink: true, overlayPhase: Math.floor(tick / 3) };
+    return { ...base, squat: Math.floor(tick / 4) % 2 === 1, blink: true, overlayPhase: cycle(Math.floor(tick / 3)) };
   const half = Math.floor(tick / 2);
-  return { ...base, squat: half % 2 === 1, blink: tick % BLINK_EVERY === 0, overlayPhase: half };
+  return { ...base, squat: half % 2 === 1, blink: tick % BLINK_EVERY === 0, overlayPhase: cycle(half) };
 }
 
 /** Standing still with the mood's mark: what reduced motion shows (macOS `Pose(mood:)`). */

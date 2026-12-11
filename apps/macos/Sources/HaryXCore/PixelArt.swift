@@ -30,12 +30,16 @@ public struct Pose: Sendable, Hashable {
     public var mood: Mood = .idle
 
     public init(altLegs: Bool = false, squat: Bool = false, blink: Bool = false, overlayPhase: Int = 0, mood: Mood = .idle) {
-        self.altLegs = altLegs; self.squat = squat; self.blink = blink; self.overlayPhase = overlayPhase; self.mood = mood
+        self.altLegs = altLegs; self.squat = squat; self.blink = blink
+        self.overlayPhase = overlayPhase % Self.overlayCycle; self.mood = mood
     }
 
     public static let idleFPS = 4.0
     public static let runningFPS = 8.0
     static let blinkEvery = 14
+    /// Overlays read `overlayPhase % 2` and `% 3`; wrapping at 6 keeps the frame and keeps the set
+    /// of poses small, so cached frames are reused instead of redrawn every tick.
+    static let overlayCycle = 6
 
     public static func fps(for mood: Mood) -> Double { mood == .running ? runningFPS : idleFPS }
 

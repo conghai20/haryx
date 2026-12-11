@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./mascot.fixture.json";
-import { CANVAS, SPECIES, identityKey, mood, phase, pixels, poseAt, quotaMood, resolve, seededStyle, stableHash, stillPose, type Mood } from "./mascot";
+import { CANVAS, SPECIES, fps, identityKey, mood, phase, pixels, poseAt, quotaMood, resolve, seededStyle, stableHash, stillPose, type Mood } from "./mascot";
 import { resting } from "./handoff";
 import type { Account, MascotStyle } from "./types";
 
@@ -117,6 +117,13 @@ describe("poses", () => {
 
   it("sleeps with eyes shut, and blinks now and then otherwise", () => {
     expect(poseAt(5, "sleeping", 3).blink).toBe(true);
+  });
+
+  it("cycles through a few poses instead of a new one every frame", () => {
+    for (const m of ["idle", "running", "angry", "tired", "sleeping", "error"] as Mood[]) {
+      const phases = new Set(Array.from({ length: 240 }, (_, i) => poseAt(1_797_000_000 + i / fps(m), m, 5).overlayPhase));
+      expect(phases.size, m).toBeLessThanOrEqual(6);
+    }
     const blinks = Array.from({ length: 28 }, (_, t) => poseAt(t / 4, "idle", 0).blink).filter(Boolean);
     expect(blinks).toHaveLength(2);
   });

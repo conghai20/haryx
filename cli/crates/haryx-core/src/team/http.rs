@@ -7,7 +7,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::{
-    InviteRequest, Joining, ShareRow, TeamDetail, TeamError, TeamList, TeamResult, TeamServer,
+    InviteRequest, Joining, LabelRow, ShareRow, TeamDetail, TeamError, TeamList, TeamResult,
+    TeamServer,
 };
 use crate::account::AccountError;
 use crate::oauth::http::{FetchError, HttpResponse};
@@ -189,6 +190,20 @@ impl TeamServer for HttpTeams {
     fn delete_share_row(&self, team: &str, share: &str, member: &str) -> TeamResult<()> {
         let path = format!("{}/{}", share_path(team, share), encode(member));
         self.done(Method::Delete, &path, None)
+    }
+
+    fn share_labels(&self, team: &str) -> TeamResult<Vec<LabelRow>> {
+        self.read(
+            Method::Get,
+            &format!("{}/share-labels", team_path(team)),
+            None,
+        )
+    }
+
+    fn put_share_label(&self, team: &str, share: &str, epoch: i64, label: &str) -> TeamResult<()> {
+        let path = format!("{}/share-labels/{}", team_path(team), encode(share));
+        let payload = json!({"label": label, "epoch": epoch});
+        self.done(Method::Put, &path, Some(&payload))
     }
 
     fn my_key(&self, team: &str) -> TeamResult<Option<(i64, String)>> {

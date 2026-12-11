@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApi, ApiError } from "./api";
-import { checkFingerprint, createTeamsApi, fingerprint, inviteRequest, isJoinPath, parseJoinLink, teamErrorMessage, INVITE_DAY_PRESETS, INVITE_DAYS, INVITE_USE_PRESETS, INVITE_USES } from "./teams";
+import { accountName, checkFingerprint, createTeamsApi, fingerprint, inviteRequest, isJoinPath, openLabel, openTeamKey, parseJoinLink, sharedAccounts, teamErrorMessage, teamLabels, INVITE_DAY_PRESETS, INVITE_DAYS, INVITE_USE_PRESETS, INVITE_USES } from "./teams";
+import { importSyncKey } from "./rowcrypto";
+import labels from "./fixtures/team-label-fixture.json";
 import show from "../../../../packages/contracts/haryx/team-show.json";
 
 const reply = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -130,5 +132,71 @@ describe("invite presets", () => {
     for (const u of INVITE_USE_PRESETS) expect(u >= INVITE_USES.min && u <= INVITE_USES.max).toBe(true);
     expect(INVITE_DAY_PRESETS).toContain(INVITE_DAYS.fallback);
     expect(INVITE_USE_PRESETS).toContain(INVITE_USES.fallback);
+  });
+});
+
+describe("shared accounts", () => {
+  const S = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+
+  it("calls the share, key and label endpoints", async () => {
+    for (const [run, url] of [
+      [(t: ReturnType<typeof createTeamsApi>) => t.shareLabels(T), `/api/v1/teams/${T}/share-labels`],
+      [(t: ReturnType<typeof createTeamsApi>) => t.myKey(T), `/api/v1/teams/${T}/keys/me`],
+    ] as const) {
+      const { teams, call } = make(reply(200, []));
+      await run(teams);
+      expect(call()).toEqual({ url, method: "GET", body: undefined });
+    }
+  });
+
+  it("drops share bodies as they arrive: a body holds a token", async () => {
+    const row = { shareId: S, memberId: U, scope: "members", version: 2, updatedAt: "2026-12-11T00:00:00Z" };
+    const { teams, call } = make(reply(200, [{ ...row, body: "c2VhbGVk" }]));
+    expect(await teams.shares(T)).toEqual([row]);
+    expect(call().url).toBe(`/api/v1/teams/${T}/shares`);
+  });
+
+  it("answers no key, and only that, as null", async () => {
+    expect(await make(reply(404, { error: "no_key" })).teams.myKey(T)).toBeNull();
+    await expect(make(reply(404, { error: "not_member" })).teams.myKey(T)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("opens labels Rust sealed, through the team key wrapped to the sync key", async () => {
+    const sync = await importSyncKey(labels.syncSecret);
+    const api = { myKey: async () => ({ epoch: 2, wrapped: labels.wrapped }), shareLabels: async () => labels.labels };
+    const opened = await teamLabels(api, T, sync);
+    const plain = labels.labels.filter((l) => l.plain !== null);
+    expect([...opened.keys()]).toEqual(plain.map((l) => l.shareId));
+    for (const l of plain) expect(opened.get(l.shareId)).toEqual(JSON.parse(l.plain!));
+    expect(JSON.stringify([...opened.values()])).not.toContain("sk-ant");
+  });
+
+  it("opens nothing with the wrong key, at another epoch, or with no wrap", async () => {
+    const sync = await importSyncKey(labels.syncSecret);
+    const other = await importSyncKey(labels.teamSecret); // not the sync key the wrap is for
+    expect(await openTeamKey(other, labels.wrapped)).toBeNull();
+    const team = (await openTeamKey(sync, labels.wrapped))!;
+    expect(await openLabel(team, 3, labels.labels[0]!)).toBeNull();
+    expect(await openLabel(team, 2, { ...labels.labels[0]!, shareId: S.replace("1a", "ff") })).toBeNull();
+    expect(await openLabel(team, 2, { ...labels.labels[0]!, label: "not base64!" })).toBeNull();
+    const none = await teamLabels({ myKey: async () => null, shareLabels: async () => labels.labels }, T, sync);
+    expect(none.size).toBe(0);
+  });
+
+  it("groups rows into accounts and names them", () => {
+    const rows = [
+      { shareId: S, memberId: "a", scope: "members" as const, version: 1, updatedAt: "" },
+      { shareId: S, memberId: "b", scope: "members" as const, version: 1, updatedAt: "" },
+      { shareId: "s2", memberId: "a", scope: "all" as const, version: 1, updatedAt: "" },
+    ];
+    expect(sharedAccounts(rows)).toEqual([
+      { shareId: S, scope: "members", members: ["a", "b"] },
+      { shareId: "s2", scope: "all", members: ["a"] },
+    ]);
+    const label = JSON.parse(labels.labels[0]!.plain!);
+    expect(accountName(label, true)).toBe("Studio");
+    expect(accountName({ ...label, alias: null }, true)).toBe("team@example.com");
+    expect(accountName(undefined, true)).toBe("An account shared before this version");
+    expect(accountName(undefined, false)).toBe("A shared account");
   });
 });

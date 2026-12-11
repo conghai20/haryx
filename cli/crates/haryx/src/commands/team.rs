@@ -291,9 +291,10 @@ fn list(s: &Session<'_>, json: bool) -> TeamResult<()> {
 
 fn show(s: &Session<'_>, wanted: Option<&str>, json: bool) -> TeamResult<()> {
     let detail = s.team(wanted)?;
-    let held = match (detail.is_admin(), s.ctx()) {
-        (true, Ok(ctx)) => shares::admin_shares(&ctx, &detail.team_id)?,
-        _ => Vec::new(),
+    // An admin's own copies list every share; a member's list the shares they hold.
+    let held = match s.ctx() {
+        Ok(ctx) => shares::admin_shares(&ctx, &detail.team_id)?,
+        Err(_) => Vec::new(),
     };
     let out = team::show_json(&detail, s.user, &held);
     answer(json, &out, || {
@@ -325,6 +326,13 @@ fn show(s: &Session<'_>, wanted: Option<&str>, json: bool) -> TeamResult<()> {
             );
         }
         for sh in &held {
+            if !detail.is_admin() {
+                println!(
+                    "  Shared with you: {} ({}) by {}",
+                    sh.body.email, sh.body.kind, sh.body.shared_by
+                );
+                continue;
+            }
             println!(
                 "  Shares {} ({}, {}) with {} member(s)",
                 sh.body.email,

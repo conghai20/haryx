@@ -34,6 +34,15 @@ cannot be released without one. Sections, in this order, only when they have ent
     were given under an older one. Off until the server sets `HARYX_POLICY_VERSION`.
   - Migration `0009_account_mail.sql`; `HARYX_API_URL` sets the API's public URL for the
     unsubscribe link (default `https://haryx.wecoap.com/api/v1/`).
+- The web Team page lists the team's shared accounts: an admin sees every one and who holds it, a
+  member the ones they hold. Names show once you unlock sync and hide when it locks; the remove and
+  leave dialogs name the accounts that go. To make this possible without a token reaching the
+  browser, admin clients now write a label per share (email, org, alias, kind, sharer; no token),
+  end-to-end encrypted to the team key, and seal labels again after a key rotation. Shares made with
+  an older HaryX get their label on the admin's next sync. API: `GET` and `PUT
+  /teams/{team}/share-labels`. `haryx team show` now lists a member's shares too.
+  macOS: the note under Shared accounts about Unshare and Rotate shows only to admins; Windows: no
+  change (it already hid it).
 
 ## [0.3.15] - 2026-12-10
 

@@ -7,7 +7,9 @@ use std::collections::BTreeSet;
 use rand::RngCore as _;
 use serde::{Deserialize, Serialize};
 
-use super::{Member, ShareRow, TeamContext, TeamDetail, TeamError, TeamResult, resolve_member};
+use super::{
+    Member, ShareRow, TeamContext, TeamDetail, TeamError, TeamResult, keys, resolve_member,
+};
 use crate::credentials::looks_like_api_key;
 use crate::sync::SyncError;
 use crate::sync::crypto::{SyncKey, seal_to};
@@ -56,6 +58,99 @@ impl ShareBody {
     }
 }
 
+/// The plaintext of a share's label (`docs/team-shares-web-plan.md`): what the web Team page
+/// shows of a share. Sealed to the team key, so every active member can read it; never a token.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareLabel {
+    pub v: u32,
+    pub share_id: String,
+    pub kind: String,
+    pub email: String,
+    pub org: Option<String>,
+    pub alias: Option<String>,
+    pub shared_by: String,
+}
+
+impl ShareLabel {
+    pub fn of(body: &ShareBody) -> Self {
+        ShareLabel {
+            v: 1,
+            share_id: body.share_id.clone(),
+            kind: body.kind.clone(),
+            email: body.email.clone(),
+            org: body.org.clone(),
+            alias: body.alias.clone(),
+            shared_by: body.shared_by.clone(),
+        }
+    }
+
+    /// Base64 age ciphertext to `team_key`'s recipient.
+    pub fn seal(&self, team_key: &SyncKey) -> TeamResult<String> {
+        let plain = serde_json::to_vec(self).map_err(|e| SyncError::Local(e.to_string()))?;
+        Ok(seal_to(&team_key.recipient(), &plain)?)
+    }
+
+    /// Open a label with the team key; `None` when it does not open or is not a label.
+    pub fn open(team_key: &SyncKey, label: &str) -> Option<ShareLabel> {
+        serde_json::from_slice(&team_key.open(label)?).ok()
+    }
+}
+
+/// The team key this machine holds for `team` at the current epoch, fetched if need be.
+fn team_key(ctx: &TeamContext<'_>, team: &str) -> TeamResult<Option<(SyncKey, i64)>> {
+    let Some(key) = keys::fetch(ctx, team)? else {
+        return Ok(None);
+    };
+    Ok(keys::held_epoch(ctx.vault, ctx.user, ctx.project, team).map(|epoch| (key, epoch)))
+}
+
+/// Write `body`'s label. No team key yet: nothing; the admin's next sync labels it.
+fn put_label(ctx: &TeamContext<'_>, team: &str, body: &ShareBody) -> TeamResult<()> {
+    let Some((key, epoch)) = team_key(ctx, team)? else {
+        return Ok(());
+    };
+    let sealed = ShareLabel::of(body).seal(&key)?;
+    ctx.server
+        .put_share_label(team, &body.share_id, epoch, &sealed)
+}
+
+/// As an admin: label the shares this admin holds a copy of whose label is missing or sealed to
+/// an older team key (a new epoch wipes every label, and shares from before labels have none).
+/// Returns how many were written. A server from before labels answers 404: nothing to do.
+pub fn label_missing(ctx: &TeamContext<'_>, detail: &TeamDetail) -> TeamResult<usize> {
+    if !detail.is_admin() {
+        return Ok(0);
+    }
+    let team = &detail.team_id;
+    let Some((key, epoch)) = team_key(ctx, team)? else {
+        return Ok(0);
+    };
+    let labels = match ctx.server.share_labels(team) {
+        Ok(labels) => labels,
+        Err(TeamError::Api { code, .. }) if code == "not_found" || code == "http_404" => {
+            return Ok(0);
+        }
+        Err(err) => return Err(err),
+    };
+    let current: BTreeSet<String> = labels
+        .into_iter()
+        .filter(|l| l.epoch == epoch)
+        .map(|l| l.share_id)
+        .collect();
+    let mut written = 0;
+    for share in admin_shares(ctx, team)? {
+        if current.contains(&share.body.share_id) {
+            continue;
+        }
+        let sealed = ShareLabel::of(&share.body).seal(&key)?;
+        ctx.server
+            .put_share_label(team, &share.body.share_id, epoch, &sealed)?;
+        written += 1;
+    }
+    Ok(written)
+}
+
 /// Open a share row's body with `key`; `None` when it does not open or is not a share body.
 pub fn open_body(key: &SyncKey, body: &str) -> Option<ShareBody> {
     serde_json::from_slice(&key.open(body)?).ok()
@@ -69,7 +164,8 @@ pub struct AdminShare {
     pub members: Vec<String>,
 }
 
-/// The shares of `team` as the caller's own copies show them.
+/// The shares of `team` as the caller's own copies show them. For a member, the shares they
+/// hold, each with themself as its only member (the server lists a member only their own rows).
 pub fn admin_shares(ctx: &TeamContext<'_>, team: &str) -> TeamResult<Vec<AdminShare>> {
     let rows = ctx.server.shares(team)?;
     Ok(from_rows(ctx.key, ctx.user, team, &rows))
@@ -242,6 +338,17 @@ fn write_rows(
             &body.scope,
             &sealed,
         )?;
+    }
+    // Every share, scope change, rotate and fan-out lands here: keep the label current. A label
+    // that fails is only a name the web can't show yet; the admin's next sync tries again.
+    if !to.is_empty()
+        && let Err(err) = put_label(ctx, &detail.team_id, body)
+    {
+        log::warn!(
+            "team {}: could not name share {}: {err}",
+            detail.name,
+            body.share_id
+        );
     }
     Ok(())
 }
@@ -422,8 +529,8 @@ pub fn fan_out(ctx: &TeamContext<'_>, detail: &TeamDetail) -> TeamResult<usize> 
     Ok(written)
 }
 
-/// The `shares` of `team show --json`: `{shareId, email, kind, scope, members}` from the admin's
-/// own copies (empty for a member).
+/// The `shares` of `team show --json`: `{shareId, email, kind, scope, members}` from the caller's
+/// own copies (for a member, the shares they hold, `members` being just themself).
 pub fn show_json(shares: &[AdminShare]) -> serde_json::Value {
     serde_json::Value::Array(
         shares

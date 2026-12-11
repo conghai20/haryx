@@ -1,0 +1,31 @@
+{
+  "syncSecret": "AGE-SECRET-KEY-1DLCWRM3AR4VP8U9CL3W090CQGNL2W5HGLVDTA0TW5E4ZSTUN6WCQCFHMMW",
+  "wrapped": "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBPdmsvTHAzL3NzeGwrY21JNGczU0dSM25ScHF4RXBZakpqeW8xTzJBeGxrCkV3cWhkUHJKVERNR2g5eXc2YWxrSDRaREtIUnhGY2xPYUlwZHo4TTlyWmsKLT4gNC1ncmVhc2UKb3YwV2dMUjJSRHhMTStoRU50aTlRbHU3bXNxc3Z2dytvT0xhN3k4dk1FdDBmV3J3dGFHV2NEd05LZ3VTQ2hYQwovSHEwbjI0UlRxeldHQ2RoU1A4dHQ0eElYRzdQWWhoY3dDcHZ3WFlqOHFySzVZZFNoOEZYNUlZCi0tLSA5Q1NRTmJ3bFFTSmhXeXB4czBYeEt3b3h5Tm9iV0pFOWl4Umt1Zk5iYnVRCgHZkqIkgXBTPdlmJaP+9xjLILW0WuXKUOlim5dSJrJyyqOGdBB84H7jZdjZb2wjbOFgi3ea+X/R/wnpslVB6Z6d/0gkVf9hLHZu6ouano1xQyHHY049S/EljM1Ka/1jXmUcAnuTd0I5WQs=",
+  "teamSecret": "AGE-SECRET-KEY-1TEVMJGJL4WUW6MUHDZXZ37HLFAALWXMLKRUM3N90D0MK2Z4MVG6S4TXTCW",
+  "labels": [
+    {
+      "shareId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "label": "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBoanh3cnhzMU1JSUxRZWhQbVRhUk5MWVk2WWNMSmtNMUtxbko3NHpqTkVnCnd2c2YyMHoyNGppWXE0Ym1ra2pkWDh1WDdWTVdPL0luV2NVYlBDd1hOVkkKLT4gblwnTC1ncmVhc2UgclcpcyhAIFAwRyk6LXJTCm1vMjFyM3VUTk85SjI5MGZqTWRpK0FQZkdxNDBDbktma0toTlh0YktOU1oxSVA5R3gxU3pNY3FHWjFldklOZwotLS0gdEZHS0pTeTVhcFIrTzFicWVKS0l4dFdIM3hZMTZRcDlPanpMVWg5L2ZtRQqzYIhlbQiphOD+UJq09HRXZm9Tu7ZaPtnQpQqtVo7/J9c8XksXX5yGwONVu/sKEkHXB4Ku8nW4K5jqHNfFKpHvhJ6RBQEEFBUemchvuqbdwZbSD8VFkOmt7WLYLJOzwfgKcdb0SFBcAJiEFRP9C73/DL5+6W2rYBxAK3D2t42kbRuTFACBEBez9sC4fB/ShX4VdR15h/1GgfFGhsTAR5kCULFz5HB+QsHaXPD+JnJ4urDfuUcr8/uyjbWU1cw=",
+      "epoch": 2,
+      "version": 1,
+      "updatedAt": "2026-12-11T00:00:00Z",
+      "plain": "{\"v\":1,\"shareId\":\"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\"kind\":\"setup-token\",\"email\":\"team@example.com\",\"org\":\"org-1111\",\"alias\":\"Studio\",\"sharedBy\":\"Hải\"}"
+    },
+    {
+      "shareId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+      "label": "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBkUlN6blhTd3doeE9jKytIZEFjNW5NcjhGRXpya2RyeVhod0V3bmRodlNBCk15VnE5R1Z4b0pmekxjbUhndnpjSFkybGl1OWt3YVNTM3p3S2w1WUpiQ1EKLT4gbnk5LWdyZWFzZSBsRHNeLyBLKSN6eSwKbDhybUQvS3Q5MnVnNDh2OVJqVGQ1RGVObUFQYVk3NDBINENEbVBSK252SnZuMThxalRIQUpDQ2d5cjBLdjhRTQpQT0huR1dhclQwUkx3WFhZMUZxeWNmdlpTcGhxa0U0Ci0tLSBROWRITk9OTlRoaFFpT1M0WEtQYXVzVmc3WGpVcDFib0kyQlU5S1ZPbjJ3CjqUI7vSJHr3nUwoP0nr4nUCWM1LS0W18esj8nBFlF70xdjWkHtotqkzTl03csI+F3eeoqKAAJkaeNVv45+cPnwsD1J1Zdmh+CXopl4B0AU/DPJWO6nAmyy8F41osXjFurKqTq1LNRwOCxneaS/14a1kUkaczBtyV15zseT8rp3ao7oUPtOfns7E3rzWxlfg/3TiTweNSONhLgxQjpH2iV/b6wCeIru1TBBi1sB8jDajDto=",
+      "epoch": 2,
+      "version": 1,
+      "updatedAt": "2026-12-11T00:00:00Z",
+      "plain": "{\"v\":1,\"shareId\":\"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e\",\"kind\":\"setup-token\",\"email\":\"ops@example.com\",\"org\":null,\"alias\":null,\"sharedBy\":\"Hải\"}"
+    },
+    {
+      "shareId": "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f",
+      "label": "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBzekF2b2l3N2hYRE1HS1JoUWV6Z25uaG9vK2N1RzJZNjNDby9HeGdYQUhZCjJrWFRIUHBQR1lRcnZ2bEVPVXpwQlZ5Um1NK1E4bkswNnFIbWFlc3hrNjgKLT4gOjJKLWdyZWFzZQo1UDdyZ3dIcGxjNHNMT2hBSWNpMGZnZEdvTjRPaWsyMFI5TXBzN0MxeVJRd3J0aGtNZWhoYnp2Qjk3eEZUL1FYCmcxS3NQUjl3Umh3VWFkcE14eUNjc3NLWTdTQVM1OHVUNi8wNUxoeEkwaDNDCi0tLSBjOEd5UlFycHpXckJEelhmeXhZQlI4Y3phdThtakFsOEc5QWE4a0hwTDc0CiEUrj4aHw3nFWLgrV0+EHe0gWlJay3EBk40hqH3Y9XHlzcK+439C3qA9LiD/+Tg1/oGV8R94E1ZifzyqCcxF70zLSV4TNAosjz+yahQeqD+OPxV2cDH0fPUvFC7TU1/sI8fByc01nZQL+50esKomVCpJPDO0vLbt3bLtaOQTq5x9nupygtvjBUZVT2rOTtapuESu6ijS297A0iREIOUeRRjCwyJlUx9Qr3lauKoCW2+wos=",
+      "epoch": 2,
+      "version": 1,
+      "updatedAt": "2026-12-11T00:00:00Z",
+      "plain": null
+    }
+  ]
+}

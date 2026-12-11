@@ -1,6 +1,7 @@
 <script lang="ts">
   // Teams: the ones you're in, email invites waiting for you, a new team, and the selected team's
-  // members and invites. Sharing an account is done in the HaryX app or CLI, which hold the tokens.
+  // members, invites and shared accounts. Sharing an account is done in the HaryX app or CLI,
+  // which hold the tokens.
   import { onMount } from "svelte";
   import State from "../components/State.svelte";
   import JoinForm from "../components/JoinForm.svelte";
@@ -77,7 +78,7 @@
 {:else if list}
   <div class="grid max-w-4xl gap-10">
     <p class="text-ink-2 max-w-[40rem]">
-      A team's admins share Claude accounts with its members, end-to-end encrypted to each member's sync key. Share and unshare accounts from the HaryX app or with <code class="font-mono text-[13px]">haryx team share</code>; this page manages members and invites and never handles tokens.
+      A team's admins share Claude accounts with its members, end-to-end encrypted to each member's sync key. Share and unshare accounts from the HaryX app or with <code class="font-mono text-[13px]">haryx team share</code>; this page manages members and invites and shows which accounts are shared. It reads their names with your sync key and never handles tokens.
     </p>
 
     {#if list.invites.length > 0}

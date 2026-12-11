@@ -334,7 +334,7 @@ Pages:
 | **Accounts** | Every account and its latest 5-hour / weekly readings | Yes |
 | **Usage** | Usage reports by day, account and model | Yes |
 | **Profiles** | Synced setup profiles | Yes |
-| **Team** | Teams, members, invites (no tokens) | No |
+| **Team** | Teams, members, invites and shared accounts (no tokens) | For account names |
 | **Machines** | Signed-in machines (name, OS, HaryX version, last seen) | No |
 | **Privacy** | Consents (sync, machines, release mail) with their history, allow or withdraw one, download your data | No |
 
@@ -516,6 +516,9 @@ haryx ai usage summary   # this week per account: tokens, cost, times out of quo
 ```
 
 History is read from Claude Code's own transcripts and stays on this machine.
+
+In the apps, **Weekly summary notification** on the Usage page (off by default) sends that summary
+as a notification once every seven days. It is local to the app: no mail is sent.
 
 ### Token accounts
 
@@ -701,8 +704,15 @@ haryx team rotate work@example.com             # send a new token to everyone ho
 - All machines in a team share one usage poll schedule per shared account, so a team doesn't
   multiply usage requests or 429s.
 - In the apps: the **Team** pane (first under HaryX) and **Share** on a token account. On the web:
-  the **Team** page for members and invites, and the join page `/platform/join/<code>`. The web never
-  handles tokens.
+  the **Team** page for members, invites and shared accounts, and the join page
+  `/platform/join/<code>`. The web never handles tokens.
+- **Shared accounts** lists each account by its alias (else its email) and kind. Admins see every
+  shared account and who holds it; a member sees the accounts they hold. On the web the names show
+  once you unlock sync (they are sealed to the team key, which your sync key opens) and hide again
+  when it locks. An account an admin shared with an older HaryX reads "An account shared before this
+  version" until that admin's app syncs once with this version. Removing a member or leaving names
+  the accounts that go.
+- `haryx team show` lists the shares you hold as a member too, not only an admin's.
 
 ---
 

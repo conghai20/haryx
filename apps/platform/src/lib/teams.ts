@@ -1,6 +1,9 @@
 // Team share, web side (docs/team-share-plan.md, "Contract"). The page lists teams, members,
-// invites and approvals; it never opens or shows share bodies or team keys in this release.
+// invites, approvals and the shared accounts. To name those it opens the team key with the sync
+// key, and share labels with the team key (docs/team-shares-web-plan.md); it never opens a share
+// body, which holds the token, and drops the bodies the server sends before keeping a share row.
 import { ApiError } from "./api";
+import { importSyncKey, openRow, type SyncKey } from "./rowcrypto";
 
 export type TeamRole = "admin" | "member";
 export type MemberStatus = "pending" | "active";
@@ -99,7 +102,119 @@ export function createTeamsApi(request: Request) {
     setRole: (id: string, user: string, role: TeamRole) => request<void>(member(id, user), json("PATCH", { role })),
     /** Remove a member (admin), or leave when `user` is the caller. */
     removeMember: (id: string, user: string) => request<void>(member(id, user), { method: "DELETE" }),
+    /** The share rows the caller may see, without their bodies (a body holds a token). */
+    shares: async (id: string): Promise<ShareRow[]> =>
+      (await request<(ShareRow & { body?: string })[]>(`${team(id)}/shares`)).map(({ shareId, memberId, scope, version, updatedAt }) => ({ shareId, memberId, scope, version, updatedAt })),
+    /** The caller's wrap of the team key; `null` when they have none (`no_key`). */
+    myKey: async (id: string): Promise<WrappedKey | null> => {
+      try {
+        return await request<WrappedKey>(`${team(id)}/keys/me`);
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "no_key") return null;
+        throw e;
+      }
+    },
+    shareLabels: (id: string) => request<LabelRow[]>(`${team(id)}/share-labels`),
   };
+}
+
+export type ShareScope = "all" | "members";
+
+/** One member's row of a share, as kept here: never with its body. */
+export interface ShareRow {
+  shareId: string;
+  memberId: string;
+  scope: ShareScope;
+  version: number;
+  updatedAt: string;
+}
+
+export interface WrappedKey {
+  epoch: number;
+  wrapped: string;
+}
+
+/** `GET /teams/{team}/share-labels`: a label sealed to the team key of `epoch`. */
+export interface LabelRow {
+  shareId: string;
+  label: string;
+  epoch: number;
+  version: number;
+  updatedAt: string;
+}
+
+/** What a label opens to (Rust `team::shares::ShareLabel`). No token. */
+export interface ShareLabel {
+  v: number;
+  shareId: string;
+  kind: "setup-token" | "api-key";
+  email: string;
+  org: string | null;
+  alias: string | null;
+  sharedBy: string;
+}
+
+const text = (bytes: Uint8Array) => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+
+/** The team key, opened with the sync key. `null`: wrapped for another key, or not a key. */
+export async function openTeamKey(syncKey: SyncKey, wrapped: string): Promise<SyncKey | null> {
+  const plain = await openRow(syncKey, wrapped);
+  if (!plain) return null;
+  try {
+    return await importSyncKey(text(plain));
+  } catch {
+    return null;
+  }
+}
+
+/** A label opened with the team key of `epoch`. `null`: another epoch's, another share's, or unreadable. */
+export async function openLabel(teamKey: SyncKey, epoch: number, row: LabelRow): Promise<ShareLabel | null> {
+  if (row.epoch !== epoch) return null;
+  const plain = await openRow(teamKey, row.label);
+  if (!plain) return null;
+  try {
+    const l = JSON.parse(text(plain)) as ShareLabel;
+    const ok = l?.v === 1 && l.shareId === row.shareId && typeof l.email === "string" && (l.kind === "setup-token" || l.kind === "api-key");
+    return ok ? l : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The labels of a team the caller can open, by share id: the team key comes from the caller's wrap,
+ * opened with the sync key, and is used for this call only. No key or no wrap: no labels.
+ */
+export async function teamLabels(api: Pick<TeamsApi, "myKey" | "shareLabels">, teamId: string, syncKey: SyncKey): Promise<Map<string, ShareLabel>> {
+  const key = await api.myKey(teamId);
+  const teamKey = key && (await openTeamKey(syncKey, key.wrapped));
+  if (!key || !teamKey) return new Map();
+  const rows = await api.shareLabels(teamId);
+  const opened = await Promise.all(rows.map(async (r) => [r.shareId, await openLabel(teamKey, key.epoch, r)] as const));
+  return new Map(opened.filter((e): e is readonly [string, ShareLabel] => e[1] !== null));
+}
+
+/** A share as the Windows app's team helpers take it (`@win/lib/team`), from its rows. */
+export interface SharedAccount {
+  shareId: string;
+  scope: ShareScope;
+  /** The user ids holding a row: every holder for an admin, just the caller for a member. */
+  members: string[];
+}
+
+export function sharedAccounts(rows: readonly ShareRow[]): SharedAccount[] {
+  const byShare = new Map<string, SharedAccount>();
+  for (const r of rows) {
+    const a = byShare.get(r.shareId) ?? { shareId: r.shareId, scope: r.scope, members: [] };
+    byShare.set(r.shareId, { ...a, scope: r.scope === "all" ? "all" : a.scope, members: [...a.members, r.memberId] });
+  }
+  return [...byShare.values()];
+}
+
+/** How a share is named: its alias, else its email; without a label, why there is no name. */
+export function accountName(label: ShareLabel | undefined, unlocked: boolean): string {
+  if (label) return label.alias?.trim() || label.email;
+  return unlocked ? "An account shared before this version" : "A shared account";
 }
 
 export type TeamsApi = ReturnType<typeof createTeamsApi>;

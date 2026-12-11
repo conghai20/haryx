@@ -450,6 +450,7 @@ fn api_answer(st: &mut ApiState, method: &str, url: &str, body: &str) -> (u16, S
             None => api_error(404, "not_member"),
         },
         ("GET", ["teams", _, "shares"]) => (200, "[]".into()),
+        ("GET", ["teams", _, "share-labels"]) => (200, "[]".into()),
         _ => api_error(404, "not_found"),
     }
 }

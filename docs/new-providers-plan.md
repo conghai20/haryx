@@ -1,0 +1,367 @@
+# Six more providers — plan
+
+Status: **planned**, awaiting approval (2026-12-11). Nothing built.
+
+HaryX manages Claude, Gemini, Antigravity and Codex accounts. This plan adds six more coding tools,
+in two waves:
+
+- **Wave 1**: Grok Build (`grok`), GitHub Copilot CLI (`copilot`) and Zed.
+- **Wave 2**: Cursor, Windsurf (now Devin Desktop) and Kiro.
+
+Each wave ships on the CLI, the macOS app and the Windows app together (`CLAUDE.md`).
+
+Owner's decisions (2026-12-11):
+
+| Question | Decision |
+|---|---|
+| Which providers | **Strong + medium** from the cockpit-tools survey: Cursor, Windsurf, Kiro, GitHub Copilot, Grok CLI, Zed. The China-market tools (CodeBuddy, Qoder, Trae, WorkBuddy, ZCode), the Codex/Claude front-ends (T3 Code, Orca) and MiniMax Code are out |
+| How they ship | **Two waves**: Grok, Copilot, Zed first; Cursor, Windsurf, Kiro second |
+| Switching while an editor app is open | **Quit, switch, reopen**: HaryX asks first, quits the app, swaps the sign-in, reopens it |
+| First-release extras | **Usage alerts, auto-switch and sync across machines**, on top of accounts, switching and usage bars |
+| Undocumented usage endpoints | **All except Zed**: Zed shows its plan and sign-in only, never polled |
+
+## How this was researched
+
+cockpit-tools (jlcodes99) was used **only as a list of tools worth supporting**. Its licence is
+CC BY-NC-SA 4.0 (non-commercial, share-alike), so none of its code or reading of its code goes into
+HaryX. The facts below come from each tool's own docs, its own open source where there is some, and
+the shape of files on this Mac (never their secret values):
+
+| Tool | Sources |
+|---|---|
+| Grok Build | `xai-org/grok-build` (Apache-2.0) at 2bdd1d6; docs.x.ai/build |
+| Copilot CLI | docs.github.com (copilot-cli auth, config dir reference); VS Code's bundled extension |
+| Zed | `zed-industries/zed` at 7195139 (read for facts only, GPL); zed.dev/terms |
+| Cursor | the installed `cursor-agent` 2026.01.23 bundle; community write-ups |
+| Windsurf / Devin | docs.devin.ai (desktop FAQ, quota); community usage trackers |
+| Kiro | kiro.dev docs; `~/.aws/sso/cache` on this Mac; community gateways (AGPL, facts only) |
+
+Every fact marked *(spike)* below is unconfirmed and is settled by that wave's task 0 before any
+code depends on it.
+
+## What each tool does with its sign-in
+
+### Wave 1
+
+**Grok Build** (`grok`, all three OSes, one binary):
+- Sign-in: `$GROK_HOME/auth.json` (default `~/.grok/auth.json`, mode 0600, a lock file beside it).
+  `GROK_HOME` moves the whole folder; `GROK_AUTH_PATH` moves only the file. No keychain.
+- The file is a map keyed by scope: `"https://auth.x.ai::<client_id>"` for an OAuth sign-in,
+  `"xai::api_key"` for an API key (`grok login --api-key`). Each entry has `key`, `auth_mode`,
+  `user_id`, `email`, names, `team_*`, `refresh_token`, `expires_at`.
+- Login: `grok login` (browser, PKCE) or `grok login --device-auth`. `GROK_HOME=<staging> grok login`
+  signs in without touching the live file. `grok logout` deletes the local entry and does not revoke.
+- Refresh: standard OAuth refresh against `auth.x.ai`, about 5 minutes before expiry. The identity
+  provider **may rotate refresh tokens** *(spike)*, so a parked copy can go stale once a live session
+  refreshes.
+- Usage: `GET https://cli-chat-proxy.grok.com/v1/billing?format=credits` with the bearer `key` and
+  `x-userid`; returns `creditUsagePercent`, `monthlyLimit`, `used`, on-demand fields,
+  `billingPeriodStart/End` and `subscriptionTier`. The `X-XAI-Token-Auth` header value is *(spike)*.
+- A running `grok` picks up a changed `auth.json` without a restart (its docs say so).
+
+**GitHub Copilot CLI** (`copilot`, npm `@github/copilot`):
+- Sign-in lookup order: `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, the saved OAuth token,
+  then `gh auth token`. **An environment variable silently wins** over the saved sign-in.
+- Saved token: OS keychain, service `copilot-cli` (account name *(spike)*); plaintext in
+  `$COPILOT_HOME/config.json` (JSONC) only when no keychain exists.
+- The CLI already keeps several accounts (`/user list`, `/user switch`, `copilot login` again to add)
+  and remembers the last used. *(spike)*: where it stores the list and the last-used user, and
+  whether `COPILOT_HOME` also separates the keychain entry.
+- Tokens are `gho_` OAuth tokens with no refresh token; `/logout` does not revoke them.
+- Usage: `GET https://api.github.com/copilot_internal/user` returns `copilot_plan`, `quota_snapshots`
+  (premium interactions, chat, completions, each with entitlement and `percent_remaining`) and
+  `quota_reset_date` (monthly). Request headers *(spike)*.
+- Copilot inside VS Code is **not** covered: its token is encrypted with VS Code's own safe-storage
+  key, and VS Code already switches GitHub accounts itself.
+
+**Zed** (the editor):
+- Sign-in: one OS credential, the same code on every OS:
+  - macOS: Keychain internet password, server `https://zed.dev`, account = numeric user id,
+    data = access token;
+  - Windows: Credential Manager generic credential, target `zed:url=https://zed.dev`;
+  - Linux: Secret Service item with attributes `url`, `username`, label `zed-github-account`.
+- No refresh token and no client-side expiry; a 401 makes Zed delete the item and ask for a new
+  sign-in. Sign-out clears the item and sends no revoke *(spike: does the server keep the token)*.
+- Zed reads the credential at start only, so a swap needs Zed restarted.
+- Plan and identity: `GET https://cloud.zed.dev/client/users/me` with
+  `Authorization: <user_id> <token>` gives `github_login` and `plan.plan_v3`. Zed's terms forbid
+  "seek[ing] to access non-public APIs", so HaryX calls it **only when an account is added or signed
+  in again**, to name the account and read its plan, and never on a timer. No usage bars, no
+  auto-switch for Zed.
+
+### Wave 2
+
+**Cursor** (the app, and `cursor-agent`):
+- App sign-in: `state.vscdb` (SQLite, table `ItemTable`) under the Cursor user-data folder
+  (`~/Library/Application Support/Cursor`, `%APPDATA%\Cursor`, `~/.config/Cursor`), keys
+  `cursorAuth/accessToken`, `cursorAuth/refreshToken`, `cursorAuth/cachedEmail`,
+  `cursorAuth/cachedSignUpType` and `cursorAuth/stripeMembershipType`.
+- `cursor-agent` sign-in: `~/.cursor/auth.json` (`%APPDATA%\Cursor\auth.json`,
+  `$XDG_CONFIG_HOME/cursor/auth.json`) with `{accessToken, refreshToken, apiKey?}`, or keychain
+  items `cursor-access-token` / `cursor-refresh-token` / `cursor-api-key` *(spike)*.
+- The app and the CLI keep separate sign-ins to the same backend. *(spike)*: whether one token pair
+  works in both, so one Cursor account switches both.
+- Tokens are JWTs for `api2.cursor.sh`; refresh endpoint, lifetimes and rotation *(spike)*.
+- Usage: the dashboard service on `api2.cursor.sh` (`GetCurrentPeriodUsage`, `GetPlanInfo`,
+  `GetUsageLimitPolicyStatus`). Schemas *(spike)*.
+
+**Windsurf → Devin Desktop**:
+- Renamed on 2026-06-02. Data moved to `Devin/` user-data folders; the old `Windsurf/` folders are
+  still read. HaryX looks in `Devin/` first, then `Windsurf/`.
+- App sign-in: `state.vscdb`, key `windsurfAuthStatus`, JSON with `apiKey` (other fields
+  *(spike)*). The `devin` CLI keeps `windsurf_api_key` in `credentials.toml`
+  (`~/Library/Application Support/devin/`, `%APPDATA%\devin\`).
+- The key comes from a browser sign-in exchanged through `RegisterUser`, and may be re-issued
+  *(spike)*.
+- Usage: `POST https://server.codeium.com/exa.seat_management_pb.SeatManagementService/GetUserStatus`
+  (Connect JSON) returns `planInfo.planName`, `dailyQuotaRemainingPercent`,
+  `weeklyQuotaRemainingPercent`, `dailyQuotaResetAtUnix`, `weeklyQuotaResetAtUnix` and
+  `overageBalanceMicros`. `hideDailyQuota` may flip the daily figure's meaning *(spike)*.
+
+**Kiro** (the IDE, and `kiro-cli`):
+- IDE sign-in: `~/.aws/sso/cache/kiro-auth-token.json` with `accessToken`, `refreshToken`,
+  `profileArn`, `expiresAt`, `authMethod` (`social`, or Builder ID / Identity Center) and
+  `provider`. Builder ID and Identity Center sign-ins also have a client-registration file beside it
+  *(spike)*. Other files in that folder belong to the AWS CLI and are never touched.
+- `kiro-cli` sign-in: its own SQLite database (`~/Library/Application Support/kiro-cli/data.sqlite3`,
+  `~/.local/share/kiro-cli/data.sqlite3`), table `auth_kv`, keys `kirocli:social:token` or
+  `kirocli:odic:token`. Since kiro-cli 2.16 the CLI no longer shares the IDE's file.
+- Access tokens last about an hour. **Refresh tokens look single-use**: whoever refreshes first
+  kills every other copy. Capture-back and the refresh lease are mandatory for Kiro.
+- Usage: CodeWhisperer `GetUsageLimits` (`origin=AI_EDITOR`, `resource_type=AGENTIC_REQUEST`,
+  `profileArn`), giving monthly credits used and limit and the reset date. Host and headers
+  *(spike)*.
+
+## User-facing flow
+
+The same commands for every new provider, `<id>` being `grok`, `copilot`, `zed`, `cursor`,
+`windsurf` or `kiro`:
+
+```
+haryx ai --provider <id> add                 # sign in to another account (see Add)
+haryx ai --provider grok add-key             # Grok API key: prompt, or --stdin
+haryx ai --provider <id> list [--json]       # slots, active mark, plan, usage windows, resets
+haryx ai --provider <id> switch <num|alias> [--reopen]
+haryx ai --provider <id> login <num>         # sign in again when signed out
+haryx ai --provider <id> remove <num> | alias <num> <name>
+```
+
+**Adding an account.** HaryX parks the current sign-in in its slot, clears the live one, then runs
+the tool's own sign-in: `grok login` / `copilot login` / `cursor-agent login` in the terminal, or
+it opens the app (Zed, Cursor, Devin, Kiro) and waits for the user to sign in there. As soon as a new
+sign-in appears, HaryX seals it into a slot (or updates the slot it already has) and leaves it
+active. Cancelled or timed out (10 minutes), the parked sign-in is put back. HaryX never runs a
+tool's sign-out, because for some tools that revokes the token it just saved.
+
+**Switching while an editor app is open** (Zed, Cursor, Devin, Kiro). The CLI refuses with an
+`appRunning` error naming the app. The apps show "Quit Cursor to switch? It reopens on
+<account>." and retry with `--reopen`, which quits the app, swaps, and starts it again. In a
+terminal, `--reopen` does the same without asking.
+
+**Running CLI sessions** (Grok, Copilot): as with Codex, a switch warns that running sessions keep
+their account until restarted (Grok picks up the change by itself).
+
+**In the apps.** Each new provider is a section on Accounts, Usage and Auto-switch, a row in the menu
+bar panel and the tray flyout, and a switch in Preferences › Providers, all from the shared feed. Its
+cards show the plan and its usage windows: Grok monthly credits, Copilot monthly premium requests,
+Windsurf daily and weekly quota, Cursor the current period, Kiro monthly credits, Zed the plan only.
+
+## The contract (written once, before any surface)
+
+Additive: `schemaVersion` stays 1, and nothing the existing providers print changes.
+
+- `haryx ai --provider <id> list --json`, in the shared envelope. Each account has:
+  - `num`, `alias`, `active`, `provider`;
+  - `credential`: `"oauth"` or `"api_key"`;
+  - `email` (or the GitHub login for Copilot and Zed), `plan` (the tool's own plan name or null),
+    `keyHint` (last 4 characters, API keys only);
+  - `signedIn` (false after a 401 or a dead refresh token);
+  - `follows`: which of the tool's surfaces this account is live in, e.g. `["app", "cli"]`;
+  - `usage`: null, or `{ windows: [{ kind: "day" | "week" | "month" | "period", utilization,
+    resetsAt, source: "api", readAt }] }`, plus the forecast fields from `pace.rs`.
+- `haryx ai accounts --json` (the feed) gains the six providers, with `supports`:
+  `switch: true`, `autoSwitch: true` (false for Zed), everything else false.
+- Error `appRunning` `{ app, pids }` and exit code 3 for a switch blocked by an open editor.
+- Fixtures: `packages/contracts/haryx/accounts-<id>.json` per provider, and `accounts-all.json`
+  regenerated.
+
+## Design
+
+**One seam for all six**, `provider/swap/`. Six tools differ only in where the sign-in lives, how to
+read who it is, and how to read usage, so they share one store and one switch flow:
+
+| File | Job |
+|---|---|
+| `swap/store.rs` | `<store>/providers/<id>/accounts.json` (num, alias, identity key, email, plan, `rev`, `signedIn`) and one sealed sign-in per slot, through `credentials/sealed.rs` |
+| `swap/tool.rs` | what a tool provides: read, write and clear the live sign-in; identity; process names and app bundle; sign-in command; usage; refresh |
+| `swap/switch.rs` | lock, capture back, swap, reopen, switch log |
+| `swap/add.rs` | park, sign in, capture, restore on cancel |
+| `swap/live/` | the live stores: `file.rs` (atomic write, 0600, the tool's own lock file), `keychain.rs` (generic and internet passwords on macOS, Credential Manager, Secret Service), `vscdb.rs` (one `ItemTable` row), `toml.rs` (one key, via `toml_edit`) |
+| `<id>.rs` | one adapter per tool, under 300 lines each |
+
+Six implementations is the reason the tool trait exists. Codex and Gemini stay on their own code;
+moving them onto the seam is a later refactor, not part of this plan.
+
+**Capture back.** Every switch first reads the live sign-in. When it is the active slot's account,
+HaryX seals it back into that slot, because the tool may have rotated its tokens since. For Kiro and
+Grok this is what keeps a parked account alive.
+
+**Refresh.** Only for usage readings and auto-switch of parked accounts, and only for tools whose
+tokens expire (Grok, Cursor, Kiro, maybe Windsurf). The refreshed sign-in is sealed **before** use,
+as Codex does. Zed and Copilot tokens don't expire, so they are never refreshed.
+
+**Usage readings** reuse `poll_policy` (budgets, backoff) and `pace.rs`. A failing endpoint makes
+that provider's windows `stale` with a `usageError`; it never fails `list`.
+
+**Auto-switch** reuses `autoswitch/` with one policy per tool: switch when the tightest window
+passes the threshold.
+- CLI tools (Grok, Copilot): switch at once, as Codex does.
+- Editor apps (Cursor, Windsurf, Kiro): switch at once when the app is closed. When it is open,
+  never quit it: send a notification "Windsurf is out of daily quota. Switch to <next> and reopen?"
+  with a button that runs the switch with `--reopen`.
+- Zed: none, as it has no usage readings.
+
+**Usage alerts** reuse the existing threshold alerts, fed from the same windows.
+
+**Sync** (end-to-end encrypted `provider-credential` rows, the tool named inside the body):
+- One row per account, matched across machines by an HMAC of its identity (user id or account id,
+  never the token).
+- **Static tokens** (Zed, Copilot, Windsurf API keys, Grok API keys): no lease. Newest `rev` wins.
+- **Rotating tokens** (Grok OAuth, Kiro, Cursor if task 12 finds rotation): the refresh lease. Move
+  `provider/codex/lease.rs` to a shared `provider/lease.rs` that Codex keeps using unchanged. Only
+  the machine holding the lease refreshes and publishes `rev + 1`.
+- A newer `rev` for a machine's **active** slot is installed into the live store only when the tool
+  is not running; otherwise it waits.
+- The known Codex limit applies too, and goes in the user guide: one account used live on two
+  machines at once, with a rotating tool, signs one of them out.
+- Older HaryX versions skip these rows: `sync/providers.rs` already ignores any `provider` other than
+  its own.
+
+**Safety, as for Codex.** Tokens are never printed, logged or put in JSON. Each tool's paths,
+keychain names, endpoints and client ids sit behind one constant. `doctor` reports each tool's
+version and which features work with it. A changed format degrades to "signed in, no usage" or
+"Sign in again", and never crashes. Each live write keeps the previous value beside it
+(`.haryx-previous`, as Antigravity does) until the tool has started on the new one.
+
+**New dependency.** `rusqlite` with `bundled`, for `state.vscdb` (Cursor, Windsurf) and kiro-cli's
+`auth_kv`. Windows has no `sqlite3` binary to shell out to, and the bundled build keeps one SQLite
+version on all three OSes. Writes happen only with the app closed, in a transaction, after a
+`PRAGMA integrity_check`.
+
+**Logos.** HaryX draws its own simple glyph per provider in `ProviderLogo`, as it does today, and uses
+no brand marks.
+
+## Tasks
+
+Tags: `[independent]` / `[depends: N]`, then the model. `[gate]` is a go/no-go point. Checks per
+surface are in the table after the list.
+
+### Wave 1 — Grok, Copilot CLI, Zed
+
+0. `[independent][opus][gate]` **Spike, on this Mac and the Windows PC, with two accounts per tool
+   from the owner.**
+   - Grok: staging login with `GROK_HOME`, swapping `auth.json` under a running `grok`, refresh
+     rotation, and the billing headers.
+   - Copilot: the keychain account name, where the account list and last-used user live, whether
+     `COPILOT_HOME` separates the keychain entry, and the `copilot_internal/user` headers.
+   - Zed: the exact keychain and Credential Manager items, a swap plus restart, and whether a token
+     still works after that account signs out elsewhere.
+   - Read the live xAI terms (the fetch got 403).
+   - Write the results into this plan. **Stop** if any tool cannot be switched safely.
+1. `[depends: 0][sonnet]` Contract fixtures `accounts-grok/copilot/zed.json`, `accounts-all.json`,
+   and pinning tests. Verify: `cargo test`.
+2. `[depends: 1][opus]` `provider/swap/` store, switch, add, capture back, `appRunning` and
+   `--reopen`; `Provider::{Grok, Copilot, Zed}`, the parser and dispatch. Move `codex/lease.rs` to
+   `provider/lease.rs` with Codex's tests unchanged. Verify: `cargo test`, Codex tests green.
+3. `[depends: 2][opus]` `swap/live/` file and keychain stores (adding internet passwords on macOS,
+   Credential Manager targets and Secret Service attributes), with fakes for tests.
+4. `[depends: 3][opus]` Grok adapter: OAuth and API key, identity, billing usage, refresh.
+5. `[depends: 3][opus]` Copilot adapter: keychain, account list, the env-var warning in `list` and
+   `doctor`, quota usage.
+6. `[depends: 3][opus]` Zed adapter: credential per OS, identity and plan read on add only.
+   - Tasks 4–6 touch only their own adapter file and tests, so they are independent of each other.
+7. `[depends: 4,5,6][opus]` Feed rows, auto-switch policies (Grok, Copilot), alerts, and sync rows
+   with the shared lease for Grok OAuth. Two-machine sync tests.
+8. `[depends: 7][sonnet]` macOS app: provider table rows and glyphs, the Add flow (terminal sign-in
+   or "Sign in in Zed, then come back"), the quit-and-reopen confirmation, Auto-switch sections,
+   alerts, Remove wording.
+9. `[depends: 7][sonnet]` Windows app: the same, plus the tray flyout rows.
+   - Tasks 8 and 9 are independent of each other.
+10. `[depends: 8,9][haiku]` Docs: `user-guide.md` (including the two-machine limit and the Copilot
+    env-var note), `roadmap.md`, `CHANGELOG.md`, the regenerated landing CLI reference, and this
+    plan's status.
+11. `[depends: all][fable]` Security review of `swap/*` and the three adapters (token handling,
+    logs, file modes), finish review of the merged tree, and the hand test on both machines with
+    the owner's accounts.
+
+### Wave 2 — Cursor, Windsurf, Kiro
+
+12. `[depends: 11][opus][gate]` **Spike, both machines, two accounts per tool.**
+    - Cursor: whether one token pair works in the app and in `cursor-agent`, refresh and rotation,
+      usage schemas, and whether the app rewrites `state.vscdb` on quit.
+    - Windsurf: the full `windsurfAuthStatus` shape, whether the key is re-issued, `hideDailyQuota`,
+      and the Devin and Windsurf folders on Windows.
+    - Kiro: social and Builder ID sign-ins, single-use refresh, the client-registration file,
+      kiro-cli's `auth_kv` value, and the `GetUsageLimits` host and headers.
+    - Read the Kiro and AWS terms (not found by the research).
+    - **Stop** on any tool that cannot be switched safely.
+13. `[depends: 12][opus]` `swap/live/vscdb.rs` and `toml.rs`, adding `rusqlite` (bundled), with
+    integrity check, transaction and previous-value backup. Fixtures for the three providers.
+14. `[depends: 13][opus]` Cursor adapter (app, and the CLI if task 12 allows).
+15. `[depends: 13][opus]` Windsurf adapter (Devin then Windsurf folders, app and `devin` CLI).
+16. `[depends: 13][opus]` Kiro adapter (IDE token file, kiro-cli `auth_kv`, lease mandatory).
+    - Tasks 14–16 are independent of each other.
+17. `[depends: 14,15,16][opus]` Feed, auto-switch with the "switch and reopen?" notification, alerts,
+    and sync with the lease for rotating tools.
+18. `[depends: 17][sonnet]` macOS app, as task 8.
+19. `[depends: 17][sonnet]` Windows app, as task 9. Tasks 18 and 19 are independent of each other.
+20. `[depends: 18,19][haiku]` Docs, as task 10.
+21. `[depends: all][fable]` Security review, finish review and hand test, as task 11.
+
+## Per surface
+
+| Surface | Change | Checks |
+|---|---|---|
+| CLI (macOS, Linux, Windows) | `provider/swap/*`, six adapters, `provider/lease.rs`, feed, sync, `rusqlite` (wave 2) | `cargo fmt --check`, `cargo clippy`, `cargo test`; hand test: add 2, switch, switch with the app open, sign in again, auto-switch, sync between the two machines |
+| macOS app | provider rows and glyphs, Add flows, quit-and-reopen confirmation, Auto-switch sections, alerts | `swift build`, `swift test`; hand test with each editor open during a switch; installed from the DMG |
+| Windows app | the same, plus tray flyout rows | `npm run check`, `npm test`, `cargo test` in `apps/windows/src-tauri`; hand test on the PC with Credential Manager |
+| HaryX API | none: the lease lives in the end-to-end encrypted sync row | — |
+
+Linux has the CLI only. Zed on Linux uses Secret Service. Cursor, Devin and Kiro on Linux are CLI
+switching of the app's files with no app to reopen; this is written in `CHANGELOG.md` as a known
+difference if task 0 or 12 finds it untestable.
+
+## Risks
+
+- **Undocumented interfaces everywhere.** Every usage endpoint, and the storage of Cursor, Windsurf
+  and Kiro, can change with any update. Each sits behind one constant or parser, failures degrade to
+  "no usage" or "Sign in again", and `doctor` names the tool version.
+- **Writing into another app's database.** A `state.vscdb` write while the app runs would be lost,
+  or would corrupt the database. Writes happen only after the app has quit (process check, then
+  integrity check), inside a transaction, with the previous value kept.
+- **Single-use refresh tokens (Kiro, maybe Grok and Cursor).** Any second refresher kills an account.
+  Capture back on every switch, refresh-before-use sealing, and the lease are what protect it; the
+  two-machine live case is detected and explained, not prevented.
+- **Terms.**
+  - GitHub allows one free account per person.
+  - Zed may limit accounts used "to obtain additional … usage allowances … [or] circumvent limits".
+  - Windsurf and xAI forbid sharing credentials.
+  - Auto-switch is the owner's decision; the user guide says plainly that it is for accounts the user
+    holds legitimately (a personal and a work plan), not for rotating free accounts.
+  - Zed usage is never polled.
+  - Kiro, AWS and current xAI terms are read in the spikes before their wave ships.
+- **Environment variables win** for Copilot (`GH_TOKEN` and the like): a switch does nothing while one
+  is set. `list` and `doctor` say so.
+- **Tokens in logs.** Never printed, logged or put in JSON; `keyHint` is 4 characters. Security review
+  in tasks 11 and 21.
+
+## Out of scope
+
+- The other cockpit-tools platforms (CodeBuddy, Qoder, Trae, TraeWork, WorkBuddy, ZCode, T3 Code,
+  Orca, MiniMax Code).
+- Copilot inside VS Code, and Gemini Desktop.
+- One profile per account (side-by-side app instances); the owner chose quit, switch, reopen.
+- Usage history, sessions and handoff for the six tools: none keeps local transcripts HaryX can
+  attribute yet.
+- Team share and setup profiles for the six tools; the HaryX web dashboard (`apps/platform`).
+- Moving Codex and Gemini onto `provider/swap/`.

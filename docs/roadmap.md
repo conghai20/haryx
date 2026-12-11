@@ -43,6 +43,12 @@ usage history, and end-to-end encrypted sync of the sign-ins with one refresher 
 apps Codex is a provider section of the one AI dashboard (below). Shipped in 0.3.13. Still to do: a hand test with real ChatGPT accounts, and
 a hand test on Windows. Plan: [codex-plan.md](codex-plan.md).
 
+## Six more providers
+Accounts, switching, usage bars, alerts, auto-switch and sync for six more coding tools, in two
+waves: Grok Build, GitHub Copilot CLI and Zed first, then Cursor, Windsurf (Devin Desktop) and Kiro.
+Editor apps are quit, switched and reopened. Zed shows its plan only, with no usage polling.
+Planned, awaiting approval. Plan: [new-providers-plan.md](new-providers-plan.md).
+
 ## One AI dashboard for every provider
 The per-provider tabs are gone: Accounts, Usage, Sessions and Auto-switch show every provider
 (Claude, Gemini, Antigravity, Codex) on one page, a section per provider, with a provider filter

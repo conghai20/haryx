@@ -2,14 +2,19 @@
   // `haryx ai profile`: This machine (every coding agent's skills, MCP servers and plugins, in
   // AgentInventory), then saved profiles of the Claude Code setup, the inventory of the selected one
   // (default = the live .claude), and inline forms for save, export, import, apply (dry-run plan
-  // first) and diff.
-  import { onMount } from "svelte";
+  // first) and diff. Last, the profiles kept on the HaryX server (`haryx sync profile …`), as on macOS.
+  import { onMount, untrack } from "svelte";
   import { ask, open, save } from "@tauri-apps/plugin-dialog";
   import { api } from "../lib/api";
   import { describeError } from "../lib/errors";
   import { store } from "../lib/store.svelte";
-  import { canExport, exportArgs, MIN_PASSPHRASE, saveArgs, type ProfileParts } from "../lib/profiles";
-  import { bytesText, hookSummary, tildePath } from "../lib/text";
+  import { haryxAccount as acct } from "../lib/haryx.svelte";
+  import { openPane } from "../lib/nav";
+  import {
+    canExport, exportArgs, MIN_PASSPHRASE, parseServerList, saveArgs, SERVER_LIMIT, serverArgs, serverCountText, uploadBlocked,
+    type ProfileParts, type ServerProfile,
+  } from "../lib/profiles";
+  import { bytesText, hookSummary, relativeTime, tildePath } from "../lib/text";
   import Icon from "../components/Icon.svelte";
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
   import Disclosure from "../components/Disclosure.svelte";
@@ -69,6 +74,10 @@
   let plan = $state<Plan | null>(null);
   let diff = $state<DiffItem[] | null>(null);
   let sideError = $state<string | null>(null);
+  // On the server: null until first read.
+  let server = $state<ServerProfile[] | null>(null);
+  let serverError = $state<string | null>(null);
+  let serverLoading = $state(false);
 
   let summary = $derived(profiles.find((p) => p.name === selected) ?? null);
   let groups = $derived(
@@ -204,12 +213,60 @@
     if (ok && (await store.run("Restoring backup", ["ai", "profile", "rollback"]))) await reload();
   }
 
-  /** Less-used profile actions, in one menu so the bar keeps to the everyday ones. */
+  async function loadServer() {
+    if (!acct.unlocked) return;
+    serverLoading = true;
+    try {
+      const r = parseServerList(await api.haryx(serverArgs.list()));
+      if ("error" in r) serverError = r.error;
+      else {
+        server = r.profiles;
+        serverError = null;
+      }
+    } catch (e) {
+      serverError = describeError(e, "Couldn't read the profiles on the server").text;
+    } finally {
+      serverLoading = false;
+    }
+  }
+
+  /** Why the selected profile cannot be uploaded now (the server is full), or null. */
+  let blocked = $derived(uploadBlocked(selected, server ?? []));
+
+  async function upload() {
+    const n = selected;
+    if (await store.run("Uploading profile", serverArgs.push(n), { success: `Uploaded '${n}' to the server` })) await loadServer();
+  }
+
+  async function getProfile(p: ServerProfile) {
+    const replace = profiles.some((s) => s.name === p.name);
+    if (replace) {
+      const ok = await ask(`Replace saved profile '${p.name}'? The saved copy on this PC is replaced with the one from the server. Your live .claude is not touched.`, { title: "Replace saved profile", kind: "warning", okLabel: "Replace", cancelLabel: "Cancel" });
+      if (!ok) return;
+    }
+    if (await store.run("Getting profile", serverArgs.pull(p.name, replace), { success: `Got '${p.name}' from the server. Review it, then Apply.` })) select(p.name);
+  }
+
+  async function removeFromServer(p: ServerProfile) {
+    const ok = await ask(`Remove '${p.name}' from the server? Only the server's copy is removed. Saved profiles on this PC stay.`, { title: "Remove from server", kind: "warning", okLabel: "Remove", cancelLabel: "Cancel" });
+    if (ok && (await store.run("Removing profile from the server", serverArgs.remove(p.name), { success: `Removed '${p.name}' from the server` }))) await loadServer();
+  }
+
+  // Read the server's list once sync is unlocked (at open, or after unlocking in Account & sync).
+  $effect(() => {
+    if (acct.unlocked) untrack(() => void loadServer());
+  });
+
+  /** Less-used profile actions, in one menu so the bar keeps to the everyday ones. Upload only when it
+   *  can work: signed in and unlocked (On the server says how otherwise). */
   let moreMenu = $derived<MenuSection[]>([
     {
       heading: null,
       items: [
         { label: "Compare with live .claude", onpick: () => start("diff") },
+        ...(acct.unlocked
+          ? [{ label: "Upload to sync", detail: blocked ?? undefined, disabled: blocked != null || !!store.busy, onpick: upload }]
+          : []),
         { label: "Delete profile…", onpick: deleteProfile, danger: true },
       ],
     },
@@ -232,7 +289,10 @@
     return [...rows.values()];
   }
 
-  onMount(reload);
+  onMount(() => {
+    void acct.init();
+    void reload();
+  });
 </script>
 
 <AgentInventory profiles={profiles.map((p) => p.name)} />
@@ -250,8 +310,8 @@
   </select>
   {#if summary}<span class="caption truncate">{bytes(summary.total_bytes)} · from {summary.source_os} · secrets {summary.secrets}{summary.has_credentials ? " · credentials" : ""}</span>{/if}
   <span class="spacer"></span>
-  <button class="plain icon-btn" aria-label="Refresh profiles" title="Refresh" disabled={loading} onclick={reload}>
-    <Icon name="refresh" spinning={loading} />
+  <button class="plain icon-btn" aria-label="Refresh profiles" title="Refresh" disabled={loading || serverLoading} onclick={() => { void reload(); void loadServer(); }}>
+    <Icon name="refresh" spinning={loading || serverLoading} />
   </button>
   <button onclick={() => start("save")}>Save snapshot…</button>
   <button onclick={() => start("export")}>Export…</button>
@@ -422,6 +482,37 @@
   {/each}
 {/if}
 
+<section class="settings-section server" aria-labelledby="pf-server-title">
+  <div class="settings-head"><h2 id="pf-server-title">On the server</h2></div>
+  <p class="caption secondary">
+    Encrypted with your sync key; secrets redacted, history left out.{#if acct.unlocked && server}{" "}{serverCountText(server)}{/if}
+  </p>
+  {#if !acct.signedIn}
+    <p class="secondary">Sign in to HaryX to keep up to {SERVER_LIMIT} saved profiles on the server and get them on another machine.</p>
+    <div class="setting-actions"><button onclick={() => openPane("account")}>Account &amp; sync…</button></div>
+  {:else if !acct.unlocked}
+    <p class="secondary">Unlock sync first. Profiles on the server are encrypted with your sync key.</p>
+    <div class="setting-actions"><button onclick={() => openPane("account")}>Account &amp; sync…</button></div>
+  {:else if serverError}
+    <div class="banner error" role="alert">{serverError}</div>
+  {:else if !server}
+    <p class="secondary" role="status">Loading…</p>
+  {:else}
+    {#each server as p (p.name)}
+      <div class="item line">
+        <div class="grow">
+          <div class="truncate" title={p.name}>{p.name}</div>
+          <div class="caption" title={new Date(p.pushedAt * 1000).toLocaleString()}>{bytes(p.bytes)} · uploaded {relativeTime(p.pushedAt * 1000, Date.now())}</div>
+        </div>
+        <button disabled={!!store.busy} title="Download it as a saved profile. Nothing is applied." onclick={() => getProfile(p)}>Get</button>
+        <button class="destructive" disabled={!!store.busy} title="Remove it from the server" onclick={() => removeFromServer(p)}>Remove…</button>
+      </div>
+    {:else}
+      <p class="secondary">No profiles on the server yet. Pick a saved profile above and choose Upload to sync from its More menu.</p>
+    {/each}
+  {/if}
+</section>
+
 <style>
   .bar, .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .bar { flex-wrap: wrap; margin-bottom: 10px; }
@@ -436,6 +527,8 @@
   .action p, .intro p { margin: 0; }
   .action .settings-section > p:not(.settings-note) { margin: 4px 0 8px; }
   .intro { margin: 8px 0 28px; }
+  .server { margin-top: 28px; }
+  .server > p { margin: 0 0 8px; }
   .intro p { padding-bottom: 10px; }
   code { font-family: var(--font-mono); }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }

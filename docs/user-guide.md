@@ -510,6 +510,9 @@ haryx ai usage summary   # this week per account: tokens, cost, times out of quo
 
 History is read from Claude Code's own transcripts and stays on this machine.
 
+In the apps, **Weekly summary notification** on the Usage page (off by default) sends that summary
+as a notification once every seven days. It is local to the app: no mail is sent.
+
 ### Token accounts
 
 `haryx ai add-token` registers a setup token or an API key (paste the token, or `-` to read it from

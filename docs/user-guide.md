@@ -336,7 +336,7 @@ Pages:
 | **Profiles** | Synced setup profiles | Yes |
 | **Team** | Teams, members, invites (no tokens) | No |
 | **Machines** | Signed-in machines (name, OS, HaryX version, last seen) | No |
-| **Privacy** | Granted consents, withdraw a consent, download your data | No |
+| **Privacy** | Consents (sync, machines, release mail) with their history, allow or withdraw one, download your data | No |
 
 The web is read-only. Switching accounts, signing in to Claude and running sessions still happen on
 your machines.
@@ -365,7 +365,14 @@ to Claude itself; accounts from your other machines show up so you can sign them
 
 **Privacy:**
 - Showing your machines on HaryX web is a separate consent from sync.
-- Withdrawing a consent deletes that data on the server.
+- Withdrawing a consent deletes that data on the server, and HaryX mails you a receipt.
+- Release mail (an email when a new HaryX version is out) is a third consent, off until you allow
+  it: `haryx account consent grant mail_releases`, the **Email me about new HaryX versions** switch
+  in the app, or HaryX web's Privacy page. Each mail has an unsubscribe link; withdrawing it erases
+  nothing.
+- Account mail goes to your verified WeCoAp address without a consent: a welcome, new sign-ins, the
+  first sync upload from each new sign-in, machines signed out, withdrawal and sync-reset receipts,
+  privacy policy changes, and warnings before unused data is erased.
 - `haryx account export` downloads everything the server holds about you.
 - The servers are in Vietnam (`sso.wecoap.com`, `haryx.wecoap.com`).
 

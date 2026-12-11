@@ -11,6 +11,30 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Release mail, the one opt-in mail: a consent of its own, off until you allow it, that emails you
+  when a new HaryX version is released. Each mail carries a one-click unsubscribe link
+  (`List-Unsubscribe` and `List-Unsubscribe-Post`), which withdraws the consent with source `mail`.
+  Withdrawing it erases nothing, so it asks no erase confirmation.
+  - CLI: `haryx account consent grant|withdraw mail_releases`; `account consents` and `whoami`
+    show it as "Release mail".
+  - macOS and Windows apps: an "Email me about new HaryX versions" switch in the HaryX Account
+    pane's Privacy section, asked through the consent sheet. It stays disabled with an older
+    bundled CLI that does not list the purpose.
+  - Web platform: a Release mail row in the Privacy center.
+  - HaryX API: purpose `mail_releases`, and `GET`/`POST /api/v1/mail/unsubscribe?t=` (no sign-in;
+    the same answer for every token). The consents endpoints list it only when the client asks
+    with `?with=mail_releases`, so older CLIs, which would refuse an unknown purpose, keep working.
+- More account mail from the HaryX API:
+  - A receipt when you withdraw a consent, or when a sync reset deletes your synced data.
+  - A notice on the first upload of sync data from each new sign-in, so a machine you do not
+    recognise shows up in your inbox. Your first machine to sync gets none.
+  - A notice when HaryX's privacy policy changes, once per version, to each user whose consents
+    were given under an older one. Off until the server sets `HARYX_POLICY_VERSION`.
+  - Migration `0009_account_mail.sql`; `HARYX_API_URL` sets the API's public URL for the
+    unsubscribe link (default `https://haryx.wecoap.com/api/v1/`).
+
 ## [0.3.15] - 2026-12-10
 
 ### Added

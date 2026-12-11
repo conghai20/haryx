@@ -577,7 +577,87 @@ fn team_list_and_show_json_match_the_contract_fixtures() {
     assert_eq!(shown["shares"][0]["members"].as_array().unwrap().len(), 3);
     assert_eq!(shown["myUserId"], w.admin.client.user.as_str());
 
-    // A member sees no invites and no shares, in the same shape.
-    let member = super::show_json(&w.b.detail(&w.team), &w.b.client.user, &[]);
-    assert_eq!(member["shares"], json!([]));
+    // A member sees no invites, and only the shares they hold, with themself as the member.
+    let held = shares::admin_shares(&w.b.ctx(), &w.team).unwrap();
+    let member = super::show_json(&w.b.detail(&w.team), &w.b.client.user, &held);
+    assert_eq!(member["invites"], json!([]));
+    assert_eq!(member["shares"][0]["email"], "team@example.com");
+    assert_eq!(member["shares"][0]["members"], json!([w.b.client.user]));
+    assert!(
+        same_shape(&member, &fixture("team-show.json")),
+        "{member:#}"
+    );
+}
+
+/// `team`'s team key as `p` holds it after a sync.
+fn team_key_of(p: &Person, team: &str) -> SyncKey {
+    p.sync();
+    keys::load(&p.vault, &p.client.user, PROJECT)
+        .remove(team)
+        .unwrap()
+}
+
+#[test]
+fn every_share_is_labelled_for_the_team_key_without_its_token() {
+    let w = World::new();
+    w.admin.add_token(SETUP_TOKEN, "team@example.com");
+    let shared = w.share("team@example.com", &["Minh"]).unwrap();
+
+    let labels = w.server.labels(&w.team);
+    let (epoch, sealed) = &labels[&shared.share_id];
+    assert_eq!(*epoch, 1);
+    // A member who does not hold the share still opens the label: it is sealed to the team key.
+    let label = shares::ShareLabel::open(&team_key_of(&w.c, &w.team), sealed).unwrap();
+    assert_eq!(label.email, "team@example.com");
+    assert_eq!(label.share_id, shared.share_id);
+    assert_eq!(
+        (label.kind.as_str(), label.shared_by.as_str()),
+        ("setup-token", "Hai")
+    );
+    let plain = serde_json::to_string(&label).unwrap();
+    assert!(
+        !plain.contains(SETUP_TOKEN) && !plain.contains("\"token\""),
+        "{plain}"
+    );
+    assert!(w.c.key.open(sealed).is_none(), "not sealed to a sync key");
+
+    // The server lists it to the admin and the holder, not to the member who lacks the share.
+    assert_eq!(w.admin.client.share_labels(&w.team).unwrap().len(), 1);
+    assert_eq!(w.b.client.share_labels(&w.team).unwrap().len(), 1);
+    assert!(w.c.client.share_labels(&w.team).unwrap().is_empty());
+}
+
+#[test]
+fn a_new_epoch_wipes_the_labels_and_the_admin_seals_them_again() {
+    let w = World::new();
+    w.admin.add_token(API_KEY, "team@example.com");
+    let shared = w.share("team@example.com", &[]).unwrap();
+
+    // A rotation on its own (as an older HaryX would leave it): no labels until the admin syncs.
+    keys::rotate(&w.admin.ctx(), &w.admin.detail(&w.team)).unwrap();
+    assert!(w.server.labels(&w.team).is_empty());
+    let report = w.admin.sync();
+    assert!(report.warnings.is_empty(), "{report:?}");
+    let (epoch, sealed) = w.server.labels(&w.team)[&shared.share_id].clone();
+    assert_eq!(epoch, 2);
+    let label = shares::ShareLabel::open(&team_key_of(&w.b, &w.team), &sealed).unwrap();
+    assert_eq!(label.kind, "api-key");
+
+    // A labelled share is not written again on the next sync.
+    let puts = |s: &FakeServer| {
+        s.requests()
+            .iter()
+            .filter(|r| r.starts_with("PUT /teams/{team}/share-labels"))
+            .count()
+    };
+    let before = puts(&w.server);
+    w.admin.sync();
+    assert_eq!(puts(&w.server), before);
+
+    // Removing a member rotates; the admin seals the labels to the new key at once.
+    let c_user = w.c.client.user.clone();
+    remove_member(&w.admin.ctx(), &w.admin.detail(&w.team), &c_user).unwrap();
+    let (epoch, sealed) = w.server.labels(&w.team)[&shared.share_id].clone();
+    assert_eq!(epoch, 3);
+    assert!(shares::ShareLabel::open(&team_key_of(&w.b, &w.team), &sealed).is_some());
 }

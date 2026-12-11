@@ -1,6 +1,6 @@
 // Package teams serves team share (docs/team-share-plan.md, "Contract"): the caller's public
-// recipient, teams, members, invites, shares, team keys and team-scoped usage rows. The server
-// holds ciphertext and team metadata, never a token.
+// recipient, teams, members, invites, shares and their labels, team keys and team-scoped usage
+// rows. The server holds ciphertext and team metadata, never a token.
 //
 // Every statement that reads or writes a team's rows carries the caller's membership and role
 // check itself (activeCaller, adminCaller), so a membership that changes between two statements
@@ -82,6 +82,9 @@ func Routes(pool *pgxpool.Pool, sender mail.Sender) http.Handler {
 	mux.HandleFunc("PUT /api/v1/teams/{team}/shares/{share}/{member}", h.in(h.putShare))
 	mux.HandleFunc("DELETE /api/v1/teams/{team}/shares/{share}", h.in(h.deleteShare))
 	mux.HandleFunc("DELETE /api/v1/teams/{team}/shares/{share}/{member}", h.in(h.deleteShareRow))
+
+	mux.HandleFunc("GET /api/v1/teams/{team}/share-labels", h.in(h.listLabels))
+	mux.HandleFunc("PUT /api/v1/teams/{team}/share-labels/{share}", h.in(h.putLabel))
 
 	mux.HandleFunc("GET /api/v1/teams/{team}/keys/me", h.in(h.myKey))
 	mux.HandleFunc("PUT /api/v1/teams/{team}/keys", h.in(h.putKeys))

@@ -226,6 +226,11 @@ impl AntigravityStore {
         agy::email_in_logs(&self.profile_dir(account))
     }
 
+    /// The registry file, for its modification time (the sync's tiebreak for conflicting names).
+    pub fn registry_path(&self) -> PathBuf {
+        self.root.join("accounts.json")
+    }
+
     fn lock(&self) -> Result<FileLock> {
         std::fs::create_dir_all(&self.root)?;
         FileLock::lock(self.root.join(".lock"), LOCK_TIMEOUT)

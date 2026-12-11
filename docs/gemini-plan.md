@@ -1,8 +1,8 @@
 # Gemini CLI and Antigravity CLI accounts — plan
 
 Status: **shipped** in 0.3.12 (2026-12-05, PR #33): Gemini CLI and Antigravity CLI on the CLI,
-sync, the HaryX API kinds (deployed in 0.3.11), macOS and Windows. Still to do: syncing
-Antigravity account names (task 7's metadata rows), and a hand test on Windows.
+sync, the HaryX API kinds (deployed in 0.3.11), macOS and Windows. Antigravity account names
+sync (task 7, `provider-account` rows, unreleased). Still to do: a hand test on Windows.
 
 Task 0 results (macOS, agy 1.5.23 from Homebrew, owner's two Google accounts, 2026-12-04):
 - `agy --app_data_dir=NAME` puts the whole profile in `~/.gemini/NAME/`; with
@@ -23,7 +23,7 @@ Changed from the plan while building:
 - The list contract has no `usage` field for Gemini (it is Claude's quota shape); `email` and
   `quota` stay, null, for Antigravity later. Fixture: `packages/contracts/haryx/gemini-list.json`.
 - One sync row per Gemini account (`provider-credential`, alias included). `provider-account` is
-  allowed by the server now so Antigravity needs no second migration.
+  allowed by the server (0.3.11) and carries Antigravity names (`sync/antigravity.rs`).
 - `remove` deletes the stored key first, so a refused delete changes nothing.
 
 ## Problem
@@ -164,13 +164,14 @@ since gemini loads the nearest `.env` first. Sessions under the default `~/.gemi
 attributed to the account active when they started, using the switch log that `attribution.rs`
 already parses.
 
-**Antigravity profiles.** Each account gets `<store>/providers/antigravity/profiles/<num>/`, and
-`agy` is launched with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` and that profile. Task 0 decides how
-the profile is pointed at (`--app_data_dir` relative to a working folder, or `HOME`). HaryX:
+**Antigravity profiles.** Each account gets a profile at `~/.gemini/haryx-agy-<num>/`, registered
+in `<store>/providers/antigravity/accounts.json`, and `agy` is launched with
+`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` and `--app_data_dir=haryx-agy-<num>` (task 0). HaryX:
 
 - never opens the token file;
 - `remove` deletes the whole profile folder;
-- reads the email and quota only from `agy usage --json` run inside the profile.
+- reads the email from agy's own log in the profile (`applyAuthResult: email=…`) and the quota
+  from `agy usage --json` run inside it.
 
 **Sync.** Two new row kinds, `provider-account` and `provider-credential`, with the provider name
 inside the encrypted body. The server learns nothing about which tools a user has.
@@ -179,7 +180,10 @@ inside the encrypted body. The server learns nothing about which tools a user ha
   older client would add a Gemini key as a Claude account.
 - `provider-credential` carries Gemini API keys and Vertex settings only, end to end encrypted
   like Claude API keys today.
-- Antigravity syncs **metadata only** (alias, order): each machine signs in to Antigravity itself.
+- Antigravity syncs **the alias only** (it has no order field): each machine signs in to
+  Antigravity itself. A row is `{provider, email, alias?}`, keyed by an HMAC of the lowercased
+  email, so a name syncs only between machines signed in to the same Google account, and a row
+  only the server has creates nothing. Two local profiles with one email sync the lowest number.
 - The server needs:
   - migration `0007_sync_provider_kinds.sql`, which replaces `sync_rows_kind_check` with a list
     that has the two kinds added;
@@ -230,7 +234,7 @@ go/no-go point.
    `provider-account` row and that an unknown kind is still refused. Verify: `go test ./...` in
    `server/api`. **Deploy is a separate step that needs your go-ahead** (backup first, per the
    server-deploy memory).
-7. `[depends: 3,4,6][opus]` Sync items for `provider-account` / `provider-credential`. Test: two
+7. `[depends: 3,4,6][opus]` (Gemini part and Antigravity names done) Sync items for `provider-account` / `provider-credential`. Test: two
    stores syncing through the in-memory remote; an old-client test proves those rows are left
    alone; a test proves Antigravity bodies carry no token. Verify: `cargo test -p haryx-core sync`.
 8. `[depends: 3,4][sonnet]` `doctor --provider gemini|antigravity`: binary found, version (gemini

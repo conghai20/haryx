@@ -11,6 +11,7 @@
 //! does not open is replaced by this machine's copy; it never locks sync. Only the `keyring` row's
 //! key check decides that the key changed.
 
+mod antigravity;
 mod codex;
 pub mod crypto;
 pub mod merge;
@@ -45,7 +46,7 @@ pub const KIND_APP_PREFS: &str = "app-prefs";
 pub const KIND_ACCOUNT: &str = "account";
 pub const KIND_CREDENTIAL: &str = "credential";
 pub const KIND_PROFILES: &str = "profiles";
-/// Settings of another tool's account that has no credential to carry (Antigravity, later).
+/// Settings of another tool's account that has no credential to carry (an Antigravity name, [`antigravity`]).
 pub const KIND_PROVIDER_ACCOUNT: &str = "provider-account";
 /// Another tool's account and its key: a Gemini CLI API key or Vertex project ([`providers`]).
 pub const KIND_PROVIDER_CREDENTIAL: &str = "provider-credential";
@@ -519,6 +520,13 @@ fn pass(
         }
     }
 
+    let agy = antigravity::antigravity_store(ctx);
+    for item in antigravity::antigravity_items(&agy, key, &mut report.skipped) {
+        if !sync_item(ctx, key, state, &remote, item, &mut report)? {
+            return Ok(None);
+        }
+    }
+
     let (settings, settings_at) = sources::read_settings(ctx.root)?;
     let settings_item = Item {
         kind: KIND_SETTINGS,
@@ -875,6 +883,8 @@ pub fn status(root: &Path, vault: &Vault, signed_in_as: Option<(&str, &str)>) ->
 mod api_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_antigravity;
 #[cfg(test)]
 mod tests_codex;
 #[cfg(test)]

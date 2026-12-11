@@ -1,8 +1,9 @@
 # Codex CLI accounts — plan
 
-Status: **planned** (2026-12-07). Nothing built. The facts below were checked against the
-`openai/codex` source (commit 7d6f047, 2026-12-07); task 0 confirms them with a real account, which
-the owner doesn't have yet.
+Status: **shipped** in 0.3.13 (2026-12-09, PR #44) on the CLI, macOS and Windows. Still to do:
+task 0, a hand test with real ChatGPT accounts (the owner doesn't have one yet), and a hand test on
+Windows. The facts below were checked against the `openai/codex` source (commit 7d6f047,
+2026-12-07).
 
 Owner's decisions (2026-12-07):
 

@@ -1,7 +1,6 @@
 # Plan: what every coding agent on this machine can use — skills, MCP servers, plugins
 
-Status: **built 2026-12-09, not committed**, on branch `feat/agent-inventory` (worktree
-`../haryx-agent-inventory`). Tasks 1–6 done; task 7: checks green on all three surfaces, macOS seen
+Status: **shipped** in 0.3.14 (2026-12-09, PR #50). Tasks 1–6 done; task 7: checks green on all three surfaces, macOS seen
 on screen (Skills, MCP servers, Only gaps, the side panel, Compare with `work`). Not yet seen: the
 Windows app on a Windows machine, dark appearance on macOS, Windsurf on a real install.
 

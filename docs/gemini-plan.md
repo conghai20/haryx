@@ -1,9 +1,8 @@
 # Gemini CLI and Antigravity CLI accounts — plan
 
-Status: **Gemini CLI built** on `feat/gemini-providers` (2026-12-04): CLI, sync, HaryX API kinds,
-macOS and Windows tabs (tasks 1-3, 5-11 for Gemini). The API change is deployed (0.3.11).
-**Antigravity**: task 0 passed on macOS (below); CLI built, both apps' tabs in progress. Not
-synced yet (task 7's metadata rows), and not hand-tested on Windows.
+Status: **shipped** in 0.3.12 (2026-12-05, PR #33): Gemini CLI and Antigravity CLI on the CLI,
+sync, the HaryX API kinds (deployed in 0.3.11), macOS and Windows. Still to do: syncing
+Antigravity account names (task 7's metadata rows), and a hand test on Windows.
 
 Task 0 results (macOS, agy 1.5.23 from Homebrew, owner's two Google accounts, 2026-12-04):
 - `agy --app_data_dir=NAME` puts the whole profile in `~/.gemini/NAME/`; with

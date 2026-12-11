@@ -252,7 +252,10 @@ struct SharesSection: View {
         } header: {
             Text("Shared accounts")
         } footer: {
-            Text("Anyone who held a token could have copied it. Unshare stops new copies; Rotate after a new token cuts off old ones.")
+            // A member now sees the shares they hold, with no Unshare or Rotate to explain.
+            if detail.isAdmin {
+                Text("Anyone who held a token could have copied it. Unshare stops new copies; Rotate after a new token cuts off old ones.")
+            }
         }
         .alert("Unshare \(unsharing?.email ?? "this account")?", isPresented: present($unsharing), presenting: unsharing) { share in
             Button("Unshare", role: .destructive) { Task { error = await teams.unshare(share) } }

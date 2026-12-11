@@ -284,6 +284,7 @@ pub const OTHER_MACHINE: &str = "c41d7e08-2b9a-4e35-a6f1-70d8e3b94a52";
 pub struct ApiState {
     pub sync: bool,
     pub machines: bool,
+    pub mail_releases: bool,
     /// Every token is refused (401), as after a sign-out from the web.
     pub revoked: bool,
     pub machine_ids: Vec<String>,
@@ -363,13 +364,18 @@ fn api_error(status: u16, code: &str) -> (u16, String) {
     (status, json!({"error": code}).to_string())
 }
 
-fn consents_body(st: &ApiState) -> String {
+fn consents_body(st: &ApiState, with_releases: bool) -> String {
     let consent = |purpose: &str, on: bool| {
         json!({"purpose": purpose, "granted": on,
                "version": on.then_some("2026-11-01"), "at": on.then_some("2026-11-20T09:14:00Z"),
                "history": []})
     };
-    json!({"consents": [consent("sync", st.sync), consent("machines", st.machines)]}).to_string()
+    let mut list = vec![consent("sync", st.sync), consent("machines", st.machines)];
+    // Like the API: release mail is listed only when the client names it.
+    if with_releases {
+        list.push(consent("mail_releases", st.mail_releases));
+    }
+    json!({"consents": list}).to_string()
 }
 
 pub fn machine_json(id: &str, name: &str) -> Value {
@@ -385,19 +391,21 @@ fn api_answer(st: &mut ApiState, method: &str, url: &str, body: &str) -> (u16, S
     let url = url.strip_prefix("/api/v1").unwrap_or_default();
     let (path, query) = url.split_once('?').unwrap_or((url, ""));
     let segments: Vec<&str> = path.split('/').skip(1).collect();
+    let with_releases = query.split('&').any(|p| p == "with=mail_releases");
     match (method, segments.as_slice()) {
-        ("GET", ["consents"]) => (200, consents_body(st)),
+        ("GET", ["consents"]) => (200, consents_body(st, with_releases)),
         ("PUT" | "DELETE", ["consents", purpose]) => {
             let on = method == "PUT";
             match *purpose {
                 "sync" => st.sync = on,
                 "machines" => st.machines = on,
+                "mail_releases" => st.mail_releases = on,
                 _ => return api_error(400, "invalid_purpose"),
             }
             if !on && !query.starts_with("source=") {
                 return api_error(400, "invalid_source");
             }
-            (200, consents_body(st))
+            (200, consents_body(st, with_releases))
         }
         ("PUT", ["machines", "self"]) if !st.machines => api_error(403, "consent_required"),
         ("PUT", ["machines", "self"]) => {

@@ -59,6 +59,7 @@ class HaryxAccount {
   syncConsent = $derived(consentGranted(this.whoami, "sync"));
   /** "Show this PC on HaryX web"; null when unknown. */
   machinesConsent = $derived(consentGranted(this.whoami, "machines"));
+  mailReleasesConsent = $derived(consentGranted(this.whoami, "mail_releases"));
   /** Ask for the Sync consent before the passphrase and the first sync. */
   needsSyncConsent = $derived(this.signedIn && (this.syncConsent === false || this.problem?.consent === true));
   /** Usage totals leave this PC: signed in, Sync consented and sync on here. */

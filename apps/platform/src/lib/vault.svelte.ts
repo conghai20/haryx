@@ -4,7 +4,7 @@
 // anywhere drops the whole app to the sign-in screen.
 import { api } from "./auth.svelte";
 import { ApiError } from "./api";
-import { isGranted } from "./consents";
+import { CONSENTS_PATH, isGranted } from "./consents";
 import { decodeSynced, type Synced } from "./synced";
 import { syncLock } from "./synclock";
 import type { Consent, HaryxMachine } from "./types";
@@ -34,7 +34,7 @@ class Vault {
     this.consentsFailed = false;
     this.consents = null;
     try {
-      this.consents = (await api<{ consents: Consent[] }>("/consents")).consents;
+      this.consents = (await api<{ consents: Consent[] }>(CONSENTS_PATH)).consents;
     } catch (e) {
       if (!(e instanceof ApiError && e.kind === "unauthorized")) this.consentsFailed = true;
     }

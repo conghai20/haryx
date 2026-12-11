@@ -68,7 +68,7 @@ func New(source string) *Latest {
 }
 
 func (l *Latest) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
-	release, err := l.get()
+	release, err := l.Get()
 	if err != nil {
 		slog.Error("latest release", "err", err)
 		web.Error(w, http.StatusBadGateway, "release_unavailable")
@@ -77,9 +77,9 @@ func (l *Latest) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	web.JSON(w, http.StatusOK, release)
 }
 
-// get returns the cached release while it is fresh, else looks it up. A failed lookup keeps
+// Get returns the cached release while it is fresh, else looks it up. A failed lookup keeps
 // serving the last good release (for another TTL) rather than failing.
-func (l *Latest) get() (*Release, error) {
+func (l *Latest) Get() (*Release, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()

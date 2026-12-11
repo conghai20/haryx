@@ -8,7 +8,7 @@
   import { api } from "../lib/auth.svelte";
   import { ApiError } from "../lib/api";
   import { accountConsoleUrl } from "../lib/config";
-  import { consentRequest, PURPOSES, withdrawWarning } from "../lib/consents";
+  import { CONSENTS_PATH, consentRequest, PURPOSES, withdrawWarning } from "../lib/consents";
   import { exactTime } from "../lib/machines";
   import type { Consent, ConsentPurpose } from "../lib/types";
 
@@ -24,7 +24,7 @@
     failed = false;
     consents = null;
     try {
-      consents = (await api<{ consents: Consent[] }>("/consents")).consents;
+      consents = (await api<{ consents: Consent[] }>(CONSENTS_PATH)).consents;
     } catch (e) {
       if (!(e instanceof ApiError && e.kind === "unauthorized")) failed = true;
     }
@@ -94,7 +94,8 @@
         </div>
         <div class="sm:pt-1">
           {#if c.granted}
-            <Button variant="destructive-outline" onclick={() => { actionError = ""; withdrawing = c.purpose; }}>Withdraw</Button>
+            <!-- A purpose with nothing to erase withdraws at once: there is nothing to warn about. -->
+            <Button variant="destructive-outline" disabled={busy} onclick={() => { actionError = ""; if (PURPOSES[c.purpose].erases) withdrawing = c.purpose; else change(c.purpose, false); }}>Withdraw</Button>
           {:else}
             <Button onclick={() => change(c.purpose, true)} disabled={busy}>Allow</Button>
           {/if}
@@ -107,7 +108,7 @@
 <section class="border-rule grid max-w-3xl gap-3 border-t py-8 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="your-data">
   <div class="grid gap-2">
     <h3 id="your-data" class="text-lg font-semibold">Your data</h3>
-    <p class="text-ink-2 max-w-xl">Download everything HaryX holds about you as one JSON file. HaryX keeps your verified email to send account mail: a welcome, new sign-ins, machines signed out, and a warning 30 and 7 days before it erases your data after 12 months without use.</p>
+    <p class="text-ink-2 max-w-xl">Download everything HaryX holds about you as one JSON file. HaryX keeps your verified email to send account mail: a welcome, new sign-ins, the first upload of encrypted sync data from each new sign-in, machines signed out, a receipt when you withdraw a consent or reset sync, a notice when HaryX's privacy policy changes, and a warning 30 and 7 days before it erases your data after 12 months without use. Release mail is sent only if you allow it above.</p>
     {#if exportError}<p class="text-red-text text-sm" role="alert">{exportError}</p>{/if}
   </div>
   <div class="sm:pt-1"><Button variant="outline" onclick={download}>Download my data</Button></div>

@@ -10,7 +10,12 @@
 // (a new policy) records a new grant.
 //
 // `source` is where the user answered: cli, macos or windows from a haryx-cli token. A
-// haryx-platform token always records web, whatever it sends, and only it can record web.
+// haryx-platform token always records web, whatever it sends, and only it can record web. The
+// unsubscribe link of a release mail records mail (unsubscribe.go).
+//
+// Purposes added after the first two (mail_releases) are listed only when the request names them
+// in `?with=` (comma-separated), on all three routes: a CLI older than a purpose refuses a body
+// that holds it. A withdrawal that records an event queues a receipt mail in its transaction.
 package consent
 
 import (
@@ -20,6 +25,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,10 +40,14 @@ import (
 const (
 	Sync     = "sync"     // sync rows (usage included) and profile files
 	Machines = "machines" // the machine registry
+	// MailReleases is release mail, the one opt-in mail. It holds no data: withdrawing erases nothing.
+	MailReleases = "mail_releases"
 )
 
-// purposes, in the order GET lists them.
-var purposes = []string{Sync, Machines}
+// purposes, in the order GET lists them. The first alwaysListed are listed to every client.
+var purposes = []string{Sync, Machines, MailReleases}
+
+const alwaysListed = 2
 
 // erase deletes a purpose's data. It runs inside the withdrawal's transaction, so the data and
 // the withdraw event go together or not at all.
@@ -56,6 +66,9 @@ var (
 	versionPattern = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]{0,31}$`)
 	cliSources     = map[string]bool{"cli": true, "macos": true, "windows": true}
 )
+
+// ValidVersion reports whether v is a policy version a consent can record.
+func ValidVersion(v string) bool { return versionPattern.MatchString(v) }
 
 const maxRequest = 4096
 
@@ -128,7 +141,7 @@ func (h *handler) list(w http.ResponseWriter, r *http.Request) {
 		web.InternalError(w, "list consents", err)
 		return
 	}
-	web.JSON(w, http.StatusOK, body)
+	web.JSON(w, http.StatusOK, listed(body, r))
 }
 
 func (h *handler) grant(w http.ResponseWriter, r *http.Request) {
@@ -183,8 +196,32 @@ func (h *handler) withdraw(w http.ResponseWriter, r *http.Request) {
 		if !granted {
 			return nil
 		}
-		return record(ctx, tx, user.ID, purpose, "withdraw", version, source)
+		if err := record(ctx, tx, user.ID, purpose, "withdraw", version, source); err != nil {
+			return err
+		}
+		return queueReceipt(ctx, tx, user.ID, purpose, source)
 	})
+}
+
+// queueReceipt queues the mail that confirms a withdrawal: what was withdrawn, when, and where.
+// Not for the unsubscribe link: its own page is the confirmation, and a mail would be unwanted.
+func queueReceipt(ctx context.Context, tx pgx.Tx, user, purpose, source string) error {
+	_, err := tx.Exec(ctx, `insert into mail_outbox (user_id, kind, data)
+		values ($1, 'consent_withdrawn', jsonb_build_object('purpose', $2::text, 'source', $3::text, 'at', now()))`,
+		user, purpose, source)
+	return err
+}
+
+// listed is body without the purposes past alwaysListed that ?with= does not name.
+func listed(body Consents, r *http.Request) Consents {
+	with := strings.Split(r.URL.Query().Get("with"), ",")
+	out := Consents{Consents: []Consent{}}
+	for i, c := range body.Consents {
+		if i < alwaysListed || slices.Contains(with, c.Purpose) {
+			out.Consents = append(out.Consents, c)
+		}
+	}
+	return out
 }
 
 // change runs fn in a transaction that holds the caller's users row, so one user's consent
@@ -208,7 +245,7 @@ func (h *handler) change(w http.ResponseWriter, r *http.Request, user string, fn
 		web.InternalError(w, "change consent", err)
 		return
 	}
-	web.JSON(w, http.StatusOK, body)
+	web.JSON(w, http.StatusOK, listed(body, r))
 }
 
 // current is the purpose's state: not granted and no version when never answered.

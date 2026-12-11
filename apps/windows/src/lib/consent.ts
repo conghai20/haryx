@@ -53,6 +53,18 @@ export const CONSENT_COPY: Record<ConsentPurpose, ConsentCopy> = {
       "Withdrawing it deletes your machines from HaryX web: their names, systems, versions and when they were last seen. Sign-in and sync are not affected.",
     withdrawButton: "Stop showing",
   },
+  mail_releases: {
+    title: "Email you about new HaryX versions?",
+    points: [
+      "HaryX emails the address of your WeCoAp ID when a new version of HaryX is released, with a link to what changed.",
+      "It uses the address HaryX already keeps for account mail, and shares it with no one.",
+      "Turn it off at any time here, on HaryX web, or with the unsubscribe link in any of these mails.",
+    ],
+    agree: "Agree and email me",
+    withdrawTitle: "Stop release mail?",
+    withdrawMessage: "HaryX stops emailing you about new versions. Nothing else changes.",
+    withdrawButton: "Stop mail",
+  },
 };
 
 /** `haryx account consent grant|withdraw <purpose> --yes --source windows --json`. */
@@ -60,10 +72,16 @@ export function consentArgs(purpose: ConsentPurpose, grant: boolean): string[] {
   return ["account", "consent", grant ? "grant" : "withdraw", purpose, "--yes", "--source", CONSENT_SOURCE, "--json"];
 }
 
-/** Whether `purpose` is granted; null when the CLI could not say (offline, older CLI, signed out). */
+/**
+ * Whether `purpose` is granted; null when the CLI could not say (offline, older CLI, signed out).
+ * Sync and machines are always listed, so a missing one is not granted; release mail is missing
+ * only from an older CLI, which cannot change it either.
+ */
 export function consentGranted(who: Whoami | null, purpose: ConsentPurpose): boolean | null {
   if (!who?.signedIn || !who.consents) return null;
-  return who.consents.find((c) => c.purpose === purpose)?.granted ?? false;
+  const listed = who.consents.find((c) => c.purpose === purpose);
+  if (!listed) return purpose === "mail_releases" ? null : false;
+  return listed.granted;
 }
 
 /** The same account with the consents a grant or withdraw answered. */

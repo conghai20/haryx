@@ -220,6 +220,11 @@ private struct PrivacySection: View {
                 set: { $0 ? (sync.consentRequest = .machines) : (withdrawing = .machines) }
             ))
             .disabled(sync.machinesConsent == nil || sync.working)
+            Toggle("Email me about new HaryX versions", isOn: Binding(
+                get: { sync.mailReleasesConsent == true },
+                set: { $0 ? (sync.consentRequest = .mailReleases) : (withdrawing = .mailReleases) }
+            ))
+            .disabled(sync.mailReleasesConsent == nil || sync.working)
             if sync.syncConsent == true {
                 HStack {
                     Text("Sync consent given")
@@ -247,7 +252,7 @@ private struct PrivacySection: View {
             Button(kind.withdrawButton, role: .destructive) {
                 Task {
                     error = await sync.setConsent(kind, granted: false)
-                    message = error == nil ? "Withdrawn. Its data is gone from HaryX's servers." : nil
+                    message = error == nil ? (kind == .mailReleases ? "Release mail is off." : "Withdrawn. Its data is gone from HaryX's servers.") : nil
                 }
             }
             Button("Cancel", role: .cancel) {}

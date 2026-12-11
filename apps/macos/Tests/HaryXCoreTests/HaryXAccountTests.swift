@@ -32,6 +32,7 @@ private func failure<T>(_ r: Result<T, HaryXFailure>) -> HaryXFailure? {
     let c = try HaryXFailure.decode(Consents.self, stdout: fixture("consents.json"), status: 0, stderr: "").get()
     #expect(c.consents[1].granted == false)
     #expect(c.consents[1].history.map(\.action) == ["grant", "withdraw"])
+    #expect(c.consents[2].purpose == "mail_releases" && c.consents[2].history.last?.source == "mail")
     let m = try HaryXFailure.decode(HaryXMachines.self, stdout: fixture("machines.json"), status: 0, stderr: "").get()
     #expect(m.machines[0].isThisMachine && !m.machines[1].signedIn)
     #expect(m.machines[0].lastSeenAt == "2026-11-25T10:00:00Z")
@@ -111,6 +112,7 @@ func mapsSyncFailureCodes(code: String, expected: SyncProblem) {
     #expect(WhoAmI.signedOut.consent(.sync) == nil)
     let partial = try decode(WhoAmI.self, #"{"signedIn":true,"user":null,"consents":[{"purpose":"sync","granted":true,"version":"2026-11-01"}]}"#).get()
     #expect(partial.consent(.machines) == false, "a purpose the server did not list is not granted")
+    #expect(partial.consent(.mailReleases) == nil, "an older CLI does not list release mail")
 }
 
 @Test func aConsentReplyUpdatesWhoAmI() throws {
@@ -119,6 +121,7 @@ func mapsSyncFailureCodes(code: String, expected: SyncProblem) {
     let updated = w.with(reply)
     #expect(updated.user == w.user)
     #expect(updated.consent(.sync) == true && updated.consent(.machines) == false)
+    #expect(updated.consent(.mailReleases) == false)
     #expect(updated.consents?.first?.version == "2026-11-01")
 }
 
@@ -127,6 +130,8 @@ func mapsSyncFailureCodes(code: String, expected: SyncProblem) {
         == ["account", "consent", "grant", "sync", "--yes", "--source", "macos", "--json"])
     #expect(ConsentKind.machines.arguments(grant: false, source: "macos")
         == ["account", "consent", "withdraw", "machines", "--yes", "--source", "macos", "--json"])
+    #expect(ConsentKind.mailReleases.arguments(grant: true, source: "macos")
+        == ["account", "consent", "grant", "mail_releases", "--yes", "--source", "macos", "--json"])
 }
 
 @Test func consentSheetsNameWhatTheyCover() {
@@ -135,6 +140,10 @@ func mapsSyncFailureCodes(code: String, expected: SyncProblem) {
     #expect(ConsentKind.machines.title(device: "Mac") == "Show this Mac on HaryX web?")
     #expect(ConsentKind.sync.withdrawMessage.contains("deletes HaryX's server copy"))
     #expect(ConsentKind.machines.withdrawMessage.contains("deletes your machines from HaryX web"))
+    #expect(ConsentKind.mailReleases.title(device: "Mac") == "Email you about new HaryX versions?")
+    #expect(ConsentKind.mailReleases.points(device: "Mac").joined().contains("unsubscribe link"))
+    #expect(ConsentKind.mailReleases.agree == "Agree and Email Me" && ConsentKind.mailReleases.withdrawButton == "Stop Mail")
+    #expect(ConsentKind.mailReleases.withdrawMessage == "HaryX stops emailing you about new versions. Nothing else changes.")
     #expect(privacyPolicyVersion == "2026-11-01")
     #expect(HaryXLinks.web.absoluteString == "https://haryx.wecoap.com/platform/")
     #expect(HaryXLinks.privacyPolicy.absoluteString == "https://www.wecoap.com/en/privacy-policy/")

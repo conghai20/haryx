@@ -26,6 +26,7 @@ type Outbox struct {
 	Pool      *pgxpool.Pool
 	Sender    Sender // nil: mail is off, and queued mail only expires
 	Platform  string // the web platform's URL, ending in "/"
+	API       string // the API's public URL, ending in "/": the unsubscribe link is under it
 	Retention time.Duration
 }
 
@@ -74,6 +75,8 @@ type queued struct {
 	warned    int
 	machine   *string
 	machineOS *string
+	token     string // users.unsubscribe_token
+	releases  bool   // the mail_releases consent is granted now
 }
 
 // sendOne sends the oldest due mail, holding its row locked so a second API instance skips it.
@@ -86,15 +89,16 @@ func (o *Outbox) sendOne(ctx context.Context) (bool, error) {
 	defer tx.Rollback(ctx) //nolint:errcheck // a no-op after Commit
 	var q queued
 	err = tx.QueryRow(ctx, `select o.id, o.kind, o.data, o.attempts, u.email, u.locale, u.last_seen,
-			u.retention_warned, m.name, m.os
+			u.retention_warned, m.name, m.os, u.unsubscribe_token,
+			exists(select 1 from consents c where c.user_id = o.user_id and c.purpose = 'mail_releases' and c.granted)
 		from mail_outbox o
 		join users u using (user_id)
 		left join machines m on m.user_id = o.user_id and m.session_id = o.data->>'sessionId'
 		where o.send_after <= now()
-		order by o.send_after
+		order by o.send_after, o.id
 		limit 1
 		for update of o skip locked`).Scan(&q.id, &q.kind, &q.data, &q.attempts, &q.email, &q.locale,
-		&q.lastSeen, &q.warned, &q.machine, &q.machineOS)
+		&q.lastSeen, &q.warned, &q.machine, &q.machineOS, &q.token, &q.releases)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -131,19 +135,33 @@ func (o *Outbox) message(q queued) (Message, bool, error) {
 		return Message{}, false, nil
 	}
 	var data struct {
-		Name string    `json:"name"`
-		OS   string    `json:"os"`
-		At   time.Time `json:"at"`
+		Name    string    `json:"name"`
+		OS      string    `json:"os"`
+		At      time.Time `json:"at"`
+		Purpose string    `json:"purpose"`
+		Source  string    `json:"source"`
+		Version string    `json:"version"`
+		Tag     string    `json:"tag"`
+		URL     string    `json:"url"`
 	}
 	if err := json.Unmarshal(q.data, &data); err != nil {
 		return Message{}, false, fmt.Errorf("mail %d data: %w", q.id, err)
 	}
-	f := Facts{Platform: o.Platform, Machine: data.Name, OS: data.OS, At: data.At}
+	f := Facts{
+		Platform: o.Platform, Machine: data.Name, OS: data.OS, At: data.At, Purpose: data.Purpose,
+		Source: data.Source, Version: data.Version, Tag: data.Tag, ReleaseURL: data.URL,
+	}
 	switch q.kind {
-	case KindNewSignIn:
+	case KindNewSignIn, KindFirstUpload, KindSyncReset:
+		// Named by the session's machine row, which needs the machines consent.
 		if q.machine != nil {
 			f.Machine, f.OS = *q.machine, deref(q.machineOS)
 		}
+	case KindRelease:
+		if !q.releases {
+			return Message{}, false, nil // unsubscribed since it was queued
+		}
+		f.Unsubscribe = o.API + "mail/unsubscribe?t=" + q.token
 	case KindRetention30d, KindRetention7d:
 		stage := map[string]int{KindRetention30d: 1, KindRetention7d: 2}[q.kind]
 		if q.warned < stage {
@@ -152,6 +170,7 @@ func (o *Outbox) message(q queued) (Message, bool, error) {
 		f.DeleteOn = q.lastSeen.Add(o.Retention)
 	}
 	msg, err := Render(q.kind, q.locale, *q.email, f)
+	msg.Unsubscribe = f.Unsubscribe
 	return msg, err == nil, err
 }
 

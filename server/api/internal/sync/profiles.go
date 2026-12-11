@@ -68,10 +68,12 @@ func (h *handler) putProfile(w http.ResponseWriter, r *http.Request, user string
 		}
 		return
 	}
-	rows, _ := h.pool.Query(r.Context(), `insert into profile_files (user_id, name_hmac, body)
-		values ($1, $2, $3)
-		on conflict (user_id, name_hmac) do update set body = excluded.body, updated_at = now()
-		returning name_hmac, octet_length(body), updated_at`, user, name, body)
+	rows, _ := h.pool.Query(r.Context(), `with w as (
+			insert into profile_files (user_id, name_hmac, body)
+			values ($1, $2, $3)
+			on conflict (user_id, name_hmac) do update set body = excluded.body, updated_at = now()
+			returning name_hmac, octet_length(body) as bytes, updated_at
+		)`+firstUpload(4)+` select name_hmac, bytes, updated_at from w`, user, name, body, session(r))
 	profile, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Profile])
 	switch _, constraint := pgCode(err); {
 	case err == nil:

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/conghai20/haryx/server/api/internal/auth"
 	"github.com/conghai20/haryx/server/api/internal/db"
 	"github.com/conghai20/haryx/server/api/internal/web"
 )
@@ -107,8 +108,9 @@ func (h *handler) insertRow(w http.ResponseWriter, r *http.Request, user string)
 		web.Error(w, http.StatusBadRequest, code)
 		return
 	}
-	rows, _ := h.pool.Query(r.Context(), `insert into sync_rows (user_id, kind, key, body)
-		values ($1, $2, $3, $4) returning `+rowColumns, user, in.Kind, in.Key, in.Body)
+	rows, _ := h.pool.Query(r.Context(), `with w as (
+			insert into sync_rows (user_id, kind, key, body) values ($1, $2, $3, $4) returning `+rowColumns+`
+		)`+firstUpload(5)+` select `+rowColumns+` from w`, user, in.Kind, in.Key, in.Body, session(r))
 	row, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Row])
 	switch code, constraint := pgCode(err); {
 	case err == nil:
@@ -146,10 +148,11 @@ func (h *handler) updateRow(w http.ResponseWriter, r *http.Request, user string)
 	if !readBody(w, r, &in, func() string { return in.Body }) {
 		return
 	}
-	rows, _ := h.pool.Query(r.Context(), `update sync_rows
-		set body = $5, version = version + 1, updated_at = now()
-		where user_id = $1 and kind = $2 and key = $3 and version = $4
-		returning `+rowColumns, user, kind, key, version, in.Body)
+	rows, _ := h.pool.Query(r.Context(), `with w as (
+			update sync_rows set body = $5, version = version + 1, updated_at = now()
+			where user_id = $1 and kind = $2 and key = $3 and version = $4
+			returning `+rowColumns+`
+		)`+firstUpload(6)+` select `+rowColumns+` from w`, user, kind, key, version, in.Body, session(r))
 	row, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Row])
 	if err == nil {
 		web.JSON(w, http.StatusOK, row)
@@ -183,8 +186,20 @@ func (h *handler) deleteRow(w http.ResponseWriter, r *http.Request, user string)
 		`delete from sync_rows where user_id = $1 and kind = $2 and key = $3`, user, kind, key)
 }
 
+// deleteAllRows is the sync reset. When it deleted rows it queues the receipt, in the same
+// statement; a repeat that finds nothing mails nothing.
 func (h *handler) deleteAllRows(w http.ResponseWriter, r *http.Request, user string) {
-	h.exec(w, r, "delete sync rows", `delete from sync_rows where user_id = $1`, user)
+	caller, _ := auth.FromContext(r.Context())
+	source := "app"
+	if caller.Client == "haryx-platform" {
+		source = "web"
+	}
+	h.exec(w, r, "delete sync rows", `with gone as (
+			delete from sync_rows where user_id = $1 returning 1
+		)
+		insert into mail_outbox (user_id, kind, data, send_after)
+		select $1, 'sync_reset', jsonb_build_object('sessionId', $2::text, 'source', $3::text, 'at', now()), now()
+		where exists (select 1 from gone)`, user, caller.SessionID, source)
 }
 
 // exec runs a statement and answers 204.

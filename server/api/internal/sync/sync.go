@@ -8,6 +8,7 @@ package sync
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -47,6 +48,31 @@ func (h *handler) as(fn func(http.ResponseWriter, *http.Request, string)) http.H
 			fn(w, r, user.ID)
 		}
 	}
+}
+
+// session is the caller's Keycloak session, "" when the token has none.
+func session(r *http.Request) string {
+	user, _ := auth.FromContext(r.Context())
+	return user.SessionID
+}
+
+// firstUpload is the tail of a `with w as (<an upload> returning …)` statement: when w wrote a row
+// and it is the first upload of the caller's sign-in session (seen_sessions, machines only), it
+// marks the session and queues the first-upload notice. The user's very first uploading session
+// is not news, as the welcome covers the first sign-in. $1 is the user, $<sid> the session. The
+// delay is db.newSignInDelay's: time for the machine's heartbeat, so the mail can name it.
+func firstUpload(sid int) string {
+	return fmt.Sprintf(`, up as (
+			update seen_sessions set first_upload_at = now()
+			where session_id = $%[1]d and user_id = $1 and first_upload_at is null and exists (select 1 from w)
+			returning session_id
+		), notice as (
+			insert into mail_outbox (user_id, kind, data, send_after)
+			select $1, 'first_upload', jsonb_build_object('sessionId', session_id, 'at', now()), now() + interval '2 minutes'
+			from up
+			where exists (select 1 from seen_sessions o
+				where o.user_id = $1 and o.session_id <> up.session_id and o.first_upload_at is not null)
+		)`, sid)
 }
 
 // pgCode is the Postgres error's SQLSTATE and constraint, or empty strings.

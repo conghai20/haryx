@@ -1,7 +1,8 @@
-// Package mail sends HaryX's account mail: the welcome, a new sign-in, a machine signed out from
-// the web, and the warnings before an idle account is deleted. Requests only queue mail in
-// mail_outbox (see db.TouchUser and the machines sign-out); Run sends it, so a slow or down mail
-// server never slows or fails a request.
+// Package mail sends HaryX's account mail: the welcome, a new sign-in, a sign-in's first upload, a
+// machine signed out from the web, receipts for a withdrawn consent or a sync reset, the privacy
+// policy notice, release mail (opt-in), and the warnings before an idle account is deleted.
+// Requests and the hourly sweep only queue mail in mail_outbox; Run sends it, so a slow or down
+// mail server never slows or fails a request.
 package mail
 
 import (
@@ -26,11 +27,13 @@ import (
 // sendTimeout bounds one message, from dial to QUIT.
 const sendTimeout = 30 * time.Second
 
-// Message is one mail to one address. Subject and Body are plain text.
+// Message is one mail to one address. Subject and Body are plain text. Unsubscribe, set on opt-in
+// mail only, is its one-click unsubscribe URL (RFC 8058).
 type Message struct {
-	To      string
-	Subject string
-	Body    string
+	To          string
+	Subject     string
+	Body        string
+	Unsubscribe string
 }
 
 // Sender delivers a Message.
@@ -131,10 +134,11 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 
 // compose renders m as an RFC 5322 message: UTF-8 plain text, quoted-printable. The address and
 // subject never hold CR or LF (the address is checked by auth and users_email_check, the subject
-// comes from messages.go), and are refused here if they do, so no header can be injected.
+// comes from messages.go), and are refused here if they do, so no header can be injected. The
+// unsubscribe URL is built from configuration and a hex token, and may hold no break or angle.
 func compose(from mail.Address, m Message, now time.Time) ([]byte, error) {
-	if strings.ContainsAny(m.To+m.Subject, "\r\n") {
-		return nil, errors.New("mail header holds a line break")
+	if strings.ContainsAny(m.To+m.Subject+m.Unsubscribe, "\r\n") || strings.ContainsAny(m.Unsubscribe, "<> ") {
+		return nil, errors.New("mail header holds a line break or an angle bracket")
 	}
 	to, err := mail.ParseAddress(m.To)
 	if err != nil {
@@ -154,6 +158,10 @@ func compose(from mail.Address, m Message, now time.Time) ([]byte, error) {
 	fmt.Fprintf(&b, "Date: %s\r\n", now.Format(time.RFC1123Z))
 	fmt.Fprintf(&b, "Message-ID: <%s@%s>\r\n", hex.EncodeToString(id), domain)
 	b.WriteString("Auto-Submitted: auto-generated\r\n")
+	if m.Unsubscribe != "" {
+		fmt.Fprintf(&b, "List-Unsubscribe: <%s>\r\n", m.Unsubscribe)
+		b.WriteString("List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n")
+	}
 	b.WriteString("MIME-Version: 1.0\r\n")
 	b.WriteString("Content-Type: text/plain; charset=utf-8\r\n")
 	b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")

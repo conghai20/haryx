@@ -71,7 +71,8 @@ changed once `HARYX_POLICY_VERSION` is set, and opt-in **release mail**, a `mail
 in the CLI, both apps and HaryX web, with a one-click unsubscribe link). Later:
 - **Keycloak security mail** (password or 2FA changed, failed sign-ins): turn on the realm's
   `email` event listener. The realm is shared with other WeCoAp products, so decide that for all.
-- **Weekly usage digest**: opt-in only, as a second mail consent beside `mail_releases`.
+- **Weekly usage digest**: opt-in only, as a second mail consent beside `mail_releases`. (The
+  apps already have a local weekly summary notification, on the Usage page.)
 
 ## Distribution
 Homebrew (formula + cask), crates.io, an ad-hoc signed DMG on GitHub releases, and pip/npm wrapper

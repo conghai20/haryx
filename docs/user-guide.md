@@ -221,7 +221,11 @@ only one provider shows.
   and plugins each can use, which it lacks and where two hold different copies; compare it with a
   saved profile. Below it, your current `~/.claude` and saved profiles, with warnings (broken hooks,
   exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply,
-  and roll back the last apply. Saved profiles are for Claude Code.
+  and roll back the last apply. Saved profiles are for Claude Code. **On the server** keeps up to 3
+  saved profiles on your HaryX account (encrypted; secrets redacted, no history): **Upload to sync**
+  on a saved profile (on Windows, in its More menu) puts it there, **Get** brings one back as a saved
+  profile (asking before replacing one of the same name; it is not applied), **Remove** deletes the
+  server's copy. It needs sign-in and unlocked sync ([section 7](#7-sync-between-machines-optional)).
 - **AI settings**: every `haryx ai config` key, **Live usage** (the Claude Code statusline),
   notifications, the terminal HaryX opens (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm,
   Alacritty) and its shell, and Claude Desktop.
@@ -351,9 +355,11 @@ haryx account consent grant sync   # allow sync
 haryx sync unlock                  # first machine sets the sync passphrase; later machines enter it
 haryx sync                         # sync now
 haryx sync profile push work       # push a setup profile (secrets redacted, no history)
+haryx sync profile list            # the server keeps up to 3; pull NAME [--force], remove NAME
 ```
 
-In the app, **HaryX account** does all of this.
+In the app, **HaryX account** does all of this; setup profiles go up and come back in **Setup
+profiles › On the server**.
 
 **What syncs** (end-to-end encrypted, opened only by your passphrase): settings, app preferences,
 account settings, API-key and setup-token accounts, setup profiles, and a monthly usage summary per

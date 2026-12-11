@@ -43,6 +43,14 @@ cannot be released without one. Sections, in this order, only when they have ent
   /teams/{team}/share-labels`. `haryx team show` now lists a member's shares too.
   macOS: the note under Shared accounts about Unshare and Rotate shows only to admins; Windows: no
   change (it already hid it).
+- Setup profiles, both apps: an **On the server** section lists the saved profiles kept on the
+  HaryX server (name, size, when uploaded), with **Get** (download it as a saved profile, asking
+  first when one of that name exists here; nothing is applied) and **Remove**. The selected saved
+  profile gets **Upload to sync** (macOS: next to Diff; Windows: in its More menu). The section shows
+  how many of the 3 the server keeps, and Upload is disabled with the reason when it is full. Signed
+  out or with sync locked, the section says how to fix it and offers no actions. They run the
+  existing `haryx sync profile push|pull|remove|list`; CLI: no change. Web: no change (it already
+  lists them with Download).
 
 ## [0.3.15] - 2026-12-10
 

@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.17] - 2026-12-11
+
 ### Fixed
 
 - The macOS app uses far less CPU. With the menu bar panel open it sat near 40% of one core; it
@@ -1393,7 +1395,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.16...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.17...HEAD
+[0.3.17]: https://github.com/conghai20/haryx/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/conghai20/haryx/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/conghai20/haryx/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/conghai20/haryx/compare/v0.3.13...v0.3.14

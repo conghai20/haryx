@@ -108,18 +108,79 @@ struct MascotView: View {
     @Environment(\.mascotsPaused) private var paused
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / Pose.fps(for: mood), paused: paused || reduceMotion)) { ctx in
-            let pose = reduceMotion ? Pose(mood: mood)
-                : Pose.at(ctx.date.timeIntervalSinceReferenceDate, mood: mood, phase: phase)
-            if let cg = MascotCache.image(style, pose: pose) {
-                Image(decorative: cg, scale: 1)
-                    .resizable()
-                    .interpolation(.none)
-                    .frame(width: size, height: size)
-            }
+        MascotSprite(style: style, mood: mood, phase: phase, still: reduceMotion, paused: paused)
+            .frame(width: size, height: size)
+            .providerBadge(badge, size: size)
+            .accessibilityElement()
+            .accessibilityLabel("\(style.species.title) mascot, \(mood.rawValue)")
+    }
+}
+
+/// The sprite animates in its own layer on a timer. A SwiftUI `TimelineView` re-laid out the whole
+/// surrounding reading every frame (the open panel sat near 40% CPU); a layer swap costs no layout.
+private struct MascotSprite: NSViewRepresentable {
+    let style: MascotStyle
+    let mood: Mood
+    let phase: Int
+    /// Reduce Motion: the mood's still pose.
+    let still: Bool
+    /// Hidden: the current frame, held.
+    let paused: Bool
+
+    func makeNSView(context: Context) -> MascotSpriteView { MascotSpriteView() }
+
+    func updateNSView(_ view: MascotSpriteView, context: Context) {
+        view.configure(style: style, mood: mood, phase: phase, still: still, paused: paused)
+    }
+}
+
+final class MascotSpriteView: NSView {
+    private var style = MascotStyle(species: .critter, hue: nil)
+    private var mood = Mood.idle
+    private var phase = 0
+    private var still = false
+    private var paused = false
+    private var timer: Timer?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.magnificationFilter = .nearest
+        layer?.contentsGravity = .resize
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(style: MascotStyle, mood: Mood, phase: Int, still: Bool, paused: Bool) {
+        let timing = mood != self.mood || still != self.still || paused != self.paused
+        (self.style, self.mood, self.phase, self.still, self.paused) = (style, mood, phase, still, paused)
+        draw()
+        if timing || timer == nil { schedule() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        schedule()
+    }
+
+    private var animates: Bool { !still && !paused && window != nil }
+
+    private func schedule() {
+        timer?.invalidate()
+        timer = nil
+        guard animates else { return }
+        let interval = 1 / Pose.fps(for: mood)
+        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.draw() }
         }
-        .frame(width: size, height: size)
-        .providerBadge(badge, size: size)
-        .accessibilityLabel("\(style.species.title) mascot, \(mood.rawValue)")
+        t.tolerance = interval / 10
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func draw() {
+        let pose = still ? Pose(mood: mood) : Pose.at(Date().timeIntervalSinceReferenceDate, mood: mood, phase: phase)
+        guard let image = MascotCache.image(style, pose: pose) else { return }
+        if (layer?.contents as AnyObject?) !== image { layer?.contents = image }
     }
 }

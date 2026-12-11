@@ -20,9 +20,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         super.init()
         popover.behavior = CommandLine.arguments.contains("--open-panel") ? .applicationDefined : .transient
         popover.delegate = self
-        let host = NSHostingController(rootView: MenuBarPanel().environment(store))
-        host.sizingOptions = .preferredContentSize
-        popover.contentViewController = host
 
         if let button = item.button {
             button.imagePosition = .imageLeading
@@ -41,6 +38,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         } else {
             NSApp.activate() // an inactive accessory app's transient popover closes immediately
             popover.appearance = NSApp.appearance // follows the Theme setting
+            popover.contentViewController = makePanelHost()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
         }
@@ -60,6 +58,14 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         store.panelVisible = false
         removeDismissTriggers()
+        // A hidden SwiftUI tree keeps observing the store and re-renders on every scan and refresh.
+        popover.contentViewController = nil
+    }
+
+    private func makePanelHost() -> NSViewController {
+        let host = NSHostingController(rootView: MenuBarPanel().environment(store))
+        host.sizingOptions = .preferredContentSize
+        return host
     }
 
     /// Close like a system menu bar panel: on a click in another app, on switching apps (⌘-Tab, Dock),
@@ -151,6 +157,8 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         store?.dashboardVisible = false
         NSApp.setActivationPolicy(.accessory)
+        // Released so the closed dashboard stops re-rendering on store changes; the frame autosave keeps its place.
+        window = nil
     }
 
     /// Mascots and other motion stop while the window is covered or minimized.

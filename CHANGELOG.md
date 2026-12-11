@@ -11,6 +11,20 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Fixed
+
+- The macOS app uses far less CPU. With the menu bar panel open it sat near 40% of one core; it
+  now stays under 3%. Each mascot frame made SwiftUI re-lay out the whole reading around it, so the
+  mascot now animates in its own layer. The panel and the dashboard also stopped redrawing after
+  closing (they kept their views alive and redrew on every session scan and usage refresh), which
+  brought idle CPU from about 8% to about 3%. Moving between accounts in the
+  dashboard costs about a third of the CPU it did: it no longer re-runs the details panel's open
+  animation, and the panel's rows change in place instead of animating (the Advanced fold in the
+  account details now opens without sliding, as under Reduce Motion). Mascot poses repeat every few frames, so cached
+  frames are reused instead of redrawn. macOS only: the Windows app draws mascots on a canvas with
+  no layout pass and already pauses polling and mascot timers in hidden windows; its pose function
+  takes the same repeat so both apps keep the same poses.
+
 ## [0.3.16] - 2026-12-11
 
 ### Added

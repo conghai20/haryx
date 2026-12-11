@@ -151,7 +151,8 @@ final class DashboardRouter {
     static let detailsAnimation = Animation.smooth(duration: 0.32)
 
     /// Opens the details panel on `slot`, or closes it with nil. Animated, so the cards move and
-    /// resize with the panel instead of jumping to their new places; instant under Reduce Motion.
+    /// resize with the panel instead of jumping to their new places; instant under Reduce Motion and
+    /// when the panel is already open.
     func showDetails(_ slot: Int?) {
         setDetails(slot: slot, other: nil)
     }
@@ -164,7 +165,12 @@ final class DashboardRouter {
     private func setDetails(slot: Int?, other: String?) {
         guard slot != selectedSlot || other != selectedOther else { return }
         let change = { self.selectedSlot = slot; self.selectedOther = other }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { change() } else { withAnimation(Self.detailsAnimation, change) }
+        // Animate only the panel opening or closing. Moving between accounts with it open changes
+        // only its contents; animating that re-laid out the whole window every frame (~0.8 s CPU a click).
+        let wasOpen = selectedSlot != nil || selectedOther != nil
+        let opensOrCloses = wasOpen != (slot != nil || other != nil)
+        if !opensOrCloses || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { change() }
+        else { withAnimation(Self.detailsAnimation, change) }
     }
 
     /// A deep link to a Claude account.

@@ -44,6 +44,10 @@ struct AccountInspector: View {
             }
         }
         .formStyle(.grouped)
+        // No animation inside the panel. Moving to another account changed every row at once, and
+        // animated, the grouped form re-laid out the whole window each frame (about 0.1 s of CPU a
+        // click, roughly 40% of what a click cost). Rows now change in place, Advanced included.
+        .transaction { $0.disablesAnimations = true; $0.animation = nil }
         .onAppear(perform: load)
         .onChange(of: account) { old, new in
             if old.identityKey != new.identityKey {

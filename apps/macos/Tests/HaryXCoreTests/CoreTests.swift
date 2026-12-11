@@ -71,6 +71,15 @@ func account(_ base: Account, five: Double?, seven: Double? = nil, active: Bool 
     #expect(marks(small) == 4)
 }
 
+/// Frames are cached by pose, so a mascot must cycle through a few poses rather than make a new
+/// one every frame (a new pose per frame redrew every mascot at full fps).
+@Test(arguments: [Mood.idle, .running, .angry, .tired, .sleeping, .error])
+func aMascotCyclesThroughAFewPoses(_ mood: Mood) {
+    let now = 1_797_000_000.0
+    let poses = Set((0..<240).map { Pose.at(now + Double($0) / Pose.fps(for: mood), mood: mood, phase: 5) })
+    #expect(poses.count <= 24)
+}
+
 @Test(arguments: ["2026-11-25T11:00:00.497815+00:00", "2026-12-14T03:30:48Z", "2026-11-20T15:29:59.9+00:00"])
 func parsesCswapDates(_ raw: String) {
     #expect(CSwapJSON.parseDate(raw) != nil)

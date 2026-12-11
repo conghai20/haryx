@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.3.16] - 2026-12-11
+
 ### Added
 
 - Antigravity account names sync between machines. A name travels only between machines whose
@@ -1377,7 +1379,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.15...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.16...HEAD
+[0.3.16]: https://github.com/conghai20/haryx/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/conghai20/haryx/compare/v0.3.14...v0.3.15
 [0.3.14]: https://github.com/conghai20/haryx/compare/v0.3.13...v0.3.14
 [0.3.13]: https://github.com/conghai20/haryx/compare/v0.3.12...v0.3.13

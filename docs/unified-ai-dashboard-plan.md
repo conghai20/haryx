@@ -1,6 +1,6 @@
 # One AI dashboard for every provider — plan
 
-Status: **built** (2026-12-08), tasks 0–7, not committed. Seen on screen on macOS (Accounts with
+Status: **shipped** in 0.3.13 (2026-12-09, PR #46), tasks 0–7. Seen on screen on macOS (Accounts with
 each filter, the menu bar panel, light appearance); not yet seen: Usage, Sessions, Auto-switch, the
 side panel, Preferences, dark appearance, and anything on Windows.
 

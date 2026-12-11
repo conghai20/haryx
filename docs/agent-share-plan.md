@@ -1,13 +1,11 @@
 # Plan: share skills and MCP servers between coding agents, and across machines
 
-Status: **built 2026-12-09, not merged**, branch `feat/agent-share` (worktree `../haryx-agent-share`).
+Status: **shipped** in 0.3.14 (2026-12-09, PR #51).
 Tasks 1–8 done (one commit each, plus a fix: `share --json` keeps exit 0 so the apps can offer Undo).
 Task 9: checks green on all three surfaces; independent review done and its findings fixed (see
 Lessons); macOS seen on screen (side panel Add to …, the column menu, the preview sheet for a skill
 link and for an MCP server that holds a secret; previews only, nothing applied on the owner's
-machine). Not yet seen: an apply and Undo from the app on a real setup, Windows on a Windows machine. Branch
-`feat/agent-share` (worktree `../haryx-agent-share`), on top of `feat/agent-inventory` (PR #50),
-which it needs.
+machine). Not yet seen: an apply and Undo from the app on a real setup, Windows on a Windows machine.
 
 Part 2 of [agent-inventory-plan.md](agent-inventory-plan.md). Part 1 shows what every agent can
 use. Part 2 lets the user fix what it shows: give an agent a skill or MCP server another agent has,

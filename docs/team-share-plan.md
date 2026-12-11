@@ -1,6 +1,6 @@
 # Team share: an admin shares token accounts with members — plan
 
-Status: built on all surfaces (`feat/team-share`); not yet run end to end against a deployed API.
+Status: **shipped** in 0.3.7 (2026-12-03, PR #14) on all surfaces; not yet run end to end against a deployed API.
 
 ## Decisions
 

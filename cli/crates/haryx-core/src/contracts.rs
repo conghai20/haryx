@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 pub enum Purpose {
     Sync,
     Machines,
+    /// Release mail, the one opt-in mail. Nothing to erase when withdrawn.
+    #[serde(rename = "mail_releases")]
+    MailReleases,
 }
 
 impl Purpose {
@@ -19,6 +22,7 @@ impl Purpose {
         match self {
             Purpose::Sync => "sync",
             Purpose::Machines => "machines",
+            Purpose::MailReleases => "mail_releases",
         }
     }
 }
@@ -151,6 +155,8 @@ mod tests {
         assert_eq!(c.consents[0].purpose, Purpose::Sync);
         assert!(!c.consents[1].granted);
         assert_eq!(c.consents[1].history[1].action, ConsentAction::Withdraw);
+        assert_eq!(c.consents[2].purpose, Purpose::MailReleases);
+        assert_eq!(c.consents[2].history[1].source, "mail");
     }
 
     #[test]

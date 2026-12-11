@@ -69,6 +69,7 @@ fn label(purpose: Purpose) -> &'static str {
     match purpose {
         Purpose::Sync => "Sync",
         Purpose::Machines => "Show your machines on HaryX web",
+        Purpose::MailReleases => "Release mail",
     }
 }
 
@@ -83,6 +84,9 @@ fn erased(purpose: Purpose) -> &'static str {
         Purpose::Machines => {
             "Withdrawing it deletes your machines from HaryX web: their names, systems, versions \
              and when they were last seen. Sign-in and sync are not affected."
+        }
+        Purpose::MailReleases => {
+            "HaryX stops emailing you about new versions. Nothing else changes."
         }
     }
 }
@@ -111,7 +115,7 @@ fn print_consents(consents: &Consents, json: bool) {
     println!(
         "{}",
         dimmed(&format!(
-            "Change one with '{PROG} account consent grant|withdraw sync|machines'."
+            "Change one with '{PROG} account consent grant|withdraw sync|machines|mail_releases'."
         ))
     );
 }

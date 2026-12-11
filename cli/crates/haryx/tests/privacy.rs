@@ -37,11 +37,12 @@ fn whoami_shows_the_consents_as_the_contract_has_them() {
         json!([
             {"purpose": "sync", "granted": true, "version": "2026-11-01"},
             {"purpose": "machines", "granted": false, "version": null},
+            {"purpose": "mail_releases", "granted": false, "version": null},
         ])
     );
     let text = stdout(&s.haryx(&["whoami"], ""));
     assert!(
-        text.contains("Sync: on. Shown on HaryX web: off."),
+        text.contains("Sync: on. Shown on HaryX web: off. Release mail: off."),
         "{text}"
     );
 }
@@ -65,7 +66,9 @@ fn consents_are_listed_granted_and_withdrawn_with_confirmation() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert_eq!(json_lines(&out)[0]["consents"][1]["granted"], true);
-    let sent: Value = serde_json::from_str(&s.api().sent("PUT", "/consents/machines")[0]).unwrap();
+    let sent: Value =
+        serde_json::from_str(&s.api().sent("PUT", "/consents/machines?with=mail_releases")[0])
+            .unwrap();
     assert_eq!(sent, json!({"version": "2026-11-01", "source": "macos"}));
     assert_eq!(
         s.api().sent("PUT", "/machines/self").len(),
@@ -76,7 +79,8 @@ fn consents_are_listed_granted_and_withdrawn_with_confirmation() {
     let text = stdout(&s.haryx(&["account", "consent", "grant", "sync"], ""));
     assert!(text.contains("Sync is on for your HaryX ID (privacy policy 2026-11-01)."));
     assert_eq!(
-        serde_json::from_str::<Value>(&s.api().sent("PUT", "/consents/sync")[0]).unwrap()["source"],
+        serde_json::from_str::<Value>(&s.api().sent("PUT", "/consents/sync?with=mail_releases")[0])
+            .unwrap()["source"],
         "cli"
     );
 
@@ -95,7 +99,12 @@ fn consents_are_listed_granted_and_withdrawn_with_confirmation() {
     );
     assert!(out.status.success());
     assert_eq!(json_lines(&out)[0]["consents"][0]["granted"], false);
-    assert_eq!(s.api().sent("DELETE", "/consents/sync?source=cli").len(), 1);
+    assert_eq!(
+        s.api()
+            .sent("DELETE", "/consents/sync?source=cli&with=mail_releases")
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -260,4 +269,52 @@ fn a_codex_key_given_in_argv_is_warned_about_and_stdin_is_not() {
     assert!(argv.contains("add-key -"), "{argv}");
     let stdin = codex("-");
     assert!(!stdin.contains("command line"), "{stdin}");
+}
+
+#[test]
+fn release_mail_is_a_consent_with_nothing_to_erase() {
+    let s = Sandbox::signed_in();
+    let out = s.haryx(
+        &[
+            "account",
+            "consent",
+            "grant",
+            "mail_releases",
+            "--source",
+            "windows",
+            "--json",
+        ],
+        "",
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let answer = &json_lines(&out)[0];
+    assert_eq!(answer["consents"][2]["purpose"], "mail_releases");
+    assert_eq!(answer["consents"][2]["granted"], true);
+    let sent = s
+        .api()
+        .sent("PUT", "/consents/mail_releases?with=mail_releases");
+    assert_eq!(sent.len(), 1);
+    let text = stdout(&s.haryx(&["account", "consents"], ""));
+    assert!(text.contains("Release mail: on"), "{text}");
+
+    // Not a terminal, no --yes: refused, saying what withdrawing does.
+    let out = s.haryx(
+        &["account", "consent", "withdraw", "mail_releases", "--json"],
+        "",
+    );
+    assert_eq!(out.status.code(), Some(1));
+    let message = json_lines(&out)[0]["message"].as_str().unwrap().to_owned();
+    assert!(
+        message.contains("stops emailing you about new versions"),
+        "{message}"
+    );
+    let text = stdout(&s.haryx(
+        &["account", "consent", "withdraw", "mail_releases", "--yes"],
+        "",
+    ));
+    assert!(text.contains("Withdrawn: Release mail."), "{text}");
 }

@@ -19,6 +19,10 @@ use crate::sync::remote::{Api, Method, encode};
 /// privacy policy that the consent text links to: bump the two together.
 pub const POLICY_VERSION: &str = "2026-11-01";
 
+/// Asks the API to list the purposes it lists only on request (`server/api/internal/consent`): an
+/// older CLI would refuse a body holding a purpose it does not know.
+const WITH: &str = "with=mail_releases";
+
 /// How long one account call may take.
 pub const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -78,7 +82,7 @@ pub fn consents(api: &Api, timeout: Duration) -> Result<Consents, SyncError> {
     decode(&fetch(
         api,
         Method::Get,
-        "/consents",
+        &format!("/consents?{WITH}"),
         &Value::Null,
         timeout,
     )?)
@@ -86,14 +90,14 @@ pub fn consents(api: &Api, timeout: Duration) -> Result<Consents, SyncError> {
 
 /// Grant `purpose` at [`POLICY_VERSION`]. Answers the consents as they now stand.
 pub fn grant(api: &Api, purpose: Purpose, source: Source) -> Result<Consents, SyncError> {
-    let path = format!("/consents/{}", purpose.id());
+    let path = format!("/consents/{}?{WITH}", purpose.id());
     let payload = json!({"version": POLICY_VERSION, "source": source.id()});
     decode(&fetch(api, Method::Put, &path, &payload, TIMEOUT)?)
 }
 
 /// Withdraw `purpose`: the server erases its data in the same transaction.
 pub fn withdraw(api: &Api, purpose: Purpose, source: Source) -> Result<Consents, SyncError> {
-    let path = format!("/consents/{}?source={}", purpose.id(), source.id());
+    let path = format!("/consents/{}?source={}&{WITH}", purpose.id(), source.id());
     decode(&fetch(api, Method::Delete, &path, &Value::Null, TIMEOUT)?)
 }
 
@@ -221,11 +225,11 @@ mod tests {
         let body = include_str!("../../../../../packages/contracts/haryx/consents.json");
         let w = world(move |_| Reply::json(200, body));
         let consents = grant(&w.client, Purpose::Machines, Source::Macos).unwrap();
-        assert_eq!(consents.consents.len(), 2);
+        assert_eq!(consents.consents.len(), 3);
         let req = &w.api.requests()[0];
         assert_eq!(
             (req.method.as_str(), req.path.as_str()),
-            ("PUT", "/api/v1/consents/machines")
+            ("PUT", "/api/v1/consents/machines?with=mail_releases")
         );
         let sent: Value = serde_json::from_str(&req.body).unwrap();
         assert_eq!(sent, json!({"version": "2026-11-01", "source": "macos"}));
@@ -234,7 +238,10 @@ mod tests {
         let req = &w.api.requests()[1];
         assert_eq!(
             (req.method.as_str(), req.path.as_str()),
-            ("DELETE", "/api/v1/consents/sync?source=cli")
+            (
+                "DELETE",
+                "/api/v1/consents/sync?source=cli&with=mail_releases"
+            )
         );
     }
 

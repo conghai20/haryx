@@ -203,9 +203,10 @@ fn consents_text(consents: &[ConsentState]) -> String {
         if on { "on" } else { "off" }
     };
     format!(
-        "Sync: {}. Shown on HaryX web: {}.",
+        "Sync: {}. Shown on HaryX web: {}. Release mail: {}.",
         state(Purpose::Sync),
-        state(Purpose::Machines)
+        state(Purpose::Machines),
+        state(Purpose::MailReleases)
     )
 }
 

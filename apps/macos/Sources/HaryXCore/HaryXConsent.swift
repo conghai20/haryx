@@ -18,6 +18,7 @@ public let privacyPolicyVersion = "2026-11-01"
 /// A consent the app asks for; the raw value is the CLI's purpose (`account consent … sync`).
 public enum ConsentKind: String, CaseIterable, Sendable, Identifiable {
     case sync, machines
+    case mailReleases = "mail_releases"
     public var id: String { rawValue }
 
     /// The consent sheet's title. `device` is "Mac" or "PC".
@@ -25,6 +26,7 @@ public enum ConsentKind: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .sync: "Turn on sync?"
         case .machines: "Show this \(device) on HaryX web?"
+        case .mailReleases: "Email you about new HaryX versions?"
         }
     }
 
@@ -44,6 +46,12 @@ public enum ConsentKind: String, CaseIterable, Sendable, Identifiable {
                 "This list is not encrypted: HaryX can read it. It is stored on HaryX's servers in Vietnam.",
                 "Turn it off at any time. HaryX then deletes your machines from HaryX web. Sign-in and sync are not affected.",
             ]
+        case .mailReleases:
+            [
+                "HaryX emails the address of your WeCoAp ID when a new version of HaryX is released, with a link to what changed.",
+                "It uses the address HaryX already keeps for account mail, and shares it with no one.",
+                "Turn it off at any time here, on HaryX web, or with the unsubscribe link in any of these mails.",
+            ]
         }
     }
 
@@ -52,6 +60,7 @@ public enum ConsentKind: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .sync: "Agree and Turn On Sync"
         case .machines: "Agree and Show"
+        case .mailReleases: "Agree and Email Me"
         }
     }
 
@@ -60,6 +69,7 @@ public enum ConsentKind: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .sync: "Withdraw your consent to sync?"
         case .machines: "Stop showing your machines on HaryX web?"
+        case .mailReleases: "Stop release mail?"
         }
     }
 
@@ -70,6 +80,8 @@ public enum ConsentKind: String, CaseIterable, Sendable, Identifiable {
             "Withdrawing Sync stops sync on every machine and deletes HaryX's server copy of your synced data: settings, accounts, credentials, profile files and usage. What is on each machine stays."
         case .machines:
             "Withdrawing it deletes your machines from HaryX web: their names, systems, versions and when they were last seen. Sign-in and sync are not affected."
+        case .mailReleases:
+            "HaryX stops emailing you about new versions. Nothing else changes."
         }
     }
 
@@ -77,6 +89,7 @@ public enum ConsentKind: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .sync: "Withdraw and Delete"
         case .machines: "Stop Showing"
+        case .mailReleases: "Stop Mail"
         }
     }
 
@@ -88,9 +101,14 @@ public enum ConsentKind: String, CaseIterable, Sendable, Identifiable {
 
 extension WhoAmI {
     /// Whether `kind` is granted; nil when the CLI could not say (offline, older CLI, signed out).
+    /// Sync and machines are always listed, so a missing one is not granted; release mail is
+    /// missing only from an older CLI, which cannot change it either.
     public func consent(_ kind: ConsentKind) -> Bool? {
         guard signedIn, let consents else { return nil }
-        return consents.first { $0.purpose == kind.rawValue }?.granted ?? false
+        guard let listed = consents.first(where: { $0.purpose == kind.rawValue }) else {
+            return kind == .mailReleases ? nil : false
+        }
+        return listed.granted
     }
 
     /// The same account with the consents a grant or withdraw answered.

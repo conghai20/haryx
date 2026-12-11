@@ -66,14 +66,14 @@ Backend: WeCoAp SSO (Keycloak) and the HaryX API in Vietnam. Plan:
 
 Apple sign-in is configured on WeCoAp SSO (Services ID and key set, 2026-12-02).
 
-Account mail (shipped: welcome, new sign-in, machine signed out, deletion warnings). Later:
-- **First sync from a new machine**: a security notice when a machine first uploads sync data.
-- **Policy changed**: mail when the Terms or Privacy version that consents record changes.
-- **Privacy receipts**: mail confirming a withdrawn consent or erased data.
+Account mail (shipped: welcome, new sign-in, machine signed out, deletion warnings; unreleased:
+the first sync upload from each new sign-in, withdrawal and sync-reset receipts, privacy policy
+changed once `HARYX_POLICY_VERSION` is set, and opt-in **release mail**, a `mail_releases` consent
+in the CLI, both apps and HaryX web, with a one-click unsubscribe link). Later:
 - **Keycloak security mail** (password or 2FA changed, failed sign-ins): turn on the realm's
   `email` event listener. The realm is shared with other WeCoAp products, so decide that for all.
-- **Weekly usage digest** and **new release** mail: opt-in only, which needs a mail preference
-  in HaryX web and both apps, and an unsubscribe link.
+- **Weekly usage digest**: opt-in only, as a second mail consent beside `mail_releases`. (The
+  apps already have a local weekly summary notification, on the Usage page.)
 
 ## Distribution
 Homebrew (formula + cask), crates.io, an ad-hoc signed DMG on GitHub releases, and pip/npm wrapper

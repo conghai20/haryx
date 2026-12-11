@@ -138,7 +138,7 @@ func TestExportHoldsEverythingOfTheCallerAndNothingElse(t *testing.T) {
 			got.User.Locale != "en" {
 			t.Errorf("user %+v at %v", got.User, got.ExportedAt)
 		}
-		if len(got.Consents) != 2 || !got.Consents[0].Granted || len(got.Consents[0].History) != 3 ||
+		if len(got.Consents) != 3 || !got.Consents[0].Granted || len(got.Consents[0].History) != 3 ||
 			len(got.Consents[1].History) != 1 {
 			t.Errorf("consents %+v", got.Consents)
 		}

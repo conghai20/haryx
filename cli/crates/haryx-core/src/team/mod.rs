@@ -5,7 +5,8 @@
 //!   in-memory server with the same permissions.
 //! - [`keys`]: the team key, one age identity per team and epoch, wrapped to each active member's
 //!   recipient; this machine keeps the ones it opened in the vault.
-//! - [`shares`]: an admin's shares, encrypted per member (`share`, `unshare`, `rotate`, fan-out).
+//! - [`shares`]: an admin's shares, encrypted per member (`share`, `unshare`, `rotate`, fan-out),
+//!   and each share's label, sealed to the team key so the web can name it.
 //! - [`member`]: on every machine, the shares addressed to this user become read-only slots.
 //! - [`run`]: what `haryx sync` does for teams, in that order.
 
@@ -209,6 +210,18 @@ pub struct ShareRow {
     pub body: Option<String>,
 }
 
+/// A share's label (`GET /teams/{team}/share-labels`): age ciphertext of a
+/// [`shares::ShareLabel`] to the team key of `epoch`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LabelRow {
+    pub share_id: String,
+    pub label: String,
+    pub epoch: i64,
+    pub version: i64,
+    pub updated_at: String,
+}
+
 /// `team invite`'s request.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct InviteRequest {
@@ -249,6 +262,11 @@ pub trait TeamServer {
     ) -> TeamResult<()>;
     fn delete_share(&self, team: &str, share: &str) -> TeamResult<()>;
     fn delete_share_row(&self, team: &str, share: &str, member: &str) -> TeamResult<()>;
+    /// The labels of the shares this user may see (admins: all; members: the ones they hold).
+    fn share_labels(&self, team: &str) -> TeamResult<Vec<LabelRow>>;
+    /// Write a share's label, sealed to the team key of `epoch` (the current one, or
+    /// `version_mismatch`).
+    fn put_share_label(&self, team: &str, share: &str, epoch: i64, label: &str) -> TeamResult<()>;
     /// This user's wrap of the team key at the current epoch; `None` when there is none.
     fn my_key(&self, team: &str) -> TeamResult<Option<(i64, String)>>;
     fn put_keys(
@@ -381,6 +399,10 @@ pub fn remove_member(ctx: &TeamContext<'_>, detail: &TeamDetail, user: &str) -> 
     if detail.is_admin() && detail.epoch > 0 {
         let fresh = ctx.server.show(&detail.team_id)?;
         keys::rotate(ctx, &fresh)?;
+        // The new epoch wiped the labels; seal them to the new key now rather than next sync.
+        if let Err(err) = shares::label_missing(ctx, &fresh) {
+            log::warn!("team {}: naming shares: {err}", fresh.name);
+        }
     }
     Ok(())
 }
@@ -481,6 +503,13 @@ fn sync_team(
     };
     if let Err(err) = keys::fetch(ctx, &team.team_id) {
         report.warnings.push(format!("team {}: {err}", team.name));
+    }
+    if let Some(detail) = &detail
+        && let Err(err) = shares::label_missing(ctx, detail)
+    {
+        report
+            .warnings
+            .push(format!("team {}: naming shares: {err}", team.name));
     }
     let rows = ctx.server.shares(&team.team_id)?;
     let name = detail

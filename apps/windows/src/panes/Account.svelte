@@ -49,15 +49,16 @@
     });
     if (!ok) return;
     privacyError = await acct.setConsent(purpose, false);
-    privacyNote = privacyError ? null : "Withdrawn. Its data is gone from HaryX's servers.";
+    if (privacyError) privacyNote = null;
+    else privacyNote = purpose === "mail_releases" ? "Release mail is off." : "Withdrawn. Its data is gone from HaryX's servers.";
   }
 
-  function toggleMachines(e: Event & { currentTarget: HTMLInputElement }) {
+  function toggle(purpose: "machines" | "mail_releases", e: Event & { currentTarget: HTMLInputElement }) {
     const on = e.currentTarget.checked;
     // The box follows the consent, not the click: the dialog or the confirmation decides.
-    e.currentTarget.checked = acct.machinesConsent === true;
-    if (on) acct.consentRequest = "machines";
-    else void withdraw("machines");
+    e.currentTarget.checked = (purpose === "machines" ? acct.machinesConsent : acct.mailReleasesConsent) === true;
+    if (on) acct.consentRequest = purpose;
+    else void withdraw(purpose);
   }
 
   async function exportData() {
@@ -276,7 +277,7 @@
 
   <section class="settings-section" aria-labelledby="privacy-title">
     <div class="settings-head"><h2 id="privacy-title">Privacy</h2></div>
-    <!-- Not SettingSwitch: the switch follows the consent, not the click (see toggleMachines). -->
+    <!-- Not SettingSwitch: the switch follows the consent, not the click (see toggle). -->
     <label class="setting">
       <span class="setting-words"><span>Show this PC on HaryX web</span></span>
       <span class="setting-control">
@@ -286,7 +287,20 @@
           class="switch"
           checked={acct.machinesConsent === true}
           disabled={acct.machinesConsent == null || acct.working}
-          onchange={toggleMachines}
+          onchange={(e) => toggle("machines", e)}
+        />
+      </span>
+    </label>
+    <label class="setting">
+      <span class="setting-words"><span>Email me about new HaryX versions</span></span>
+      <span class="setting-control">
+        <input
+          type="checkbox"
+          role="switch"
+          class="switch"
+          checked={acct.mailReleasesConsent === true}
+          disabled={acct.mailReleasesConsent == null || acct.working}
+          onchange={(e) => toggle("mail_releases", e)}
         />
       </span>
     </label>

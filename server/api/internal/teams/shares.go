@@ -97,7 +97,8 @@ func (h *handler) putShare(w http.ResponseWriter, r *http.Request, user, team st
 	}
 }
 
-// deleteShare deletes every member's row of a share. Idempotent.
+// deleteShare deletes every member's row of a share, and with the last one its label
+// (team_share_labels_orphan, in the same statement). Idempotent.
 func (h *handler) deleteShare(w http.ResponseWriter, r *http.Request, user, team string) {
 	share, ok := pathID(r, "share")
 	if !ok {
@@ -226,6 +227,10 @@ func writeKeys(ctx context.Context, tx pgx.Tx, team, user string, current, epoch
 			return err
 		}
 		if _, err := tx.Exec(ctx, `delete from team_rows where team_id = $1`, team); err != nil {
+			return err
+		}
+		// Labels are sealed to the old key too; admins' next sync seals them to the new one.
+		if _, err := tx.Exec(ctx, `delete from team_share_labels where team_id = $1`, team); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `update teams set epoch = $2 where team_id = $1`, team, epoch); err != nil {

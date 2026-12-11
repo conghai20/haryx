@@ -82,6 +82,8 @@ final class AccountSync {
     var syncConsent: Bool? { user == nil ? nil : whoami?.consent(.sync) }
     /// "Show this Mac on HaryX web"; nil when unknown.
     var machinesConsent: Bool? { user == nil ? nil : whoami?.consent(.machines) }
+    /// The release mail consent; nil also when an older haryx does not list it.
+    var mailReleasesConsent: Bool? { user == nil ? nil : whoami?.consent(.mailReleases) }
     /// Ask for the Sync consent before the passphrase and the first sync.
     var needsSyncConsent: Bool { user != nil && (syncConsent == false || problem == .consentRequired) }
     /// Usage totals leave this Mac: signed in, Sync consented and sync on here.

@@ -177,6 +177,41 @@ func (s *Store) QueueRetentionWarnings(ctx context.Context, retention time.Durat
 	return tag.RowsAffected(), err
 }
 
+// QueuePolicyNotices queues the "privacy policy changed" mail for every user with an email and a
+// consent granted under an older version than `version`, once per version (users.policy_notified).
+// Versions are ISO dates, which sort as text. It is a notice: nobody is asked to consent again.
+func (s *Store) QueuePolicyNotices(ctx context.Context, version string) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `with due as (
+			update users u set policy_notified = $1
+			where u.email is not null and u.policy_notified is distinct from $1
+				and exists (select 1 from consents c where c.user_id = u.user_id and c.granted and c.version < $1)
+			returning u.user_id
+		)
+		insert into mail_outbox (user_id, kind, data)
+		select user_id, 'policy_changed', jsonb_build_object('version', $1::text) from due`, version)
+	return tag.RowsAffected(), err
+}
+
+// QueueReleaseMail records `tag` as the latest release and, when it replaces an earlier one,
+// queues its mail for every user with an email and the mail_releases consent. The first call ever
+// only records the tag, so a first deploy mails nobody about a release they already have.
+func (s *Store) QueueReleaseMail(ctx context.Context, tag, url string) (int64, error) {
+	res, err := s.pool.Exec(ctx, `with before as (
+			select 1 from release_announced
+		), changed as (
+			insert into release_announced (tag) values ($1)
+			on conflict (one) do update set tag = excluded.tag, at = now()
+			where release_announced.tag <> excluded.tag
+			returning 1
+		)
+		insert into mail_outbox (user_id, kind, data)
+		select u.user_id, 'release', jsonb_build_object('tag', $1::text, 'url', $2::text)
+		from users u join consents c on c.user_id = u.user_id and c.purpose = 'mail_releases' and c.granted
+		where u.email is not null and exists (select 1 from changed) and exists (select 1 from before)`,
+		tag, url)
+	return res.RowsAffected(), err
+}
+
 // DeleteInactiveUsers deletes the users with no request for `retention`, and with them, through
 // `on delete cascade`, everything HaryX holds about them.
 func (s *Store) DeleteInactiveUsers(ctx context.Context, retention time.Duration) (int64, error) {

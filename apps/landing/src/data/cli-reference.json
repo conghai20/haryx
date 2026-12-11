@@ -147,7 +147,7 @@
   {
     "command": "haryx account",
     "about": "Manage the HaryX account itself.",
-    "help": "Usage: haryx account <COMMAND>\n\nManage the HaryX account itself.\n\nCommands:\n  delete    Where to delete your WeCoAp ID, which is your HaryX account. HaryX does not delete it\n  consents  Your HaryX consents: Sync, and showing your machines on HaryX web\n  consent   Grant or withdraw a consent. Withdrawing erases that purpose's data on the server\n  export    Download everything HaryX keeps about you, as one JSON file\n  machines  The machines shown on HaryX web\n  machine   Manage one machine shown on HaryX web\n\nOptions:\n  -h, --help  Print help"
+    "help": "Usage: haryx account <COMMAND>\n\nManage the HaryX account itself.\n\nCommands:\n  delete    Where to delete your WeCoAp ID, which is your HaryX account. HaryX does not delete it\n  consents  Your HaryX consents: Sync, showing your machines on HaryX web, and release mail\n  consent   Grant or withdraw a consent. Withdrawing erases that purpose's data on the server\n  export    Download everything HaryX keeps about you, as one JSON file\n  machines  The machines shown on HaryX web\n  machine   Manage one machine shown on HaryX web\n\nOptions:\n  -h, --help  Print help"
   },
   {
     "command": "haryx account delete",
@@ -156,13 +156,13 @@
   },
   {
     "command": "haryx account consents",
-    "about": "Your HaryX consents: Sync, and showing your machines on HaryX web",
-    "help": "Your HaryX consents: Sync, and showing your machines on HaryX web\n\nUsage: haryx account consents [OPTIONS]\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+    "about": "Your HaryX consents: Sync, showing your machines on HaryX web, and release mail",
+    "help": "Your HaryX consents: Sync, showing your machines on HaryX web, and release mail\n\nUsage: haryx account consents [OPTIONS]\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
   },
   {
     "command": "haryx account consent",
     "about": "Grant or withdraw a consent. Withdrawing erases that purpose's data on the server",
-    "help": "Grant or withdraw a consent. Withdrawing erases that purpose's data on the server\n\nUsage: haryx account consent [OPTIONS] <CHANGE> <PURPOSE>\n\nArguments:\n  <CHANGE>\n          [possible values: grant, withdraw]\n\n  <PURPOSE>\n          Possible values:\n          - sync:     End-to-end encrypted sync between your machines\n          - machines: Showing your machines on HaryX web\n\nOptions:\n  -y, --yes\n          Withdraw without asking for confirmation\n\n      --source <SOURCE>\n          Where the user answered, when an app runs this\n          \n          [default: cli]\n          [possible values: cli, macos, windows]\n\n      --json\n          Print the result as JSON\n\n      --debug\n          Enable debug logging\n\n  -h, --help\n          Print help (see a summary with '-h')"
+    "help": "Grant or withdraw a consent. Withdrawing erases that purpose's data on the server\n\nUsage: haryx account consent [OPTIONS] <CHANGE> <PURPOSE>\n\nArguments:\n  <CHANGE>\n          [possible values: grant, withdraw]\n\n  <PURPOSE>\n          Possible values:\n          - sync:          End-to-end encrypted sync between your machines\n          - machines:      Showing your machines on HaryX web\n          - mail_releases: Mail when a new HaryX version is released\n\nOptions:\n  -y, --yes\n          Withdraw without asking for confirmation\n\n      --source <SOURCE>\n          Where the user answered, when an app runs this\n          \n          [default: cli]\n          [possible values: cli, macos, windows]\n\n      --json\n          Print the result as JSON\n\n      --debug\n          Enable debug logging\n\n  -h, --help\n          Print help (see a summary with '-h')"
   },
   {
     "command": "haryx account export",

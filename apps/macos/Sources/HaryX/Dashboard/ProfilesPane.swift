@@ -39,6 +39,7 @@ struct ProfilesPane: View {
     @State private var confirmRollback = false
     @State private var toggled: Set<String> = []
     @State private var agents = AgentInventoryModel()
+    @State private var server = ServerProfilesModel()
 
     var body: some View {
         Group {
@@ -76,6 +77,10 @@ struct ProfilesPane: View {
             if showsIntro { intro }
             header
             inventorySections
+            ServerProfilesSection(model: server, saved: model.profiles.map(\.name)) { name in
+                await model.reload(store.cli)
+                if model.profiles.contains(where: { $0.name == name }) { model.selected = name }
+            }
         }
         .paneFrame()
         .sheet(item: $agents.share) { request in
@@ -104,13 +109,14 @@ struct ProfilesPane: View {
                     Task {
                         async let profiles: Void = model.reload(store.cli)
                         async let machine: Void = agents.load(store.cli)
-                        _ = await (profiles, machine)
+                        async let remote: Void = reloadServer()
+                        _ = await (profiles, machine, remote)
                     }
                 } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise").spinning(model.loading || agents.loading)
+                    Label("Refresh", systemImage: "arrow.clockwise").spinning(model.loading || agents.loading || server.loading)
                 }
-                .help("Read this Mac's agents and the saved profiles again")
-                .disabled(model.loading || agents.loading)
+                .help("Read this Mac's agents, the saved profiles and the ones on the server again")
+                .disabled(model.loading || agents.loading || server.loading)
             }
         }
     }
@@ -160,6 +166,13 @@ struct ProfilesPane: View {
                         Button("Diff") { sheet = .diff(model.selected) }
                             .buttonStyle(.glass)
                             .help("Compare this profile with the live ~/.claude")
+                        // Only when it can work: signed in and unlocked (On the server says how otherwise).
+                        if store.accountSync.isUnlocked {
+                            Button("Upload to Sync") { Task { await upload() } }
+                                .buttonStyle(.glass)
+                                .disabled(uploadBlocked != nil || server.working)
+                                .help(uploadBlocked ?? "Keep a copy on the HaryX server, encrypted with your sync key; secrets redacted, history left out")
+                        }
                     }
                     Spacer()
                     if hasAppliedProfile {
@@ -211,6 +224,23 @@ struct ProfilesPane: View {
             get: { startsOpen != toggled.contains(category) },
             set: { open in toggled = open == startsOpen ? toggled.subtracting([category]) : toggled.union([category]) }
         )
+    }
+
+    /// Why the selected profile cannot be uploaded now (the server is full), or nil.
+    private var uploadBlocked: String? {
+        ServerProfiles.uploadBlocked(model.selected, server: server.profiles ?? [])
+    }
+
+    private func reloadServer() async {
+        if store.accountSync.isUnlocked { await server.reload(store.accountSync.cli) }
+    }
+
+    private func upload() async {
+        let name = model.selected
+        if let error = await server.perform(ServerProfiles.push(name), store.accountSync.cli) {
+            return store.flash(error, error: true)
+        }
+        store.flash("Uploaded '\(name)' to the server")
     }
 
     private func importFile() {

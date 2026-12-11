@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { lastSeen, signOutMachine, signOutMessage, validateName } from "./machines";
-import { consentRequest, withdrawWarning, POLICY_VERSION } from "./consents";
+import { consentRequest, withdrawWarning, CONSENTS_PATH, POLICY_VERSION, PURPOSES } from "./consents";
 
 describe("validateName", () => {
   it("trims", () => expect(validateName("  Home PC ")).toEqual({ ok: true, name: "Home PC" }));
@@ -36,8 +36,14 @@ describe("signOutMachine", () => {
 
 describe("consentRequest", () => {
   it("grant is a PUT with the policy version", () =>
-    expect(consentRequest("sync", true)).toEqual({ method: "PUT", path: "/consents/sync", body: JSON.stringify({ version: POLICY_VERSION }) }));
-  it("withdraw is a DELETE", () => expect(consentRequest("machines", false)).toEqual({ method: "DELETE", path: "/consents/machines" }));
+    expect(consentRequest("sync", true)).toEqual({ method: "PUT", path: "/consents/sync?with=mail_releases", body: JSON.stringify({ version: POLICY_VERSION }) }));
+  it("withdraw is a DELETE", () => expect(consentRequest("machines", false)).toEqual({ method: "DELETE", path: "/consents/machines?with=mail_releases" }));
+  it("names release mail, which the API lists only on request", () => {
+    expect(CONSENTS_PATH).toBe("/consents?with=mail_releases");
+    expect(consentRequest("mail_releases", false)).toEqual({ method: "DELETE", path: "/consents/mail_releases?with=mail_releases" });
+    expect(PURPOSES.mail_releases.title).toBe("Release mail");
+    expect(PURPOSES.mail_releases.erases).toBe("");
+  });
   it("says what is erased", () => {
     expect(withdrawWarning("sync")).toMatch(/every synced account, setting, usage row and profile file/);
     expect(withdrawWarning("machines")).toMatch(/machine list/);

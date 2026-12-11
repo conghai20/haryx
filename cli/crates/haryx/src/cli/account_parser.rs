@@ -88,6 +88,9 @@ enum PurposeArg {
     Sync,
     /// Showing your machines on HaryX web
     Machines,
+    /// Mail when a new HaryX version is released
+    #[value(name = "mail_releases")]
+    MailReleases,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -182,7 +185,7 @@ enum AccountVerb {
         #[arg(long)]
         debug: bool,
     },
-    /// Your HaryX consents: Sync, and showing your machines on HaryX web
+    /// Your HaryX consents: Sync, showing your machines on HaryX web, and release mail
     Consents {
         /// Print the result as JSON
         #[arg(long)]
@@ -270,6 +273,7 @@ fn account_action(verb: AccountVerb) -> (bool, AccountAction) {
                 purpose: match purpose {
                     PurposeArg::Sync => Purpose::Sync,
                     PurposeArg::Machines => Purpose::Machines,
+                    PurposeArg::MailReleases => Purpose::MailReleases,
                 },
                 source: match source {
                     SourceArg::Cli => Source::Cli,

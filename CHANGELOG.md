@@ -17,6 +17,44 @@ cannot be released without one. Sections, in this order, only when they have ent
   Antigravity profiles are signed in to the same Google account; the sign-in itself never syncs, and
   a name for an account this machine has not signed in to creates nothing. Older HaryX versions
   ignore these rows.
+- Release mail, the one opt-in mail: a consent of its own, off until you allow it, that emails you
+  when a new HaryX version is released. Each mail carries a one-click unsubscribe link
+  (`List-Unsubscribe` and `List-Unsubscribe-Post`), which withdraws the consent with source `mail`.
+  Withdrawing it erases nothing, so it asks no erase confirmation.
+  - CLI: `haryx account consent grant|withdraw mail_releases`; `account consents` and `whoami`
+    show it as "Release mail".
+  - macOS and Windows apps: an "Email me about new HaryX versions" switch in the HaryX Account
+    pane's Privacy section, asked through the consent sheet. It stays disabled with an older
+    bundled CLI that does not list the purpose.
+  - Web platform: a Release mail row in the Privacy center.
+  - HaryX API: purpose `mail_releases`, and `GET`/`POST /api/v1/mail/unsubscribe?t=` (no sign-in;
+    the same answer for every token). The consents endpoints list it only when the client asks
+    with `?with=mail_releases`, so older CLIs, which would refuse an unknown purpose, keep working.
+- More account mail from the HaryX API:
+  - A receipt when you withdraw a consent, or when a sync reset deletes your synced data.
+  - A notice on the first upload of sync data from each new sign-in, so a machine you do not
+    recognise shows up in your inbox. Your first machine to sync gets none.
+  - A notice when HaryX's privacy policy changes, once per version, to each user whose consents
+    were given under an older one. Off until the server sets `HARYX_POLICY_VERSION`.
+  - Migration `0009_account_mail.sql`; `HARYX_API_URL` sets the API's public URL for the
+    unsubscribe link (default `https://haryx.wecoap.com/api/v1/`).
+- The web Team page lists the team's shared accounts: an admin sees every one and who holds it, a
+  member the ones they hold. Names show once you unlock sync and hide when it locks; the remove and
+  leave dialogs name the accounts that go. To make this possible without a token reaching the
+  browser, admin clients now write a label per share (email, org, alias, kind, sharer; no token),
+  end-to-end encrypted to the team key, and seal labels again after a key rotation. Shares made with
+  an older HaryX get their label on the admin's next sync. API: `GET` and `PUT
+  /teams/{team}/share-labels`. `haryx team show` now lists a member's shares too.
+  macOS: the note under Shared accounts about Unshare and Rotate shows only to admins; Windows: no
+  change (it already hid it).
+- Setup profiles, both apps: an **On the server** section lists the saved profiles kept on the
+  HaryX server (name, size, when uploaded), with **Get** (download it as a saved profile, asking
+  first when one of that name exists here; nothing is applied) and **Remove**. The selected saved
+  profile gets **Upload to sync** (macOS: next to Diff; Windows: in its More menu). The section shows
+  how many of the 3 the server keeps, and Upload is disabled with the reason when it is full. Signed
+  out or with sync locked, the section says how to fix it and offers no actions. They run the
+  existing `haryx sync profile push|pull|remove|list`; CLI: no change. Web: no change (it already
+  lists them with Download).
 
 ## [0.3.15] - 2026-12-10
 

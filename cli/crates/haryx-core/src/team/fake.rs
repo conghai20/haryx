@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 use super::{
-    Invite, InviteRequest, Joining, Member, OpenInvite, ShareRow, TeamDetail, TeamError, TeamList,
-    TeamResult, TeamServer, TeamSummary,
+    Invite, InviteRequest, Joining, LabelRow, Member, OpenInvite, ShareRow, TeamDetail, TeamError,
+    TeamList, TeamResult, TeamServer, TeamSummary,
 };
 use crate::sync::SyncError;
 use crate::sync::remote::{Listing, Memory, Remote, Row};
@@ -57,6 +57,8 @@ struct State {
     teams: BTreeMap<String, FTeam>,
     shares: Vec<FShare>,
     keys: BTreeMap<(String, String), (i64, String)>,
+    /// (team, share) → (epoch, label, version).
+    labels: BTreeMap<(String, String), (i64, String, i64)>,
     rows: BTreeMap<String, Arc<Memory>>,
     next: u64,
     /// Every request, as `METHOD path`.
@@ -145,6 +147,18 @@ impl FakeServer {
                 s.body = body.to_owned();
             }
         }
+    }
+
+    /// `team`'s labels as stored: share → (epoch, label).
+    pub fn labels(&self, team: &str) -> BTreeMap<String, (i64, String)> {
+        self.st
+            .lock()
+            .unwrap()
+            .labels
+            .iter()
+            .filter(|((t, _), _)| t == team)
+            .map(|((_, s), (e, l, _))| (s.clone(), (*e, l.clone())))
+            .collect()
     }
 
     pub fn epoch(&self, team: &str) -> i64 {
@@ -497,6 +511,47 @@ impl TeamServer for FakeClient {
         })
     }
 
+    fn share_labels(&self, team: &str) -> TeamResult<Vec<LabelRow>> {
+        self.with("GET /teams/{team}/share-labels", |st, me| {
+            let admin = st.active(team, me)?.role == "admin";
+            Ok(st
+                .labels
+                .iter()
+                .filter(|((t, share), _)| {
+                    t == team
+                        && st.shares.iter().any(|s| {
+                            s.team == team && s.share == *share && (admin || s.member == me)
+                        })
+                })
+                .map(|((_, share), (epoch, label, version))| LabelRow {
+                    share_id: share.clone(),
+                    label: label.clone(),
+                    epoch: *epoch,
+                    version: *version,
+                    updated_at: T0.into(),
+                })
+                .collect())
+        })
+    }
+
+    fn put_share_label(&self, team: &str, share: &str, epoch: i64, label: &str) -> TeamResult<()> {
+        self.with("PUT /teams/{team}/share-labels/{share}", |st, me| {
+            st.admin(team, me)?;
+            if epoch != st.team(team)?.epoch || epoch < 1 {
+                return Err(api("version_mismatch"));
+            }
+            if !st.shares.iter().any(|s| s.team == team && s.share == share) {
+                return Err(api("not_found"));
+            }
+            let entry = st
+                .labels
+                .entry((team.to_owned(), share.to_owned()))
+                .or_insert((epoch, String::new(), 0));
+            *entry = (epoch, label.to_owned(), entry.2 + 1);
+            Ok(())
+        })
+    }
+
     fn my_key(&self, team: &str) -> TeamResult<Option<(i64, String)>> {
         self.with("GET /teams/{team}/keys/me", |st, me| {
             st.active(team, me)?;
@@ -520,6 +575,7 @@ impl TeamServer for FakeClient {
             let current = st.team(team)?.epoch;
             if epoch == current + 1 {
                 st.keys.retain(|(t, _), _| t != team);
+                st.labels.retain(|(t, _), _| t != team);
                 st.rows.insert(team.to_owned(), Arc::new(Memory::default()));
                 st.teams.get_mut(team).unwrap().epoch = epoch;
             } else if epoch != current || current == 0 {

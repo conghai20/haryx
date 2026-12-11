@@ -62,6 +62,33 @@ fn team_show_json_has_the_contract_shape() {
 }
 
 #[test]
+fn a_members_team_show_has_the_same_shape_and_no_admin_data() {
+    let s = Sandbox::signed_in();
+    let fixture = contract("team-show.json");
+    let mut team = fixture.clone();
+    let obj = team.as_object_mut().unwrap();
+    obj.remove("shares");
+    obj.remove("myUserId");
+    obj.insert("role".into(), json!("member"));
+    obj.insert("invites".into(), json!([]));
+    s.api().set(|st| {
+        st.teams = Some(json!({"teams": contract("team-list.json")["teams"], "invites": []}));
+        st.team = Some(team);
+    });
+    let out = s.haryx(&["team", "show", "--json"], "");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let shown = json_out(&out);
+    assert_eq!(shown["role"], "member");
+    // Sync is locked here: the shares the member holds can't be opened, so none are listed.
+    assert_eq!(shown["shares"], json!([]));
+    assert_eq!(shown["invites"], json!([]));
+}
+
+#[test]
 fn errors_use_the_json_envelope_and_the_contract_codes() {
     let s = Sandbox::signed_in();
     let out = s.haryx(&["team", "show", "--json"], "");

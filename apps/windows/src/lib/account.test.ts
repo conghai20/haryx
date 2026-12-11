@@ -35,6 +35,8 @@ describe("contract fixtures", () => {
     const c = parseCli<Consents>(run(JSON.stringify(consents))) as Consents;
     expect(c.consents[1]?.granted).toBe(false);
     expect(c.consents[1]?.history.map((e) => e.action)).toEqual(["grant", "withdraw"]);
+    expect(c.consents[2]?.purpose).toBe("mail_releases");
+    expect(c.consents[2]?.history.at(-1)?.source).toBe("mail");
     const m = parseCli<HaryxMachines>(run(JSON.stringify(machines))) as HaryxMachines;
     expect(m.machines.map((x) => x.isThisMachine)).toEqual([true, false]);
     const u = usageSync as UsageSync;

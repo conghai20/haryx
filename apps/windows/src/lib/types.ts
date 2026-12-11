@@ -289,7 +289,7 @@ export interface Whoami {
   consents?: ConsentState[];
 }
 
-export type ConsentPurpose = "sync" | "machines";
+export type ConsentPurpose = "sync" | "machines" | "mail_releases";
 
 /** `consents` in whoami.json. */
 export interface ConsentState {

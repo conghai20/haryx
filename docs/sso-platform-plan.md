@@ -170,7 +170,8 @@ The HaryX setup:
 | `PUT /api/v1/sync/rows/{kind}/{key}` | Update; `If-Match: <version>`, 412 if it moved; version +1 | `Remote::update` |
 | `DELETE /api/v1/sync/rows/{kind}/{key}` · `DELETE /api/v1/sync/rows` | Delete one row / all rows | `delete`, `delete_all` |
 | `PUT/GET/DELETE /api/v1/profiles/{hmac}` · `GET /api/v1/profiles` | Profile files: 10 MB each, 10 per user (as today's bucket) | Storage bucket |
-| `GET /api/v1/consents` · `PUT /api/v1/consents/{purpose}` `{version}` · `DELETE …` | Read, grant, withdraw `sync` / `machines`. Withdrawal deletes that purpose's data in the same transaction | — |
+| `GET /api/v1/consents` · `PUT /api/v1/consents/{purpose}` `{version}` · `DELETE …` | Read, grant, withdraw `sync` / `machines`, and `mail_releases` (opt-in release mail) when the client asks with `?with=mail_releases`, so an older CLI never meets a purpose it cannot decode. Withdrawal deletes that purpose's data in the same transaction (release mail has none) and queues a receipt mail | — |
+| `GET`/`POST /api/v1/mail/unsubscribe?t=` | One-click unsubscribe from release mail (`List-Unsubscribe-Post`). No sign-in; selector plus constant-time verifier, the same answer for every token; withdraws `mail_releases` with source `mail` | — |
 | `PUT /api/v1/machines/self` | Register or heartbeat `{machine_id,name,os,version}`; needs the `machines` consent | — |
 | `GET /api/v1/machines` · `PATCH /api/v1/machines/{id}` `{name}` | List, rename | — |
 | `DELETE /api/v1/machines/{id}/session` | Sign out, step 2. The web has already ended the machine's session with the user's own token (`DELETE /realms/wecoap/account/sessions/{sid}`); the API checks the `sid` is one of the caller's machines, drops the machine and puts the `sid` into `revoked_sessions` | — |
@@ -226,7 +227,7 @@ loopback/PKCE pieces stay.
   `Postgrest`. `profiles.rs` points at `/api/v1/profiles`.
 - **New verbs**:
   - `haryx account consents [--json]`
-  - `haryx account consent grant|withdraw sync|machines [--yes]`
+  - `haryx account consent grant|withdraw sync|machines|mail_releases [--yes]`
   - `haryx account export [PATH]`
 - `haryx sync` heartbeats the machine when the `machines` consent is on. A local `machine_id`
   (random UUID) lives in the store.

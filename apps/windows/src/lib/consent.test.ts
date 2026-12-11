@@ -29,6 +29,8 @@ describe("consentGranted", () => {
     expect(consentGranted(null, "sync")).toBeNull();
     const partial: Whoami = { signedIn: true, user, consents: [{ purpose: "sync", granted: true, version: "x" }] };
     expect(consentGranted(partial, "machines")).toBe(false);
+    // An older CLI does not list release mail: unknown, so its switch stays off and disabled.
+    expect(consentGranted(partial, "mail_releases")).toBeNull();
   });
 });
 
@@ -40,7 +42,9 @@ describe("withConsents", () => {
     expect(updated.consents).toEqual([
       { purpose: "sync", granted: true, version: "2026-11-01" },
       { purpose: "machines", granted: false, version: "2026-11-01" },
+      { purpose: "mail_releases", granted: false, version: "2026-11-01" },
     ]);
+    expect(consentGranted(updated, "mail_releases")).toBe(false);
     expect(w.consents?.[1]?.version).toBeNull();
   });
 });
@@ -50,6 +54,9 @@ describe("consentArgs", () => {
     expect(consentArgs("sync", true)).toEqual(["account", "consent", "grant", "sync", "--yes", "--source", "windows", "--json"]);
     expect(consentArgs("machines", false)).toEqual([
       "account", "consent", "withdraw", "machines", "--yes", "--source", "windows", "--json",
+    ]);
+    expect(consentArgs("mail_releases", true)).toEqual([
+      "account", "consent", "grant", "mail_releases", "--yes", "--source", "windows", "--json",
     ]);
   });
 });
@@ -61,6 +68,10 @@ describe("copy", () => {
     expect(CONSENT_COPY.machines.title).toBe("Show this PC on HaryX web?");
     expect(CONSENT_COPY.sync.withdrawMessage).toMatch(/deletes HaryX's server copy/);
     expect(CONSENT_COPY.machines.withdrawMessage).toMatch(/deletes your machines from HaryX web/);
+    expect(CONSENT_COPY.mail_releases.title).toBe("Email you about new HaryX versions?");
+    expect(CONSENT_COPY.mail_releases.points.join(" ")).toMatch(/unsubscribe link/);
+    expect(CONSENT_COPY.mail_releases.withdrawMessage).toBe("HaryX stops emailing you about new versions. Nothing else changes.");
+    expect([CONSENT_COPY.mail_releases.agree, CONSENT_COPY.mail_releases.withdrawButton]).toEqual(["Agree and email me", "Stop mail"]);
     expect(POLICY_VERSION).toBe("2026-11-01");
   });
 

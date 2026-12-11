@@ -595,8 +595,10 @@ haryx ai --provider antigravity remove personal      # the account and its profi
 - HaryX never opens the sign-in. It only checks that a profile is signed in, reads the account's
   email from agy's own log, and asks `agy usage` for quota.
 - This rests on two agy options Google does not document (`--app_data_dir` and file token
-  storage), tested with agy 1.5.23; `doctor` names the oldest version known to work. Antigravity
-  accounts do not sync between machines yet.
+  storage), tested with agy 1.5.23; `doctor` names the oldest version known to work. Sign-ins
+  never sync, but an account's name does: it travels between machines whose Antigravity profiles
+  are signed in to the same Google account. A name for an account this machine has not signed in
+  to creates nothing here.
 
 ### Codex CLI accounts
 

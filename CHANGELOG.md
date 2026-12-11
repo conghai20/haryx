@@ -11,6 +11,13 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity account names sync between machines. A name travels only between machines whose
+  Antigravity profiles are signed in to the same Google account; the sign-in itself never syncs, and
+  a name for an account this machine has not signed in to creates nothing. Older HaryX versions
+  ignore these rows.
+
 ## [0.3.15] - 2026-12-10
 
 ### Added

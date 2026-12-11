@@ -187,10 +187,12 @@ RFC 3339, ids are UUIDs, errors are `{"error": "<code>"}` as elsewhere in the AP
 | `DELETE /teams/{team}/members/{user}` | admin, or the user themself (leave) | deletes their shares and key; `last_admin` if the last admin leaves |
 | `GET /teams/{team}/shares` | active member | `[{shareId,memberId,scope,version,updatedAt,body?}]`: admins see every row, `body` only on their own; members see only their own rows, with `body` |
 | `PUT /teams/{team}/shares/{share}/{member}` | admin, member active | `{scope,body}` → row; upsert |
-| `DELETE /teams/{team}/shares/{share}` | admin | every member's row of the share |
+| `DELETE /teams/{team}/shares/{share}` | admin | every member's row of the share, and its label |
+| `GET /teams/{team}/share-labels` | active member | `[{shareId,label,epoch,version,updatedAt}]`: admins every label, members those of the shares they hold. `label` is age ciphertext to the team key of `epoch`, of `{v:1,shareId,kind,email,org,alias,sharedBy}` (no token; `docs/team-shares-web-plan.md`) |
+| `PUT /teams/{team}/share-labels/{share}` | admin | `{label,epoch}` → the label; upsert. `version_mismatch` unless `epoch` is current; `not_found` if the share has no row. A label goes with its share's last row. |
 | `DELETE /teams/{team}/shares/{share}/{member}` | admin | one row |
 | `GET /teams/{team}/keys/me` | active member | `{epoch,wrapped}` or `404 no_key` |
-| `PUT /teams/{team}/keys` | admin | `{epoch, wrapped:{userId:body}}`: `epoch` must be current+1 (rotate) or current (add members' wraps). A new epoch deletes all older keys and all `team_rows`. `version_mismatch` otherwise. |
+| `PUT /teams/{team}/keys` | admin | `{epoch, wrapped:{userId:body}}`: `epoch` must be current+1 (rotate) or current (add members' wraps). A new epoch deletes all older keys, all `team_rows` and all share labels. `version_mismatch` otherwise. |
 | `GET /teams/{team}/rows?kind=usage` | active member | rows as `/sync/rows` |
 | `POST /teams/{team}/rows`, `PUT /teams/{team}/rows/{kind}/{key}` (If-Match), `DELETE /teams/{team}/rows/{kind}/{key}` | active member | as `/sync/rows`, `kind` is only `usage` |
 
@@ -207,7 +209,7 @@ command takes `--json`.
 | Command | `--json` |
 |---|---|
 | `team list` | `team-list.json`: `{fingerprint, teams:[…GET /teams…], invites:[…]}` |
-| `team show` | `team-show.json`: `GET /teams/{team}` plus `myUserId` (the caller's userId) and `shares:[{shareId,email,kind,scope,members:[userId]}]` (admins: from their own copies) |
+| `team show` | `team-show.json`: `GET /teams/{team}` plus `myUserId` (the caller's userId) and `shares:[{shareId,email,kind,scope,members:[userId]}]` from the caller's own copies (a member: the shares they hold, `members` just them) |
 | `team create <name> --label <me>` | the new team |
 | `team invite [--email E] [--days N] [--uses N]` | the invite answer |
 | `team join <code|link|inviteId> --label <me>` | join answer |

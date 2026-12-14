@@ -48,14 +48,13 @@ pub struct BrainStatus {
     pub obsidian: ObsidianState,
     pub failed_syncs: u32,
     pub error: Option<SyncFailure>,
-    /// Notion (mirroring the vault itself) and Excalidraw+ (mirrored into `excalidraw/`).
+    /// Notion, mirroring the vault itself.
     pub connections: Connections,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Connections {
     pub notion: ConnectionStatus,
-    pub excalidraw: ConnectionStatus,
 }
 
 /// One connection, as `connections.<service>` in the contract.
@@ -64,7 +63,7 @@ pub struct Connections {
 pub struct ConnectionStatus {
     /// The vault holds the connection's map.
     pub connected: bool,
-    /// The Notion root page's or the Excalidraw+ workspace's name.
+    /// The Notion root page's name.
     pub root: Option<String>,
     /// The machine that runs it (synced `brain.<service>Machine`).
     pub machine: Option<String>,

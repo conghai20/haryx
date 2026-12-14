@@ -1,5 +1,5 @@
 //! Connections: an outside service mirrored into the vault (Notion: the vault itself, its root
-//! page being the vault's root; an Excalidraw+ workspace: the `excalidraw/` folder) and kept in step with it by HaryX, both ways (`.claude/plans/second-brain-connections-plan.md`).
+//! page being the vault's root) and kept in step with it by HaryX, both ways (`.claude/plans/second-brain-connections-plan.md`).
 //!
 //! Each connection has a map, `<vault>/.haryx/<service>.json`, committed like any note so every
 //! machine sees it and a new runner continues where the last one stopped. One machine runs a
@@ -11,7 +11,6 @@
 //! changed. No commit has to record its own id.
 
 pub mod engine;
-pub mod excalidraw;
 mod map;
 pub mod names;
 pub mod notion;
@@ -28,15 +27,14 @@ pub use map::{Kind, Map, MapItem};
 
 /// The keychain labels of the connections' tokens (`brain::auth::TokenStore::labelled`).
 pub const NOTION_TOKEN_LABEL: &str = "notion-token";
-pub const EXCALIDRAW_TOKEN_LABEL: &str = "excalidraw-token";
 
 /// Where every connection map lives, inside the vault.
 pub const MAP_DIR: &str = ".haryx";
 
 /// Top-level vault names the vault-wide Notion connection leaves alone: HaryX's rules, files
-/// (Notion's own go in `attachments/notion/`), drawings and the Excalidraw+ connection's folder.
+/// (Notion's own go in `attachments/notion/`) and drawings.
 /// A Notion page with one of these names gets a numbered name in the vault.
-pub const VAULT_RESERVED: &[&str] = &["AGENTS.md", "attachments", "drawings", "excalidraw"];
+pub const VAULT_RESERVED: &[&str] = &["AGENTS.md", "attachments", "drawings"];
 
 /// An Obsidian Excalidraw drawing: Markdown by name, but never sent to Notion.
 const DRAWING_NOTE: &str = ".excalidraw.md";
@@ -51,16 +49,14 @@ pub const SILENT_HOURS: i64 = 24;
 #[serde(rename_all = "lowercase")]
 pub enum Service {
     Notion,
-    Excalidraw,
 }
 
 impl Service {
-    pub const ALL: [Service; 2] = [Service::Notion, Service::Excalidraw];
+    pub const ALL: [Service; 1] = [Service::Notion];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Service::Notion => "notion",
-            Service::Excalidraw => "excalidraw",
         }
     }
 
@@ -68,36 +64,24 @@ impl Service {
         Service::ALL.into_iter().find(|s| s.as_str() == word)
     }
 
-    /// The vault folder the connection mirrors: `""` for Notion, which mirrors the vault itself
-    /// (less the areas in `VAULT_RESERVED`).
+    /// The vault folder the connection mirrors: `""`, the vault itself (less `VAULT_RESERVED`).
     pub fn folder(self) -> &'static str {
-        match self {
-            Service::Notion => "",
-            Service::Excalidraw => "excalidraw",
-        }
+        ""
     }
 
-    /// The mirrored area in words: "the vault", "the vault's excalidraw/ folder".
-    pub fn area(self) -> String {
-        match self.folder() {
-            "" => "the vault".to_owned(),
-            folder => format!("the vault's {folder}/ folder"),
-        }
+    /// The mirrored area in words.
+    pub fn area(self) -> &'static str {
+        "the vault"
     }
 
-    /// A vault path (file or folder) inside the mirrored area: never under a dot folder, and for
-    /// the vault-wide Notion connection never in a reserved area or a drawing.
+    /// A vault path (file or folder) inside the mirrored area: never under a dot folder, in a
+    /// reserved area or a drawing.
     pub fn in_area(self, path: &str) -> bool {
         if path.is_empty() || path.split('/').any(|part| part.starts_with('.')) {
             return false;
         }
-        match self.folder() {
-            "" => {
-                let top = path.split('/').next().unwrap_or(path);
-                !VAULT_RESERVED.contains(&top) && !path.ends_with(DRAWING_NOTE)
-            }
-            folder => path.starts_with(&format!("{folder}/")),
-        }
+        let top = path.split('/').next().unwrap_or(path);
+        !VAULT_RESERVED.contains(&top) && !path.ends_with(DRAWING_NOTE)
     }
 
     /// A note of this connection: in its area, with its extension.
@@ -107,37 +91,25 @@ impl Service {
 
     /// Git pathspecs for the mirrored area (staging, listing).
     pub fn pathspecs(self) -> Vec<String> {
-        match self.folder() {
-            "" => std::iter::once(".".to_owned())
-                .chain(VAULT_RESERVED.iter().map(|r| format!(":(exclude){r}")))
-                .chain(
-                    [".*", ".*/**", "**/.*/**", "**/*.excalidraw.md"]
-                        .iter()
-                        .map(|g| format!(":(exclude,glob){g}")),
-                )
-                .collect(),
-            folder => vec![folder.to_owned()],
-        }
+        std::iter::once(".".to_owned())
+            .chain(VAULT_RESERVED.iter().map(|r| format!(":(exclude){r}")))
+            .chain(
+                [".*", ".*/**", "**/.*/**", "**/*.excalidraw.md"]
+                    .iter()
+                    .map(|g| format!(":(exclude,glob){g}")),
+            )
+            .collect()
     }
 
     /// The file extension of its notes.
     pub fn extension(self) -> &'static str {
-        match self {
-            Service::Notion => ".md",
-            Service::Excalidraw => ".excalidraw",
-        }
-    }
-
-    /// Notes merge as text; drawings keep both copies.
-    pub fn mergeable(self) -> bool {
-        matches!(self, Service::Notion)
+        ".md"
     }
 
     /// Name shown to people.
     pub fn label(self) -> &'static str {
         match self {
             Service::Notion => "Notion",
-            Service::Excalidraw => "Excalidraw+",
         }
     }
 
@@ -180,7 +152,7 @@ pub struct Written {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placement<'a> {
     pub parent: &'a str,
-    /// The parent is a folder-kind item (a Notion database, an Excalidraw+ collection).
+    /// The parent is a folder-kind item (a Notion database).
     pub under_folder: bool,
 }
 
@@ -205,7 +177,7 @@ pub enum RemoteError {
 }
 
 /// The service side of a connection. Implementations: `notion::NotionRemote`,
-/// `excalidraw::plus::PlusRemote`, and a fake in the tests.
+/// and a fake in the tests.
 pub trait Remote {
     fn service(&self) -> Service;
     /// Items under the root edited at or after `since`; every item when `since` is `None`.

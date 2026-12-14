@@ -151,8 +151,6 @@ fn dispatch(ctx: &Ctx, verb: &BrainVerb) -> Result<(), Failure> {
         } => auth_verb(ctx, *token_stdin, *wecoap, *clear),
         BrainVerb::Repos => list_repos(ctx),
         BrainVerb::Connection(name, verb) => connections::run(ctx, *name, verb),
-        BrainVerb::Import { link, name } => connections::import(ctx, link, name.as_deref()),
-        BrainVerb::Share { path } => connections::share_drawing(ctx, path),
         BrainVerb::Agents(state) => set_agents(ctx, state.is_on()),
         BrainVerb::Doctor => doctor(ctx),
         BrainVerb::GitCredential { .. } => Ok(()),

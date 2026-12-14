@@ -264,9 +264,6 @@ private func fixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     let now = CSwapJSON.parseDate("2026-12-14T09:14:03Z")!
     #expect(BrainConnection.line(notion, service: .notion, now: now) == "Synced 2 min ago · 412 notes")
     #expect(BrainConnection.pullOnlyLine(notion) == "1 note is only copied from Notion (it holds content Markdown cannot).")
-    let excalidraw = try #require(BrainConnection.connection(s, .excalidraw))
-    #expect(!excalidraw.connected)
-    #expect(BrainConnection.line(excalidraw, service: .excalidraw) == "Not connected")
 }
 
 @Test func anOlderCLIWithoutConnectionsStillDecodes() throws {
@@ -286,8 +283,6 @@ private func fixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     #expect(BrainConnection.line(away, service: .notion) == "Runs on pc · 3 notes")
 }
 
-@Test func shareLinksAreRecognised() {
-    #expect(BrainConnection.isShareLink("https://excalidraw.com/#json=AbCdEfGhIjKlMnOpQrStU,Zz0Yy1Xx2Ww3Vv4Uu5Tt6g"))
-    #expect(!BrainConnection.isShareLink("https://excalidraw.com/#room=a,b"))
-    #expect(!BrainConnection.isShareLink("https://evil.example/#json=a,b"))
+@Test func disconnectSaysItStopsEverywhere() {
+    #expect(BrainConnection.Service.notion.disconnectMessage.contains("all your machines"))
 }

@@ -70,13 +70,18 @@ pub fn read_settings(root: &Path) -> Result<(Values, i64), SyncError> {
     Ok((values, mtime(&path)))
 }
 
-/// Make this machine's syncable settings equal `wanted`. Values this version cannot take are
-/// skipped and named.
-pub fn write_settings(root: &Path, wanted: &Values) -> Result<Vec<(String, String)>, SyncError> {
-    let (current, _) = read_settings(root)?;
+/// Apply the merge to this machine's settings: each key `wanted` changes from `read` (what the
+/// merge started from) is set or unset. A key changed in settings.json since `read`, such as by a
+/// `config set` while the sync talked to the server, is left as it is now. Values this version
+/// cannot take are skipped and named.
+pub fn write_settings(
+    root: &Path,
+    read: &Values,
+    wanted: &Values,
+) -> Result<Vec<(String, String)>, SyncError> {
     let mut skipped = Vec::new();
     for dotted in syncable_keys() {
-        match (current.get(&dotted), wanted.get(&dotted)) {
+        match (read.get(&dotted), wanted.get(&dotted)) {
             (a, b) if a == b => {}
             (_, Some(value)) => {
                 let raw = match value {
@@ -115,8 +120,23 @@ pub fn read_app_prefs(root: &Path) -> Result<(Values, i64), SyncError> {
     }
 }
 
-pub fn write_app_prefs(root: &Path, values: &Values) -> Result<(), SyncError> {
-    let text = serde_json::to_string_pretty(values).map_err(local)?;
+/// Apply the merge to the app preferences: the keys `wanted` changes from `read`, on top of the
+/// file as it is now (a preference the app saved during the sync stays).
+pub fn write_app_prefs(root: &Path, read: &Values, wanted: &Values) -> Result<(), SyncError> {
+    let (mut values, _) = read_app_prefs(root)?;
+    for key in read.keys().chain(wanted.keys()) {
+        match (read.get(key), wanted.get(key)) {
+            (a, b) if a == b => {}
+            (_, Some(v)) => {
+                values.insert(key.clone(), v.clone());
+            }
+            (Some(_), None) => {
+                values.remove(key);
+            }
+            (None, None) => {}
+        }
+    }
+    let text = serde_json::to_string_pretty(&values).map_err(local)?;
     crate::account::vault::write_private(&root.join("sync"), APP_PREFS_FILE, &text)
         .map_err(SyncError::Account)
 }

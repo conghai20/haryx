@@ -4,35 +4,32 @@ import Foundation
 /// (`apps/windows/src/lib/brainConnections.ts`).
 public enum BrainConnection {
     public enum Service: String, CaseIterable, Sendable, Identifiable {
-        case notion, excalidraw
+        case notion
 
         public var id: String { rawValue }
 
-        public var label: String { self == .notion ? "Notion" : "Excalidraw+" }
-        /// What the connection keeps in step with: "your vault", "excalidraw/".
-        public var area: String { self == .notion ? "your vault" : "excalidraw/" }
+        public var label: String { "Notion" }
+        /// What the connection keeps in step with.
+        public var area: String { "your vault" }
         /// What connecting does to notes already on both sides.
         public var mergeHint: String {
-            self == .notion
-                ? "Your vault and the Notion page come together on the first sync: every note appears in both. A note with the same name on both sides keeps both copies. HaryX's own folders (attachments, drawings, excalidraw) and drawings stay in the vault only."
-                : "The workspace and the vault's excalidraw/ folder come together on the first sync. A drawing with the same name on both sides keeps both copies."
+            "Your vault and the Notion page come together on the first sync: every note appears in both. A note with the same name on both sides keeps both copies. HaryX's own folders (attachments, drawings) and drawings stay in the vault only."
         }
-        /// Where the user creates the token or key.
-        public var tokenURL: URL {
-            URL(string: self == .notion ? "https://www.notion.so/profile/integrations" : "https://app.excalidraw.com")!
-        }
-        public var tokenName: String { self == .notion ? "Integration token" : "API key" }
+        /// Where the user creates the token.
+        public var tokenURL: URL { URL(string: "https://www.notion.so/profile/integrations")! }
+        public var tokenName: String { "Integration token" }
         public var tokenHint: String {
-            self == .notion
-                ? "Create an internal integration with Read, Update and Insert content, then share the root page with it (••• → Connections)."
-                : "Workspace settings › API keys in Excalidraw+ (a paid plan). A personal key also reaches your private collection."
+            "Create an internal integration with Read, Update and Insert content, then share the root page with it (••• → Connections)."
+        }
+        /// What Disconnect does, for its confirmation.
+        public var disconnectMessage: String {
+            "Notion stops syncing on all your machines and its token is removed. Your notes stay in the vault and the pages stay in Notion."
         }
     }
 
     public static func connection(_ s: BrainStatus, _ service: Service) -> BrainStatus.Connection? {
         switch service {
         case .notion: s.connections?.notion
-        case .excalidraw: s.connections?.excalidraw
         }
     }
 
@@ -40,8 +37,7 @@ public enum BrainConnection {
     /// "Not connected".
     public static func line(_ c: BrainStatus.Connection, service: Service, now: Date = Date()) -> String {
         guard c.connected else { return "Not connected" }
-        let unit = service == .notion ? "note" : "drawing"
-        let count = "\(c.pages) \(unit)\(c.pages == 1 ? "" : "s")"
+        let count = "\(c.pages) note\(c.pages == 1 ? "" : "s")"
         switch c.state {
         case "waiting": return "Runs on \(c.machine ?? "another machine") · \(count)"
         case "importing": return "Importing · \(count) so far"
@@ -67,15 +63,4 @@ public enum BrainConnection {
         let n = c.pullOnly.count
         return "\(n) note\(n == 1 ? " is" : "s are") only copied from Notion (it holds content Markdown cannot)."
     }
-
-    /// `https://excalidraw.com/#json=<id>,<key>`.
-    public static func isShareLink(_ link: String) -> Bool {
-        link.trimmingCharacters(in: .whitespacesAndNewlines)
-            .range(of: #"^https://excalidraw\.com/#json=[A-Za-z0-9_-]+,[A-Za-z0-9_-]+$"#, options: .regularExpression) != nil
-    }
-}
-
-/// `haryx brain import --json`.
-public struct BrainImportReply: Decodable, Sendable {
-    public let path: String
 }

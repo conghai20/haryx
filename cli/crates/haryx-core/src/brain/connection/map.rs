@@ -10,11 +10,10 @@ use crate::fsutil::{WriteOptions, atomic_write_text};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// A note in the vault: a Notion page or database row, an Excalidraw+ scene.
+    /// A note in the vault: a Notion page or database row.
     #[default]
     Note,
-    /// A folder only: a Notion database (or a page made for a vault folder), an Excalidraw+
-    /// collection.
+    /// A folder only: a Notion database (or a page made for a vault folder).
     Folder,
 }
 
@@ -42,7 +41,7 @@ pub struct MapItem {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Map {
-    /// The remote root: a Notion page id, or the Excalidraw+ workspace (`workspace`).
+    /// The remote root: a Notion page id.
     pub root: String,
     pub root_title: String,
     /// The machine that runs the connection.

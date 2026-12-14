@@ -218,7 +218,6 @@ pub fn load_history_settings(root: &Path) -> HistorySettings {
 pub struct BrainSettings {
     pub repo: Option<String>,
     pub notion_machine: Option<String>,
-    pub excalidraw_machine: Option<String>,
 }
 
 /// Load the brain section; a missing, blank or non-string value is unset.
@@ -235,7 +234,6 @@ pub fn load_brain_settings(root: &Path) -> BrainSettings {
     BrainSettings {
         repo: text("repo"),
         notion_machine: text("notionMachine"),
-        excalidraw_machine: text("excalidrawMachine"),
     }
 }
 

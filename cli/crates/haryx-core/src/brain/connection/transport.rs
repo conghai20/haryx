@@ -1,4 +1,4 @@
-//! The HTTP side shared by the Notion and Excalidraw+ remotes: bearer-token JSON requests, paced
+//! The HTTP side of the Notion remote: bearer-token JSON requests, paced
 //! under the service's rate limit, with one wait on `429 Retry-After`, and a per-tick budget.
 
 use std::time::{Duration, Instant};

@@ -740,8 +740,6 @@ haryx brain doctor                 # git, git-lfs, sign-in, remote, Obsidian
 haryx brain move <folder>          # use another folder: an empty one, or a copy of the vault
 haryx brain disconnect             # stop syncing on this machine; your notes stay
 haryx brain notion connect --token - --root <link>   # keep the vault and a Notion page in step
-haryx brain excalidraw connect --key -              # mirror an Excalidraw+ workspace
-haryx brain import <share link>    # an excalidraw.com drawing into drawings/
 ```
 
 - **The folder is always yours to choose.** `init` turns a folder of notes into the repository and
@@ -775,7 +773,7 @@ haryx brain import <share link>    # an excalidraw.com drawing into drawings/
   sync: the vault's folders are the page's child pages, database rows are notes with their
   properties. Write in Obsidian or in Notion; the other has it after the next sync. HaryX's own
   areas stay in the vault only: `AGENTS.md`, `attachments/` (Notion's files are copied into
-  `attachments/notion/`), `drawings/`, `excalidraw/`, dot folders and drawings. Create an internal integration
+  `attachments/notion/`), `drawings/`, dot folders and drawings. Create an internal integration
   with Read, Update and Insert content at notion.so/profile/integrations and share the root page
   with it (••• → Connections). One machine runs the connection (`haryx brain notion run-here` moves
   it); the others get Notion's edits through git. A note edited in Notion and in the vault is merged;
@@ -784,13 +782,9 @@ haryx brain import <share link>    # an excalidraw.com drawing into drawings/
   synced blocks) are only copied from Notion, and listed. Connecting when both sides already hold
   notes is fine: the first sync brings them together, and a note with the same name on both sides
   keeps both, the second numbered (`Ideas (2).md`).
-- **Excalidraw.** `haryx brain import <excalidraw.com share link>` saves a drawing in `drawings/`;
-  `haryx brain share <drawing>.excalidraw` uploads one and prints a share link (end-to-end
-  encrypted, the key only in the link). An Excalidraw+ workspace syncs into `excalidraw/` like
-  Notion (`echo "$KEY" | haryx brain excalidraw connect --key -`); a scene changed on both sides keeps
-  both copies. Excalidraw+ has no trash: a drawing deleted in the vault is deleted there.
-- **Tokens** for Notion and Excalidraw+ are kept like other HaryX secrets and reach your other
-  machines end-to-end encrypted.
+- **The Notion token** is kept like other HaryX secrets and reaches your other machines end-to-end
+  encrypted. `haryx brain notion disconnect` stops Notion on every machine; notes stay on both
+  sides.
 - **Don't run the Obsidian Git plugin** in the vault: two programs committing to one folder race
   each other. `haryx brain doctor` warns when it is installed.
 - **Linux** has no background installer: `haryx brain schedule on` prints a systemd user timer
@@ -798,8 +792,8 @@ haryx brain import <share link>    # an excalidraw.com drawing into drawings/
 - **In the apps**: the **Second brain** page (last under Set up) sets it up in three steps (GitHub sign-in,
   repository, folder) with a folder picker, and **Open in Obsidian** is one click away on the page, in the menu bar panel and
   in the tray flyout. The apps notify about a new conflict, three failed syncs in a row and a lost
-  GitHub sign-in, with their own switch in **AI settings**. A **Connections** section connects Notion and Excalidraw+ (paste the token), shows which machine
-  runs each, offers **Run on this Mac** (**this PC**), and **Import Excalidraw link…**. Its Vault section has **Change
+  GitHub sign-in, with their own switch in **AI settings**. A **Connections** section connects Notion (paste the token and the page link), shows which machine
+  runs it, offers **Run on this Mac** (**this PC**), and **Disconnect…**, which asks first. Its Vault section has **Change
   folder…** and **Disconnect this Mac** (Windows: **this PC**), which asks first and keeps your notes.
 
 ---

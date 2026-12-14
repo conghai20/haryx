@@ -41,18 +41,17 @@ public struct BrainStatus: Decodable, Sendable, Equatable {
     public let obsidian: String
     public let failedSyncs: Int
     public let error: Failure?
-    /// Notion and Excalidraw+ mirrored into the vault; nil from a CLI older than connections.
+    /// Notion kept in step with the vault; nil from a CLI older than connections.
     public let connections: Connections?
 
     public struct Connections: Decodable, Sendable, Equatable {
         public let notion: Connection
-        public let excalidraw: Connection
     }
 
     /// `connections.<service>` in the contract.
     public struct Connection: Decodable, Sendable, Equatable {
         public let connected: Bool
-        /// The Notion root page's or the Excalidraw+ workspace's name.
+        /// The Notion root page's name.
         public let root: String?
         /// The machine that runs it.
         public let machine: String?

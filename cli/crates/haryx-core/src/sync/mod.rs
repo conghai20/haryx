@@ -536,6 +536,7 @@ fn pass(
     }
 
     let (settings, settings_at) = sources::read_settings(ctx.root)?;
+    let settings_read = settings.clone();
     let settings_item = Item {
         kind: KIND_SETTINGS,
         key: String::new(),
@@ -543,7 +544,7 @@ fn pass(
         secret: false,
         values: settings,
         changed_at: settings_at,
-        apply: Box::new(|wanted| sources::write_settings(ctx.root, wanted)),
+        apply: Box::new(move |wanted| sources::write_settings(ctx.root, &settings_read, wanted)),
         resolve: None,
         settled: None,
     };
@@ -551,6 +552,7 @@ fn pass(
         return Ok(None);
     }
     let (prefs, prefs_at) = sources::read_app_prefs(ctx.root)?;
+    let prefs_read = prefs.clone();
     let prefs_item = Item {
         kind: KIND_APP_PREFS,
         key: String::new(),
@@ -558,8 +560,8 @@ fn pass(
         secret: false,
         values: prefs,
         changed_at: prefs_at,
-        apply: Box::new(|wanted| {
-            sources::write_app_prefs(ctx.root, wanted).map(|()| Skipped::new())
+        apply: Box::new(move |wanted| {
+            sources::write_app_prefs(ctx.root, &prefs_read, wanted).map(|()| Skipped::new())
         }),
         resolve: None,
         settled: None,

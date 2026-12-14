@@ -197,7 +197,7 @@ describe("choosing the GitHub sign-in and repository", () => {
   });
 });
 
-import { connectionLine, isShareLink, pullOnlyLine, runnerStale } from "./brainConnections";
+import { SERVICE, connectionLine, pullOnlyLine, runnerStale } from "./brainConnections";
 
 describe("connections", () => {
   const s = parseBrainStatus(fixture);
@@ -208,13 +208,12 @@ describe("connections", () => {
     expect(n.connected && n.runsHere && n.hasToken).toBe(true);
     expect(connectionLine(n, "notion", now)).toBe("Synced 2 min ago · 412 notes");
     expect(pullOnlyLine(n)).toBe("1 note is only copied from Notion (it holds content Markdown cannot).");
-    expect(connectionLine(s.connections.excalidraw, "excalidraw", now)).toBe("Not connected");
   });
 
   it("reads an older CLI without them as not connected", () => {
     const old = parseBrainStatus({ ...fixture, connections: undefined });
     expect(old.connections.notion.connected).toBe(false);
-    expect(old.connections.excalidraw.state).toBe("off");
+    expect(old.connections.notion.state).toBe("off");
   });
 
   it("offers to take over from a runner quiet for a day", () => {
@@ -224,9 +223,7 @@ describe("connections", () => {
     expect(connectionLine(away, "notion", now)).toBe("Runs on pc · 3 notes");
   });
 
-  it("knows a share link", () => {
-    expect(isShareLink("https://excalidraw.com/#json=AbCdEfGhIjKlMnOpQrStU,Zz0Yy1Xx2Ww3Vv4Uu5Tt6g")).toBe(true);
-    expect(isShareLink("https://excalidraw.com/#room=a,b")).toBe(false);
-    expect(isShareLink("https://evil.example/#json=a,b")).toBe(false);
+  it("says Disconnect stops Notion everywhere", () => {
+    expect(SERVICE.notion.disconnectMessage).toContain("all your machines");
   });
 });

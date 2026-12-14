@@ -1,6 +1,5 @@
 //! The second brain's pasted tokens as `provider-credential` rows (`docs/second-brain-plan.md`): the
-//! GitHub token (`provider: "brain"`), the Notion integration token (`notion`) and the Excalidraw+
-//! API key (`excalidraw`), so the machine that runs a connection has its token.
+//! GitHub token (`provider: "brain"`) and the Notion integration token (`notion`), so the machine that runs a connection has its token.
 //!
 //! Each is end-to-end encrypted like an API key, and the provider is named inside the body, so the
 //! server cannot tell it from any other tool's key. gh's token and the WeCoAp link are
@@ -25,7 +24,7 @@ struct Token {
     label: Option<&'static str>,
 }
 
-const TOKENS: [Token; 3] = [
+const TOKENS: [Token; 2] = [
     Token {
         provider: "brain",
         identity: "brain:github-token",
@@ -37,12 +36,6 @@ const TOKENS: [Token; 3] = [
         identity: "brain:notion-token",
         name: "Second brain Notion token",
         label: Some(crate::brain::connection::NOTION_TOKEN_LABEL),
-    },
-    Token {
-        provider: "excalidraw",
-        identity: "brain:excalidraw-token",
-        name: "Second brain Excalidraw+ key",
-        label: Some(crate::brain::connection::EXCALIDRAW_TOKEN_LABEL),
     },
 ];
 

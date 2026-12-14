@@ -1,5 +1,9 @@
 # Second brain: Notion and Excalidraw — plan
 
+> **2026-12-15:** the owner removed Excalidraw (Excalidraw+ sync and excalidraw.com links). Only
+> the Notion connection and the drawings-never-get-markers rule remain. The Excalidraw sections
+> below are kept as the record of what was planned.
+
 Status: **approved 2026-12-14, built; changed 2026-12-15 (see "Change: the whole vault")** (tasks 1–12; task 0 spike replaced by doc research, task 13 first real use waits on the owner's tokens). Builds on the shipped second brain
 (`docs/second-brain-plan.md`, 0.4.0).
 

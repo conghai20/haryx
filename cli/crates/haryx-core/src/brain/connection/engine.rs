@@ -9,7 +9,7 @@ use super::map::{Kind, Map, MapItem};
 use super::names::{self, dir_of, title_of};
 use super::{FULL_SCAN_HOURS, Placement, Remote, RemoteError, RemoteItem, Service, text_hash};
 use crate::brain::git::{Git, GitError, split_z};
-use crate::brain::sync::{conflict_copy_name, has_markers};
+use crate::brain::sync::has_markers;
 
 /// What a step needs from the sync around it.
 pub struct StepContext<'a> {
@@ -319,16 +319,9 @@ impl Run<'_, '_> {
     }
 
     /// The note changed in the vault and in the service since they last agreed. `true` when the
-    /// vault now holds the service's text (drawings: the vault's copy is kept beside it).
+    /// vault now holds the service's text.
     fn both_changed(&mut self, path: &str, base_blob: &str, theirs: &str) -> Result<bool, Stop> {
         let full = self.vault.join(path);
-        if !self.service.mergeable() {
-            let date = self.ctx.now.get(..10).unwrap_or(self.ctx.now);
-            let copy = conflict_copy_name(path, self.ctx.machine, date);
-            std::fs::copy(&full, self.vault.join(&copy))?;
-            write_note(&full, theirs)?;
-            return Ok(true);
-        }
         let base = if base_blob.is_empty() {
             String::new()
         } else {

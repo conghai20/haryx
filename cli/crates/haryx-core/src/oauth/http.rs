@@ -325,7 +325,7 @@ pub(crate) fn delete(
 }
 
 /// Any `method` with an optional body, never following a redirect (the requests carry a bearer
-/// token). Used by the second brain's connections (Notion, Excalidraw+).
+/// token). Used by the second brain's Notion connection.
 pub(crate) fn send(
     method: &str,
     url: &str,

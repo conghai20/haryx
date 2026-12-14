@@ -86,7 +86,7 @@ pub struct BrainState {
     pub auth: Option<String>,
     pub agents_linked: Vec<String>,
     pub agents_skipped: Vec<SkippedAgent>,
-    /// What each connection's last step on this machine left, by service (`notion`, `excalidraw`).
+    /// What each connection's last step on this machine left, by service (`notion`).
     pub connections: std::collections::BTreeMap<String, ConnectionState>,
 }
 

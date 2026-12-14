@@ -29,11 +29,11 @@ export interface BrainStatus {
   obsidian: BrainObsidian;
   failedSyncs: number;
   error: { kind: BrainErrorKind; message: string } | null;
-  /** Notion and Excalidraw+ mirrored into the vault (src/lib/brainConnections.ts). */
+  /** Notion kept in step with the vault (src/lib/brainConnections.ts). */
   connections: BrainConnections;
 }
 
-export type BrainService = "notion" | "excalidraw";
+export type BrainService = "notion";
 
 /** `connections.<service>` in the contract. */
 export interface BrainConnection {
@@ -62,8 +62,7 @@ export type BrainAction =
   | { action: "authList" | "repos" }
   | { action: "authUse"; way: SignInWay }
   | { action: "connect"; service: BrainService; token: string; root: string | null }
-  | { action: "disconnectService" | "runHere"; service: BrainService }
-  | { action: "import"; link: string };
+  | { action: "disconnectService" | "runHere"; service: BrainService };
 
 export type SignInWay = "auto" | "wecoap" | "gh" | "token";
 
@@ -123,7 +122,6 @@ export function parseBrainStatus(v: unknown): BrainStatus {
     error: e ? { kind: oneOf(e.kind, KINDS, "other"), message: str(e.message) ?? "" } : null,
     connections: {
       notion: parseConnection(obj(o.connections).notion),
-      excalidraw: parseConnection(obj(o.connections).excalidraw),
     },
   };
 }

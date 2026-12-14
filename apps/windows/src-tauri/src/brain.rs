@@ -70,7 +70,7 @@ pub enum BrainAction {
     AuthToken {
         token: String,
     },
-    /// Notion (the whole vault) or Excalidraw+ (excalidraw/); the token on stdin only.
+    /// Notion, kept in step with the whole vault; the token on stdin only.
     Connect {
         service: Service,
         token: String,
@@ -82,10 +82,6 @@ pub enum BrainAction {
     RunHere {
         service: Service,
     },
-    /// An excalidraw.com share link's drawing into `drawings/`.
-    Import {
-        link: String,
-    },
 }
 
 /// A connection the UI may name; anything else never reaches the CLI.
@@ -93,30 +89,14 @@ pub enum BrainAction {
 #[serde(rename_all = "lowercase")]
 pub enum Service {
     Notion,
-    Excalidraw,
 }
 
 impl Service {
     fn word(self) -> &'static str {
         match self {
             Service::Notion => "notion",
-            Service::Excalidraw => "excalidraw",
         }
     }
-}
-
-/// `https://excalidraw.com/#json=<id>,<key>`: the only links `import` is handed.
-fn share_link(link: &str) -> Option<&str> {
-    let link = link.trim();
-    let (id, key) = link
-        .strip_prefix("https://excalidraw.com/#json=")?
-        .split_once(',')?;
-    let ok = |s: &str| {
-        !s.is_empty()
-            && s.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-    };
-    (ok(id) && ok(key)).then_some(link)
 }
 
 fn token_ok(token: &str) -> bool {
@@ -183,27 +163,17 @@ impl BrainAction {
                 if !token_ok(token) {
                     return Err("Paste the token.".into());
                 }
-                let mut w = vec![service.word(), "connect"];
-                match service {
-                    Service::Notion => {
-                        w.extend(["--token", "-", "--root"]);
-                        w.push(text(
-                            root.as_deref().unwrap_or(""),
-                            "Paste the root page's link.",
-                        )?);
-                    }
-                    Service::Excalidraw => w.extend(["--key", "-"]),
-                }
-                w
+                vec![
+                    service.word(),
+                    "connect",
+                    "--token",
+                    "-",
+                    "--root",
+                    text(root.as_deref().unwrap_or(""), "Paste the root page's link.")?,
+                ]
             }
             BrainAction::DisconnectService { service } => vec![service.word(), "disconnect"],
             BrainAction::RunHere { service } => vec![service.word(), "run-here"],
-            BrainAction::Import { link } => {
-                vec![
-                    "import",
-                    share_link(link).ok_or("Paste an excalidraw.com share link.")?,
-                ]
-            }
         };
         Ok(std::iter::once("brain")
             .chain(words)
@@ -635,11 +605,12 @@ mod tests {
             Some("ntn_x"),
             "the token on stdin, never argv"
         );
-        assert_eq!(
-            action(json!({"action": "connect", "service": "excalidraw", "token": "sk-1"}))
-                .argv()
-                .unwrap(),
-            ["brain", "excalidraw", "connect", "--key", "-", "--json"]
+        assert!(
+            serde_json::from_value::<BrainAction>(
+                json!({"action": "connect", "service": "excalidraw", "token": "sk-1"})
+            )
+            .is_err(),
+            "Excalidraw was removed"
         );
         assert!(
             action(json!({"action": "connect", "service": "notion", "token": "a b", "root": "x"}))
@@ -652,29 +623,10 @@ mod tests {
             )
             .is_err()
         );
-        assert_eq!(
-            action(json!({"action": "import", "link": "https://excalidraw.com/#json=abc,def"}))
-                .argv()
-                .unwrap(),
-            [
-                "brain",
-                "import",
-                "https://excalidraw.com/#json=abc,def",
-                "--json"
-            ]
+        assert!(
+            serde_json::from_value::<BrainAction>(json!({"action": "import", "link": "x"}))
+                .is_err()
         );
-        for bad in [
-            "--help",
-            "https://excalidraw.com/#json=a,b;rm",
-            "https://x.example/#json=a,b",
-        ] {
-            assert!(
-                action(json!({"action": "import", "link": bad}))
-                    .argv()
-                    .is_err(),
-                "{bad}"
-            );
-        }
         assert_eq!(BrainAction::Sync.timeout(), WORK_TIMEOUT);
         assert_eq!(BrainAction::AuthWecoap.timeout(), LINK_TIMEOUT);
         assert_eq!(BrainAction::Status.timeout(), DEFAULT_TIMEOUT);

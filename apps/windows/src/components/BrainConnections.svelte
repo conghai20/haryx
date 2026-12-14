@@ -1,17 +1,28 @@
 <script lang="ts">
-  // The Second brain page's Connections group: Notion (the whole vault) and Excalidraw+ (excalidraw/),
-  // each kept in step by one machine, and Import Excalidraw link. Same layout, order and words as macOS
+  // The Second brain page's Connections group: Notion, kept in step with the whole vault by one
+  // machine. Same layout, order and words as macOS
   // (SecondBrainConnections.swift).
   import { brain } from "../lib/brain.svelte";
   import type { BrainService, BrainStatus } from "../lib/brain";
   import { SERVICE, connectionLine, connections, pullOnlyLine, runnerStale } from "../lib/brainConnections";
+  import { ask } from "@tauri-apps/plugin-dialog";
   import Setting from "./Setting.svelte";
   import BrainConnectDialog from "./BrainConnectDialog.svelte";
 
   let { status, now }: { status: BrainStatus; now: number } = $props();
 
   let connecting = $state<BrainService | null>(null);
-  let importing = $state(false);
+
+  async function disconnect(service: BrainService) {
+    const words = SERVICE[service];
+    const sure = await ask(words.disconnectMessage, {
+      title: `Disconnect ${words.label}?`,
+      kind: "warning",
+      okLabel: "Disconnect",
+      cancelLabel: "Cancel",
+    });
+    if (sure) void brain.run(`Disconnecting ${words.label}`, { action: "disconnectService", service });
+  }
 </script>
 
 {#each connections(status) as [service, c] (service)}
@@ -23,7 +34,7 @@
       {:else if !c.hasToken}
         <button disabled={!!brain.busy} onclick={() => (connecting = service)}>Add {words.tokenName.toLowerCase()}…</button>
       {/if}
-      <button disabled={!!brain.busy} onclick={() => brain.run(`Disconnecting ${words.label}`, { action: "disconnectService", service })}>Disconnect</button>
+      <button class="destructive" disabled={!!brain.busy} onclick={() => disconnect(service)}>Disconnect…</button>
     {:else}
       <button disabled={!!brain.busy} onclick={() => (connecting = service)}>Connect {words.label}…</button>
     {/if}
@@ -40,16 +51,9 @@
     </details>
   {/if}
 {/each}
-<div class="setting-actions">
-  <button disabled={!!brain.busy} onclick={() => (importing = true)}>Import Excalidraw link…</button>
-  <span class="caption secondary">A drawing from excalidraw.com, saved in drawings/.</span>
-</div>
 
 {#if connecting}
   <BrainConnectDialog service={connecting} onclose={() => (connecting = null)} />
-{/if}
-{#if importing}
-  <BrainConnectDialog service={null} onclose={() => (importing = false)} />
 {/if}
 
 <style>

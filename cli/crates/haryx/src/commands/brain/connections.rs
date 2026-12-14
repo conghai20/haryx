@@ -1,17 +1,15 @@
-//! `haryx brain notion …`, `haryx brain excalidraw …`, `import` and `share`: the connections that
-//! mirror Notion and an Excalidraw+ workspace into the vault, and excalidraw.com share links
-//! (`.claude/plans/second-brain-connections-plan.md`).
+//! `haryx brain notion …`: the connection that keeps the vault and Notion in step
+//! (`docs/second-brain-connections-plan.md`).
 
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use haryx_core::PROG;
 use haryx_core::brain::auth::TokenStore;
 use haryx_core::brain::config::BrainState;
-use haryx_core::brain::connection::excalidraw::{plus, share};
 use haryx_core::brain::connection::{
-    self, EXCALIDRAW_TOKEN_LABEL, Map, NOTION_TOKEN_LABEL, Remote, Service, StepContext, notion,
+    self, Map, NOTION_TOKEN_LABEL, Remote, Service, StepContext, notion,
 };
 use haryx_core::brain::git::{Git, GitError};
 use haryx_core::brain::status::{ConnectionInputs, ConnectionStatus, Connections};
@@ -29,14 +27,12 @@ const NOTION_INTEGRATIONS: &str = "https://www.notion.so/profile/integrations";
 fn service(name: ConnectionName) -> Service {
     match name {
         ConnectionName::Notion => Service::Notion,
-        ConnectionName::Excalidraw => Service::Excalidraw,
     }
 }
 
 fn setting(s: Service) -> &'static str {
     match s {
         Service::Notion => "brain.notionMachine",
-        Service::Excalidraw => "brain.excalidrawMachine",
     }
 }
 
@@ -44,14 +40,12 @@ fn runner(ctx: &Ctx, s: Service) -> Option<String> {
     let settings = load_brain_settings(&ctx.root);
     match s {
         Service::Notion => settings.notion_machine,
-        Service::Excalidraw => settings.excalidraw_machine,
     }
 }
 
 pub(super) fn token_store(ctx: &Ctx, s: Service) -> TokenStore {
     let label = match s {
         Service::Notion => NOTION_TOKEN_LABEL,
-        Service::Excalidraw => EXCALIDRAW_TOKEN_LABEL,
     };
     TokenStore::labelled(
         &ctx.root,
@@ -61,7 +55,7 @@ pub(super) fn token_store(ctx: &Ctx, s: Service) -> TokenStore {
     )
 }
 
-/// `connections` in the status: both services, read from the vault's maps.
+/// `connections` in the status: read from the vault's maps.
 pub(super) fn statuses(ctx: &Ctx, vault: Option<&Path>, state: &BrainState) -> Connections {
     let this = machine::default_name();
     let one = |s: Service| {
@@ -78,7 +72,6 @@ pub(super) fn statuses(ctx: &Ctx, vault: Option<&Path>, state: &BrainState) -> C
     };
     Connections {
         notion: one(Service::Notion),
-        excalidraw: one(Service::Excalidraw),
     }
 }
 
@@ -132,12 +125,6 @@ fn connect(ctx: &Ctx, s: Service, token_stdin: bool, root: Option<&str>) -> Resu
                     "give Notion's integration token on stdin: echo \"$TOKEN\" | {PROG} brain notion connect --token - --root <link>. Create one at {NOTION_INTEGRATIONS} (read, update and insert content)"
                 ),
             ),
-            Service::Excalidraw => fail(
-                "auth",
-                format!(
-                    "give the Excalidraw+ API key on stdin: echo \"$KEY\" | {PROG} brain excalidraw connect --key -. Create one in Excalidraw+ under workspace settings"
-                ),
-            ),
         })?
     };
     let map_path = s.map_path(&vault);
@@ -162,11 +149,6 @@ fn connect(ctx: &Ctx, s: Service, token_stdin: bool, root: Option<&str>) -> Resu
             let mut remote = notion::NotionRemote::connect(&token, &id, vault.clone());
             let title = remote.check_root().map_err(remote_failure)?;
             (id, title)
-        }
-        Service::Excalidraw => {
-            let mut remote = plus::PlusRemote::connect(&token);
-            remote.check().map_err(remote_failure)?;
-            (plus::ROOT.to_owned(), "Excalidraw+".to_owned())
         }
     };
     store.set(&token)?;
@@ -243,7 +225,6 @@ fn print_status(ctx: &Ctx, s: Service) -> Result<(), Failure> {
     let all = statuses(ctx, vault, &ctx.store.state());
     let one = match s {
         Service::Notion => all.notion,
-        Service::Excalidraw => all.excalidraw,
     };
     if ctx.json {
         println!("{}", serde_json::to_string(&one).unwrap_or_default());
@@ -302,7 +283,7 @@ pub(super) fn step_all(ctx: &Ctx, git: &Git) -> Result<bool, GitError> {
     let this = machine::default_name();
     let now = now_iso();
     let mut committed = false;
-    for s in [Service::Notion, Service::Excalidraw] {
+    for s in Service::ALL {
         let Some(map) = Map::load(&s.map_path(&git.dir)) else {
             continue;
         };
@@ -318,7 +299,6 @@ pub(super) fn step_all(ctx: &Ctx, git: &Git) -> Result<bool, GitError> {
                 &map.root,
                 git.dir.clone(),
             )),
-            Service::Excalidraw => Box::new(plus::PlusRemote::connect(&token)),
         };
         let report = connection::step(
             remote.as_mut(),
@@ -337,55 +317,4 @@ pub(super) fn step_all(ctx: &Ctx, git: &Git) -> Result<bool, GitError> {
         });
     }
     Ok(committed)
-}
-
-/// `haryx brain import <link>`: an excalidraw.com drawing into `drawings/`.
-pub(super) fn import(ctx: &Ctx, link: &str, name: Option<&str>) -> Result<(), Failure> {
-    let vault = require_vault(&ctx.store.config())?;
-    let (id, _) = share::parse_link(link).map_err(|e| fail("refused", e.to_string()))?;
-    let scene = share::import(link).map_err(|e| fail("network", e.to_string()))?;
-    let stem = connection::names::file_stem(name.unwrap_or(&id));
-    let dir = vault.join("drawings");
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| fail("io", format!("cannot create {}: {e}", dir.display())))?;
-    let rel =
-        connection::names::unique("drawings", &stem, ".excalidraw", |p| vault.join(p).exists());
-    let full = vault.join(&rel);
-    std::fs::write(&full, scene)
-        .map_err(|e| fail("io", format!("cannot write {}: {e}", full.display())))?;
-    if ctx.json {
-        ok_json(json!({"path": rel}));
-    } else {
-        println!("Saved {rel}. It goes to your other machines with the next sync.");
-    }
-    Ok(())
-}
-
-/// `haryx brain share <drawing>`: a new excalidraw.com share link for a vault drawing.
-pub(super) fn share_drawing(ctx: &Ctx, path: &Path) -> Result<(), Failure> {
-    let vault = require_vault(&ctx.store.config())?;
-    let full: PathBuf = if path.is_absolute() || path.exists() {
-        path.to_path_buf()
-    } else {
-        vault.join(path)
-    };
-    if !full.to_string_lossy().ends_with(".excalidraw") {
-        return Err(fail(
-            "refused",
-            "share takes a plain .excalidraw drawing (open an .excalidraw.md one in Obsidian and export it)",
-        ));
-    }
-    let scene = std::fs::read_to_string(&full)
-        .map_err(|e| fail("io", format!("cannot read {}: {e}", full.display())))?;
-    let link = share::share(&scene).map_err(|e| fail("network", e.to_string()))?;
-    if ctx.json {
-        ok_json(json!({"link": link}));
-    } else {
-        println!("{link}");
-        println!(
-            "{}",
-            dimmed("Anyone with the link can open the drawing; the key never leaves the link.")
-        );
-    }
-    Ok(())
 }

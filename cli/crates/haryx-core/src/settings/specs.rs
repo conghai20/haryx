@@ -140,7 +140,7 @@ use SettingKind::{Bool, Choice, Float, Int, String as Text};
 /// about this machine's own past transcripts. Every other setting syncs.
 pub const LOCAL_ONLY_SETTINGS: &[&str] = &["history.import"];
 
-pub static SETTING_SPECS: [SettingSpec; 22] = [
+pub static SETTING_SPECS: [SettingSpec; 21] = [
     SettingSpec::new(
         "autoswitch",
         "threshold",
@@ -299,13 +299,6 @@ pub static SETTING_SPECS: [SettingSpec; 22] = [
         Text,
         "The machine that syncs Notion with the vault; set by '{prog} brain notion connect' or 'run-here'",
     ),
-    SettingSpec::new(
-        "brain",
-        "excalidrawMachine",
-        "excalidraw_machine",
-        Text,
-        "The machine that syncs Excalidraw+ with the vault; set by '{prog} brain excalidraw connect' or 'run-here'",
-    ),
 ];
 
 /// Look up a spec by dotted key; an unknown key is an [`Error::Config`] listing the valid ones.
@@ -354,7 +347,6 @@ pub(super) fn field_value(loaded: &LoadedSettings, spec: &SettingSpec) -> Settin
         ("history", "keep_days") => SettingValue::Int(loaded.history.keep_days),
         ("brain", "repo") => opt_str(&loaded.brain.repo),
         ("brain", "notion_machine") => opt_str(&loaded.brain.notion_machine),
-        ("brain", "excalidraw_machine") => opt_str(&loaded.brain.excalidraw_machine),
         _ => SettingValue::None,
     }
 }

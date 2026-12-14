@@ -20,7 +20,6 @@ fn the_connection_tokens_reach_the_other_machine_too() {
     w.unlock(&b);
     let stores = |m: &Machine| token_stores(&m.ctx(&w.server, &w.objects));
     stores(&a)[1].set("ntn_SECRET0123456789abcdef").unwrap();
-    stores(&a)[2].set("sk-SECRET0123456789abcdef").unwrap();
     w.sync(&a);
     for r in w.server.list().unwrap() {
         assert!(
@@ -33,7 +32,6 @@ fn the_connection_tokens_reach_the_other_machine_too() {
     let on_b = stores(&b);
     assert_eq!(on_b[0].get(), None, "the GitHub token stays apart");
     assert_eq!(on_b[1].get().as_deref(), Some("ntn_SECRET0123456789abcdef"));
-    assert_eq!(on_b[2].get().as_deref(), Some("sk-SECRET0123456789abcdef"));
 }
 
 #[test]

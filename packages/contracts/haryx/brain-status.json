@@ -29,18 +29,6 @@
       "pages": 412,
       "pullOnly": ["Meetings/2026-12-01 Sprint.md"],
       "error": null
-    },
-    "excalidraw": {
-      "connected": false,
-      "root": null,
-      "machine": null,
-      "runsHere": false,
-      "hasToken": false,
-      "state": "off",
-      "lastSyncAt": null,
-      "pages": 0,
-      "pullOnly": [],
-      "error": null
     }
   }
 }

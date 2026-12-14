@@ -184,7 +184,7 @@ pub fn validate_token(token: &str) -> Result<String, String> {
 }
 
 /// A pasted token, kept like other HaryX secrets: the GitHub token, or a connection's (Notion's
-/// integration token, the Excalidraw+ API key), each under its own label.
+/// integration token), each under its own label.
 pub struct TokenStore {
     secrets: CredentialStore,
     label: &'static str,

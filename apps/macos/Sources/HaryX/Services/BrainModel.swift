@@ -7,7 +7,7 @@ import Observation
 /// notifications fire with both closed. A failed action's message is shown inline on the page.
 @MainActor @Observable
 final class BrainModel {
-    enum Action { case setUp, sync, open, pause, schedule, agents, wecoap, token, move, disconnect, chooseSignIn, connect, disconnectService, runHere, importDrawing }
+    enum Action { case setUp, sync, open, pause, schedule, agents, wecoap, token, move, disconnect, chooseSignIn, connect, disconnectService, runHere }
 
     /// nil until first read, or on a cswap backend.
     private(set) var status: BrainStatus?
@@ -141,9 +141,9 @@ final class BrainModel {
         await syncAfterSignIn()
     }
 
-    /// Connects Notion (with its root page's link) or Excalidraw+. The token goes on stdin.
+    /// Connects Notion with its root page's link. The token goes on stdin.
     func connect(_ service: BrainConnection.Service, token: String, root: String?) async {
-        var args = ["brain", service.rawValue, "connect", service == .notion ? "--token" : "--key", "-"]
+        var args = ["brain", service.rawValue, "connect", "--token", "-"]
         if let root, !root.isEmpty { args += ["--root", root] }
         await perform(.connect, OKReply.self, args + ["--json"], stdin: token)
         if actionError == nil { await syncNow() }
@@ -156,17 +156,6 @@ final class BrainModel {
     func runHere(_ service: BrainConnection.Service) async {
         await perform(.runHere, OKReply.self, ["brain", service.rawValue, "run-here", "--json"])
         if actionError == nil { await syncNow() }
-    }
-
-    /// Saves an excalidraw.com share link's drawing in `drawings/`; returns its vault path.
-    func importDrawing(_ link: String) async -> String? {
-        guard let cli else { actionError = CLIError.notFound.localizedDescription; return nil }
-        start(.importDrawing)
-        defer { running = nil }
-        switch await cli.reply(BrainImportReply.self, ["brain", "import", link.trimmingCharacters(in: .whitespacesAndNewlines), "--json"]) {
-        case .success(let r): return r.path
-        case .failure(let f): actionError = f.message; return nil
-        }
     }
 
     private func start(_ action: Action) {

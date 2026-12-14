@@ -31,7 +31,6 @@ pub enum AuthChoice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectionName {
     Notion,
-    Excalidraw,
 }
 
 /// What to do with a connection.
@@ -80,15 +79,6 @@ pub enum BrainVerb {
     },
     Repos,
     Connection(ConnectionName, ConnectionVerb),
-    /// An excalidraw.com share link into `drawings/`.
-    Import {
-        link: String,
-        name: Option<String>,
-    },
-    /// A vault drawing up to excalidraw.com, as a new share link.
-    Share {
-        path: PathBuf,
-    },
     Agents(Switch),
     Doctor,
     GitCredential {
@@ -111,7 +101,7 @@ pub struct BrainAction {
     after_help = brain_epilog(),
     help_template = HELP_TEMPLATE,
     disable_help_subcommand = true,
-    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,repos,notion,excalidraw,import,share,agents,doctor}",
+    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,repos,notion,agents,doctor}",
     subcommand_help_heading = "Actions",
 )]
 struct BrainArgs {
@@ -187,25 +177,6 @@ enum Verb {
         #[command(subcommand)]
         action: Option<NotionVerb>,
     },
-    /// Keep an Excalidraw+ workspace in step with the vault's excalidraw/ folder
-    Excalidraw {
-        #[command(subcommand)]
-        action: Option<ExcalidrawVerb>,
-    },
-    /// Save an excalidraw.com share link's drawing in drawings/
-    Import {
-        /// https://excalidraw.com/#json=<id>,<key>
-        #[arg(value_name = "LINK")]
-        link: String,
-        /// The file name (default: the link's id)
-        #[arg(long, value_name = "NAME")]
-        name: Option<String>,
-    },
-    /// Upload a vault drawing (.excalidraw) to excalidraw.com and print its share link
-    Share {
-        #[arg(value_name = "PATH")]
-        path: PathBuf,
-    },
     /// Tell your installed AI agents about the vault (a second-brain skill), or stop
     Agents {
         #[arg(value_enum)]
@@ -240,22 +211,6 @@ enum NotionVerb {
     Status,
 }
 
-#[derive(Subcommand, Debug)]
-enum ExcalidrawVerb {
-    /// Connect an Excalidraw+ workspace with an API key (stdin)
-    Connect {
-        /// Read the API key from stdin ('-'); kept like other HaryX secrets
-        #[arg(long, value_name = "-", value_parser = ["-"])]
-        key: Option<String>,
-    },
-    /// Stop syncing Excalidraw+; the drawings and the scenes stay
-    Disconnect,
-    /// Sync Excalidraw+ from this machine from now on
-    RunHere,
-    /// The connection's state (the default)
-    Status,
-}
-
 fn notion_verb(v: Option<NotionVerb>) -> ConnectionVerb {
     match v {
         None | Some(NotionVerb::Status) => ConnectionVerb::Status,
@@ -265,18 +220,6 @@ fn notion_verb(v: Option<NotionVerb>) -> ConnectionVerb {
         },
         Some(NotionVerb::Disconnect) => ConnectionVerb::Disconnect,
         Some(NotionVerb::RunHere) => ConnectionVerb::RunHere,
-    }
-}
-
-fn excalidraw_verb(v: Option<ExcalidrawVerb>) -> ConnectionVerb {
-    match v {
-        None | Some(ExcalidrawVerb::Status) => ConnectionVerb::Status,
-        Some(ExcalidrawVerb::Connect { key }) => ConnectionVerb::Connect {
-            token_stdin: key.is_some(),
-            root: None,
-        },
-        Some(ExcalidrawVerb::Disconnect) => ConnectionVerb::Disconnect,
-        Some(ExcalidrawVerb::RunHere) => ConnectionVerb::RunHere,
     }
 }
 
@@ -293,7 +236,6 @@ Examples:
   {prog} brain auth --use gh
   {prog} brain repos
   echo \"$NOTION_TOKEN\" | {prog} brain notion connect --token - --root https://www.notion.so/Brain-1429989fe8ac4effbc8f57f56486db54
-  {prog} brain import \"https://excalidraw.com/#json=abc,def\"
   echo \"$TOKEN\" | {prog} brain auth --token -")
 }
 
@@ -327,11 +269,6 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
         Some(Verb::Notion { action }) => {
             BrainVerb::Connection(ConnectionName::Notion, notion_verb(action))
         }
-        Some(Verb::Excalidraw { action }) => {
-            BrainVerb::Connection(ConnectionName::Excalidraw, excalidraw_verb(action))
-        }
-        Some(Verb::Import { link, name }) => BrainVerb::Import { link, name },
-        Some(Verb::Share { path }) => BrainVerb::Share { path },
         Some(Verb::Agents { state }) => BrainVerb::Agents(state),
         Some(Verb::Doctor) => BrainVerb::Doctor,
         Some(Verb::GitCredential { operation }) => BrainVerb::GitCredential { operation },
@@ -457,8 +394,12 @@ mod tests {
             BrainVerb::Connection(ConnectionName::Notion, ConnectionVerb::Status)
         );
         assert_eq!(
-            action(&["excalidraw", "run-here", "--json"]).verb,
-            BrainVerb::Connection(ConnectionName::Excalidraw, ConnectionVerb::RunHere)
+            action(&["notion", "run-here", "--json"]).verb,
+            BrainVerb::Connection(ConnectionName::Notion, ConnectionVerb::RunHere)
+        );
+        assert!(
+            parse(&["excalidraw".into()]).is_err(),
+            "Excalidraw was removed"
         );
         assert!(
             parse(&[
@@ -469,19 +410,6 @@ mod tests {
             ])
             .is_err(),
             "never on argv"
-        );
-        assert_eq!(
-            action(&[
-                "import",
-                "https://excalidraw.com/#json=a,b",
-                "--name",
-                "Flow"
-            ])
-            .verb,
-            BrainVerb::Import {
-                link: "https://excalidraw.com/#json=a,b".into(),
-                name: Some("Flow".into())
-            }
         );
         assert!(
             parse(&["auth".into(), "--token".into(), "ghp_x".into()]).is_err(),

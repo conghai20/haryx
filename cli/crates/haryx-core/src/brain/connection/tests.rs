@@ -464,37 +464,6 @@ fn new_vault_notes_are_created_parents_first() {
 }
 
 #[test]
-fn a_drawing_changed_on_both_sides_keeps_both() {
-    let mut fake = Fake::new(Service::Excalidraw);
-    fake.add("c1", "root", "Team", Kind::Folder, "");
-    fake.add("s1", "c1", "Flow", Kind::Note, "{\"elements\":[]}");
-    let mut vault = Vault::new(Service::Excalidraw);
-    vault.step(&mut fake);
-    assert_eq!(
-        vault.read("excalidraw/Team/Flow.excalidraw"),
-        "{\"elements\":[]}"
-    );
-
-    vault.write(
-        "excalidraw/Team/Flow.excalidraw",
-        "{\"elements\":[\"vault\"]}",
-    );
-    fake.edit("s1", |i| i.text = "{\"elements\":[\"plus\"]}".into());
-    vault.step(&mut fake);
-    assert_eq!(
-        vault.read("excalidraw/Team/Flow.excalidraw"),
-        "{\"elements\":[\"plus\"]}"
-    );
-    let copy = "excalidraw/Team/Flow (conflict mac 2026-12-14).excalidraw";
-    assert_eq!(vault.read(copy), "{\"elements\":[\"vault\"]}");
-    assert!(
-        fake.live()
-            .any(|(_, i)| i.title == "Flow (conflict mac 2026-12-14)" && i.parent == "c1"),
-        "the vault's copy goes up as a new scene"
-    );
-}
-
-#[test]
 fn a_spent_budget_resumes_on_the_next_step() {
     let mut fake = notion_with_pages();
     fake.reads_left = Some(1);
@@ -563,7 +532,6 @@ fn the_vault_wide_notion_leaves_haryx_areas_and_drawings_alone() {
     vault.write("drawings/Plan.excalidraw.md", "drawing\n");
     vault.write("Sketch.excalidraw.md", "drawing\n");
     vault.write("attachments/Paper.md", "kept out\n");
-    vault.write("excalidraw/Board.md", "kept out\n");
     vault.write(".obsidian/snippets/x.md", "settings\n");
     vault.write("inbox/Thought.md", "goes up\n");
     vault.step(&mut fake);
@@ -589,7 +557,6 @@ fn the_notion_area_is_the_vault_less_reserved_paths() {
         "AGENTS.md",
         "attachments/a.md",
         "drawings/a.md",
-        "excalidraw/a.md",
         "a.excalidraw.md",
         ".obsidian/a.md",
         "x/.trash/a.md",
@@ -597,8 +564,6 @@ fn the_notion_area_is_the_vault_less_reserved_paths() {
     ] {
         assert!(!n.owns_note(not), "{not}");
     }
-    let e = Service::Excalidraw;
-    assert!(e.owns_note("excalidraw/Board.excalidraw") && !e.owns_note("Board.excalidraw"));
 }
 
 #[test]

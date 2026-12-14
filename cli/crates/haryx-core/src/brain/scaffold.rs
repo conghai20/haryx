@@ -217,6 +217,8 @@ pub fn init(
         let helper = format!("credential.helper={}", helper_command(exe));
         Git::at(path.parent().unwrap_or(Path::new("."))).ok(&[
             "-c",
+            "core.autocrlf=false",
+            "-c",
             "credential.helper=",
             "-c",
             &helper,
@@ -247,6 +249,9 @@ pub fn init(
 /// none. Returns the branch the vault is on.
 fn prepare(git: &Git, branch: &str, exe: &Path, machine: &str) -> InitResult<String> {
     git.ok(&["lfs", "install", "--local"])?;
+    // Notes stay byte-identical on every machine: Git for Windows' default `core.autocrlf=true`
+    // would check them out with CRLF, and Obsidian writes LF, so every line would churn.
+    git.ok(&["config", "--local", "core.autocrlf", "false"])?;
     ensure_helper(git, exe)?;
     if git.config("user.email").is_none() {
         git.ok(&[

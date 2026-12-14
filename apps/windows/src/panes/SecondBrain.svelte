@@ -33,8 +33,8 @@
 </script>
 
 {#if !s}
-  {#if brain.error}
-    <div class="banner error" role="alert">{brain.error}</div>
+  {#if brain.loadError}
+    <div class="banner error" role="alert">{brain.loadError}</div>
   {:else}
     <p class="caption secondary" role="status">Loading the second brain…</p>
   {/if}
@@ -45,12 +45,11 @@
   <div class="head">
     <span class="badge {tone}">{stateLabel(s.state)}</span>
     {#if brain.busy}<span class="caption secondary" role="status">{brain.busy}…</span>{/if}
+    {#if s.obsidian === "not-registered"}
+      <span class="caption secondary hint">Obsidian doesn't know this vault yet: choose <strong>Open folder as vault</strong> and pick the folder.</span>
+    {/if}
     <button class="primary open" disabled={!!brain.busy} onclick={brain.open}>{obsidianButton(s.obsidian)}</button>
   </div>
-  {#if s.obsidian === "not-registered"}
-    <p class="caption secondary hint">Obsidian doesn't know this vault yet: choose <strong>Open folder as vault</strong> and pick the folder.</p>
-  {/if}
-  {#if brain.error}<div class="banner error inline-error" role="alert">{brain.error}</div>{/if}
 
   <BrainNotices status={s} />
 
@@ -97,6 +96,7 @@
         <button disabled={!!brain.busy} onclick={() => brain.run("Pausing", { action: "pause" })}>Pause</button>
       {/if}
     </div>
+    {#if brain.error}<div class="banner error inline-error" role="alert">{brain.error}</div>{/if}
   </section>
 {/if}
 
@@ -115,11 +115,14 @@
     margin-left: auto;
   }
   .hint {
-    margin: -4px 0 12px;
+    margin-left: auto;
     text-align: right;
   }
+  .hint + .open {
+    margin-left: 0;
+  }
   .inline-error {
-    margin-bottom: 12px;
+    margin-top: 12px;
   }
   .mono {
     font-family: var(--font-mono);

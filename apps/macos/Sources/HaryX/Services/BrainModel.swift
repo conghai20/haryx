@@ -63,7 +63,13 @@ final class BrainModel {
 
     func setUp(folder: String, repo: String?) async {
         var args = ["brain", "init", folder]
-        if let repo, !repo.isEmpty { args += ["--repo", repo] }
+        if let repo, !repo.isEmpty {
+            guard Brain.validRepo(repo) else {
+                actionError = "That is not a repository: give owner/name or an https:// URL."
+                return
+            }
+            args += ["--repo", repo.trimmingCharacters(in: .whitespaces)]
+        }
         await runStatus(.setUp, args + ["--json"])
     }
 

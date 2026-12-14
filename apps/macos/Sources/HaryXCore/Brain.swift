@@ -73,7 +73,7 @@ public enum Brain {
         case "conflict": return "Conflict in \(notes(s.conflicts.count))"
         case "paused": return "Paused"
         case "error": return "Sync failed"
-        default: return "Synced \(lastSync(s.lastSyncAt, now: now))"
+        default: return s.lastSyncAt == nil ? "Not synced yet" : "Synced \(lastSync(s.lastSyncAt, now: now))"
         }
     }
 
@@ -106,9 +106,23 @@ public enum Brain {
         }
     }
 
-    /// "52.4 MB in Git LFS".
+    /// "52.4 MB in Git LFS": megabytes with one decimal, as the Windows app shows it.
     public static func lfsText(_ bytes: Int64) -> String {
-        "\(bytes.formatted(.byteCount(style: .file))) in Git LFS"
+        String(format: "%.1f MB in Git LFS", Double(bytes) / 1_000_000)
+    }
+
+    /// A repository value safe to hand to `--repo`: non-empty, not a flag, no control characters.
+    public static func validRepo(_ repo: String) -> Bool {
+        let r = repo.trimmingCharacters(in: .whitespaces)
+        return !r.isEmpty && !r.hasPrefix("-") && r.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) }
+    }
+
+    /// A conflicted note's path inside the vault, or nil when it would leave it.
+    public static func notePath(vault: String, note: String) -> String? {
+        let parts = note.split(separator: "/", omittingEmptySubsequences: false)
+        guard !note.hasPrefix("/"), !parts.isEmpty,
+              parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
+        return (vault as NSString).appendingPathComponent(note)
     }
 
     /// `https://github.com/owner/name.git` (or `git@github.com:owner/name`) as `owner/name`;
@@ -124,7 +138,7 @@ public enum Brain {
 
     /// `obsidian://open?path=<absolute note path>`, the path percent-encoded in full ("/" too).
     public static func obsidianURL(vault: String, note: String) -> URL? {
-        let full = (vault as NSString).appendingPathComponent(note)
+        guard let full = notePath(vault: vault, note: note) else { return nil }
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
         guard let encoded = full.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
         return URL(string: "obsidian://open?path=\(encoded)")

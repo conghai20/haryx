@@ -110,3 +110,22 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     m.failingNotified = true
     #expect(try JSONDecoder().decode(BrainNoticeMemory.self, from: JSONEncoder().encode(m)) == m)
 }
+
+@Test func sameCopyAsWindowsForSizeAndNoSync() {
+    #expect(Brain.lfsText(52_428_800) == "52.4 MB in Git LFS")
+    #expect(Brain.lfsText(0) == "0.0 MB in Git LFS")
+}
+
+@Test func repoValuesThatAreFlagsAreRefused() {
+    #expect(Brain.validRepo("conghai20/second-brain"))
+    #expect(!Brain.validRepo("--upload-pack=x"))
+    #expect(!Brain.validRepo("  "))
+    #expect(!Brain.validRepo("a/b\n"))
+}
+
+@Test func notePathsStayInsideTheVault() {
+    #expect(Brain.notePath(vault: "/v", note: "inbox/a.md") == "/v/inbox/a.md")
+    #expect(Brain.notePath(vault: "/v", note: "../etc/passwd") == nil)
+    #expect(Brain.notePath(vault: "/v", note: "/etc/passwd") == nil)
+    #expect(Brain.obsidianURL(vault: "/v", note: "a/../../x.md") == nil)
+}

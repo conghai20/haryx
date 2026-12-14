@@ -16,13 +16,16 @@ class BrainStore {
   busy = $state<string | null>(null);
   /** The last failed command's message, shown inline on the page. */
   error = $state<string | null>(null);
+  /** Why the status could not be read; shown only while there is no status at all. */
+  loadError = $state<string | null>(null);
   #listening = false;
 
   async load(): Promise<void> {
     try {
       this.status = parseBrainStatus(await api.brain({ action: "status" }));
+      this.loadError = null;
     } catch (e) {
-      this.error = message(e);
+      this.loadError = message(e);
     }
   }
 

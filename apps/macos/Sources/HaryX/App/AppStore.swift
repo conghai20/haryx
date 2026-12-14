@@ -129,7 +129,8 @@ final class AppStore {
                 await self?.pollFeed()
                 // A local read (no network): keeps the Second brain notifications going with the
                 // page and the panel closed.
-                await self?.brain.reload()
+                // Detached: a slow `brain status` must never hold up the provider refresh.
+                if let brain = self?.brain { Task { await brain.reload() } }
                 let seconds = max(15, Prefs.d.double(forKey: Prefs.refreshSeconds))
                 try? await Task.sleep(for: .seconds(seconds))
             }

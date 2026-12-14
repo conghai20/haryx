@@ -96,7 +96,7 @@ struct BrainConflictsBlock: View {
                     Text(note).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 8)
                     Button("Show in Finder") {
-                        NSWorkspace.shared.selectFile((vault as NSString).appendingPathComponent(note), inFileViewerRootedAtPath: "")
+                        if let path = Brain.notePath(vault: vault, note: note) { NSWorkspace.shared.selectFile(path, inFileViewerRootedAtPath: "") }
                     }
                     Button("Open in Obsidian") {
                         if let url = Brain.obsidianURL(vault: vault, note: note) { NSWorkspace.shared.open(url) }

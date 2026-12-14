@@ -18,9 +18,12 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::cli::{DEFAULT_TIMEOUT, Output};
 use crate::state::AppState;
 
-/// `init` clones, `sync` pulls and pushes LFS files, `auth --wecoap` waits up to 5 minutes for the
-/// browser: give them longer than a normal command.
-const LONG_TIMEOUT: Duration = Duration::from_secs(6 * 60);
+/// `init` clones and `sync` pulls and pushes LFS files: a first clone with many recordings takes
+/// long, and the CLI already bounds each git command (10 minutes). Killing `haryx` early would
+/// leave its git children running on a half-done clone, so this ceiling is only a last resort.
+const WORK_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// `auth --wecoap` waits up to 5 minutes for the browser.
+const LINK_TIMEOUT: Duration = Duration::from_secs(6 * 60);
 /// How often the background loop reads the status (the scheduled sync runs every 2 minutes).
 const POLL: Duration = Duration::from_secs(120);
 /// `failedSyncs` at which "sync keeps failing" is posted, once per streak.
@@ -98,7 +101,8 @@ impl BrainAction {
 
     fn timeout(&self) -> Duration {
         match self {
-            BrainAction::Init { .. } | BrainAction::Sync | BrainAction::AuthWecoap => LONG_TIMEOUT,
+            BrainAction::Init { .. } | BrainAction::Sync => WORK_TIMEOUT,
+            BrainAction::AuthWecoap => LINK_TIMEOUT,
             _ => DEFAULT_TIMEOUT,
         }
     }
@@ -388,7 +392,8 @@ mod tests {
             action(json!({"action": "authWecoap"})).argv().unwrap(),
             ["brain", "auth", "--wecoap", "--json"]
         );
-        assert_eq!(BrainAction::Sync.timeout(), LONG_TIMEOUT);
+        assert_eq!(BrainAction::Sync.timeout(), WORK_TIMEOUT);
+        assert_eq!(BrainAction::AuthWecoap.timeout(), LINK_TIMEOUT);
         assert_eq!(BrainAction::Status.timeout(), DEFAULT_TIMEOUT);
     }
 

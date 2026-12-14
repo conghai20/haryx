@@ -83,7 +83,7 @@ export function stateLabel(state: BrainState): string {
 /** "owner/name" for a GitHub URL; anything else as given. */
 export function repoLabel(repo: string | null): string {
   if (!repo) return "";
-  const m = /^(?:https:\/\/github\.com\/|git@github\.com:)([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(repo.trim());
+  const m = /^(?:https?:\/\/github\.com\/|git@github\.com:)([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(repo.trim());
   return m?.[1] ?? repo;
 }
 
@@ -104,20 +104,12 @@ export function authLabel(auth: BrainAuth): string {
 
 /** "52.4 MB in Git LFS" (decimal units, one decimal, as macOS's file sizes). */
 export function lfsText(bytes: number): string {
-  const units = ["bytes", "KB", "MB", "GB", "TB"];
-  let v = bytes;
-  let u = 0;
-  while (v >= 1000 && u < units.length - 1) {
-    v /= 1000;
-    u++;
-  }
-  const n = u === 0 ? String(v) : v.toFixed(1);
-  return `${n} ${units[u]} in Git LFS`;
+  return `${(bytes / 1e6).toFixed(1)} MB in Git LFS`;
 }
 
 /** The linked agents' subtitle under Link AI agents. */
 export function agentsCaption(linked: string[]): string {
-  return linked.length ? `Linked: ${linked.join(", ")}` : "Tells your AI agents where the vault is and how to write to it.";
+  return linked.length ? linked.join(", ") : "Tells your AI agents where the vault is and how to write to it.";
 }
 
 /** The flyout row's state words. */

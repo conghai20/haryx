@@ -69,7 +69,7 @@ describe("brain words", () => {
   it("formats the LFS size in decimal units", () => {
     expect(lfsText(52428800)).toBe("52.4 MB in Git LFS");
     expect(lfsText(1_500_000)).toBe("1.5 MB in Git LFS");
-    expect(lfsText(0)).toBe("0 bytes in Git LFS");
+    expect(lfsText(0)).toBe("0.0 MB in Git LFS");
   });
 
   it("words the flyout row by state", () => {

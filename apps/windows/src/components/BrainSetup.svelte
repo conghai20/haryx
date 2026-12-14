@@ -27,21 +27,19 @@
   }
 </script>
 
-<section class="settings-section" aria-labelledby="brain-setup">
+<section class="settings-section" aria-label="Second brain setup">
   <p class="secondary tagline">{BRAIN_TAGLINE}</p>
   <div class="settings-head">
     {#if status.repo}
       <h2 id="brain-setup">Set up from <code>{repoLabel(status.repo)}</code></h2>
-    {:else}
-      <h2 id="brain-setup">Set up</h2>
     {/if}
   </div>
   {#if !status.repo}
-    <Setting label="Repository" caption="A private GitHub repository for the vault." for="brain-repo">
+    <Setting label="Repository" for="brain-repo">
       <input id="brain-repo" bind:value={repo} placeholder="owner/name" spellcheck="false" autocomplete="off" />
     </Setting>
   {/if}
-  <Setting label="Folder" caption="Where the vault lives on this PC." for="brain-folder">
+  <Setting label="Folder" for="brain-folder">
     <input id="brain-folder" class="path" value={folder} readonly title={folder} />
     <button onclick={choose}>Choose folder…</button>
   </Setting>

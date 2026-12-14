@@ -25,7 +25,8 @@
         <li>
           <span class="note truncate" title={note}>{note}</span>
           <button onclick={() => brain.reveal(note)}>Show folder</button>
-          <button onclick={() => brain.openNote(note)}>Open in Obsidian</button>
+          <!-- A note link only opens in a vault Obsidian already knows; otherwise "file not found". -->
+          {#if status.obsidian === "registered"}<button onclick={() => brain.openNote(note)}>Open in Obsidian</button>{/if}
         </li>
       {/each}
     </ul>

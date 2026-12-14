@@ -105,8 +105,12 @@ struct BrainConflictsBlock: View {
                     Button("Show in Finder") {
                         if let path = Brain.notePath(vault: vault, note: note) { NSWorkspace.shared.selectFile(path, inFileViewerRootedAtPath: "") }
                     }
-                    Button("Open in Obsidian") {
-                        if let url = Brain.obsidianURL(vault: vault, note: note) { NSWorkspace.shared.open(url) }
+                    // A note link only opens in a vault Obsidian already knows; otherwise Obsidian
+                    // answers "file not found".
+                    if status.obsidian == "registered" {
+                        Button("Open in Obsidian") {
+                            if let url = Brain.obsidianURL(vault: vault, note: note) { NSWorkspace.shared.open(url) }
+                        }
                     }
                 }
                 .buttonStyle(.glass).controlSize(.small)

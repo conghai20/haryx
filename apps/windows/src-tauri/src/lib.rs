@@ -4,6 +4,7 @@
 mod account;
 mod autostart;
 mod autoswitch;
+mod brain;
 mod cli;
 mod codex;
 mod commands;
@@ -61,6 +62,7 @@ pub fn run() {
             app.manage(sync::Syncer::default());
             app.manage(desktop::Desktops::default());
             app.manage(codex::CodexWatch::default());
+            app.manage(brain::Brain::default());
             tray::build(&handle)?;
             state::start_loops(&handle, tray::update);
             tray::start_animation(&handle);
@@ -72,6 +74,7 @@ pub fn run() {
             weekly::start_loop(&handle);
             codex::start(&handle);
             sync::start_loop(&handle);
+            brain::start_loop(&handle);
             if !prefs.live_usage_defaulted {
                 default_live_usage(Arc::clone(&state));
             }
@@ -125,6 +128,10 @@ pub fn run() {
             commands::sync_info,
             commands::desktop_rows,
             team::team,
+            brain::brain,
+            brain::brain_reveal,
+            brain::brain_open_note,
+            brain::brain_open_repo,
             terminal_path::terminal_command,
             terminal_path::add_to_path,
         ])

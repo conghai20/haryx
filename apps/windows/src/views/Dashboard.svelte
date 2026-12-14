@@ -22,6 +22,7 @@
   import AutoSwitch from "../panes/AutoSwitch.svelte";
   import Wake from "../panes/Wake.svelte";
   import Mappings from "../panes/Mappings.svelte";
+  import SecondBrain from "../panes/SecondBrain.svelte";
   import Profiles from "../panes/Profiles.svelte";
   import Tools from "../panes/Tools.svelte";
   import AiSettings from "../panes/AiSettings.svelte";
@@ -48,6 +49,7 @@
     { id: "profiles", group: "Set up", title: "Setup profiles", icon: "profiles", component: Profiles },
     { id: "settings", group: "Set up", title: "AI settings", icon: "settings", component: AiSettings },
     { id: "tools", group: "Set up", title: "Backup & maintenance", icon: "backup", component: Tools },
+    { id: "secondBrain", group: "Set up", title: "Second brain", icon: "brain", component: SecondBrain },
     // Reached from the sidebar footer, not listed.
     { id: "account", group: "", title: "HaryX account", icon: "account", component: Account },
     { id: "team", group: "HaryX", title: "Team", icon: "team", component: Team },
@@ -92,7 +94,7 @@
     }
   }
 
-  /** The panes the sidebar lists, in order: Ctrl+1..9 opens the first nine (Accounts to Backup). */
+  /** The panes the sidebar lists, in order: Ctrl+1..9 opens the first nine (Accounts to AI settings). */
   let listed = $derived(panes.filter((p) => p.group !== ""));
 
   let navList = $state<HTMLElement>();

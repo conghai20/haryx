@@ -2,7 +2,8 @@
 
 Status: **building**, 2026-12-14. Approved by the owner on 2026-12-14 with everything in scope;
 the Second brain page goes under **Set up** in the sidebar; delivered as stacked PRs (CLI, then
-both apps). CLI built (tasks 1–8); apps next; the realm steps of task 7 wait on the owner.
+both apps). CLI and both apps built (tasks 1–11); the realm steps of task 7 and the first real
+use (task 12) wait on the owner.
 
 A second brain is an Obsidian vault kept in a private GitHub repository, synced both ways on every
 machine that runs HaryX. Obsidian, local AI agents, cloud agents and GitHub web edits all write to
@@ -300,9 +301,9 @@ disabled Set up. Show folder opens Explorer.
 | 6b | ✅ `brain open` and the `obsidian` status field: read `obsidian.json` per OS, the three cases | CLI | `cargo test` with fixture `obsidian.json` files (registered, other vaults only, missing) |
 | 7 | WeCoAp `github-repo` link (realm steps in `deploy/`, client link flow, broker token read) | realm, CLI | one real link and one real push from this Mac |
 | 8 | ✅ Parser, help, `--json`; `cargo fmt --check`, `clippy` | CLI | `cargo test` |
-| 9 | macOS page (folder picker, Open in Obsidian), panel row, notifications | macOS | `swift build`, `swift test`; installed from the DMG and checked on screen: Set up disabled until a folder is chosen, Open in Obsidian in all three Obsidian states |
-| 10 | Windows page (folder picker, Open in Obsidian), flyout row, notifications | Windows | `npm run check`, `npm test`, `cargo test` in `src-tauri` |
-| 11 | User guide, landing guide, `CHANGELOG.md`, roadmap | docs | — |
+| 9 | ✅ macOS page (folder picker, Open in Obsidian), panel row, notifications | macOS | `swift build`, `swift test`; installed from the DMG and checked on screen: Set up disabled until a folder is chosen, Open in Obsidian in all three Obsidian states |
+| 10 | ✅ Windows page (folder picker, Open in Obsidian), flyout row, notifications | Windows | `npm run check`, `npm test`, `cargo test` in `src-tauri` |
+| 11 | ✅ User guide, landing guide, `CHANGELOG.md`, roadmap | docs | — |
 | 12 | First real use: choose `~/Documents/Personal Vault` in the picker and init it to `conghai20/second-brain`, then clone on a second machine | all | an edit on each side reaches the other; a conflict shows markers and holds the push |
 
 Tasks 2–6 build on 1 and on each other's module; 9 and 10 depend on 8 and can run side by side.

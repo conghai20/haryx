@@ -1,6 +1,7 @@
 // Calls into the Rust backend. Every CLI call goes through `haryx` (allowlisted verbs, no shell).
 
 import { invoke } from "@tauri-apps/api/core";
+import type { BrainAction } from "./brain";
 import type { DesktopRow } from "./desktop";
 import type { TeamAction } from "./team";
 import type { InstallTool, Job, LoginView, Mapping, Prefs, RunResult, Snapshot, SyncInfo, SyncResult, TerminalCommand, TerminalId, UpdateMode } from "./types";
@@ -64,6 +65,13 @@ export const api = {
   syncInfo: () => invoke<SyncInfo>("sync_info"),
   /** One `haryx team` command, built and checked in the backend (`team.rs`): its JSON, or a failure. */
   team: (action: TeamAction) => invoke<unknown>("team", { action }),
+  /** One `haryx brain` command, built and checked in the backend (`brain.rs`): its JSON; a failure rejects with its message. */
+  brain: (action: BrainAction) => invoke<unknown>("brain", { action }),
+  /** Show the vault folder, or one of its notes selected, in Explorer. */
+  brainReveal: (note?: string) => invoke<void>("brain_reveal", { note: note ?? null }),
+  /** Open one vault note in Obsidian (`obsidian://open?path=…`). */
+  brainOpenNote: (note: string) => invoke<void>("brain_open_note", { note }),
+  brainOpenRepo: () => invoke<void>("brain_open_repo"),
   updateSet: (opts: { mode?: UpdateMode; skip?: string }) =>
     invoke<void>("update_set", { mode: opts.mode ?? null, skip: opts.skip ?? null }),
 };

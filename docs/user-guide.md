@@ -768,6 +768,11 @@ haryx brain disconnect             # stop syncing on this machine; your notes st
   each other. `haryx brain doctor` warns when it is installed.
 - **Linux** has no background installer: `haryx brain schedule on` prints a systemd user timer
   and a crontab line to paste.
+- **In the apps**: the **Second brain** page (last under Set up) sets it up in three steps (GitHub sign-in,
+  repository, folder) with a folder picker, and **Open in Obsidian** is one click away on the page, in the menu bar panel and
+  in the tray flyout. The apps notify about a new conflict, three failed syncs in a row and a lost
+  GitHub sign-in, with their own switch in **AI settings**. Its Vault section has **Change
+  folder…** and **Disconnect this Mac** (Windows: **this PC**), which asks first and keeps your notes.
 
 ---
 

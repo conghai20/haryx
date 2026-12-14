@@ -1,0 +1,593 @@
+//! Second brain (`haryx brain …`): the Second brain page, the tray flyout's row and the three
+//! notifications. As in `team.rs`, the UI names one [`BrainAction`] with typed values and the argv is
+//! built here from fixed words; a pasted token goes on stdin, never in argv.
+//!
+//! Every status the CLI prints (`status`, `init`, `sync`; contract
+//! `packages/contracts/haryx/brain-status.json`) is kept as the last one seen, sent to every window
+//! as `brain-status`, and compared with what was already notified (kept in `brain-notified.json`,
+//! so a relaunch does not notify again).
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::cli::{DEFAULT_TIMEOUT, Output};
+use crate::state::AppState;
+
+/// `init` clones and `sync` pulls and pushes LFS files: a first clone with many recordings takes
+/// long, and the CLI already bounds each git command (10 minutes). Killing `haryx` early would
+/// leave its git children running on a half-done clone, so this ceiling is only a last resort.
+const WORK_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// `auth --wecoap` waits up to 5 minutes for the browser.
+const LINK_TIMEOUT: Duration = Duration::from_secs(6 * 60);
+/// How often the background loop reads the status (the scheduled sync runs every 2 minutes).
+const POLL: Duration = Duration::from_secs(120);
+/// `failedSyncs` at which "sync keeps failing" is posted, once per streak.
+pub const FAILING_AT: u64 = 3;
+const NOTIFIED_FILE: &str = "brain-notified.json";
+const MAX_TEXT: usize = 1024;
+const MAX_TOKEN: usize = 4096;
+
+/// One `haryx brain` command the UI may run.
+#[derive(Clone, Deserialize, PartialEq, Eq)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum BrainAction {
+    Status,
+    Init {
+        path: String,
+        repo: Option<String>,
+    },
+    Sync,
+    /// Use another folder for the vault: an empty one, or a copy of it.
+    Move {
+        path: String,
+    },
+    /// Stop syncing on this PC; the notes stay.
+    Disconnect,
+    Open,
+    Pause,
+    Resume,
+    Schedule {
+        on: bool,
+    },
+    Agents {
+        on: bool,
+    },
+    AuthWecoap,
+    /// The token reaches the CLI on stdin only.
+    AuthToken {
+        token: String,
+    },
+}
+
+impl BrainAction {
+    /// The argv after `haryx`, or why a value was refused.
+    pub fn argv(&self) -> Result<Vec<String>, String> {
+        let words: Vec<&str> = match self {
+            BrainAction::Status => vec!["status"],
+            BrainAction::Init { path, repo } => {
+                let mut w = vec!["init", text(path, "Choose a folder.")?];
+                if let Some(repo) = repo.as_deref().filter(|r| !r.trim().is_empty()) {
+                    w.extend(["--repo", text(repo, "Enter the repository as owner/name.")?]);
+                }
+                w
+            }
+            BrainAction::Sync => vec!["sync"],
+            BrainAction::Move { path } => vec!["move", text(path, "Choose a folder.")?],
+            BrainAction::Disconnect => vec!["disconnect"],
+            BrainAction::Open => vec!["open"],
+            BrainAction::Pause => vec!["pause"],
+            BrainAction::Resume => vec!["resume"],
+            BrainAction::Schedule { on } => vec!["schedule", on_off(*on)],
+            BrainAction::Agents { on } => vec!["agents", on_off(*on)],
+            BrainAction::AuthWecoap => vec!["auth", "--wecoap"],
+            BrainAction::AuthToken { token } => {
+                let t = token.trim();
+                if t.is_empty() || t.len() > MAX_TOKEN || t.chars().any(char::is_whitespace) {
+                    return Err("Paste the token.".into());
+                }
+                vec!["auth", "--token", "-"]
+            }
+        };
+        Ok(std::iter::once("brain")
+            .chain(words)
+            .chain(std::iter::once("--json"))
+            .map(str::to_owned)
+            .collect())
+    }
+
+    fn stdin(&self) -> Option<String> {
+        match self {
+            BrainAction::AuthToken { token } => Some(token.trim().to_owned()),
+            _ => None,
+        }
+    }
+
+    fn timeout(&self) -> Duration {
+        match self {
+            BrainAction::Init { .. } | BrainAction::Move { .. } | BrainAction::Sync => WORK_TIMEOUT,
+            BrainAction::AuthWecoap => LINK_TIMEOUT,
+            _ => DEFAULT_TIMEOUT,
+        }
+    }
+}
+
+fn on_off(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
+
+/// A folder or repository: never a flag, no control characters.
+fn text<'a>(value: &'a str, refusal: &str) -> Result<&'a str, String> {
+    let value = value.trim();
+    let ok = !value.is_empty()
+        && value.len() <= MAX_TEXT
+        && !value.starts_with('-')
+        && !value.chars().any(char::is_control);
+    ok.then_some(value).ok_or_else(|| refusal.to_owned())
+}
+
+/// The last line of stdout that is a JSON object (`auth --wecoap` prints a `browser` event first).
+fn last_json(stdout: &str) -> Option<Value> {
+    stdout
+        .lines()
+        .rev()
+        .filter_map(|l| serde_json::from_str::<Value>(l.trim()).ok())
+        .find(Value::is_object)
+}
+
+pub fn is_status(doc: &Value) -> bool {
+    doc.get("configured").is_some()
+}
+
+/// The CLI's answer: a status (also after a failed sync, which prints one and exits 1), another
+/// `{"ok": true, …}` document, or the failure's message.
+pub fn outcome(out: &Output) -> Result<Value, String> {
+    match last_json(&out.stdout) {
+        Some(doc) if is_status(&doc) => Ok(doc),
+        Some(doc) if doc.get("ok").and_then(Value::as_bool) == Some(false) => Err(doc
+            .get("message")
+            .and_then(Value::as_str)
+            .map_or_else(|| out.error_message(), str::to_owned)),
+        Some(doc) if out.success() => Ok(doc),
+        _ => Err(out.error_message()),
+    }
+}
+
+/// What was already notified, so each condition notifies once.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Notified {
+    pub conflicts: Vec<String>,
+    pub failing: bool,
+    pub auth: bool,
+}
+
+/// The notices `status` raises against what was notified before, and what is notified after.
+pub fn notices(before: &Notified, status: &Value) -> (Vec<(String, String)>, Notified) {
+    let conflicts: Vec<String> = status["conflicts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c.as_str().map(str::to_owned))
+        .collect();
+    let failing = status["failedSyncs"].as_u64().unwrap_or(0) >= FAILING_AT;
+    let error = &status["error"];
+    let auth = error["kind"].as_str() == Some("auth");
+    let mut out: Vec<(String, String)> = conflicts
+        .iter()
+        .filter(|c| !before.conflicts.contains(c))
+        .map(|c| {
+            (
+                format!("Second brain: conflict in {c}"),
+                "Remove the conflict markers; pushes are held until then.".to_owned(),
+            )
+        })
+        .collect();
+    if failing && !before.failing {
+        let failed = status["failedSyncs"].as_u64().unwrap_or(0);
+        let message = error["message"]
+            .as_str()
+            .filter(|m| !m.is_empty())
+            .map_or_else(|| format!("The last {failed} syncs failed."), str::to_owned);
+        out.push(("Second brain: sync keeps failing".into(), message));
+    }
+    if auth && !before.auth {
+        out.push((
+            "Second brain: sign in to GitHub".into(),
+            "Open Second brain to choose a way in.".into(),
+        ));
+    }
+    let after = Notified {
+        conflicts,
+        failing,
+        auth,
+    };
+    (out, after)
+}
+
+/// A vault-relative note path from the status: relative, and never leaving the vault.
+pub fn note_path(vault: &Path, note: &str) -> Result<PathBuf, String> {
+    let parts: Vec<&str> = note.split(['/', '\\']).collect();
+    let inside = parts
+        .iter()
+        .all(|p| !p.is_empty() && *p != "." && *p != ".." && !p.contains(':'));
+    if !inside {
+        return Err("Not a note in the vault.".into());
+    }
+    Ok(parts
+        .iter()
+        .fold(vault.to_path_buf(), |path, p| path.join(p)))
+}
+
+/// `obsidian://open?path=…` for one file, its path percent-encoded.
+pub fn obsidian_url(file: &Path) -> String {
+    let mut url = String::from("obsidian://open?path=");
+    for b in file.to_string_lossy().bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+            url.push(b as char);
+        } else {
+            url.push_str(&format!("%{b:02X}"));
+        }
+    }
+    url
+}
+
+/// The last status seen, for the vault path the reveal and note commands use.
+#[derive(Default)]
+pub struct Brain {
+    last: Mutex<Option<Value>>,
+}
+
+impl Brain {
+    fn vault(&self) -> Result<PathBuf, String> {
+        self.last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .filter(|s| s["configured"].as_bool() == Some(true))
+            .and_then(|s| s["path"].as_str())
+            .map(PathBuf::from)
+            .ok_or_else(|| "Second brain isn't set up on this PC.".into())
+    }
+
+    /// The vault repository's page on GitHub, from the last status (never from the page).
+    fn repo_page(&self) -> Result<String, String> {
+        self.last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|s| s["repo"].as_str().and_then(repo_page))
+            .ok_or_else(|| "The repository is not on GitHub.".into())
+    }
+
+    fn configured(&self) -> Option<bool> {
+        self.last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|s| s["configured"].as_bool() == Some(true))
+    }
+}
+
+fn run(app: &AppHandle, action: &BrainAction) -> Result<Value, String> {
+    let argv = action.argv()?;
+    let cli = app.state::<Arc<AppState>>().cli()?;
+    let args: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let stdin = action.stdin();
+    let out = cli
+        .run(&args, stdin.as_deref(), &[], action.timeout())
+        .map_err(|e| e.to_string())?;
+    let doc = outcome(&out)?;
+    if is_status(&doc) {
+        observe(app, &doc);
+    }
+    Ok(doc)
+}
+
+/// Keep `status`, send it to every window, and post what it newly raises.
+fn observe(app: &AppHandle, status: &Value) {
+    let brain = app.state::<Brain>();
+    let mut last = brain.last.lock().unwrap_or_else(|e| e.into_inner());
+    *last = Some(status.clone());
+    let _ = app.emit("brain-status", status);
+    let file = app.state::<Arc<AppState>>().config_dir.join(NOTIFIED_FILE);
+    let before: Notified = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let (posts, after) = notices(&before, status);
+    if after != before
+        && let Ok(text) = serde_json::to_string(&after)
+        && let Err(e) = std::fs::write(&file, text)
+    {
+        log::warn!("brain: cannot keep what was notified: {e}");
+    }
+    drop(last);
+    if !app.state::<Arc<AppState>>().prefs().notify_brain {
+        return;
+    }
+    for (title, body) in posts {
+        crate::notify::show(app, &title, &body);
+    }
+}
+
+/// Read the status every [`POLL`] while Second brain is set up here, so conflicts and failures
+/// notify with no window open. A PC without it is read once, then again only after the page ran a
+/// command that set it up.
+pub fn start_loop(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            if app.state::<Brain>().configured() != Some(false) {
+                let _ = run(&app, &BrainAction::Status);
+            }
+            std::thread::sleep(POLL);
+        }
+    });
+}
+
+/// Run one brain command: its JSON, or the failure's message.
+#[tauri::command]
+pub async fn brain(app: AppHandle, action: BrainAction) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || run(&app, &action))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Show the vault folder, or `note` selected in it, in Explorer.
+#[tauri::command]
+pub fn brain_reveal(brain: State<'_, Brain>, note: Option<String>) -> Result<(), String> {
+    let vault = brain.vault()?;
+    let args: Vec<std::ffi::OsString> = match note {
+        None => vec![vault.into_os_string()],
+        Some(note) => {
+            let file = note_path(&vault, &note)?.into_os_string();
+            if cfg!(windows) {
+                vec!["/select,".into(), file]
+            } else {
+                vec!["-R".into(), file]
+            }
+        }
+    };
+    crate::commands::explorer(&args)
+}
+
+/// Open one conflicted note in Obsidian.
+#[tauri::command]
+pub fn brain_open_note(brain: State<'_, Brain>, note: String) -> Result<(), String> {
+    let file = note_path(&brain.vault()?, &note)?;
+    crate::updater::open_in_browser(&obsidian_url(&file))
+}
+
+/// `https://github.com/<owner>/<name>` for a github.com remote whose owner and name are plain
+/// (letters, digits, `_ . -`, not `.` or `..`); `None` for anything else.
+pub fn repo_page(repo: &str) -> Option<String> {
+    let rest = repo
+        .strip_prefix("https://github.com/")
+        .or_else(|| repo.strip_prefix("git@github.com:"))?;
+    let rest = rest.trim_end_matches('/');
+    let rest = rest.strip_suffix(".git").unwrap_or(rest);
+    let parts: Vec<&str> = rest.split('/').collect();
+    let plain = |p: &&str| {
+        !p.is_empty()
+            && *p != "."
+            && *p != ".."
+            && p.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
+    };
+    (parts.len() == 2 && parts.iter().all(plain))
+        .then(|| format!("https://github.com/{}/{}", parts[0], parts[1]))
+}
+
+/// Open the vault repository's page on GitHub.
+#[tauri::command]
+pub fn brain_open_repo(brain: State<'_, Brain>) -> Result<(), String> {
+    crate::updater::open_in_browser(&brain.repo_page()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn move_and_disconnect_build_fixed_words() {
+        assert_eq!(
+            action(json!({"action": "move", "path": "C:/Vault"}))
+                .argv()
+                .unwrap(),
+            ["brain", "move", "C:/Vault", "--json"]
+        );
+        assert!(
+            action(json!({"action": "move", "path": "--all"}))
+                .argv()
+                .is_err()
+        );
+        assert_eq!(
+            action(json!({"action": "disconnect"})).argv().unwrap(),
+            ["brain", "disconnect", "--json"]
+        );
+    }
+
+    #[test]
+    fn only_a_plain_github_repository_has_a_page() {
+        assert_eq!(
+            repo_page("https://github.com/conghai20/second-brain.git").as_deref(),
+            Some("https://github.com/conghai20/second-brain")
+        );
+        assert_eq!(
+            repo_page("git@github.com:a/b").as_deref(),
+            Some("https://github.com/a/b")
+        );
+        for bad in [
+            "https://gitlab.com/a/b.git",
+            "https://github.com/a",
+            "https://github.com/a/b/c",
+            "https://github.com/a/..",
+            "https://github.com/a/b c",
+            "https://github.com/a/b?x=1",
+            "https://github.com.evil.com/a/b",
+            "/srv/repo.git",
+        ] {
+            assert_eq!(repo_page(bad), None, "{bad}");
+        }
+    }
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!(
+            "../../../../packages/contracts/haryx/brain-status.json"
+        ))
+        .unwrap()
+    }
+
+    fn action(v: Value) -> BrainAction {
+        serde_json::from_value(v).unwrap()
+    }
+
+    fn out(status: i32, stdout: &str) -> Output {
+        Output {
+            status,
+            stdout: stdout.into(),
+            stderr: String::new(),
+        }
+    }
+
+    #[test]
+    fn argv_is_built_from_fixed_words() {
+        let init = action(json!({"action": "init", "path": "C:\\Vault", "repo": "me/notes"}));
+        assert_eq!(
+            init.argv().unwrap(),
+            ["brain", "init", "C:\\Vault", "--repo", "me/notes", "--json"]
+        );
+        let synced = action(json!({"action": "init", "path": "C:\\Vault", "repo": null}));
+        assert_eq!(
+            synced.argv().unwrap(),
+            ["brain", "init", "C:\\Vault", "--json"]
+        );
+        let schedule = action(json!({"action": "schedule", "on": false}));
+        assert_eq!(
+            schedule.argv().unwrap(),
+            ["brain", "schedule", "off", "--json"]
+        );
+        let agents = action(json!({"action": "agents", "on": true}));
+        assert_eq!(agents.argv().unwrap(), ["brain", "agents", "on", "--json"]);
+        assert_eq!(
+            action(json!({"action": "authWecoap"})).argv().unwrap(),
+            ["brain", "auth", "--wecoap", "--json"]
+        );
+        assert_eq!(BrainAction::Sync.timeout(), WORK_TIMEOUT);
+        assert_eq!(BrainAction::AuthWecoap.timeout(), LINK_TIMEOUT);
+        assert_eq!(BrainAction::Status.timeout(), DEFAULT_TIMEOUT);
+    }
+
+    #[test]
+    fn the_token_goes_on_stdin_never_in_argv() {
+        let a = action(json!({"action": "authToken", "token": " github_pat_abc \n"}));
+        let argv = a.argv().unwrap();
+        assert_eq!(argv, ["brain", "auth", "--token", "-", "--json"]);
+        assert!(!argv.iter().any(|w| w.contains("github_pat")));
+        assert_eq!(a.stdin().as_deref(), Some("github_pat_abc"));
+        let empty = action(json!({"action": "authToken", "token": "  "}));
+        assert!(empty.argv().is_err());
+    }
+
+    #[test]
+    fn flags_and_unknown_actions_are_refused() {
+        let flag = action(json!({"action": "init", "path": "--repo", "repo": null}));
+        assert!(flag.argv().is_err());
+        let repo = action(json!({"action": "init", "path": "C:\\V", "repo": "-x"}));
+        assert!(repo.argv().is_err());
+        assert!(serde_json::from_value::<BrainAction>(json!({"action": "gitCredential"})).is_err());
+    }
+
+    #[test]
+    fn outcome_reads_status_envelopes_and_events() {
+        let status = r#"{"configured":true,"state":"error"}"#;
+        assert_eq!(outcome(&out(1, status)).unwrap()["state"], "error");
+        let fail = r#"{"ok":false,"code":"refused","message":"Not a token."}"#;
+        assert_eq!(outcome(&out(1, fail)).unwrap_err(), "Not a token.");
+        let auth =
+            "{\"event\":\"browser\",\"url\":\"https://x\"}\n{\"ok\":true,\"auth\":\"wecoap\"}\n";
+        assert_eq!(outcome(&out(0, auth)).unwrap()["auth"], "wecoap");
+        assert_eq!(
+            outcome(&out(2, "boom")).unwrap_err(),
+            "boom",
+            "plain words are the message"
+        );
+    }
+
+    #[test]
+    fn the_fixture_notifies_its_conflict_once() {
+        let status = fixture();
+        let (posts, after) = notices(&Notified::default(), &status);
+        assert_eq!(
+            posts,
+            [(
+                "Second brain: conflict in inbox/2026-12-14 Standup.md".to_owned(),
+                "Remove the conflict markers; pushes are held until then.".to_owned()
+            )]
+        );
+        let (again, _) = notices(&after, &status);
+        assert!(again.is_empty());
+    }
+
+    #[test]
+    fn failures_notify_at_three_once_per_streak_and_auth_newly() {
+        let failing = json!({"configured": true, "conflicts": [], "failedSyncs": 3,
+            "error": {"kind": "auth", "message": "GitHub refused the sign-in."}});
+        let (posts, after) = notices(&Notified::default(), &failing);
+        let titles: Vec<&str> = posts.iter().map(|(t, _)| t.as_str()).collect();
+        assert_eq!(
+            titles,
+            [
+                "Second brain: sync keeps failing",
+                "Second brain: sign in to GitHub"
+            ]
+        );
+        assert_eq!(posts[0].1, "GitHub refused the sign-in.");
+        let more = json!({"configured": true, "failedSyncs": 4, "error": {"kind": "auth"}});
+        assert!(notices(&after, &more).0.is_empty());
+        let healed = json!({"configured": true, "failedSyncs": 0, "error": null});
+        let (none, reset) = notices(&after, &healed);
+        assert!(none.is_empty());
+        assert_eq!(reset, Notified::default());
+        let two = json!({"configured": true, "failedSyncs": 2, "error": {"kind": "network"}});
+        assert!(notices(&reset, &two).0.is_empty());
+        let wordless = json!({"configured": true, "failedSyncs": 3, "error": null});
+        assert_eq!(
+            notices(&reset, &wordless).0[0].1,
+            "The last 3 syncs failed."
+        );
+    }
+
+    #[test]
+    fn notes_stay_inside_the_vault() {
+        let vault = Path::new("vault");
+        assert_eq!(
+            note_path(vault, "inbox/a.md").unwrap(),
+            vault.join("inbox").join("a.md")
+        );
+        for bad in [
+            "",
+            "../x.md",
+            "inbox/../../x",
+            "/etc/passwd",
+            "a\\..\\..\\x",
+            "C:x",
+        ] {
+            assert!(note_path(vault, bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn obsidian_urls_encode_the_path() {
+        assert_eq!(
+            obsidian_url(Path::new("/Users/me/My Vault/a&b.md")),
+            "obsidian://open?path=%2FUsers%2Fme%2FMy%20Vault%2Fa%26b.md"
+        );
+    }
+}

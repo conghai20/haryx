@@ -43,21 +43,21 @@ enum DashboardHeading: String, CaseIterable, Identifiable {
 }
 
 enum DashboardSection: String, CaseIterable, Identifiable {
-    case accounts, usage, sessions, autoSwitch, wake, mappings, profiles, config, maintenance, haryxAccount, team, preferences, about
+    case accounts, usage, sessions, autoSwitch, wake, mappings, profiles, config, maintenance, secondBrain, haryxAccount, team, preferences, about
     var id: String { rawValue }
 
     var heading: DashboardHeading {
         switch self {
         case .accounts, .usage, .sessions: .monitor
         case .autoSwitch, .wake, .mappings: .automate
-        case .profiles, .config, .maintenance: .setUp
+        case .secondBrain, .profiles, .config, .maintenance: .setUp
         case .haryxAccount, .team, .preferences, .about: .app
         }
     }
 
     var group: DashboardGroup {
         switch self {
-        case .accounts, .usage, .sessions, .autoSwitch, .wake, .mappings, .profiles, .config, .maintenance: .ai
+        case .accounts, .usage, .sessions, .autoSwitch, .wake, .mappings, .secondBrain, .profiles, .config, .maintenance: .ai
         case .haryxAccount, .team, .preferences, .about: .app
         }
     }
@@ -70,6 +70,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .autoSwitch: "Auto-switch"
         case .wake: "Wake"
         case .mappings: "Folder mappings"
+        case .secondBrain: "Second brain"
         case .profiles: "Setup profiles"
         case .config: "AI settings"
         case .maintenance: "Backup & maintenance"
@@ -88,6 +89,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .autoSwitch: "arrow.triangle.2.circlepath"
         case .wake: "alarm"
         case .mappings: "folder.badge.person.crop"
+        case .secondBrain: "brain"
         case .profiles: "shippingbox"
         case .config: "slider.horizontal.3"
         case .maintenance: "externaldrive.badge.timemachine"
@@ -281,6 +283,7 @@ struct DashboardView: View {
                 case .autoSwitch: AutoSwitchPane()
                 case .wake: ForProviders(\.wake) { WakePane() }
                 case .mappings: ForProviders(\.mappings) { MappingsPane() }
+                case .secondBrain: SecondBrainPane()
                 case .profiles: ProfilesPane()
                 case .config: ConfigPane()
                 case .maintenance: MaintenancePane()

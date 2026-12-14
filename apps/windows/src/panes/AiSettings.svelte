@@ -27,6 +27,7 @@
     { key: "notifyReset", label: "Exhausted account is ready again" },
     { key: "notifySession", label: "Claude session finished (ran 1 min or longer) or needs you" },
     { key: "notifyAutoSwitch", label: "Auto-switch problems (quarantine, all exhausted, errors)" },
+    { key: "notifyBrain", label: "Second brain conflict, sync keeps failing, sign-in needed" },
   ];
 
   let sections = $derived(otherSections(config.entries ?? []));

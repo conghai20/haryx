@@ -8,6 +8,7 @@
     disabled = false,
     indeterminate = false,
     indent = false,
+    title = undefined,
     onchange,
   }: {
     label: string;
@@ -16,6 +17,8 @@
     disabled?: boolean;
     indeterminate?: boolean;
     indent?: boolean;
+    /** A tooltip for the caption, when it is a shortened list. */
+    title?: string;
     onchange: (on: boolean) => void;
   } = $props();
 </script>
@@ -23,7 +26,7 @@
 <label class="setting" class:indent>
   <span class="setting-words">
     <span>{label}</span>
-    {#if caption}<span class="caption">{caption}</span>{/if}
+    {#if caption}<span class="caption" {title}>{caption}</span>{/if}
   </span>
   <span class="setting-control">
     <input

@@ -86,6 +86,8 @@ final class AppStore {
     let accountSync = AccountSync()
     /// Teams and shared accounts (`haryx team …`).
     let teams = TeamModel()
+    /// The second brain (`haryx brain …`): the page, the panel row and its notifications.
+    let brain = BrainModel()
 
     @ObservationIgnored private var loops: [Task<Void, Never>] = []
     @ObservationIgnored private var menuBarLoop: Task<Void, Never>?
@@ -108,6 +110,8 @@ final class AppStore {
         usage.cliProvider = { [weak self] in self?.cli }
         gemini.cliProvider = { [weak self] in self?.cli }
         antigravity.cliProvider = { [weak self] in self?.cli }
+        brain.cliProvider = { [weak self] in self?.cli }
+        brain.notify = { [weak self] in self?.notifier.post($0) }
         wireCodex()
         wireFeed()
         updates.onError = { [weak self] message in self?.flash(message, error: true) }
@@ -123,6 +127,10 @@ final class AppStore {
             while !Task.isCancelled {
                 await self?.refresh()
                 await self?.pollFeed()
+                // A local read (no network): keeps the Second brain notifications going with the
+                // page and the panel closed.
+                // Detached: a slow `brain status` must never hold up the provider refresh.
+                if let brain = self?.brain { Task { await brain.reload() } }
                 let seconds = max(15, Prefs.d.double(forKey: Prefs.refreshSeconds))
                 try? await Task.sleep(for: .seconds(seconds))
             }

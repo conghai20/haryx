@@ -157,6 +157,10 @@ fn slot_name(a: &Account) -> String {
 
 fn list(swap: Swap<'_>, json: bool) -> haryx_core::Result<()> {
     let payload = payload(swap)?;
+    // The accounts contract has no warnings field, so they go to stderr in both modes.
+    for w in swap.tool.warnings() {
+        eprintln!("Warning: {w}");
+    }
     if json {
         print_json(&payload);
     } else {
@@ -179,6 +183,19 @@ fn payload(swap: Swap<'_>) -> haryx_core::Result<Value> {
         usage: &usage,
     };
     Ok(listing::list_json(&accounts, &view))
+}
+
+/// The warnings of every swap tool this build has (Copilot: a token in the environment), for
+/// `doctor`. A tool that cannot be built here has none.
+pub(super) fn tool_warnings() -> Vec<(Provider, String)> {
+    let Ok(env) = PathEnv::from_process() else {
+        return Vec::new();
+    };
+    Provider::ALL
+        .into_iter()
+        .filter_map(|p| Some((p, tool_for(p, &env)?.ok()?)))
+        .flat_map(|(p, tool)| tool.warnings().into_iter().map(move |w| (p, w)))
+        .collect()
 }
 
 /// `list --json`'s payload for `haryx ai accounts`.

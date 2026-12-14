@@ -147,6 +147,11 @@ pub trait Tool: Send + Sync {
     fn usage(&self, _secret: &Secret) -> Result<Option<Usage>> {
         Ok(None)
     }
+    /// Why a switch may not take effect right now, in words for `list` and `doctor` (Copilot:
+    /// a token in the environment wins over the saved sign-in). Never carries a token.
+    fn warnings(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// A refreshed sign-in when it is near expiry, `None` when it needs none or never expires.
     // wave1: nothing calls `refresh` yet; the Grok task wires it (under `provider::lease`).
     fn refresh(&self, _secret: &Secret) -> Result<Option<Secret>> {

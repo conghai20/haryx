@@ -131,6 +131,7 @@ pub fn run() {
             brain::brain,
             brain::brain_reveal,
             brain::brain_open_note,
+            brain::brain_open_repo,
             terminal_path::terminal_command,
             terminal_path::add_to_path,
         ])

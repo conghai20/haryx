@@ -11,11 +11,13 @@ private func status(_ json: String) throws -> BrainStatus {
     try CSwapJSON.decoder.decode(BrainStatus.self, from: Data(json.utf8))
 }
 
-private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: String = "null") throws -> BrainStatus {
+private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: String = "null",
+                        state: String = "synced", lastSyncAt: String = "null", schedule: String = "off",
+                        ahead: Int = 0, behind: Int = 0) throws -> BrainStatus {
     try status("""
-    {"configured":true,"path":"/v","repo":"o/n","branch":"main","state":"synced","lastSyncAt":null,"ahead":0,
-     "behind":0,"conflicts":\(String(decoding: try JSONEncoder().encode(conflicts), as: UTF8.self)),"auth":"gh",
-     "schedule":"off","agentsLinked":[],"agentsSkipped":[],"lfsBytes":0,"obsidian":"not-installed",
+    {"configured":true,"path":"/v","repo":"o/n","branch":"main","state":"\(state)","lastSyncAt":\(lastSyncAt),"ahead":\(ahead),
+     "behind":\(behind),"conflicts":\(String(decoding: try JSONEncoder().encode(conflicts), as: UTF8.self)),"auth":"gh",
+     "schedule":"\(schedule)","agentsLinked":[],"agentsSkipped":[],"lfsBytes":0,"obsidian":"not-installed",
      "failedSyncs":\(failedSyncs),"error":\(error)}
     """)
 }
@@ -28,6 +30,7 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(s.lastSyncAt == CSwapJSON.parseDate("2026-12-14T09:12:03Z"))
     #expect(s.ahead == 2 && s.behind == 0)
     #expect(s.conflicts == ["inbox/2026-12-14 Standup.md"])
+    #expect(s.conflictSince == CSwapJSON.parseDate("2026-12-14T08:40:00Z"))
     #expect(s.scheduleOn && s.agentsOn)
     #expect(s.agentsSkipped == [.init(agent: "cursor", reason: "cannot write ~/.cursor/skills: permission denied")])
     #expect(s.lfsBytes == 52_428_800)
@@ -42,6 +45,7 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
      "agentsSkipped":[],"lfsBytes":0,"obsidian":"registered","failedSyncs":0,"error":null}
     """)
     #expect(!s.configured && s.repo == "conghai20/second-brain" && s.auth == "none")
+    #expect(s.conflictSince == nil)  // absent from an older CLI
     let failed = HaryXFailure.decode(BrainStatus.self, stdout: Data(#"{"ok":false,"code":"refused","message":"pick a folder"}"#.utf8),
                                      status: 1, stderr: "")
     #expect(failed == .failure(HaryXFailure(code: "refused", message: "pick a folder")))
@@ -57,9 +61,14 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(Brain.aheadBehind(ahead: 0, behind: 0) == nil)
     #expect(Brain.aheadBehind(ahead: 2, behind: 0) == "2 to send · 0 to receive")
     #expect(Brain.authLabel("token") == "Token kept by HaryX")
-    #expect(Brain.authLabel("none") == "None")
-    #expect(Brain.stateWord("syncing") == "Syncing…")
-    #expect(try Brain.panelLine(fixtureStatus()) == "Conflict in 1 note")
+    #expect(Brain.authLabel("none") == "Not signed in")
+    #expect(Brain.authLabel("wecoap") == "WeCoAp GitHub link")
+    #expect(Brain.authLabel("gh") == "GitHub CLI (gh)")
+    #expect(Brain.stateWord("syncing") == "Syncing")
+    #expect(Brain.stateWord("not-configured") == "Not set up")
+    #expect(try Brain.syncPhrase(fixtureStatus()) == "Conflict in 1 note")
+    #expect(try Brain.panelLine(fixtureStatus()) == "Conflict in 1 note · pushes held")
+    #expect(try Brain.panelLine(configured()) == "Not synced yet")
     #expect(Brain.repoName("git@github.com:o/n.git") == "o/n")
     #expect(Brain.repoName("o/n") == "o/n")
 }
@@ -113,7 +122,9 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
 
 @Test func sameCopyAsWindowsForSizeAndNoSync() {
     #expect(Brain.lfsText(52_428_800) == "52.4 MB in Git LFS")
-    #expect(Brain.lfsText(0) == "0.0 MB in Git LFS")
+    #expect(Brain.lfsText(0) == "None yet")
+    #expect(Brain.lfsText(99_999) == "Under 0.1 MB in Git LFS")
+    #expect(Brain.lfsText(100_000) == "0.1 MB in Git LFS")
 }
 
 @Test func repoValuesThatAreFlagsAreRefused() {
@@ -128,4 +139,73 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(Brain.notePath(vault: "/v", note: "../etc/passwd") == nil)
     #expect(Brain.notePath(vault: "/v", note: "/etc/passwd") == nil)
     #expect(Brain.obsidianURL(vault: "/v", note: "a/../../x.md") == nil)
+}
+
+@Test func scheduleAndReadingCaption() throws {
+    let last = "\"2026-12-14T09:00:00Z\""
+    let t0 = try #require(CSwapJSON.parseDate("2026-12-14T09:00:00Z"))
+    #expect(Brain.schedulePhrase(try configured(lastSyncAt: last), now: t0) == "Background sync off")
+    #expect(Brain.schedulePhrase(try configured(state: "paused", lastSyncAt: last, schedule: "on"), now: t0) == "Nothing syncs while paused")
+    let on = try configured(lastSyncAt: last, schedule: "on")
+    #expect(Brain.schedulePhrase(try configured(schedule: "on"), now: t0) == "Next sync any moment")
+    #expect(Brain.schedulePhrase(on, now: t0) == "Next sync in about 2 min")
+    #expect(Brain.schedulePhrase(on, now: t0.addingTimeInterval(45)) == "Next sync in about 1 min")
+    #expect(Brain.schedulePhrase(on, now: t0.addingTimeInterval(61)) == "Next sync in under a minute")
+    #expect(Brain.schedulePhrase(on, now: t0.addingTimeInterval(120)) == "Next sync any moment")
+    #expect(Brain.readingCaption(on, now: t0.addingTimeInterval(200)) == "Next sync any moment")
+    let pending = try configured(lastSyncAt: last, schedule: "on", ahead: 2, behind: 1)
+    #expect(Brain.readingCaption(pending, now: t0.addingTimeInterval(61)) == "Next sync in under a minute · 2 to send · 1 to receive")
+    #expect(Brain.syncPhrase(on, now: t0.addingTimeInterval(125)) == "Synced 2 min ago")
+}
+
+@Test func conflictTitleSaysHowLongPushesAreHeld() throws {
+    let since = Date(timeIntervalSince1970: 1_000_000)
+    #expect(Brain.heldFor(since: since, now: since.addingTimeInterval(30)) == "under a minute")
+    #expect(Brain.heldFor(since: since, now: since.addingTimeInterval(12 * 60)) == "12 min")
+    #expect(Brain.heldFor(since: since, now: since.addingTimeInterval(3 * 3600)) == "3 hr")
+    #expect(Brain.heldFor(since: since, now: since.addingTimeInterval(86_400)) == "1 day")
+    #expect(Brain.heldFor(since: since, now: since.addingTimeInterval(4 * 86_400)) == "4 days")
+    let fixture = try fixtureStatus()
+    let now = try #require(CSwapJSON.parseDate("2026-12-14T09:12:03Z"))
+    #expect(Brain.conflictTitle(fixture, now: now) == "Conflict in 1 note · pushes held for 32 min")
+    #expect(Brain.conflictTitle(try configured(conflicts: ["a.md", "b.md"])) == "Conflict in 2 notes")
+}
+
+@Test func errorHeadlinesAndStreak() {
+    #expect(Brain.errorHeadline("auth") == "GitHub refused the sign-in")
+    #expect(Brain.errorHeadline("lfs-quota") == "Git LFS storage is full")
+    #expect(Brain.errorHeadline("git-missing") == "Git isn't installed")
+    #expect(Brain.errorHeadline("lfs-missing") == "Git LFS isn't installed")
+    #expect(Brain.errorHeadline("network") == "Couldn't reach GitHub")
+    #expect(Brain.errorHeadline("something-new") == "The last sync failed")
+    #expect(Brain.failedStreak(1) == nil)
+    #expect(Brain.failedStreak(2) == "Failed 2 times in a row.")
+}
+
+@Test func agentCaptionUsesDisplayNames() throws {
+    #expect(Brain.agentsCaption(["claude-code", "codex"]) == "Claude Code, Codex")
+    #expect(Brain.agentsCaption(["claude-code", "codex", "gemini-cli"]) == "Claude Code, Codex, Gemini CLI")
+    #expect(Brain.agentsCaption(["claude-code", "codex", "copilot", "cursor", "new-agent"])
+        == "Claude Code, Codex, GitHub Copilot and 2 more")
+    #expect(Brain.agentName("new-agent") == "new-agent")
+    let skipped = try fixtureStatus().agentsSkipped[0]
+    #expect(Brain.skippedLine(skipped) == "Cursor skipped: cannot write ~/.cursor/skills: permission denied")
+}
+
+@Test func setupNamesTheFirstMissingStep() {
+    #expect(Brain.setupBlocker(signedIn: false, hasRepo: false, hasFolder: false) == "Sign in to GitHub first.")
+    #expect(Brain.setupBlocker(signedIn: true, hasRepo: false, hasFolder: true) == "Enter the repository.")
+    #expect(Brain.setupBlocker(signedIn: true, hasRepo: true, hasFolder: false) == "Choose a folder.")
+    #expect(Brain.setupBlocker(signedIn: true, hasRepo: true, hasFolder: true) == nil)
+}
+
+@Test func repoLinksOnlyForGitHubURLs() {
+    #expect(Brain.repoWebURL("https://github.com/conghai20/second-brain.git")?.absoluteString
+        == "https://github.com/conghai20/second-brain")
+    #expect(Brain.repoWebURL("git@github.com:o/n.git")?.absoluteString == "https://github.com/o/n")
+    #expect(Brain.repoWebURL("o/n") == nil)
+    #expect(Brain.repoWebURL("https://gitlab.com/o/n") == nil)
+    #expect(Brain.repoWebURL("https://github.com/o/n/extra") == nil)
+    #expect(Brain.repoWebURL("https://github.com/o/n?x=1") == nil)
+    #expect(Brain.repoWebURL("https://github.com.evil.io/o/n") == nil)
 }

@@ -29,7 +29,7 @@ struct BrainSignInOptions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("git needs a way in to GitHub:").font(.callout)
+            Text("git needs a way in to GitHub. Choose one:").font(.callout)
             HStack(spacing: 8) {
                 if brain.running == .wecoap {
                     ProgressView().controlSize(.small)
@@ -81,17 +81,20 @@ private struct BrainTokenSheet: View {
     }
 }
 
-/// Notes with conflict markers, each with a way to it, in a warning tint.
+/// Notes with conflict markers: how long pushes have been held, how to fix a note, and a way to
+/// each note, in a warning tint.
 struct BrainConflictsBlock: View {
     let vault: String
-    let conflicts: [String]
+    let status: BrainStatus
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("These notes changed here and on another machine. Remove the conflict markers; your other edits are kept and go out with the fix.",
-                  systemImage: "exclamationmark.triangle.fill")
-                .font(.callout).foregroundStyle(Brand.warn)
-            ForEach(conflicts, id: \.self) { note in
+            Label(Brain.conflictTitle(status), systemImage: "exclamationmark.triangle.fill")
+                .font(.callout.weight(.semibold)).foregroundStyle(Brand.warn)
+            Text("Each note keeps both versions between lines starting with \(Text("<<<<<<<").monospaced()) and \(Text(">>>>>>>").monospaced()). Keep what you want and delete the marker lines. Nothing is lost: your other edits wait here and go out with the fix.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(status.conflicts, id: \.self) { note in
                 HStack(spacing: 8) {
                     Text(note).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 8)
@@ -115,12 +118,21 @@ struct BrainConflictsBlock: View {
 struct BrainErrorBlock: View {
     let brain: BrainModel
     let error: BrainStatus.Failure
+    let failedSyncs: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(error.message, systemImage: "xmark.octagon.fill")
-                .font(.callout).foregroundStyle(Brand.limit)
-                .textSelection(.enabled)
+            Label(Brain.errorHeadline(error.kind), systemImage: "xmark.octagon.fill")
+                .font(.callout.weight(.semibold)).foregroundStyle(Brand.limit)
+            if let streak = Brain.failedStreak(failedSyncs) {
+                Text(streak).font(.caption).foregroundStyle(.secondary)
+            }
+            // git's own words, for whoever wants them.
+            DisclosureGroup("Details") {
+                Text(error.message).font(.caption.monospaced()).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.caption)
             fix
         }
         .padding(12)

@@ -26,17 +26,18 @@ cannot be released without one. Sections, in this order, only when they have ent
   `second-brain` skill into every installed AI agent; `haryx brain open` opens the vault in
   Obsidian. Linux only: no background installer; `haryx brain schedule on` prints a systemd timer
   and a crontab line instead, as for wake.
-- **Second brain page** in both apps, first under **Set up**: a setup form whose folder field
-  starts empty (Choose folder…; Set up stays disabled until a folder is chosen), the offer **Set up
-  from `<repo>`** when the repository arrived from another machine, and once set up the sync state,
-  **Open in Obsidian**, folder, repository, last sync, sign-in (WeCoAp GitHub, `gh`, or a pasted
-  token), attachments size, Background sync and Link AI agents switches, Sync now and Pause.
-  Conflicted notes are listed with Show in Finder/Show folder and Open in Obsidian; errors come
-  with a fix. The menu bar panel and the tray flyout get a Second brain row (state, Open in
-  Obsidian, Sync now). Notifications for a new conflict, three failed syncs in a row and a lost
-  GitHub sign-in, with their own switch (synced as `notifications.brain`). Windows only: clicking
-  a notification does not open the page, because Tauri's notification plugin has no click
-  callback on desktop.
+- **Second brain page** in both apps, last under **Set up**. Not set up: three steps in the
+  order they are needed (GitHub sign-in, the repository with a Create on GitHub link, the folder,
+  whose field starts empty), and Set up stays disabled, saying what is still missing; the offer to
+  set up from `<repo>` when the repository arrived from another machine. Once set up, a reading at
+  the top (state, last sync, when the next sync runs, what waits to send or receive) with **Open in
+  Obsidian**, then Sync, Vault, GitHub sign-in and AI agents sections. Conflicted notes show how
+  long pushes have been held and how to clear the markers; errors have a plain headline, git's
+  own message under Details, and a fix. The menu bar panel and the tray flyout get a Second brain
+  row (state, Open in Obsidian, Sync now). Notifications for a new conflict, three failed syncs in
+  a row and a lost GitHub sign-in, with their own switch (synced as `notifications.brain`).
+  Windows only: clicking a notification does not open the page, because Tauri's notification
+  plugin has no click callback on desktop.
 
 ## [0.3.17] - 2026-12-11
 

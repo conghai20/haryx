@@ -38,29 +38,31 @@ private struct SecondBrainConfigured: View {
     var body: some View {
         Section { header }
         if !status.conflicts.isEmpty, let path = status.path {
-            Section { BrainConflictsBlock(vault: path, conflicts: status.conflicts) }
+            Section { BrainConflictsBlock(vault: path, status: status) }
         }
         if let error = status.error {
-            Section { BrainErrorBlock(brain: brain, error: error) }
+            Section { BrainErrorBlock(brain: brain, error: error, failedSyncs: status.failedSyncs) }
         }
-        Section { rows }
-        Section {
-            SettingActions {
-                BrainSyncButton(brain: brain)
-                Button(status.isPaused ? "Resume" : "Pause") { Task { await brain.setPaused(!status.isPaused) } }
-                    .buttonStyle(.glass)
-                    .disabled(brain.running != nil)
-            }
-            if let error = brain.actionError {
-                Text(error).font(.callout).foregroundStyle(Brand.limit).textSelection(.enabled)
-            }
+        Section("Sync") { sync }
+        Section("Vault") { vault }
+        Section("GitHub sign-in") {
+            LabeledContent("Signed in through") { Text(Brain.authLabel(status.auth)).foregroundStyle(.secondary) }
+            // The error block already offers the ways in when sign-in is what failed.
+            if status.auth == "none", status.error?.kind != "auth" { BrainSignInOptions(brain: brain) }
         }
+        Section("AI agents") { agents }
     }
 
-    /// The state, then Open in Obsidian as the page's primary button.
+    /// The page's reading: state and last sync, then when the next sync comes and what waits to go
+    /// either way; Open in Obsidian is the page's one prominent button.
     private var header: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             BrainStateChip(state: status.state)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Brain.syncPhrase(status))
+                Text(Brain.readingCaption(status)).font(.caption).foregroundStyle(.secondary)
+            }
+            .help(status.lastSyncAt?.formatted(date: .abbreviated, time: .standard) ?? "No sync yet")
             Spacer(minLength: 8)
             if status.obsidian == "not-registered" {
                 Text("Obsidian doesn't know this vault yet: choose \(Text("Open folder as vault").bold()) and pick the folder.")
@@ -73,7 +75,24 @@ private struct SecondBrainConfigured: View {
         }
     }
 
-    @ViewBuilder private var rows: some View {
+    @ViewBuilder private var sync: some View {
+        Toggle(isOn: Binding(get: { status.scheduleOn }, set: { on in Task { await brain.setSchedule(on) } })) {
+            Text("Background sync")
+            Text("Every 2 minutes, also when the app is closed.")
+        }
+        .disabled(brain.running != nil)
+        SettingActions {
+            BrainSyncButton(brain: brain)
+            Button(status.isPaused ? "Resume" : "Pause") { Task { await brain.setPaused(!status.isPaused) } }
+                .buttonStyle(.glass)
+                .disabled(brain.running != nil)
+        }
+        if let error = brain.actionError {
+            Text(error).font(.callout).foregroundStyle(Brand.limit).textSelection(.enabled)
+        }
+    }
+
+    @ViewBuilder private var vault: some View {
         LabeledContent("Folder") {
             HStack(spacing: 8) {
                 Text(status.path ?? "").font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
@@ -85,31 +104,25 @@ private struct SecondBrainConfigured: View {
             }
         }
         LabeledContent("Repository") {
-            Text(status.repo.map(Brain.repoName) ?? "").textSelection(.enabled).help(status.repo ?? "")
+            let name = status.repo.map(Brain.repoName) ?? ""
+            if let repo = status.repo, let url = Brain.repoWebURL(repo) {
+                Link(name, destination: url).help(url.absoluteString)
+            } else {
+                Text(name).textSelection(.enabled).help(status.repo ?? "")
+            }
         }
-        LabeledContent {
-            Text(Brain.lastSync(status.lastSyncAt)).foregroundStyle(.secondary)
-                .help(status.lastSyncAt?.formatted(date: .abbreviated, time: .standard) ?? "No sync yet")
-        } label: {
-            Text("Last sync")
-            if let line = Brain.aheadBehind(ahead: status.ahead, behind: status.behind) { Text(line) }
-        }
-        LabeledContent("Sign-in") { Text(Brain.authLabel(status.auth)).foregroundStyle(.secondary) }
-        // The error block already offers the ways in when sign-in is what failed.
-        if status.auth == "none", status.error?.kind != "auth" { BrainSignInOptions(brain: brain) }
         LabeledContent("Attachments") { Text(Brain.lfsText(status.lfsBytes)).foregroundStyle(.secondary) }
-        Toggle(isOn: Binding(get: { status.scheduleOn }, set: { on in Task { await brain.setSchedule(on) } })) {
-            Text("Background sync")
-            Text("Every 2 minutes, also when the app is closed.")
-        }
-        .disabled(brain.running != nil)
+    }
+
+    @ViewBuilder private var agents: some View {
         Toggle(isOn: Binding(get: { status.agentsOn }, set: { on in Task { await brain.setAgents(on) } })) {
             Text("Link AI agents")
-            Text(status.agentsOn ? status.agentsLinked.joined(separator: ", ") : "Tells your AI agents where the vault is and how to write to it.")
+            Text(status.agentsOn ? Brain.agentsCaption(status.agentsLinked) : "Tells your AI agents where the vault is and how to write to it.")
+                .help(status.agentsLinked.map(Brain.agentName).joined(separator: ", "))
         }
         .disabled(brain.running != nil)
         ForEach(status.agentsSkipped, id: \.agent) { skipped in
-            Text("\(skipped.agent): \(skipped.reason)").font(.caption).foregroundStyle(.tertiary)
+            Text(Brain.skippedLine(skipped)).font(.caption).foregroundStyle(.tertiary)
         }
     }
 }

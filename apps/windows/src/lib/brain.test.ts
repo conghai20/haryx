@@ -2,16 +2,28 @@ import { describe, expect, it } from "vitest";
 import fixture from "../../../../packages/contracts/haryx/brain-status.json";
 import {
   aheadBehindText,
+  agentsCaption,
+  agentsTitle,
   authLabel,
-  canSetUp,
+  conflictTitle,
   errorFix,
+  errorHeadline,
+  failedCaption,
   flyoutStateText,
+  heldFor,
   lastSyncText,
   lfsText,
   obsidianButton,
   parseBrainStatus,
   repoLabel,
+  repoUrl,
+  schedulePhrase,
+  scheduleLine,
+  setupMissing,
+  setupSteps,
+  skippedText,
   stateLabel,
+  syncPhrase,
 } from "./brain";
 
 const NOW = Date.parse("2026-12-14T09:14:03Z");
@@ -48,56 +60,92 @@ describe("brain status", () => {
 });
 
 describe("brain words", () => {
+  const base = parseBrainStatus(fixture);
+  const at = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+
   it("names the state, sign-in and repository", () => {
-    expect(stateLabel("syncing")).toBe("Syncing…");
+    expect(stateLabel("syncing")).toBe("Syncing");
+    expect(stateLabel("not-configured")).toBe("Not set up");
+    expect(authLabel("wecoap")).toBe("WeCoAp GitHub link");
+    expect(authLabel("gh")).toBe("GitHub CLI (gh)");
     expect(authLabel("token")).toBe("Token kept by HaryX");
+    expect(authLabel("none")).toBe("Not signed in");
     expect(repoLabel("https://github.com/conghai20/second-brain.git")).toBe("conghai20/second-brain");
-    expect(repoLabel("me/notes")).toBe("me/notes");
-    expect(repoLabel(null)).toBe("");
+    expect(repoUrl("https://github.com/conghai20/second-brain.git")).toBe("https://github.com/conghai20/second-brain");
+    expect(repoUrl("https://gitlab.com/a/b.git")).toBeNull();
+    expect(repoUrl("https://github.com/a/b c")).toBeNull();
   });
 
-  it("says when it last synced and what is waiting", () => {
-    expect(lastSyncText("2026-12-14T09:12:03Z", NOW)).toBe("2 min ago");
-    expect(lastSyncText(null, NOW)).toBe("never");
-    expect(lastSyncText("2026-12-14T09:13:50Z", NOW)).toBe("just now");
-    expect(lastSyncText("2026-12-13T09:14:03Z", NOW)).toBe("1 day ago");
-    expect(lastSyncText("2026-12-11T09:14:03Z", NOW)).toBe("3 days ago");
-    expect(aheadBehindText({ ahead: 2, behind: 0 })).toBe("2 to send · 0 to receive");
+  it("reads the header: last sync, next sync, what waits", () => {
+    const synced = { ...base, state: "synced" as const, conflicts: [], lastSyncAt: at(30_000) };
+    expect(syncPhrase(synced, NOW)).toBe("Synced just now");
+    expect(syncPhrase({ ...synced, lastSyncAt: null }, NOW)).toBe("Not synced yet");
+    expect(syncPhrase(base, NOW)).toBe("Conflict in 1 note");
+    expect(schedulePhrase(synced, NOW)).toBe("Next sync in about 2 min");
+    expect(schedulePhrase({ ...synced, lastSyncAt: at(80_000) }, NOW)).toBe("Next sync in under a minute");
+    expect(schedulePhrase({ ...synced, lastSyncAt: at(5 * 60_000) }, NOW)).toBe("Next sync any moment");
+    expect(schedulePhrase({ ...synced, schedule: "off" }, NOW)).toBe("Background sync off");
+    expect(schedulePhrase({ ...synced, state: "paused" }, NOW)).toBe("Nothing syncs while paused");
+    expect(scheduleLine({ ...synced, ahead: 2, behind: 0 }, NOW)).toBe("Next sync in about 2 min · 2 to send · 0 to receive");
     expect(aheadBehindText({ ahead: 0, behind: 0 })).toBeNull();
   });
 
-  it("formats the LFS size in decimal units", () => {
-    expect(lfsText(52428800)).toBe("52.4 MB in Git LFS");
-    expect(lfsText(1_500_000)).toBe("1.5 MB in Git LFS");
-    expect(lfsText(0)).toBe("0.0 MB in Git LFS");
+  it("says how long pushes have been held", () => {
+    expect(heldFor(at(30_000), NOW)).toBe("under a minute");
+    expect(heldFor(at(34 * 60_000), NOW)).toBe("34 min");
+    expect(heldFor(at(3 * 3_600_000), NOW)).toBe("3 hr");
+    expect(heldFor(at(86_400_000), NOW)).toBe("1 day");
+    expect(heldFor(at(4 * 86_400_000), NOW)).toBe("4 days");
+    expect(conflictTitle({ conflicts: ["a.md", "b.md"], conflictSince: at(34 * 60_000) }, NOW)).toBe(
+      "Conflict in 2 notes · pushes held for 34 min",
+    );
+    expect(conflictTitle({ conflicts: ["a.md"], conflictSince: null }, NOW)).toBe("Conflict in 1 note");
   });
 
-  it("words the flyout row by state", () => {
-    const s = parseBrainStatus(fixture);
-    expect(flyoutStateText(s, NOW)).toBe("Conflict in 1 note");
-    expect(flyoutStateText({ ...s, state: "synced" }, NOW)).toBe("Synced 2 min ago");
-    expect(flyoutStateText({ ...s, state: "paused" }, NOW)).toBe("Paused");
-    expect(flyoutStateText({ ...s, state: "error" }, NOW)).toBe("Sync failed");
-  });
-
-  it("offers Get Obsidian only when it is not installed", () => {
-    expect(obsidianButton("not-installed")).toBe("Get Obsidian");
-    expect(obsidianButton("not-registered")).toBe("Open in Obsidian");
-  });
-
-  it("picks one fix per error kind", () => {
+  it("gives errors a plain headline and counts a streak", () => {
+    expect(errorHeadline("auth")).toBe("GitHub refused the sign-in");
+    expect(errorHeadline("lfs-quota")).toBe("Git LFS storage is full");
+    expect(errorHeadline("git-missing")).toBe("Git isn't installed");
+    expect(errorHeadline("lfs-missing")).toBe("Git LFS isn't installed");
+    expect(errorHeadline("network")).toBe("Couldn't reach GitHub");
+    expect(errorHeadline("other")).toBe("The last sync failed");
+    expect(failedCaption(1)).toBeNull();
+    expect(failedCaption(3)).toBe("Failed 3 times in a row.");
+    expect(errorFix("lfs-quota")).toEqual({ kind: "link", label: "Manage storage", url: "https://github.com/settings/billing" });
     expect(errorFix("auth")).toEqual({ kind: "signIn" });
-    expect(errorFix("git-missing")).toMatchObject({ url: "https://git-scm.com/downloads" });
-    expect(errorFix("lfs-missing")).toMatchObject({ url: "https://git-lfs.com" });
-    expect(errorFix("lfs-quota")).toMatchObject({ label: "Manage storage", url: "https://github.com/settings/billing" });
     expect(errorFix("network")).toEqual({ kind: "sync" });
-    expect(errorFix("other")).toEqual({ kind: "sync" });
   });
 
-  it("enables Set up only with a folder, and a repository unless one was synced", () => {
-    expect(canSetUp("", "me/notes", null)).toBe(false);
-    expect(canSetUp("C:\\Vault", "", null)).toBe(false);
-    expect(canSetUp("C:\\Vault", "me/notes", null)).toBe(true);
-    expect(canSetUp("C:\\Vault", "", "me/notes")).toBe(true);
+  it("formats the attachments size", () => {
+    expect(lfsText(0)).toBe("None yet");
+    expect(lfsText(5_000)).toBe("Under 0.1 MB in Git LFS");
+    expect(lfsText(52_428_800)).toBe("52.4 MB in Git LFS");
+  });
+
+  it("names linked and skipped agents", () => {
+    expect(agentsCaption([])).toBe("Tells your AI agents where the vault is and how to write to it.");
+    expect(agentsCaption(["claude-code", "codex"])).toBe("Claude Code, Codex");
+    expect(agentsCaption(["claude-code", "codex", "gemini-cli", "cursor", "opencode"])).toBe(
+      "Claude Code, Codex, Gemini CLI and 2 more",
+    );
+    expect(agentsTitle(["claude-code", "codex"])).toBe("Claude Code, Codex");
+    expect(skippedText({ agent: "cursor", reason: "cannot write" })).toBe("Cursor skipped: cannot write");
+    expect(skippedText({ agent: "zed", reason: "r" })).toBe("zed skipped: r");
+  });
+
+  it("words the flyout row and the Obsidian button", () => {
+    expect(flyoutStateText(base, NOW)).toBe("Conflict in 1 note · pushes held");
+    expect(flyoutStateText({ ...base, state: "error", conflicts: [] }, NOW)).toBe("Sync failed");
+    expect(obsidianButton("not-installed")).toBe("Get Obsidian");
+    expect(obsidianButton("registered")).toBe("Open in Obsidian");
+    expect(lastSyncText(null, NOW)).toBe("never");
+  });
+
+  it("orders setup: sign-in, repository, folder", () => {
+    const none = setupSteps("none", null, "", "");
+    expect(setupMissing(none)).toBe("Sign in to GitHub first.");
+    expect(setupMissing(setupSteps("gh", null, "  ", ""))).toBe("Enter the repository.");
+    expect(setupMissing(setupSteps("gh", null, "a/b", ""))).toBe("Choose a folder.");
+    expect(setupMissing(setupSteps("token", "https://github.com/a/b.git", "", "/v"))).toBeNull();
   });
 });

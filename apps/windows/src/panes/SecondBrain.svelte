@@ -1,21 +1,25 @@
 <script lang="ts">
   // Second brain: an Obsidian vault kept in a private GitHub repository by the haryx CLI
-  // (`haryx brain …`). Not set up: the setup form. Set up: the state and Open in Obsidian, any
-  // conflicts or error, then Folder, Repository, Last sync, Sign-in, Attachments, Background sync
-  // and Link AI agents, and Sync now / Pause. Same layout, order and words as macOS.
+  // (`haryx brain …`). Not set up: the setup steps. Set up: the reading (state, last and next
+  // sync, what waits, Open in Obsidian), any conflicts or error, then the Sync, Vault, GitHub
+  // sign-in and AI agents sections. Same layout, order and words as macOS.
   import { onMount } from "svelte";
+  import { api } from "../lib/api";
   import { brain } from "../lib/brain.svelte";
   import { store } from "../lib/store.svelte";
   import { middleTruncate } from "../lib/text";
   import {
-    aheadBehindText,
     agentsCaption,
+    agentsTitle,
     authLabel,
-    lastSyncText,
     lfsText,
     obsidianButton,
     repoLabel,
+    repoUrl,
+    scheduleLine,
+    skippedText,
     stateLabel,
+    syncPhrase,
   } from "../lib/brain";
   import Setting from "../components/Setting.svelte";
   import SettingSwitch from "../components/SettingSwitch.svelte";
@@ -30,7 +34,15 @@
 
   let s = $derived(brain.status);
   let tone = $derived(s?.state === "synced" ? "live" : s?.state === "conflict" || s?.state === "error" ? "warn" : "");
+
+  function openRepo() {
+    api.brainOpenRepo().catch((e) => (brain.error = String(e)));
+  }
 </script>
+
+{#snippet head(id: string, title: string)}
+  <div class="settings-head"><h2 {id}>{title}</h2></div>
+{/snippet}
 
 {#if !s}
   {#if brain.loadError}
@@ -41,10 +53,12 @@
 {:else if !s.configured}
   <BrainSetup status={s} />
 {:else}
-  {@const waiting = aheadBehindText(s)}
   <div class="head">
     <span class="badge {tone}">{stateLabel(s.state)}</span>
-    {#if brain.busy}<span class="caption secondary" role="status">{brain.busy}…</span>{/if}
+    <div class="reading" title={s.lastSyncAt ?? "No sync yet"}>
+      <span>{syncPhrase(s, store.now)}</span>
+      <span class="caption secondary">{scheduleLine(s, store.now)}</span>
+    </div>
     {#if s.obsidian === "not-registered"}
       <span class="caption secondary hint">Obsidian doesn't know this vault yet: choose <strong>Open folder as vault</strong> and pick the folder.</span>
     {/if}
@@ -53,24 +67,8 @@
 
   <BrainNotices status={s} />
 
-  <section class="settings-section" aria-label="Second brain">
-    <Setting label="Folder">
-      <span class="mono" title={s.path}>{middleTruncate(s.path ?? "", PATH_CHARS)}</span>
-      <button onclick={() => brain.reveal()}>Show folder</button>
-    </Setting>
-    <Setting label="Repository">
-      <span class="mono" title={s.repo}>{repoLabel(s.repo)}</span>
-    </Setting>
-    <Setting label="Last sync" caption={waiting}>
-      <span>{lastSyncText(s.lastSyncAt, store.now)}</span>
-    </Setting>
-    <Setting label="Sign-in">
-      <span>{authLabel(s.auth)}</span>
-    </Setting>
-    {#if s.auth === "none" && s.error?.kind !== "auth"}<BrainSignIn />{/if}
-    <Setting label="Attachments">
-      <span>{lfsText(s.lfsBytes)}</span>
-    </Setting>
+  <section class="settings-section" aria-labelledby="brain-sync">
+    {@render head("brain-sync", "Sync")}
     <SettingSwitch
       label="Background sync"
       caption="Every 2 minutes, also when the app is closed."
@@ -78,25 +76,57 @@
       disabled={!!brain.busy}
       onchange={(on) => brain.run(on ? "Turning on background sync" : "Turning off background sync", { action: "schedule", on })}
     />
-    <SettingSwitch
-      label="Link AI agents"
-      caption={agentsCaption(s.agentsLinked)}
-      checked={s.agentsLinked.length > 0}
-      disabled={!!brain.busy}
-      onchange={(on) => brain.run(on ? "Linking AI agents" : "Unlinking AI agents", { action: "agents", on })}
-    />
-    {#each s.agentsSkipped as skipped (skipped.agent)}
-      <p class="caption tertiary skipped">{skipped.agent}: {skipped.reason}</p>
-    {/each}
     <div class="setting-actions">
-      <button disabled={!!brain.busy || s.state === "syncing"} onclick={brain.sync}>Sync now</button>
+      <button disabled={!!brain.busy || s.state === "syncing"} onclick={brain.sync}>{brain.busy === "Syncing" ? "Syncing…" : "Sync now"}</button>
       {#if s.state === "paused"}
         <button disabled={!!brain.busy} onclick={() => brain.run("Resuming", { action: "resume" })}>Resume</button>
       {:else}
         <button disabled={!!brain.busy} onclick={() => brain.run("Pausing", { action: "pause" })}>Pause</button>
       {/if}
+      {#if brain.busy && brain.busy !== "Syncing"}<span class="caption secondary" role="status">{brain.busy}…</span>{/if}
     </div>
     {#if brain.error}<div class="banner error inline-error" role="alert">{brain.error}</div>{/if}
+  </section>
+
+  <section class="settings-section" aria-labelledby="brain-vault">
+    {@render head("brain-vault", "Vault")}
+    <Setting label="Folder">
+      <span class="mono" title={s.path}>{middleTruncate(s.path ?? "", PATH_CHARS)}</span>
+      <button onclick={() => brain.reveal()}>Show folder</button>
+    </Setting>
+    <Setting label="Repository">
+      {#if repoUrl(s.repo)}
+        <button class="plain repo-link" title={repoUrl(s.repo)} onclick={openRepo}>{repoLabel(s.repo)}</button>
+      {:else}
+        <span class="mono" title={s.repo}>{repoLabel(s.repo)}</span>
+      {/if}
+    </Setting>
+    <Setting label="Attachments">
+      <span class="secondary">{lfsText(s.lfsBytes)}</span>
+    </Setting>
+  </section>
+
+  <section class="settings-section" aria-labelledby="brain-signin">
+    {@render head("brain-signin", "GitHub sign-in")}
+    <Setting label="Signed in through">
+      <span class="secondary">{authLabel(s.auth)}</span>
+    </Setting>
+    {#if s.auth === "none" && s.error?.kind !== "auth"}<BrainSignIn />{/if}
+  </section>
+
+  <section class="settings-section" aria-labelledby="brain-agents">
+    {@render head("brain-agents", "AI agents")}
+    <SettingSwitch
+      label="Link AI agents"
+      caption={agentsCaption(s.agentsLinked)}
+      title={agentsTitle(s.agentsLinked)}
+      checked={s.agentsLinked.length > 0}
+      disabled={!!brain.busy}
+      onchange={(on) => brain.run(on ? "Linking AI agents" : "Unlinking AI agents", { action: "agents", on })}
+    />
+    {#each s.agentsSkipped as skipped (skipped.agent)}
+      <p class="caption tertiary skipped">{skippedText(skipped)}</p>
+    {/each}
   </section>
 {/if}
 
@@ -104,19 +134,27 @@
   .head {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .reading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
   .badge.warn {
     color: var(--amber-text);
     background: color-mix(in srgb, var(--amber) 18%, transparent);
   }
-  .open {
-    margin-left: auto;
-  }
   .hint {
     margin-left: auto;
     text-align: right;
+    max-width: 280px;
+  }
+  .open {
+    margin-left: auto;
+    flex-shrink: 0;
   }
   .hint + .open {
     margin-left: 0;
@@ -127,6 +165,12 @@
   .mono {
     font-family: var(--font-mono);
     font-size: 12px;
+  }
+  .repo-link {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .skipped {
     margin: 0 0 6px;

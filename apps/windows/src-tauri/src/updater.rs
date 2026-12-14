@@ -188,6 +188,7 @@ pub const BRAIN_LINKS: &[&str] = &[
     "https://git-scm.com/downloads",
     "https://git-lfs.com",
     "https://github.com/settings/billing",
+    "https://github.com/new",
 ];
 
 pub fn is_allowed_link(url: &str) -> bool {
@@ -486,6 +487,7 @@ mod tests {
             assert!(is_allowed_link(url), "{url}");
         }
         assert!(!is_allowed_link("https://github.com/settings/tokens"));
+        assert!(is_allowed_link("https://github.com/new"));
     }
 
     #[test]

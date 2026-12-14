@@ -46,10 +46,10 @@
     { id: "auto", group: "Automate", title: "Auto-switch", icon: "autoSwitch", component: AutoSwitch },
     { id: "wake", group: "Automate", title: "Wake", icon: "wake", component: Wake },
     { id: "mappings", group: "Automate", title: "Folder mappings", icon: "mappings", component: Mappings },
-    { id: "secondBrain", group: "Set up", title: "Second brain", icon: "brain", component: SecondBrain },
     { id: "profiles", group: "Set up", title: "Setup profiles", icon: "profiles", component: Profiles },
     { id: "settings", group: "Set up", title: "AI settings", icon: "settings", component: AiSettings },
     { id: "tools", group: "Set up", title: "Backup & maintenance", icon: "backup", component: Tools },
+    { id: "secondBrain", group: "Set up", title: "Second brain", icon: "brain", component: SecondBrain },
     // Reached from the sidebar footer, not listed.
     { id: "account", group: "", title: "HaryX account", icon: "account", component: Account },
     { id: "team", group: "HaryX", title: "Team", icon: "team", component: Team },

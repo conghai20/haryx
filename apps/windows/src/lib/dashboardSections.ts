@@ -9,10 +9,10 @@ export const DASHBOARD_SECTIONS: readonly { group: string; items: readonly { id:
   {
     group: "Set up",
     items: [
-      { id: "secondBrain", title: "Second brain" },
       { id: "profiles", title: "Setup profiles" },
       { id: "settings", title: "AI settings" },
       { id: "tools", title: "Backup & maintenance" },
+      { id: "secondBrain", title: "Second brain" },
     ],
   },
   {

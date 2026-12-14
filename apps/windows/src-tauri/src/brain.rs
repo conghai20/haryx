@@ -246,6 +246,16 @@ impl Brain {
             .ok_or_else(|| "Second brain isn't set up on this PC.".into())
     }
 
+    /// The vault repository's page on GitHub, from the last status (never from the page).
+    fn repo_page(&self) -> Result<String, String> {
+        self.last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|s| s["repo"].as_str().and_then(repo_page))
+            .ok_or_else(|| "The repository is not on GitHub.".into())
+    }
+
     fn configured(&self) -> Option<bool> {
         self.last
             .lock()
@@ -345,10 +355,60 @@ pub fn brain_open_note(brain: State<'_, Brain>, note: String) -> Result<(), Stri
     crate::updater::open_in_browser(&obsidian_url(&file))
 }
 
+/// `https://github.com/<owner>/<name>` for a github.com remote whose owner and name are plain
+/// (letters, digits, `_ . -`, not `.` or `..`); `None` for anything else.
+pub fn repo_page(repo: &str) -> Option<String> {
+    let rest = repo
+        .strip_prefix("https://github.com/")
+        .or_else(|| repo.strip_prefix("git@github.com:"))?;
+    let rest = rest.trim_end_matches('/');
+    let rest = rest.strip_suffix(".git").unwrap_or(rest);
+    let parts: Vec<&str> = rest.split('/').collect();
+    let plain = |p: &&str| {
+        !p.is_empty()
+            && *p != "."
+            && *p != ".."
+            && p.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
+    };
+    (parts.len() == 2 && parts.iter().all(plain))
+        .then(|| format!("https://github.com/{}/{}", parts[0], parts[1]))
+}
+
+/// Open the vault repository's page on GitHub.
+#[tauri::command]
+pub fn brain_open_repo(brain: State<'_, Brain>) -> Result<(), String> {
+    crate::updater::open_in_browser(&brain.repo_page()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_a_plain_github_repository_has_a_page() {
+        assert_eq!(
+            repo_page("https://github.com/conghai20/second-brain.git").as_deref(),
+            Some("https://github.com/conghai20/second-brain")
+        );
+        assert_eq!(
+            repo_page("git@github.com:a/b").as_deref(),
+            Some("https://github.com/a/b")
+        );
+        for bad in [
+            "https://gitlab.com/a/b.git",
+            "https://github.com/a",
+            "https://github.com/a/b/c",
+            "https://github.com/a/..",
+            "https://github.com/a/b c",
+            "https://github.com/a/b?x=1",
+            "https://github.com.evil.com/a/b",
+            "/srv/repo.git",
+        ] {
+            assert_eq!(repo_page(bad), None, "{bad}");
+        }
+    }
 
     fn fixture() -> Value {
         serde_json::from_str(include_str!(

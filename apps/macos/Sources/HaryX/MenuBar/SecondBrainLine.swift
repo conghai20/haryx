@@ -10,7 +10,7 @@ struct SecondBrainLine: View {
         if let s = brain.status, s.configured {
             HStack(spacing: 8) {
                 Button { DashboardRouter.shared.open(.secondBrain) } label: {
-                    Label(Brain.panelLine(s), systemImage: "brain")
+                    Label(Brain.panelLine(s), systemImage: s.state == "conflict" ? "exclamationmark.triangle.fill" : "brain")
                         .font(.caption.weight(.medium)).foregroundStyle(tint(s.state))
                         .lineLimit(1)
                 }

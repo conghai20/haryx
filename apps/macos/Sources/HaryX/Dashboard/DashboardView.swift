@@ -43,7 +43,7 @@ enum DashboardHeading: String, CaseIterable, Identifiable {
 }
 
 enum DashboardSection: String, CaseIterable, Identifiable {
-    case accounts, usage, sessions, autoSwitch, wake, mappings, secondBrain, profiles, config, maintenance, haryxAccount, team, preferences, about
+    case accounts, usage, sessions, autoSwitch, wake, mappings, profiles, config, maintenance, secondBrain, haryxAccount, team, preferences, about
     var id: String { rawValue }
 
     var heading: DashboardHeading {

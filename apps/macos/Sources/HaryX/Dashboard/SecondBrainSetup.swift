@@ -2,8 +2,9 @@ import AppKit
 import HaryXCore
 import SwiftUI
 
-/// Not set up on this Mac: a folder the user chooses (never suggested or pre-filled) and the
-/// repository, or the repository another machine already uses.
+/// Not set up on this Mac: three steps in the order they are needed (GitHub sign-in, the
+/// repository, the folder), then Set up. The folder is always the user's choice: never suggested
+/// or pre-filled. Same steps and words as the Windows page.
 struct SecondBrainSetup: View {
     let brain: BrainModel
     let status: BrainStatus
@@ -12,36 +13,57 @@ struct SecondBrainSetup: View {
 
     /// The repository from another machine, when one arrived by sync.
     private var syncedRepo: String? { status.repo.flatMap { $0.isEmpty ? nil : $0 } }
-
-    private var canSetUp: Bool {
-        !folder.isEmpty && (syncedRepo != nil || !repo.trimmingCharacters(in: .whitespaces).isEmpty) && brain.running == nil
-    }
+    private var signedIn: Bool { status.auth != "none" }
+    private var hasRepo: Bool { syncedRepo != nil || !repo.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var blocker: String? { Brain.setupBlocker(signedIn: signedIn, hasRepo: hasRepo, hasFolder: !folder.isEmpty) }
 
     var body: some View {
         Section {
             Text("Keep an Obsidian vault in a private GitHub repository, synced on every machine.")
                 .foregroundStyle(.secondary)
-            if let syncedRepo {
-                Text("Set up from \(Text(Brain.repoName(syncedRepo)).monospaced())").font(.headline)
+        }
+        Section {
+            if signedIn {
+                LabeledContent("Signed in through") { Text(Brain.authLabel(status.auth)).foregroundStyle(.secondary) }
             } else {
-                SettingRow("Repository", width: 280) {
-                    TextField("Repository", text: $repo, prompt: Text("owner/name"))
+                BrainSignInOptions(brain: brain)
+            }
+        } header: { StepHeader(title: "GitHub sign-in", done: signedIn) }
+        Section {
+            if let syncedRepo {
+                LabeledContent {
+                    Text(Brain.repoName(syncedRepo)).monospaced().textSelection(.enabled)
+                } label: {
+                    Text("Repository")
+                    Text("From your other machines.")
+                }
+            } else {
+                SettingRow("Repository", caption: "A private repository, created empty on GitHub first.", width: 240) {
+                    HStack(spacing: 8) {
+                        TextField("Repository", text: $repo, prompt: Text("owner/name")).labelsHidden()
+                        Button("Create on GitHub") { NSWorkspace.shared.open(Brain.newRepoURL) }
+                            .buttonStyle(.glass)
+                    }
                 }
             }
-            LabeledContent("Folder") {
+        } header: { StepHeader(title: "Repository", done: hasRepo) }
+        Section {
+            LabeledContent {
                 HStack(spacing: 8) {
-                    // Read-only, and empty until a folder is chosen: HaryX never suggests a path.
-                    Text(folder)
-                        .font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .frame(width: 280, alignment: .leading)
-                        .background(.quaternary, in: .rect(cornerRadius: 6))
+                    // Empty until a folder is chosen: HaryX never suggests a path.
+                    Text(folder.isEmpty ? "No folder chosen" : folder)
+                        .foregroundStyle(folder.isEmpty ? .tertiary : .primary)
+                        .lineLimit(1).truncationMode(.middle)
                         .help(folder)
-                        .accessibilityLabel(folder.isEmpty ? "No folder chosen" : "Folder \(folder)")
                     Button("Choose folder…", action: chooseFolder).buttonStyle(.glass)
                 }
+            } label: {
+                Text("Folder")
+                Text("A folder of notes is pushed as it is; an empty folder gets the repository's notes.")
             }
-            VStack(alignment: .leading, spacing: 8) {
+        } header: { StepHeader(title: "Folder", done: !folder.isEmpty) }
+        Section {
+            SettingActions {
                 Button {
                     Task { await brain.setUp(folder: folder, repo: syncedRepo == nil ? repo.trimmingCharacters(in: .whitespaces) : nil) }
                 } label: {
@@ -52,12 +74,14 @@ struct SecondBrainSetup: View {
                     }
                 }
                 .buttonStyle(.glassProminent)
-                .disabled(!canSetUp)
-                if let error = brain.actionError {
-                    Text(error).font(.callout).foregroundStyle(Brand.limit).textSelection(.enabled)
+                .disabled(blocker != nil || brain.running != nil)
+                if let blocker, brain.running == nil {
+                    Text(blocker).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if status.auth == "none" { BrainSignInOptions(brain: brain) }
+            if let error = brain.actionError {
+                Text(error).font(.callout).foregroundStyle(Brand.limit).textSelection(.enabled)
+            }
         }
     }
 
@@ -71,5 +95,22 @@ struct SecondBrainSetup: View {
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         folder = url.path
+    }
+}
+
+/// A setup step's heading, with a quiet checkmark once the step is done (secondary, not cyan:
+/// done is not live).
+struct StepHeader: View {
+    let title: String
+    let done: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title)
+            if done {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary)
+                    .accessibilityLabel("Done")
+            }
+        }
     }
 }

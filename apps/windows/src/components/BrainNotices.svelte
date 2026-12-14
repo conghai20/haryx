@@ -3,7 +3,8 @@
   // then the last sync's error with the one button that fixes it.
   import { api } from "../lib/api";
   import { brain } from "../lib/brain.svelte";
-  import { errorFix, type BrainStatus } from "../lib/brain";
+  import { conflictTitle, errorFix, errorHeadline, failedCaption, type BrainStatus } from "../lib/brain";
+  import { store } from "../lib/store.svelte";
   import BrainSignIn from "./BrainSignIn.svelte";
 
   let { status }: { status: BrainStatus } = $props();
@@ -13,7 +14,12 @@
 
 {#if status.conflicts.length > 0}
   <div class="banner warn" role="status">
-    <p>These notes changed here and on another machine. Remove the conflict markers; your other edits are kept and go out with the fix.</p>
+    <p class="title amber">{conflictTitle(status, store.now)}</p>
+    <p class="secondary">
+      Each note keeps both versions between lines starting with <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> and
+      <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>. Keep what you want and delete the marker lines. Nothing is lost: your
+      other edits wait here and go out with the fix.
+    </p>
     <ul>
       {#each status.conflicts as note (note)}
         <li>
@@ -28,7 +34,12 @@
 
 {#if status.error && fix}
   <div class="banner error" role="alert">
-    <p>{status.error.message}</p>
+    <p class="title">{errorHeadline(status.error.kind)}</p>
+    {#if failedCaption(status.failedSyncs)}<p class="caption secondary">{failedCaption(status.failedSyncs)}</p>{/if}
+    <details>
+      <summary class="caption">Details</summary>
+      <pre class="caption">{status.error.message}</pre>
+    </details>
     {#if fix.kind === "signIn"}
       <BrainSignIn />
     {:else if fix.kind === "link"}
@@ -53,6 +64,21 @@
   }
   p {
     margin: 0;
+  }
+  .title {
+    font-weight: 600;
+  }
+  .amber {
+    color: var(--amber-text);
+  }
+  code,
+  pre {
+    font-family: var(--font-mono);
+  }
+  pre {
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+    user-select: text;
   }
   ul {
     list-style: none;

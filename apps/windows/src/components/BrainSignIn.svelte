@@ -9,7 +9,7 @@
 </script>
 
 <div class="sign-in caption">
-  <span>git needs a way in to GitHub:</span>
+  <span>git needs a way in to GitHub. Choose one:</span>
   <button disabled={!!brain.busy} onclick={() => brain.run("Waiting for the browser", { action: "authWecoap" })}>Use my WeCoAp GitHub</button>
   <span>or run <code>gh auth login</code>,</span>
   <button disabled={!!brain.busy} onclick={() => (pasting = true)}>Paste a token…</button>

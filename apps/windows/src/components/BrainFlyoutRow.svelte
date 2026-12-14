@@ -25,8 +25,8 @@
 
 {#if s?.configured}
   <div class="brain-row">
-    <button class="plain name" title="Open Second brain" onclick={() => api.openDashboard("secondBrain")}>
-      <Icon name="brain" size={14} />
+    <button class="plain name" class:warn-text={warn} title="Open Second brain" onclick={() => api.openDashboard("secondBrain")}>
+      <Icon name={s.state === "conflict" ? "warning" : "brain"} size={14} />
       <span class="truncate" class:warn-text={warn}>{flyoutStateText(s, store.now)}</span>
     </button>
     <button class="mini" disabled={!!brain.busy} onclick={brain.open}>{obsidianButton(s.obsidian)}</button>

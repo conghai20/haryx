@@ -4,8 +4,9 @@ Status: **planned**, 2026-12-14, awaiting approval. Nothing built.
 
 A second brain is an Obsidian vault kept in a private GitHub repository, synced both ways on every
 machine that runs HaryX. Obsidian, local AI agents, cloud agents and GitHub web edits all write to
-it; HaryX does the syncing. The first vault is `~/Documents/Personal Vault` on the owner's Mac,
-pushed to a new private repository `conghai20/second-brain`.
+it; HaryX does the syncing. The vault folder is always the user's choice; for the first one the
+owner will pick `~/Documents/Personal Vault` on their Mac, pushed to a new private repository
+`conghai20/second-brain`.
 
 It ships on the CLI, the macOS app and the Windows app together (`CLAUDE.md`).
 
@@ -16,7 +17,8 @@ Owner's decisions (2026-12-14):
 | Devices | **Every machine running HaryX** (macOS, Windows, Linux). No mobile |
 | Who writes besides Obsidian | **AI agents and scripts** (local and in the cloud) and **GitHub web edits** |
 | Attachments | **All kinds**: images, PDFs, recordings. Git LFS |
-| Which vault | **`~/Documents/Personal Vault`** (nearly empty today) |
+| Which vault | **The user chooses the folder** on every machine, in a folder picker. HaryX never suggests, pre-fills or creates a default path. The owner will pick `~/Documents/Personal Vault` |
+| Opening Obsidian | **A quick Open in Obsidian button** on the Second brain page, the menu bar panel and the tray flyout, plus `haryx brain open` |
 | Where it lives | **In HaryX**, not a one-off setup outside it |
 | GitHub auth | **The WeCoAp GitHub sign-in when the user has one**, then the `gh` CLI login, then a pasted fine-grained token |
 | Sync the token between machines | **Yes**, end-to-end encrypted like API keys |
@@ -26,14 +28,20 @@ Owner's decisions (2026-12-14):
 ## What the user sees
 
 On the first machine the user opens **Second brain** in the dashboard (or runs `haryx brain init`),
-picks the vault folder and the repository, and signs in to GitHub if HaryX does not already have a
-way in. HaryX turns the folder into a git repository with LFS for attachments, writes the
+chooses the vault folder with **Choose folder…** (the field starts empty, and Set up stays disabled
+until a folder is chosen), enters the repository, and signs in to GitHub if HaryX does not already
+have a way in. HaryX turns the folder into a git repository with LFS for attachments, writes the
 `.gitignore`, `.gitattributes` and `AGENTS.md`, pushes, and from then on syncs every two minutes in
 the background, whether Obsidian and the HaryX app are open or not.
 
 Every other machine signed in to the same HaryX account learns the repository through sync and
-offers **Set up your second brain from `conghai20/second-brain`?** One click clones it to a folder
-the user picks; the synced token (or the WeCoAp GitHub link) means no second sign-in.
+offers **Set up your second brain from `conghai20/second-brain`?** The user chooses where it goes
+with the same picker, again with nothing pre-filled, since folders differ per machine; HaryX clones
+into it. The synced token (or the WeCoAp GitHub link) means no second sign-in.
+
+Once set up, **Open in Obsidian** is one click away on the Second brain page, the menu bar panel
+and the tray flyout. It opens the vault in Obsidian, or tells the user how to add it when Obsidian
+does not know the folder yet.
 
 A note changed in two places at once gets Git's conflict markers on the machine that pulled second.
 HaryX notifies, lists the note on the Second brain page, and **holds that machine's pushes** until
@@ -76,6 +84,7 @@ interleaves lines and corrupts note properties).
   "schedule": "on",
   "agents_linked": ["claude", "codex"],
   "lfs_bytes": 52428800,
+  "obsidian": "registered",
   "error": null
 }
 ```
@@ -83,6 +92,8 @@ interleaves lines and corrupts note properties).
 - `state`: `synced` · `syncing` · `conflict` · `paused` · `error` · `not-configured`.
 - `conflicts`: vault-relative paths that still hold markers.
 - `auth`: `wecoap` · `gh` · `token` · `none`.
+- `obsidian`: `registered` (the vault is in Obsidian's vault list) · `not-registered` (Obsidian is
+  installed but has never opened this folder) · `not-installed`.
 - `error`: `null` or `{ "kind": "auth" | "lfs-quota" | "git-missing" | "lfs-missing" | "network" | "other", "message": "…" }`.
 
 ## CLI (`cli/`)
@@ -91,8 +102,9 @@ New top-level `haryx brain` (it is not an AI-account command, so not under `hary
 
 | Command | Does |
 |---|---|
-| `brain init <path> --repo <url>` | Folder without `.git`: `git init`, add the remote, first commit, push. Empty folder: clone. Writes `.gitignore` (`.obsidian/workspace*.json`, `.trash/`, `.DS_Store`, `Thumbs.db`), `.gitattributes` (LFS for png, jpg, jpeg, gif, webp, heic, svg excluded, pdf, mp3, m4a, wav, ogg, mp4, mov, webm, zip) and `AGENTS.md`. Sets `brain.repo` and `brain.path` |
+| `brain init <path> --repo <url>` | `<path>` is required; there is no default. It must exist, or its parent must (to clone into a new folder). A non-empty folder that is a different git repository is refused. Folder without `.git`: `git init`, add the remote, first commit, push. Empty folder: clone. Writes `.gitignore` (`.obsidian/workspace*.json`, `.trash/`, `.DS_Store`, `Thumbs.db`), `.gitattributes` (LFS for png, jpg, jpeg, gif, webp, heic, svg excluded, pdf, mp3, m4a, wav, ogg, mp4, mov, webm, zip) and `AGENTS.md`. Sets `brain.repo` and `brain.path` |
 | `brain sync` | One sync (below). The scheduled task runs this |
+| `brain open` | Opens the vault in Obsidian (below) |
 | `brain status [--json]` | The contract above |
 | `brain schedule on\|off` | The background sync, every 120 s |
 | `brain pause` / `resume` | Stop syncing without removing anything |
@@ -146,6 +158,20 @@ prefix). The helper answers with the first way in that works:
 2. **`gh`**: `gh auth token --hostname github.com`, when gh is installed and signed in.
 3. **Pasted token**: from the keychain (`keychain.rs`), synced from another machine or pasted here.
 
+### Opening Obsidian
+
+`brain open` (and the apps' buttons, which run it) reads Obsidian's own vault list,
+`obsidian.json` in Obsidian's config folder (macOS `~/Library/Application Support/obsidian/`,
+Windows `%APPDATA%\obsidian\`, Linux `~/.config/obsidian/`), read only:
+
+- **Registered**: opens `obsidian://open?path=<vault>` with the OS opener (`open`,
+  `explorer`/`ShellExecute`, `xdg-open`).
+- **Not registered**: launches Obsidian and says to use **Open folder as vault** on the chosen
+  folder; the apps show that line beside the button. HaryX never writes `obsidian.json`: it belongs
+  to Obsidian and is rewritten by it while running.
+- **Not installed**: the button becomes **Get Obsidian** (obsidian.md/download); the CLI prints the
+  same link.
+
 ### Background schedule
 
 wake's agent (`wake/agent.rs`: a launchd plist on macOS, `schtasks /XML` on Windows) is generalised
@@ -189,19 +215,25 @@ The realm is owner-run from `deploy/` (local only). The HaryX API needs no chang
 
 ## macOS app (`apps/macos/`)
 
-- **Second brain** page in the dashboard, in the shared settings-style layout: state, last sync,
-  ahead/behind, way in, LFS size; conflicts listed with Show in Finder and Open in Obsidian
-  (`obsidian://open?path=…`); Sync now, Pause, Background sync on/off, Link AI agents on/off;
-  errors with their fix button. Not configured: the setup form, or the **Set up from
-  `<repo>`** offer when `brain.repo` arrived by sync.
-- Menu bar panel: one row with the state and Sync now.
+- **Second brain** page in the dashboard, in the shared settings-style layout. **Open in
+  Obsidian** is the page's primary button, at the top beside the state. Below: last sync,
+  ahead/behind, way in, LFS size; conflicts listed with Show in Finder and Open in Obsidian (that
+  note); Sync now, Pause, Background sync on/off, Link AI agents on/off; errors with their fix
+  button.
+- Not configured: the setup form, or the **Set up from `<repo>`** offer when `brain.repo` arrived
+  by sync. Both start with an empty folder field and a **Choose folder…** button (`NSOpenPanel`,
+  folders only, Create Folder allowed, as `ProfilesPane` already does); Set up is disabled until a
+  folder is chosen.
+- Menu bar panel: one row with the state, an **Open in Obsidian** button and Sync now.
 - Notifications: new conflict, three failed syncs in a row, sign-in needed.
 - Reads `haryx brain status --json` on page open, on panel open and every 30 s while visible.
 
 ## Windows app (`apps/windows/`)
 
-The same page, a tray flyout row and the same notifications, in the same layout and order as macOS.
-Show folder opens Explorer.
+The same page, a tray flyout row (state, **Open in Obsidian**, Sync now) and the same
+notifications, in the same layout and order as macOS. The folder picker is the Tauri dialog plugin
+(`open({ directory: true })`; `dialog:allow-open` is already granted), with the same empty field and
+disabled Set up. Show folder opens Explorer.
 
 ## Tasks
 
@@ -209,17 +241,18 @@ Show folder opens Explorer.
 |---|---|---|---|
 | 0 | **Spike**: GitHub as a Keycloak 26.8 broker with stored tokens. An OAuth app's `repo` scope reaches every private repository of the user; a GitHub App's user tokens can be limited to chosen repositories but expire in 8 h. Find which one `broker/<alias>/token` serves usefully, and whether Keycloak refreshes it. Decide the scope | realm | a written result in this plan, before task 7 |
 | 1 | Contract fixture `brain-status.json` | contracts | `cargo test` contract check |
-| 2 | `haryx-core::brain` scaffold and init | CLI | `cargo test` with a temp folder and a local bare repo |
+| 2 | `haryx-core::brain` scaffold and init, with `<path>` required and the refusals above | CLI | `cargo test` with a temp folder and a local bare repo; init without a path or into another repository fails |
 | 3 | `brain sync`, including markers, the held push, resuming after the markers go, binary conflict copies, push retry | CLI | `cargo test` with two clones of one bare repo, a forced text conflict and a forced LFS conflict |
 | 4 | Auth chain and `git-credential` helper; `gh` and keychain ways in; token as a `credential` sync row | CLI | `cargo test` (fake gh, fake keychain), helper protocol round trip |
 | 5 | Generalised scheduler, `brain schedule`; Linux text | CLI | `cargo test` for the plist, the task XML and the Linux lines |
 | 6 | `brain agents on/off`, skill text | CLI | `cargo test` against a temp home with two agents installed |
+| 6b | `brain open` and the `obsidian` status field: read `obsidian.json` per OS, the three cases | CLI | `cargo test` with fixture `obsidian.json` files (registered, other vaults only, missing) |
 | 7 | WeCoAp `github-repo` link (realm steps in `deploy/`, client link flow, broker token read) | realm, CLI | one real link and one real push from this Mac |
 | 8 | Parser, help, `--json`; `cargo fmt --check`, `clippy` | CLI | `cargo test` |
-| 9 | macOS page, panel row, notifications | macOS | `swift build`, `swift test`; installed from the DMG and checked on screen |
-| 10 | Windows page, flyout row, notifications | Windows | `npm run check`, `npm test`, `cargo test` in `src-tauri` |
+| 9 | macOS page (folder picker, Open in Obsidian), panel row, notifications | macOS | `swift build`, `swift test`; installed from the DMG and checked on screen: Set up disabled until a folder is chosen, Open in Obsidian in all three Obsidian states |
+| 10 | Windows page (folder picker, Open in Obsidian), flyout row, notifications | Windows | `npm run check`, `npm test`, `cargo test` in `src-tauri` |
 | 11 | User guide, landing guide, `CHANGELOG.md`, roadmap | docs | — |
-| 12 | First real use: init `~/Documents/Personal Vault` to `conghai20/second-brain`, then clone on a second machine | all | an edit on each side reaches the other; a conflict shows markers and holds the push |
+| 12 | First real use: choose `~/Documents/Personal Vault` in the picker and init it to `conghai20/second-brain`, then clone on a second machine | all | an edit on each side reaches the other; a conflict shows markers and holds the push |
 
 Tasks 2–6 build on 1 and on each other's module; 9 and 10 depend on 8 and can run side by side.
 

@@ -737,6 +737,8 @@ haryx brain pause                  # stop syncing (resume: haryx brain resume)
 haryx brain schedule off           # no background sync (on: every 2 minutes)
 haryx brain agents on              # tell installed AI agents where the vault is
 haryx brain doctor                 # git, git-lfs, sign-in, remote, Obsidian
+haryx brain move <folder>          # use another folder: an empty one, or a copy of the vault
+haryx brain disconnect             # stop syncing on this machine; your notes stay
 ```
 
 - **The folder is always yours to choose.** `init` turns a folder of notes into the repository and

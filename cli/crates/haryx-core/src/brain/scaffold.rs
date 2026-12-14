@@ -245,6 +245,33 @@ pub fn init(
     })
 }
 
+/// Point this machine at another folder for the same vault: an empty or new folder (cloned into)
+/// or a copy of the same repository. A folder of other files is refused, so a move never pushes
+/// them into the vault.
+pub fn move_to(
+    path: &Path,
+    repo: &str,
+    branch: &str,
+    exe: &Path,
+    machine: &str,
+) -> InitResult<Initialized> {
+    let has_files = std::fs::read_dir(path).is_ok_and(|mut e| e.next().is_some());
+    if has_files && !path.join(".git").exists() {
+        return Err(InitError::Refused(format!(
+            "{} already has files; choose an empty folder or a copy of the vault",
+            path.display()
+        )));
+    }
+    init(path, repo, branch, exe, machine)
+}
+
+/// Take HaryX out of the vault's credential helpers (on disconnect or a move): the folder becomes
+/// an ordinary repository that uses the user's own helpers again.
+pub fn remove_helper(git: &Git) -> Result<(), GitError> {
+    let _ = git.ok(&["config", "--local", "--unset-all", "credential.helper"]);
+    Ok(())
+}
+
 /// Local config for a vault: LFS hooks, the credential helper, a commit identity when the user has
 /// none. Returns the branch the vault is on.
 fn prepare(git: &Git, branch: &str, exe: &Path, machine: &str) -> InitResult<String> {

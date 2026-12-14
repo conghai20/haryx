@@ -147,7 +147,7 @@
   {
     "command": "haryx brain",
     "about": "Your second brain: an Obsidian vault in a private GitHub repository, synced both ways on every machine that runs HaryX.",
-    "help": "Usage: haryx brain [OPTIONS] [{status,init,sync,open,schedule,pause,resume,auth,agents,doctor}]\n\nYour second brain: an Obsidian vault in a private GitHub repository, synced both ways on every\nmachine that runs HaryX.\n\nActions:\n  status    Where the vault is, its sync state and what needs you (the default)\n  init      Set the vault up in the folder you choose: turn it into the repository, or clone into it\n  sync      Sync now: commit here, merge from GitHub, push\n  open      Open the vault in Obsidian\n  schedule  Turn the background sync (every 2 minutes) on or off\n  pause     Stop syncing without removing anything\n  resume    Start syncing again\n  auth      Show how git signs in to GitHub, or set a way in\n  agents    Tell your installed AI agents about the vault (a second-brain skill), or stop\n  doctor    Check git, git-lfs, the GitHub sign-in, the remote and Obsidian\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nNotes, attachments (in Git LFS) and Obsidian settings sync; a note changed on two machines at once\ngets Git's conflict markers on the second, and that machine holds its pushes until they are gone.\n\nExamples:\n  haryx brain init \"~/Documents/Personal Vault\" --repo you/second-brain\n  haryx brain status\n  haryx brain open\n  echo \"$TOKEN\" | haryx brain auth --token -"
+    "help": "Usage: haryx brain [OPTIONS] [{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,agents,doctor}]\n\nYour second brain: an Obsidian vault in a private GitHub repository, synced both ways on every\nmachine that runs HaryX.\n\nActions:\n  status      Where the vault is, its sync state and what needs you (the default)\n  init        Set the vault up in the folder you choose: turn it into the repository, or clone into\n              it\n  sync        Sync now: commit here, merge from GitHub, push\n  open        Open the vault in Obsidian\n  move        Use another folder for the vault: an empty one (cloned into) or a copy of it\n  disconnect  Stop using the vault on this machine: background sync off, agents unlinked; files kept\n  schedule    Turn the background sync (every 2 minutes) on or off\n  pause       Stop syncing without removing anything\n  resume      Start syncing again\n  auth        Show how git signs in to GitHub, or set a way in\n  agents      Tell your installed AI agents about the vault (a second-brain skill), or stop\n  doctor      Check git, git-lfs, the GitHub sign-in, the remote and Obsidian\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nNotes, attachments (in Git LFS) and Obsidian settings sync; a note changed on two machines at once\ngets Git's conflict markers on the second, and that machine holds its pushes until they are gone.\n\nExamples:\n  haryx brain init \"~/Documents/Personal Vault\" --repo you/second-brain\n  haryx brain status\n  haryx brain open\n  echo \"$TOKEN\" | haryx brain auth --token -"
   },
   {
     "command": "haryx brain status",
@@ -168,6 +168,16 @@
     "command": "haryx brain open",
     "about": "Open the vault in Obsidian",
     "help": "Open the vault in Obsidian\n\nUsage: haryx brain open [OPTIONS]\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx brain move",
+    "about": "Use another folder for the vault: an empty one (cloned into) or a copy of it",
+    "help": "Use another folder for the vault: an empty one (cloned into) or a copy of it\n\nUsage: haryx brain move [OPTIONS] <PATH>\n\nArguments:\n  <PATH>  \n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx brain disconnect",
+    "about": "Stop using the vault on this machine: background sync off, agents unlinked; files kept",
+    "help": "Stop using the vault on this machine: background sync off, agents unlinked; files kept\n\nUsage: haryx brain disconnect [OPTIONS]\n\nOptions:\n      --json   Print the result as JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
   },
   {
     "command": "haryx brain schedule",

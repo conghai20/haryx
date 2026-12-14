@@ -24,7 +24,9 @@ cannot be released without one. Sections, in this order, only when they have ent
   end-to-end encrypted), never through the user's global credentials. The repository name syncs
   as `brain.repo`, so other machines offer the setup. `haryx brain agents on` links a
   `second-brain` skill into every installed AI agent; `haryx brain open` opens the vault in
-  Obsidian. Linux only: no background installer; `haryx brain schedule on` prints a systemd timer
+  Obsidian. `haryx brain move <folder>` points this machine at another folder (an empty one, cloned
+  into, or a copy of the vault; never a folder of other files), and `haryx brain disconnect` stops
+  syncing here and keeps the notes. Linux only: no background installer; `haryx brain schedule on` prints a systemd timer
   and a crontab line instead, as for wake.
 - **Second brain page** in both apps, last under **Set up**. Not set up: three steps in the
   order they are needed (GitHub sign-in, the repository with a Create on GitHub link, the folder,

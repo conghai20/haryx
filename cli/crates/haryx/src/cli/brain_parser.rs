@@ -29,6 +29,10 @@ pub enum BrainVerb {
     Sync {
         scheduled: bool,
     },
+    Move {
+        path: PathBuf,
+    },
+    Disconnect,
     Open,
     Status,
     Schedule(Switch),
@@ -61,7 +65,7 @@ pub struct BrainAction {
     after_help = brain_epilog(),
     help_template = HELP_TEMPLATE,
     disable_help_subcommand = true,
-    subcommand_value_name = "{status,init,sync,open,schedule,pause,resume,auth,agents,doctor}",
+    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,agents,doctor}",
     subcommand_help_heading = "Actions",
 )]
 struct BrainArgs {
@@ -96,6 +100,13 @@ enum Verb {
     },
     /// Open the vault in Obsidian
     Open,
+    /// Use another folder for the vault: an empty one (cloned into) or a copy of it
+    Move {
+        #[arg(value_name = "PATH")]
+        path: PathBuf,
+    },
+    /// Stop using the vault on this machine: background sync off, agents unlinked; files kept
+    Disconnect,
     /// Turn the background sync (every 2 minutes) on or off
     Schedule {
         #[arg(value_enum)]
@@ -152,6 +163,8 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
         Some(Verb::Init { path, repo }) => BrainVerb::Init { path, repo },
         Some(Verb::Sync { scheduled }) => BrainVerb::Sync { scheduled },
         Some(Verb::Open) => BrainVerb::Open,
+        Some(Verb::Move { path }) => BrainVerb::Move { path },
+        Some(Verb::Disconnect) => BrainVerb::Disconnect,
         Some(Verb::Schedule { state }) => BrainVerb::Schedule(state),
         Some(Verb::Pause) => BrainVerb::Pause,
         Some(Verb::Resume) => BrainVerb::Resume,
@@ -222,6 +235,14 @@ mod tests {
 
     #[test]
     fn verbs_parse() {
+        assert_eq!(action(&["disconnect"]).verb, BrainVerb::Disconnect);
+        assert_eq!(
+            action(&["move", "/new"]).verb,
+            BrainVerb::Move {
+                path: PathBuf::from("/new")
+            }
+        );
+        assert!(parse(&["move".into()]).is_err(), "move needs a folder");
         assert_eq!(
             action(&["schedule", "on"]).verb,
             BrainVerb::Schedule(Switch::On)

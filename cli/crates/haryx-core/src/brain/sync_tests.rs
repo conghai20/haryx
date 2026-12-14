@@ -243,6 +243,42 @@ fn a_binary_conflict_keeps_the_remote_copy_and_saves_this_one_beside_it() {
 }
 
 #[test]
+fn a_move_clones_or_adopts_a_copy_but_refuses_a_folder_of_other_files() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    a.write("Note.md", "n\n");
+    a.sync();
+    let exe = Path::new("/x/haryx");
+
+    let busy = root.path().join("busy");
+    std::fs::create_dir_all(&busy).unwrap();
+    std::fs::write(busy.join("other.txt"), "x").unwrap();
+    let err = scaffold::move_to(&busy, &repo, "main", exe, "mac").unwrap_err();
+    assert!(err.to_string().contains("already has files"), "{err}");
+
+    let fresh = root.path().join("Moved");
+    let done = scaffold::move_to(&fresh, &repo, "main", exe, "mac").unwrap();
+    assert!(done.cloned);
+    assert_eq!(
+        std::fs::read_to_string(fresh.join("Note.md")).unwrap(),
+        "n\n"
+    );
+    // The old copy is accepted too.
+    assert!(scaffold::move_to(&a.vault, &repo, "main", exe, "mac").is_ok());
+
+    scaffold::remove_helper(&Git::at(&a.vault)).unwrap();
+    let local = Git::at(&a.vault).ok(&["config", "--local", "--get-all", "credential.helper"]);
+    assert!(
+        local.is_err(),
+        "no HaryX helper left in the vault: {local:?}"
+    );
+    a.store.forget().unwrap();
+    assert_eq!(a.store.config().path, None);
+    assert!(a.store.state().agents_linked.is_empty());
+}
+
+#[test]
 fn paused_and_unconfigured_do_nothing() {
     let root = tempfile::tempdir().unwrap();
     let store = BrainStore::at(root.path());

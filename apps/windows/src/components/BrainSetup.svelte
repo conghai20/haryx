@@ -65,13 +65,13 @@
 <section class="settings-section" aria-labelledby="brain-step-repo">
   {@render head("brain-step-repo", "Repository", steps.repo)}
   {#if status.repo}
-    <Setting label="Repository" caption="From your other machines.">
+    <Setting label="Private repository" caption="From your other machines.">
       <span class="mono">{repoLabel(status.repo)}</span>
     </Setting>
   {:else}
     <Setting
-      label="Repository"
-      caption={misshaped ? "Use owner/name, for example you/second-brain." : "A private repository, created empty on GitHub first."}
+      label="Private repository"
+      caption={misshaped ? "Use owner/name, for example you/second-brain." : "Created empty on GitHub first."}
       for="brain-repo"
     >
       <input id="brain-repo" bind:value={repo} placeholder="owner/name" spellcheck="false" autocomplete="off" />
@@ -82,7 +82,7 @@
 
 <section class="settings-section" aria-labelledby="brain-step-folder">
   {@render head("brain-step-folder", "Folder", steps.folder)}
-  <Setting label="Folder" caption="A folder of notes is pushed as it is; an empty folder gets the repository's notes.">
+  <Setting label="Vault folder" caption="A folder of notes is pushed as it is; an empty folder gets the repository's notes.">
     <span class="path truncate" class:tertiary={!folder} title={folder}>{folder || "No folder chosen"}</span>
     <button onclick={choose}>Choose folder…</button>
   </Setting>
@@ -115,6 +115,9 @@
   .done {
     display: inline-flex;
     color: var(--label-2);
+  }
+  #brain-repo {
+    width: 240px;
   }
   .mono {
     font-family: var(--font-mono);

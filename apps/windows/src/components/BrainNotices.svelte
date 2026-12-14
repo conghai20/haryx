@@ -15,7 +15,7 @@
 {#if status.conflicts.length > 0}
   <div class="banner warn" role="status">
     <p class="title amber">{conflictTitle(status, store.now)}</p>
-    <p class="secondary">
+    <p class="secondary measure">
       Each note keeps both versions between lines starting with <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> and
       <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>. Keep what you want and delete the marker lines. Nothing is lost: your
       other edits wait here and go out with the fix.
@@ -64,6 +64,9 @@
   }
   p {
     margin: 0;
+  }
+  .measure {
+    max-width: 640px;
   }
   .title {
     font-weight: 600;

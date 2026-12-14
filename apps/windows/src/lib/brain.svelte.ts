@@ -68,6 +68,14 @@ class BrainStore {
   }
 
   sync = () => this.run("Syncing", { action: "sync" });
+
+  /** Sign in, then sync at once on a set-up PC, so a sign-in error clears now and not at the next
+   *  background sync. */
+  async signIn(label: string, action: BrainAction): Promise<boolean> {
+    const ok = await this.run(label, action);
+    if (ok && this.status?.configured) await this.sync();
+    return ok;
+  }
   open = () => this.run("Opening Obsidian", { action: "open" });
   reveal = (note?: string) => api.brainReveal(note).catch((e) => (this.error = message(e)));
   openNote = (note: string) => api.brainOpenNote(note).catch((e) => (this.error = message(e)));

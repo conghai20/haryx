@@ -77,11 +77,13 @@
       <span>{syncPhrase(s, store.now)}</span>
       <span class="caption secondary">{scheduleLine(s, store.now)}</span>
     </div>
-    <button class="primary open" disabled={!!brain.busy} onclick={brain.open}>{obsidianButton(s.obsidian)}</button>
+    <div class="open">
+      <button class="primary" disabled={!!brain.busy} onclick={brain.open}>{obsidianButton(s.obsidian)}</button>
+      {#if s.obsidian === "not-registered"}
+        <span class="caption secondary hint">Obsidian doesn't know this vault yet: choose <strong>Open folder as vault</strong> and pick the folder.</span>
+      {/if}
+    </div>
   </div>
-  {#if s.obsidian === "not-registered"}
-    <p class="caption secondary hint">Obsidian doesn't know this vault yet: choose <strong>Open folder as vault</strong> and pick the folder.</p>
-  {/if}
 
   <BrainNotices status={s} />
 
@@ -92,7 +94,7 @@
       caption="Every 2 minutes, also when the app is closed."
       checked={s.schedule === "on"}
       disabled={!!brain.busy}
-      onchange={(on) => brain.run(on ? "Turning on background sync" : "Turning off background sync", { action: "schedule", on })}
+      onchange={(on) => on !== (s.schedule === "on") && brain.run(on ? "Turning on background sync" : "Turning off background sync", { action: "schedule", on })}
     />
     <div class="setting-actions">
       <button disabled={!!brain.busy || s.state === "syncing"} onclick={brain.sync}>{brain.busy === "Syncing" ? "Syncing…" : "Sync now"}</button>
@@ -116,7 +118,7 @@
       {#if repoUrl(s.repo)}
         <button class="plain repo-link" title={repoUrl(s.repo)} onclick={openRepo}>{repoLabel(s.repo)}</button>
       {:else}
-        <span class="mono" title={s.repo}>{repoLabel(s.repo)}</span>
+        <span class="mono" title={s.repo}>{middleTruncate(repoLabel(s.repo), PATH_CHARS)}</span>
       {/if}
     </Setting>
     <Setting label="Signed in through">
@@ -127,7 +129,8 @@
       <span class="secondary">{lfsText(s.lfsBytes)}</span>
     </Setting>
     <div class="setting-actions">
-      <button disabled={!!brain.busy} title="Use another folder: an empty one, or a copy of this vault" onclick={changeFolder}>Change folder…</button>
+      <button disabled={!!brain.busy} onclick={changeFolder}>Change folder…</button>
+      <span class="caption secondary">An empty folder, or a copy of this vault.</span>
       <button class="destructive push" disabled={!!brain.busy} onclick={() => disconnect(s.path)}>Disconnect this PC</button>
     </div>
   </section>
@@ -140,7 +143,7 @@
       title={agentsTitle(s.agentsLinked)}
       checked={s.agentsLinked.length > 0}
       disabled={!!brain.busy}
-      onchange={(on) => brain.run(on ? "Linking AI agents" : "Unlinking AI agents", { action: "agents", on })}
+      onchange={(on) => on !== s.agentsLinked.length > 0 && brain.run(on ? "Linking AI agents" : "Unlinking AI agents", { action: "agents", on })}
     />
     {#each s.agentsSkipped as skipped (skipped.agent)}
       <p class="caption tertiary skipped">{skippedText(skipped)}</p>
@@ -166,12 +169,15 @@
     background: color-mix(in srgb, var(--amber) 18%, transparent);
   }
   .hint {
-    margin: -8px 0 16px;
+    max-width: 320px;
     text-align: right;
   }
   .open {
     margin-left: auto;
-    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
   }
   .push {
     margin-left: auto;

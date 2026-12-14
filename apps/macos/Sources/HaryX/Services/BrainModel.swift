@@ -90,6 +90,14 @@ final class BrainModel {
     /// The token goes on stdin, never in argv (where `ps` shows it to every user on the Mac).
     func useToken(_ token: String) async {
         await perform(.token, OKReply.self, ["brain", "auth", "--token", "-", "--json"], stdin: token)
+        await syncAfterSignIn()
+    }
+
+    /// Once git has a way in, sync at once on a set-up Mac, so a sign-in error clears now and not
+    /// at the next background sync.
+    private func syncAfterSignIn() async {
+        guard actionError == nil, status?.configured == true else { return }
+        await syncNow()
     }
 
     /// Opens the browser to link GitHub to the WeCoAp sign-in. The CLI prints a browser event line
@@ -106,6 +114,7 @@ final class BrainModel {
             actionError = error.localizedDescription
         }
         await reload()
+        await syncAfterSignIn()
     }
 
     private func start(_ action: Action) {

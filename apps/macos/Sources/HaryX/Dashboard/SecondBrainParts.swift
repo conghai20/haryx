@@ -97,6 +97,7 @@ struct BrainConflictsBlock: View {
             Text("Each note keeps both versions between lines starting with \(Text("<<<<<<<").monospaced()) and \(Text(">>>>>>>").monospaced()). Keep what you want and delete the marker lines. Nothing is lost: your other edits wait here and go out with the fix.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 640, alignment: .leading)
             ForEach(status.conflicts, id: \.self) { note in
                 HStack(spacing: 8) {
                     Text(note).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)

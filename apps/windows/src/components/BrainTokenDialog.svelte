@@ -15,7 +15,7 @@
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (!token.trim()) return;
-    if (await brain.run("Saving the token", { action: "authToken", token })) dialog.close();
+    if (await brain.signIn("Saving the token", { action: "authToken", token })) dialog.close();
   }
 </script>
 

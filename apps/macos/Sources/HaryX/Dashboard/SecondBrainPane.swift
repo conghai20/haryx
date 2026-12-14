@@ -41,15 +41,7 @@ private struct SecondBrainConfigured: View {
     @State private var confirmingDisconnect = false
 
     var body: some View {
-        Section {
-            header
-            if status.obsidian == "not-registered" {
-                Text("Obsidian doesn't know this vault yet: choose \(Text("Open folder as vault").bold()) and pick the folder.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .multilineTextAlignment(.trailing)
-            }
-        }
+        Section { header }
         if !status.conflicts.isEmpty, let path = status.path {
             Section { BrainConflictsBlock(vault: path, status: status) }
         }
@@ -72,14 +64,27 @@ private struct SecondBrainConfigured: View {
             }
             .help(status.lastSyncAt?.formatted(date: .abbreviated, time: .standard) ?? "No sync yet")
             Spacer(minLength: 8)
-            Button(status.obsidian == "not-installed" ? "Get Obsidian" : "Open in Obsidian") { Task { await brain.open() } }
-                .buttonStyle(.glassProminent)
-                .disabled(brain.running != nil)
+            // The hint sits under the button it is about, inside the header row.
+            VStack(alignment: .trailing, spacing: 4) {
+                Button(status.obsidian == "not-installed" ? "Get Obsidian" : "Open in Obsidian") { Task { await brain.open() } }
+                    .buttonStyle(.glassProminent)
+                    .disabled(brain.running != nil)
+                if status.obsidian == "not-registered" {
+                    Text("Obsidian doesn't know this vault yet: choose \(Text("Open folder as vault").bold()) and pick the folder.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 320, alignment: .trailing)
+                }
+            }
         }
     }
 
     @ViewBuilder private var sync: some View {
-        Toggle(isOn: Binding(get: { status.scheduleOn }, set: { on in Task { await brain.setSchedule(on) } })) {
+        // Act only on a real change: these switches install a background job and link skills.
+        Toggle(isOn: Binding(get: { status.scheduleOn }, set: { on in
+            guard on != status.scheduleOn else { return }
+            Task { await brain.setSchedule(on) }
+        })) {
             Text("Background sync")
             Text("Every 2 minutes, also when the app is closed.")
         }
@@ -111,7 +116,7 @@ private struct SecondBrainConfigured: View {
             if let repo = status.repo, let url = Brain.repoWebURL(repo) {
                 Link(name, destination: url).help(url.absoluteString)
             } else {
-                Text(name).textSelection(.enabled).help(status.repo ?? "")
+                Text(name).lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(status.repo ?? "")
             }
         }
         LabeledContent("Signed in through") { Text(Brain.authLabel(status.auth)).foregroundStyle(.secondary) }
@@ -120,8 +125,8 @@ private struct SecondBrainConfigured: View {
         LabeledContent("Attachments") { Text(Brain.lfsText(status.lfsBytes)).foregroundStyle(.secondary) }
         SettingActions {
             Button("Change folder…", action: chooseNewFolder).buttonStyle(.glass)
-                .help("Use another folder: an empty one, or a copy of this vault")
                 .disabled(brain.running != nil)
+            Text("An empty folder, or a copy of this vault.").font(.caption).foregroundStyle(.secondary)
         } destructive: {
             Button("Disconnect this Mac") { confirmingDisconnect = true }
                 .buttonStyle(.destructive)
@@ -136,7 +141,10 @@ private struct SecondBrainConfigured: View {
     }
 
     @ViewBuilder private var agents: some View {
-        Toggle(isOn: Binding(get: { status.agentsOn }, set: { on in Task { await brain.setAgents(on) } })) {
+        Toggle(isOn: Binding(get: { status.agentsOn }, set: { on in
+            guard on != status.agentsOn else { return }
+            Task { await brain.setAgents(on) }
+        })) {
             Text("Link AI agents")
             Text(status.agentsOn ? Brain.agentsCaption(status.agentsLinked) : "Tells your AI agents where the vault is and how to write to it.")
                 .help(status.agentsLinked.map(Brain.agentName).joined(separator: ", "))

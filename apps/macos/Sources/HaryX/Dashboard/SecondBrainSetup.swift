@@ -39,13 +39,13 @@ struct SecondBrainSetup: View {
                 LabeledContent {
                     Text(Brain.repoName(syncedRepo)).monospaced().textSelection(.enabled)
                 } label: {
-                    Text("Repository")
+                    Text("Private repository")
                     Text("From your other machines.")
                 }
             } else {
-                SettingRow("Repository",
-                           caption: repoMisshaped ? "Use owner/name, for example you/second-brain." : "A private repository, created empty on GitHub first.",
-                           width: 240) {
+                SettingRow("Private repository",
+                           caption: repoMisshaped ? "Use owner/name, for example you/second-brain." : "Created empty on GitHub first.",
+                           width: 380) {
                     HStack(spacing: 8) {
                         TextField("Repository", text: $repo, prompt: Text("owner/name")).labelsHidden()
                         Button("Create on GitHub") { NSWorkspace.shared.open(Brain.newRepoURL) }
@@ -65,7 +65,7 @@ struct SecondBrainSetup: View {
                     Button("Choose folder…", action: chooseFolder).buttonStyle(.glass)
                 }
             } label: {
-                Text("Folder")
+                Text("Vault folder")
                 Text("A folder of notes is pushed as it is; an empty folder gets the repository's notes.")
             }
         } header: { StepHeader(title: "Folder", done: !folder.isEmpty) }

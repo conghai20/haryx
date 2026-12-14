@@ -1,6 +1,6 @@
 # Second brain — plan
 
-Status: **building**, 2026-12-14. Approved by the owner on 2026-12-14 with everything in scope;
+Status: **shipped in 0.4.0**, 2026-12-14. Approved by the owner on 2026-12-14 with everything in scope;
 the Second brain page goes under **Set up** in the sidebar; delivered as stacked PRs (CLI, then
 both apps). CLI and both apps built (tasks 1–11); the realm steps of task 7 and the first real
 use (task 12) wait on the owner.

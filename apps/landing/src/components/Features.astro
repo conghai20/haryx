@@ -71,6 +71,12 @@ const GROUPS: { title: string; lines: Line[] }[] = [
         cmd: ["haryx ai profile agents --gaps", "haryx ai profile agents share --to codex"],
       },
       {
+        say: "Keep a second brain in sync on every machine.",
+        caption:
+          "An Obsidian vault in a private GitHub repository, synced every two minutes, with conflicts held back until you fix them and a skill that tells your AI agents where your notes are.",
+        cmd: ["haryx brain init \"~/Documents/Notes\" --repo you/second-brain"],
+      },
+      {
         say: "Sync your machines, and see them all from a browser.",
         caption:
           "Sign in with a WeCoAp ID. Accounts, usage and profiles sync end-to-end encrypted with your passphrase; HaryX web opens them only in your tab.",

@@ -1,6 +1,7 @@
 # Six more providers — plan
 
-Status: **planned**, reviewed 2026-12-14, awaiting approval. Nothing built.
+Status: **wave 1 spike in progress** (2026-12-14): the parts that need no account are done; the
+gate waits on two accounts per tool. Nothing built.
 
 HaryX manages Claude, Gemini, Antigravity and Codex accounts. This plan adds six more coding tools,
 in two waves:
@@ -48,6 +49,53 @@ the shape of files on this Mac (never their secret values):
 Every fact marked *(spike)* below is unconfirmed and is settled by that wave's task 0 before any
 code depends on it.
 
+## Wave 1 spike (task 0) — results so far
+
+Run 2026-12-14 on the Mac only, with **no accounts** (the owner has none yet). Installed: Grok
+1.0.112 (official installer, `~/.grok/bin`), Copilot CLI 1.0.125 (`npm i -g @github/copilot`), Zed
+1.32.0 (Homebrew cask). Settled from Grok's Apache-2.0 source (`xai-org/grok-build` at 2bdd1d6,
+`SOURCE_REV` 559751f), Copilot's own `--help` and `copilot help <topic>` text, and xAI's site.
+Copilot's binary is proprietary and was not read.
+
+**Settled:**
+- **Grok rotates refresh tokens.** `xai-grok-login/src/manager.rs` handles a "sibling process rotated
+  the RT" race, and a spent refresh token is rejected (`RefreshTokenRejected`). So a parked copy
+  goes stale once a live session refreshes: capture back and the shared lease are required for Grok
+  OAuth in wave 1. Refresh runs under an exclusive `flock` on `auth.json.lock` (crate `fs2`), held
+  across the identity-provider call; HaryX must take the same lock before any read or write of
+  `auth.json`.
+- **Grok billing headers** (`xai-grok-shell/src/extensions/billing.rs`):
+  `GET <proxy>/billing?format=credits`, proxy default `https://cli-chat-proxy.grok.com/v1`
+  (`GROK_PROXY_URL` overrides), with `Authorization: Bearer <key>`,
+  `X-XAI-Token-Auth: xai-grok-cli`, `x-userid: <user_id>`, `x-grok-client-version`. A deployment
+  (enterprise) key sends a bare bearer without `X-XAI-Token-Auth`.
+- **Copilot can take a token through its own command.** `copilot login --with-token` reads a token on
+  standard input and saves it to the system credential store (plain text in
+  `$COPILOT_HOME/config.json` only when no store works, or when `storeTokenPlaintext` is set). This
+  is the preferred way to install a sign-in, ahead of writing the `copilot-cli` keychain item.
+  Accepted tokens: OAuth tokens from the Copilot CLI app or from `gh`, and fine-grained PATs with
+  "Copilot Requests"; classic `ghp_` PATs are refused.
+- **Copilot's `/user` switch is interactive only** (a slash command inside a session); there is no
+  `copilot user switch` command.
+- **Copilot's `/logout` deletes the saved token** (keychain, or `config.json` under the active
+  Copilot home) and does not revoke it, as the plan assumed. Environment tokens and `gh` logins are
+  untouched by it. `XDG_*` variables no longer move Copilot's files; only `COPILOT_HOME` does.
+- **xAI terms:** the live consumer terms page still returns 403 to automated fetches. Earlier
+  consumer versions (from 2025-01-02) forbid sharing account credentials or making an account
+  available to anyone else; the explicit "circumvent account limits" and "one login among several
+  users" bans found are in the enterprise terms.
+
+**Still open, needs two accounts per tool (the gate stays closed):**
+- Grok: `GROK_HOME=<staging> grok login` leaving the live file alone; a running `grok` picking up a
+  swapped `auth.json`; refresh-token lifetime.
+- Copilot: whether `copilot login --with-token` makes that account the active one (or only adds it);
+  the keychain account name; where the account list and last-used user are kept; whether
+  `COPILOT_HOME` separates the keychain entry; the `copilot_internal/user` request headers.
+- Zed: the exact keychain and Credential Manager items, a swap plus restart, and whether a token
+  still works after that account signs out elsewhere.
+- The owner reads the live xAI consumer terms in a browser.
+- Everything on the Windows PC.
+
 ## What each tool does with its sign-in
 
 ### Wave 1
@@ -61,7 +109,7 @@ code depends on it.
 - Login: `grok login` (browser, PKCE) or `grok login --device-auth`. `GROK_HOME=<staging> grok login`
   signs in without touching the live file. `grok logout` deletes the local entry and does not revoke.
 - Refresh: standard OAuth refresh against `auth.x.ai`, about 5 minutes before expiry. The identity
-  provider **may rotate refresh tokens** *(spike)*, so a parked copy can go stale once a live session
+  provider **rotates refresh tokens** (task 0), so a parked copy can go stale once a live session
   refreshes.
 - Usage: `GET https://cli-chat-proxy.grok.com/v1/billing?format=credits` with the bearer `key` and
   `x-userid`; returns `creditUsagePercent`, `monthlyLimit`, `used`, on-demand fields,
@@ -246,10 +294,10 @@ passes the threshold.
 - One row per account, matched across machines by an HMAC of its identity (user id or account id,
   never the token).
 - **Static tokens** (Zed, Copilot, Windsurf API keys, Grok API keys): no lease. Newest `rev` wins.
-- **Rotating tokens** (Kiro, and Grok OAuth or Cursor if their spike finds rotation): the refresh
-  lease. Move `provider/codex/lease.rs` to a shared `provider/lease.rs` that Codex keeps using
-  unchanged, in the first wave that has a rotating tool (wave 1 only if task 0 finds Grok rotates,
-  otherwise wave 2 for Kiro). Only the machine holding the lease refreshes and publishes `rev + 1`.
+- **Rotating tokens** (Grok OAuth, Kiro, and Cursor if task 12 finds rotation): the refresh lease.
+  Move `provider/codex/lease.rs` to a shared `provider/lease.rs` that Codex keeps using unchanged,
+  in wave 1 (task 0 found Grok rotates). Only the machine holding the lease refreshes and publishes
+  `rev + 1`.
 - A newer `rev` for a machine's **active** slot is installed into the live store only when the tool
   is not running; otherwise it waits.
 - The known Codex limit applies too, and goes in the user guide: one account used live on two
@@ -293,18 +341,18 @@ surface are in the table after the list.
 2. `[depends: 1][opus]` `provider/swap/` store, tool trait, switch, add and capture back, with a
    fake tool for tests. Verify: `cargo test`.
 2b. `[depends: 2][opus]` `appRunning` and `--reopen`; `Provider::{Grok, Copilot, Zed}`, the parser
-   and dispatch. Only if task 0 found Grok rotates refresh tokens: move `codex/lease.rs` to
-   `provider/lease.rs` with Codex's tests unchanged. Verify: `cargo test`, Codex tests green.
+   and dispatch. Move `codex/lease.rs` to `provider/lease.rs` with Codex's tests unchanged (task 0
+   found Grok rotates refresh tokens). Verify: `cargo test`, Codex tests green.
 3. `[depends: 2b][opus]` `swap/live/` file and keychain stores (adding internet passwords on macOS,
    Credential Manager targets and Secret Service attributes), with fakes for tests.
 4. `[depends: 3][opus]` Grok adapter: OAuth and API key, identity, billing usage, refresh.
-5. `[depends: 3][opus]` Copilot adapter: switching through the CLI's own account list when task 0
-   allows, the keychain swap otherwise; the env-var warning in `list` and `doctor`, quota usage.
+5. `[depends: 3][opus]` Copilot adapter: installing the sign-in with `copilot login --with-token`
+   when task 0 confirms it makes that account active, the keychain swap otherwise; the env-var warning in `list` and `doctor`, quota usage.
 6. `[depends: 3][opus]` Zed adapter: credential per OS, identity from the credential's user id, no
    network calls.
    - Tasks 4–6 touch only their own adapter file and tests, so they are independent of each other.
 7. `[depends: 4,5,6][opus]` Feed rows, auto-switch policies (Grok, Copilot), alerts, and sync rows
-   with the shared lease for Grok OAuth if task 0 found it rotates. Two-machine sync tests.
+   with the shared lease for Grok OAuth. Two-machine sync tests.
 8. `[depends: 7][sonnet]` macOS app: provider table rows and glyphs, the Add flow (terminal sign-in
    or "Sign in in Zed, then come back"), the quit-and-reopen confirmation, Auto-switch sections,
    alerts, Remove wording, and the desktop widget (Grok and Copilot).
@@ -332,8 +380,7 @@ surface are in the table after the list.
     - Read the Kiro and AWS terms (not found by the research).
     - **Stop** on any tool that cannot be switched safely.
 13. `[depends: 12][opus]` `swap/live/vscdb.rs` and `toml.rs`, adding `rusqlite` (bundled), with
-    integrity check, transaction and previous-value backup. Fixtures for the three providers. Move
-    `codex/lease.rs` to `provider/lease.rs` here if wave 1 did not.
+    integrity check, transaction and previous-value backup. Fixtures for the three providers.
 14. `[depends: 13][opus]` Cursor adapter (app, and the CLI if task 12 allows).
 15. `[depends: 13][opus]` Windsurf adapter (Devin then Windsurf folders, app and `devin` CLI).
 16. `[depends: 13][opus]` Kiro adapter (IDE token file, kiro-cli `auth_kv`, lease mandatory).
@@ -366,7 +413,7 @@ difference if task 0 or 12 finds it untestable.
 - **Writing into another app's database.** A `state.vscdb` write while the app runs would be lost,
   or would corrupt the database. Writes happen only after the app has quit (process check, then
   integrity check), inside a transaction, with the previous value kept.
-- **Single-use refresh tokens (Kiro, maybe Grok and Cursor).** Any second refresher kills an account.
+- **Single-use refresh tokens (Kiro and Grok, maybe Cursor).** Any second refresher kills an account.
   Capture back on every switch, refresh-before-use sealing, and the lease are what protect it; the
   two-machine live case is detected and explained, not prevented.
 - **Terms.**

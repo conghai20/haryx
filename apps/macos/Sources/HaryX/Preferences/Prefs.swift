@@ -45,6 +45,9 @@ enum Prefs {
     static let providerFilter = "providerFilter"
     /// Preferences › Providers: ids switched off, comma-separated. Synced as `providers.hidden`.
     static let providersHidden = "providersHidden"
+    /// What the Second brain notifications last went out for (`BrainNoticeMemory` as JSON), so a
+    /// relaunch does not repeat them. This machine only.
+    static let brainNotified = "brainNotified"
     static let sessionMinSeconds = 60.0
 
     /// Whether a provider's auto-switch "Advanced" options are open (closed until first opened).

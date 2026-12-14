@@ -1,0 +1,166 @@
+import AppKit
+import HaryXCore
+import SwiftUI
+
+/// The state as a chip: Synced in cyan (live), Conflict and Error in amber and red, the rest grey.
+struct BrainStateChip: View {
+    let state: String
+
+    var body: some View {
+        PlanBadge(text: Brain.stateWord(state), tint: tint)
+            .font(.caption.weight(.semibold))
+            .accessibilityLabel("State: \(Brain.stateWord(state))")
+    }
+
+    private var tint: Color {
+        switch state {
+        case "synced": Brand.cyanText
+        case "conflict": Brand.warn
+        case "error": Brand.limit
+        default: .secondary
+        }
+    }
+}
+
+/// The three ways in to GitHub, in the order the CLI tries them: the WeCoAp link, `gh`, a token.
+struct BrainSignInOptions: View {
+    let brain: BrainModel
+    @State private var pastingToken = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("git needs a way in to GitHub:").font(.callout)
+            HStack(spacing: 8) {
+                if brain.running == .wecoap {
+                    ProgressView().controlSize(.small)
+                    Text("Waiting for the browser…").font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Button("Use my WeCoAp GitHub") { Task { await brain.signInWithWeCoAp() } }
+                        .help("Links GitHub to your WeCoAp sign-in in the browser, once for every machine")
+                }
+                Text("or run \(Text("gh auth login").monospaced())").font(.callout).foregroundStyle(.secondary)
+                Button("Paste a token…") { pastingToken = true }
+            }
+            .buttonStyle(.glass)
+            .disabled(brain.running != nil)
+        }
+        .sheet(isPresented: $pastingToken) { BrainTokenSheet(brain: brain) }
+    }
+}
+
+/// A fine-grained token, handed to `brain auth --token -` on stdin.
+private struct BrainTokenSheet: View {
+    let brain: BrainModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var token = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Paste a GitHub token").font(.headline)
+            SecureField("Token", text: $token).frame(width: 360)
+            Text("Use a fine-grained token with Contents read and write on this repository only.")
+                .font(.caption).foregroundStyle(.secondary)
+            if let error = brain.actionError {
+                Text(error).font(.caption).foregroundStyle(Brand.limit)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Use token") {
+                    Task {
+                        await brain.useToken(token.trimmingCharacters(in: .whitespacesAndNewlines))
+                        if brain.actionError == nil { dismiss() }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.glassProminent)
+                .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || brain.running != nil)
+            }
+        }
+        .padding(20)
+    }
+}
+
+/// Notes with conflict markers, each with a way to it, in a warning tint.
+struct BrainConflictsBlock: View {
+    let vault: String
+    let conflicts: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("These notes changed here and on another machine. Remove the conflict markers; your other edits are kept and go out with the fix.",
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.callout).foregroundStyle(Brand.warn)
+            ForEach(conflicts, id: \.self) { note in
+                HStack(spacing: 8) {
+                    Text(note).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.selectFile((vault as NSString).appendingPathComponent(note), inFileViewerRootedAtPath: "")
+                    }
+                    Button("Open in Obsidian") {
+                        if let url = Brain.obsidianURL(vault: vault, note: note) { NSWorkspace.shared.open(url) }
+                    }
+                }
+                .buttonStyle(.glass).controlSize(.small)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.warnFill.opacity(0.12), in: .rect(cornerRadius: 10))
+    }
+}
+
+/// The last sync's error and the one button that fixes it.
+struct BrainErrorBlock: View {
+    let brain: BrainModel
+    let error: BrainStatus.Failure
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(error.message, systemImage: "xmark.octagon.fill")
+                .font(.callout).foregroundStyle(Brand.limit)
+                .textSelection(.enabled)
+            fix
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.limitFill.opacity(0.10), in: .rect(cornerRadius: 10))
+    }
+
+    @ViewBuilder private var fix: some View {
+        switch error.kind {
+        case "auth":
+            BrainSignInOptions(brain: brain)
+        case "git-missing":
+            Button("How to install") { NSWorkspace.shared.open(Brain.gitDownloadURL) }.buttonStyle(.glass)
+        case "lfs-missing":
+            HStack(spacing: 8) {
+                Button("How to install") { NSWorkspace.shared.open(Brain.lfsURL) }.buttonStyle(.glass)
+                Text("or run \(Text("brew install git-lfs").monospaced())").font(.callout).foregroundStyle(.secondary)
+            }
+        case "lfs-quota":
+            Button("Manage storage") { NSWorkspace.shared.open(Brain.billingURL) }.buttonStyle(.glass)
+        default:
+            BrainSyncButton(brain: brain)
+        }
+    }
+}
+
+struct BrainSyncButton: View {
+    let brain: BrainModel
+
+    var body: some View {
+        Button {
+            Task { await brain.syncNow() }
+        } label: {
+            if brain.running == .sync {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Syncing…") }
+            } else {
+                Text("Sync now")
+            }
+        }
+        .buttonStyle(.glass)
+        .disabled(brain.running != nil || brain.status?.isSyncing == true)
+    }
+}

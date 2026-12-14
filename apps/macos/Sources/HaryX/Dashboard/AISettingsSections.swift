@@ -111,6 +111,7 @@ private struct NotifyToggle: View {
         case .reset: "Exhausted account is ready again"
         case .session: "Claude session finished (ran 1 min or longer) or needs you"
         case .autoSwitch: "Auto-switch problems (quarantine, all exhausted, errors)"
+        case .brain: "Second brain conflict, sync keeps failing, sign-in needed"
         }
     }
 }

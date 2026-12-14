@@ -92,4 +92,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
+
+    /// A click on a Second brain notice opens the dashboard on its page; others just bring the app up.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.notification.request.identifier.hasPrefix("brain:") else { return }
+        await MainActor.run { DashboardRouter.shared.open(.secondBrain) }
+    }
 }

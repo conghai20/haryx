@@ -31,6 +31,11 @@ struct MenuBarPanel: View {
                         Hairline().padding(.vertical, id == open || rows[index + 1] == open ? 10 : 2)
                     }
                 }
+                // The second brain under the provider rows, once this Mac has a vault.
+                if store.brain.status?.configured == true {
+                    Hairline().padding(.vertical, 10)
+                    SecondBrainLine(brain: store.brain)
+                }
                 if open != "claude", let banner = store.banner { BannerView(banner: banner).padding(.top, 8) }
             }
             .padding(14)
@@ -43,6 +48,8 @@ struct MenuBarPanel: View {
             load(store.panelRow)
         }
         .onChange(of: open) { _, id in if store.panelVisible { load(id) } }
+        // The second brain's status: read on open and every 30 s while the panel shows.
+        .task(id: store.panelVisible) { if store.panelVisible { await store.brain.poll() } }
     }
 
     /// Opening refreshes only the open provider; collapsed rows keep their last reading.

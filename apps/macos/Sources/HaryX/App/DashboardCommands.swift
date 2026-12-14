@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The dashboard's keyboard model, shared with the Windows app: ⌘1–⌘9 open the first nine sidebar
-/// sections (Accounts to Backup), ⌘] switches to the next account, ⇧⌘] to the one with the most
+/// sections (Accounts to AI settings), ⌘] switches to the next account, ⇧⌘] to the one with the most
 /// headroom, ⌘R refreshes. The menus show while the dashboard is open (the app is then a regular app).
 struct DashboardCommands: Commands {
     let store: AppStore

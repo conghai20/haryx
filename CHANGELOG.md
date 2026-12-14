@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
 
 - **Second brain**: an Obsidian vault in a private GitHub repository, synced both ways on every
@@ -1426,7 +1428,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.3.17...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/conghai20/haryx/compare/v0.3.17...v0.4.0
 [0.3.17]: https://github.com/conghai20/haryx/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/conghai20/haryx/compare/v0.3.15...v0.3.16
 [0.3.15]: https://github.com/conghai20/haryx/compare/v0.3.14...v0.3.15

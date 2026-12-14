@@ -105,6 +105,8 @@ const PAIRS: &[(&str, &str)] = &[
     ("</b>", "**"),
     ("<strong>", "**"),
     ("</strong>", "**"),
+    ("<code>", "`"),
+    ("</code>", "`"),
     ("<s>", "~~"),
     ("</s>", "~~"),
     ("<del>", "~~"),
@@ -139,6 +141,14 @@ mod tests {
     fn leaves_code_and_plain_text_alone() {
         let text = "Use `<i>x</i>` and `\\[\\[` here.\n```\n<b>raw</b> \\[\\[a\\]\\]\n```\nplain [link](u) and ![[pic.png]]\n";
         assert_eq!(restore(text), text);
+    }
+
+    #[test]
+    fn inline_code_comes_back_as_backticks() {
+        assert_eq!(
+            restore("- **How:** <code>[0.0, 2.1]</code> and <code>ada-002</code>\n"),
+            "- **How:** `[0.0, 2.1]` and `ada-002`\n"
+        );
     }
 
     #[test]

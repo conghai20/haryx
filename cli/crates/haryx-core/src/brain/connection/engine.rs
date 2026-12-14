@@ -857,16 +857,17 @@ fn same_title(title: &str, name: &str) -> bool {
 /// `notion` is `vault` as Notion stores it: without a first `# <title>` heading matching the page
 /// title, and with code fence languages in Notion's short names.
 fn same_but_for_notion(vault: &str, notion: &str, title: &str) -> bool {
+    // Formatting Notion changes without changing the note: blank (or whitespace-only) lines,
+    // `_emphasis_` written as `*emphasis*`, trailing spaces, the final newline.
     fn norm(text: &str) -> String {
         text.lines()
+            .filter(|l| !l.trim().is_empty())
             .map(|l| match l.trim_start().strip_prefix("```") {
                 Some(lang) => format!("```{}", fence_lang(lang.trim())),
-                None => l.trim_end().to_owned(),
+                None => l.trim_end().replace('_', "*"),
             })
             .collect::<Vec<_>>()
             .join("\n")
-            .trim()
-            .to_owned()
     }
     let heading = format!("# {title}");
     let mine = vault.trim_start();

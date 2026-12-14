@@ -243,3 +243,153 @@ fn round_trip_with_a_session_note() {
         std::panic::resume_unwind(e);
     }
 }
+
+#[test]
+#[ignore = "talks to the real Notion; run by hand"]
+fn list_the_root() {
+    let root = std::env::var("HARYX_NOTION_LIVE").expect("HARYX_NOTION_LIVE=<root page id>");
+    let env = PathEnv::from_process().unwrap();
+    let token = TokenStore::labelled(
+        &crate::paths::store_root_in(&env).unwrap(),
+        &env,
+        Arc::new(Security::system()),
+        crate::brain::connection::NOTION_TOKEN_LABEL,
+    )
+    .get()
+    .expect("no saved Notion token");
+    let mut r = NotionRemote::connect(&token, &root, std::env::temp_dir());
+    for item in r.walk().unwrap() {
+        println!(
+            "{:?} {} {:?} (parent {})",
+            item.kind, item.id, item.title, item.parent
+        );
+    }
+}
+
+#[test]
+#[ignore = "talks to the real Notion; run by hand"]
+fn trash_pages() {
+    let ids = std::env::var("HARYX_NOTION_TRASH").expect("HARYX_NOTION_TRASH=<id,id,…>");
+    let env = PathEnv::from_process().unwrap();
+    let token = TokenStore::labelled(
+        &crate::paths::store_root_in(&env).unwrap(),
+        &env,
+        Arc::new(Security::system()),
+        crate::brain::connection::NOTION_TOKEN_LABEL,
+    )
+    .get()
+    .expect("no saved Notion token");
+    let mut r = NotionRemote::connect(&token, "x", std::env::temp_dir());
+    for id in ids.split(',') {
+        r.call(
+            "PATCH",
+            &format!("/v1/pages/{id}"),
+            Some(json!({"in_trash": true})),
+        )
+        .unwrap();
+        println!("trashed {id}");
+    }
+}
+
+/// Copies of real notes (`HARYX_NOTION_LIVE_FROM=<vault>`, its `AWS/` folder) through Notion and
+/// back, with waits long enough for Notion to reformat what it stored.
+#[test]
+#[ignore = "talks to the real Notion; run by hand"]
+fn real_notes_stay_unchanged() {
+    let root = std::env::var("HARYX_NOTION_LIVE").expect("HARYX_NOTION_LIVE=<root page id>");
+    let from = std::path::PathBuf::from(std::env::var("HARYX_NOTION_LIVE_FROM").unwrap());
+    let env = PathEnv::from_process().unwrap();
+    let token = TokenStore::labelled(
+        &crate::paths::store_root_in(&env).unwrap(),
+        &env,
+        Arc::new(Security::system()),
+        crate::brain::connection::NOTION_TOKEN_LABEL,
+    )
+    .get()
+    .expect("no saved Notion token");
+    let mut setup = NotionRemote::connect(&token, &root, std::env::temp_dir());
+    let title = format!("HaryX live test {}", now());
+    let page = setup
+        .call(
+            "POST",
+            "/v1/pages",
+            Some(json!({
+                "parent": {"type": "page_id", "page_id": setup.root.clone()},
+                "properties": {"title": {"title": [{"text": {"content": title}}]}},
+            })),
+        )
+        .unwrap();
+    let test_root = page["id"].as_str().unwrap().to_owned();
+    let dir = tempfile::tempdir().unwrap();
+    let vault = dir.path().join("vault");
+    let git = Git::at(&vault);
+    std::fs::create_dir_all(&vault).unwrap();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@t"],
+    ] {
+        git.ok(args).unwrap();
+    }
+    let status = std::process::Command::new("cp")
+        .args(["-R"])
+        .arg(from.join("AWS"))
+        .arg(&vault)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    git.ok(&["add", "-A"]).unwrap();
+    git.ok(&["commit", "-q", "-m", "start"]).unwrap();
+    let start = git.ok(&["rev-parse", "HEAD"]).unwrap();
+    Map::new(&test_root, &title, "live")
+        .save(&Service::Notion.map_path(&vault))
+        .unwrap();
+    let result = std::panic::catch_unwind(|| {
+        let mut remote = NotionRemote::connect(&token, &test_root, vault.clone());
+        for round in 1..=5 {
+            if round > 2 {
+                // Notion reformats a page some time after it is written; force a full read.
+                std::thread::sleep(std::time::Duration::from_secs(30));
+                let mut map = Map::load(&Service::Notion.map_path(&vault)).unwrap();
+                map.checked_at = None;
+                map.scanned_at = None;
+                map.save(&Service::Notion.map_path(&vault)).unwrap();
+            }
+            let report = step(
+                &mut remote,
+                &StepContext {
+                    git: &git,
+                    machine: "live",
+                    now: &now(),
+                },
+            )
+            .unwrap();
+            println!("round {round}: {report:?}");
+            assert!(report.error.is_none(), "{report:?}");
+        }
+        let diff = git
+            .ok(&[
+                "diff",
+                "--stat",
+                start.trim(),
+                "HEAD",
+                "--",
+                ".",
+                ":!.haryx",
+            ])
+            .unwrap();
+        let full = git
+            .ok(&["diff", start.trim(), "HEAD", "--", ".", ":!.haryx"])
+            .unwrap();
+        assert!(diff.trim().is_empty(), "notes changed:\n{full}");
+    });
+    let _ = setup.call(
+        "PATCH",
+        &format!("/v1/pages/{test_root}"),
+        Some(json!({"in_trash": true})),
+    );
+    println!("test page trashed");
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}

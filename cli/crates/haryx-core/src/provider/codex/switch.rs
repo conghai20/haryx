@@ -158,6 +158,10 @@ fn keep_newer(store: &CodexStore, slot: &Account, live: &AuthJson) -> Result<boo
 pub fn repair(store: &CodexStore) -> Result<Repair> {
     let _lock = store.switch_lock()?;
     let live_store = store.live()?;
+    // Signed out: nothing to compare, so don't create `auth.lock` (or `~/.codex`) or wait on it.
+    if live_store.read_raw()?.is_none() {
+        return Ok(Repair::Idle);
+    }
     let held = live_store.lock()?;
     let Some(live) = live_store.read()?.map(|a| a.without_other_sessions()) else {
         return Ok(Repair::Idle);
@@ -211,6 +215,9 @@ pub fn sync_live(store: &CodexStore, codex_running: bool) -> Result<LiveSync> {
         return Ok(LiveSync::Idle);
     };
     let live_store = store.live()?;
+    if live_store.read_raw()?.is_none() {
+        return Ok(LiveSync::Idle);
+    }
     let held = live_store.lock()?;
     let Some(live) = live_store.read()?.map(|a| a.without_other_sessions()) else {
         return Ok(LiveSync::Idle);

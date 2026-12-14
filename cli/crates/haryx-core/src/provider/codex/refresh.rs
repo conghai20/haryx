@@ -1,5 +1,6 @@
 //! Refreshing the tokens of **inactive** slots, as Codex refreshes its own
-//! (`login/src/auth/manager.rs`): `POST https://auth.openai.com/oauth/token` with Codex's client ID.
+//! (`login/src/auth/manager.rs`): `POST <issuer>/oauth/token`, at OpenAI unless the sign-in names
+//! another OpenAI issuer ([`refresh_target`]).
 //!
 //! A refresh revokes the refresh token it used, so the rotated tokens are sealed into the slot
 //! before the access token is used for anything. The active slot is never refreshed here: Codex
@@ -146,7 +147,8 @@ pub fn fresh_sign_in(
     let refresh_token = auth
         .refresh_token()
         .ok_or_else(|| RefreshError::Permanent("this Codex sign-in has no refresh token".into()))?;
-    match request(endpoints, refresh_token) {
+    let (url, client_id) = refresh_target(&auth, endpoints);
+    match request(&url, &client_id, refresh_token) {
         Ok(rotation) => {
             let rotated = auth.rotated(&rotation, now).map_err(transient)?;
             // Sealed before use: the old refresh token is already revoked.
@@ -211,20 +213,67 @@ fn seal_rotation(
     )))
 }
 
+/// Where to refresh `auth`, and as which client: `(token URL, client ID)`. Codex refreshes at the
+/// issuer that gave the token, with the client ID it used (`tokens.oauth_provenance`,
+/// `refresh_token_endpoint` in `login/src/auth/manager.rs`); without one, at OpenAI's with Codex's
+/// client ID. Codex follows any issuer; HaryX follows one only on an OpenAI host over HTTPS, so a
+/// file can't send a refresh token anywhere else. A debug build's stub endpoint
+/// ([`Endpoints::from_env`]) wins, as Codex's own override does.
+pub fn refresh_target(auth: &AuthJson, endpoints: &Endpoints) -> (String, String) {
+    let recorded = auth
+        .oauth_provenance()
+        .and_then(|(issuer, client)| Some((openai_issuer(issuer)?, valid_client_id(client)?)));
+    let Some((issuer, client)) = recorded else {
+        return (
+            format!("{}/oauth/token", endpoints.auth),
+            CLIENT_ID.to_owned(),
+        );
+    };
+    let base = if endpoints.auth == AUTH_BASE {
+        issuer
+    } else {
+        endpoints.auth.as_str()
+    };
+    (format!("{base}/oauth/token"), client.to_owned())
+}
+
+/// `issuer` without a trailing `/`, when it is `https://openai.com` or `https://<name>.openai.com`
+/// with no user, port, path, query or fragment.
+fn openai_issuer(issuer: &str) -> Option<&str> {
+    let issuer = issuer.trim_end_matches('/');
+    let host = issuer.strip_prefix("https://")?;
+    let is_host = !host.is_empty()
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-');
+    let openai = host == "openai.com" || host.ends_with(".openai.com");
+    (is_host && openai && !host.starts_with('.') && !host.contains("..")).then_some(issuer)
+}
+
+/// `client` when it looks like an OAuth client ID (`app_…`): letters, digits, `_` and `-`.
+fn valid_client_id(client: &str) -> Option<&str> {
+    let ok = !client.is_empty()
+        && client.len() <= 128
+        && client
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    ok.then_some(client)
+}
+
 /// One refresh request. Never logs the tokens or the response body.
 fn request(
-    endpoints: &Endpoints,
+    url: &str,
+    client_id: &str,
     refresh_token: &str,
 ) -> std::result::Result<Rotation, RefreshError> {
-    let url = format!("{}/oauth/token", endpoints.auth);
     let body = json!({
-        "client_id": CLIENT_ID,
+        "client_id": client_id,
         "grant_type": "refresh_token",
         "refresh_token": refresh_token,
     })
     .to_string();
     let headers = [("Content-Type", "application/json")];
-    match http::post_no_redirect(&url, &headers, body.as_bytes(), TIMEOUT) {
+    match http::post_no_redirect(url, &headers, body.as_bytes(), TIMEOUT) {
         Ok(resp) => {
             let v = resp
                 .json()

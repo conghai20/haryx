@@ -11,6 +11,33 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Fixed
+
+- Codex: switching accounts while Codex runs no longer loses the tokens Codex was just refreshing.
+  HaryX now holds Codex's own `auth.lock` from reading the live sign-in to writing it, as Codex
+  does, so a parked account no longer comes back signed out with `refresh_token_reused`.
+- Codex: when Codex keeps a second sign-in beside the active one (`other_sessions`), HaryX's
+  accounts no longer save a copy of it, and a switch keeps the live file's own. A switch used to
+  put back that sign-in's old, already-rotated tokens.
+- Codex: the active account's limits come only from sessions that account started. A session
+  begun before a switch keeps its account and its limits, and used to show as the new account's.
+  Limits Codex keeps for one model alone no longer stand in for the account's limits.
+- Codex: an account signed in through another OpenAI sign-in server refreshes there, with the
+  client Codex recorded, as Codex does. HaryX follows only an `https` address on an `openai.com`
+  host, and refreshes anything else at `auth.openai.com`.
+- Gemini: a switch now says when it does not reach a plain `gemini`. Gemini CLI reads the key
+  HaryX writes in `~/.gemini/.env` only in folders it trusts, and a project's own `.env` in the
+  current folder or above is read instead of it. Both are listed with the switch (and in
+  `haryx ai --provider gemini doctor`), with `haryx ai --provider gemini run`, which works in any
+  folder. Both apps show these lines under the switch, as they show its other warnings. HaryX
+  still never writes your `~/.env`.
+- Antigravity: an account no longer looks spent to auto-switch because of a quota bucket agy
+  marks disabled, or a remaining share outside 0 to 100%. The quota check and the sign-in window
+  no longer pick up an API key, Application Default Credentials or another server from your
+  shell (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `AGY_ADC_AUTH`, `GOOGLE_GEMINI_BASE_URL`,
+  `CLOUD_CODE_URL`), and the quota check no longer lets agy update itself. `haryx ai --provider
+  antigravity run` keeps your shell as it is.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

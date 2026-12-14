@@ -35,6 +35,8 @@ pub struct BrainStatus {
     pub ahead: u64,
     pub behind: u64,
     pub conflicts: Vec<String>,
+    /// When the current conflict began: pushes have been held since then.
+    pub conflict_since: Option<String>,
     /// `wecoap`, `gh`, `token` or `none`.
     pub auth: String,
     /// `on` or `off`.
@@ -78,6 +80,7 @@ pub fn status(inputs: Inputs<'_>) -> BrainStatus {
         ahead: 0,
         behind: 0,
         conflicts: Vec::new(),
+        conflict_since: None,
         auth,
         schedule: if schedule_installed { "on" } else { "off" }.into(),
         agents_linked: state.agents_linked.clone(),
@@ -98,6 +101,9 @@ pub fn status(inputs: Inputs<'_>) -> BrainStatus {
     status.ahead = count(&git, &format!("{remote}..HEAD"));
     status.behind = count(&git, &format!("HEAD..{remote}"));
     status.conflicts = with_markers(vault, &state.conflicts);
+    if !status.conflicts.is_empty() {
+        status.conflict_since = state.conflict_since.clone();
+    }
     status.lfs_bytes = dir_size(&vault.join(".git").join("lfs").join("objects"));
     status.state = if is_syncing(vault) {
         State::Syncing

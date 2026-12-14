@@ -69,6 +69,8 @@ pub struct BrainState {
     pub failed_syncs: u32,
     /// Vault-relative notes that got conflict markers and have not been checked clean since.
     pub conflicts: Vec<String>,
+    /// When the current conflict began (pushes held since then); `None` without one.
+    pub conflict_since: Option<String>,
     /// `wecoap`, `gh` or `token`: the way in the credential helper last answered with.
     pub auth: Option<String>,
     pub agents_linked: Vec<String>,

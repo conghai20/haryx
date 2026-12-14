@@ -136,10 +136,14 @@ fn record(state: &mut BrainState, result: &Result<Outcome, GitError>, now: &str)
             state.error = None;
             state.failed_syncs = 0;
             state.conflicts.clear();
+            state.conflict_since = None;
         }
         Ok(Outcome::Conflict(paths)) => {
             state.error = None;
             state.failed_syncs = 0;
+            if state.conflicts.is_empty() || state.conflict_since.is_none() {
+                state.conflict_since = Some(now.to_owned());
+            }
             state.conflicts = paths.clone();
         }
         Ok(_) => {}

@@ -14,6 +14,19 @@ pub enum Switch {
     Off,
 }
 
+/// Which GitHub sign-in git uses on this machine (`haryx brain auth --use`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum AuthChoice {
+    /// The first way that works: WeCoAp link, then gh, then the kept token
+    Auto,
+    /// The GitHub account linked to your WeCoAp sign-in
+    Wecoap,
+    /// The gh CLI's GitHub login
+    Gh,
+    /// The token kept by HaryX
+    Token,
+}
+
 impl Switch {
     pub fn is_on(self) -> bool {
         self == Switch::On
@@ -42,7 +55,10 @@ pub enum BrainVerb {
         token_stdin: bool,
         wecoap: bool,
         clear: bool,
+        use_way: Option<AuthChoice>,
+        list: bool,
     },
+    Repos,
     Agents(Switch),
     Doctor,
     GitCredential {
@@ -65,7 +81,7 @@ pub struct BrainAction {
     after_help = brain_epilog(),
     help_template = HELP_TEMPLATE,
     disable_help_subcommand = true,
-    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,agents,doctor}",
+    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,repos,agents,doctor}",
     subcommand_help_heading = "Actions",
 )]
 struct BrainArgs {
@@ -127,7 +143,15 @@ enum Verb {
         /// Forget the kept token on this machine
         #[arg(long, conflicts_with_all = ["token", "wecoap"])]
         clear: bool,
+        /// Use only this GitHub sign-in here ('auto': the first that works)
+        #[arg(long = "use", value_enum, value_name = "WAY", conflicts_with_all = ["token", "wecoap", "clear"])]
+        use_way: Option<AuthChoice>,
+        /// List the GitHub sign-ins this machine has, with their accounts
+        #[arg(long, conflicts_with_all = ["token", "wecoap", "clear", "use_way"])]
+        list: bool,
     },
+    /// List the private repositories the GitHub sign-in can reach
+    Repos,
     /// Tell your installed AI agents about the vault (a second-brain skill), or stop
     Agents {
         #[arg(value_enum)]
@@ -152,6 +176,9 @@ Examples:
   {prog} brain init \"~/Documents/Personal Vault\" --repo you/second-brain
   {prog} brain status
   {prog} brain open
+  {prog} brain auth --list
+  {prog} brain auth --use gh
+  {prog} brain repos
   echo \"$TOKEN\" | {prog} brain auth --token -")
 }
 
@@ -172,11 +199,16 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             token,
             wecoap,
             clear,
+            use_way,
+            list,
         }) => BrainVerb::Auth {
             token_stdin: token.is_some(),
             wecoap,
             clear,
+            use_way,
+            list,
         },
+        Some(Verb::Repos) => BrainVerb::Repos,
         Some(Verb::Agents { state }) => BrainVerb::Agents(state),
         Some(Verb::Doctor) => BrainVerb::Doctor,
         Some(Verb::GitCredential { operation }) => BrainVerb::GitCredential { operation },
@@ -260,9 +292,33 @@ mod tests {
             BrainVerb::Auth {
                 token_stdin: true,
                 wecoap: false,
-                clear: false
+                clear: false,
+                use_way: None,
+                list: false,
             }
         );
+        assert!(matches!(
+            action(&["auth", "--use", "gh"]).verb,
+            BrainVerb::Auth {
+                use_way: Some(AuthChoice::Gh),
+                ..
+            }
+        ));
+        assert!(matches!(
+            action(&["auth", "--list", "--json"]).verb,
+            BrainVerb::Auth { list: true, .. }
+        ));
+        assert!(parse(&["auth".into(), "--use".into(), "github".into()]).is_err());
+        assert!(
+            parse(&[
+                "auth".into(),
+                "--use".into(),
+                "gh".into(),
+                "--wecoap".into()
+            ])
+            .is_err()
+        );
+        assert_eq!(action(&["repos", "--json"]).verb, BrainVerb::Repos);
         assert!(
             parse(&["auth".into(), "--token".into(), "ghp_x".into()]).is_err(),
             "never on argv"

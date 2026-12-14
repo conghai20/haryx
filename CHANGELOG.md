@@ -11,6 +11,17 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- **Second brain: choose the GitHub sign-in and the repository** when setting up a new machine.
+  `haryx brain auth --list` shows each GitHub sign-in this machine has (WeCoAp link, gh, kept
+  token) with the account it signs in as; `haryx brain auth --use <wecoap|gh|token|auto>` makes git
+  use only that one here (kept per machine, never synced; `auto` is the old first-that-works order).
+  Linking WeCoAp or pasting a token now also chooses it. `haryx brain repos` lists the private
+  repositories the chosen sign-in reaches. In the macOS and Windows apps, the setup page's sign-in
+  step becomes a picker when there is more than one, "Use another GitHub account" adds one, and the
+  repository step offers "Your repositories" next to the field.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

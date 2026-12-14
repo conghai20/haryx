@@ -9,9 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use haryx_core::account::{self, Backend, SessionStore, browser};
 use haryx_core::agents::env::AgentEnv;
-use haryx_core::brain::auth::{self, Sources, TokenStore, Way};
+use haryx_core::brain::auth::{self, TokenStore, Way};
 use haryx_core::brain::config::BrainConfig;
 use haryx_core::brain::obsidian::{self, ObsidianEnv, ObsidianState, Opened};
 use haryx_core::brain::scaffold::{self, InitError};
@@ -29,6 +28,10 @@ use serde_json::{Value, json};
 
 use super::{CommandError, guard};
 use crate::cli::{BrainAction, BrainVerb};
+
+mod sign_in;
+
+use sign_in::{auth_verb, choose_way, list_repos, list_ways, sources};
 
 const LINK_TIMEOUT: Duration = Duration::from_secs(300);
 /// A failure whose output was already printed.
@@ -135,10 +138,17 @@ fn dispatch(ctx: &Ctx, verb: &BrainVerb) -> Result<(), Failure> {
         BrainVerb::Pause => set_paused(ctx, true),
         BrainVerb::Resume => set_paused(ctx, false),
         BrainVerb::Auth {
+            use_way: Some(choice),
+            ..
+        } => choose_way(ctx, *choice),
+        BrainVerb::Auth { list: true, .. } => list_ways(ctx),
+        BrainVerb::Auth {
             token_stdin,
             wecoap,
             clear,
+            ..
         } => auth_verb(ctx, *token_stdin, *wecoap, *clear),
+        BrainVerb::Repos => list_repos(ctx),
         BrainVerb::Agents(state) => set_agents(ctx, state.is_on()),
         BrainVerb::Doctor => doctor(ctx),
         BrainVerb::GitCredential { .. } => Ok(()),
@@ -197,6 +207,9 @@ fn schedule_installed(ctx: &Ctx, config: &BrainConfig) -> bool {
 
 /// The way in git last used, else a cheap local guess (the WeCoAp link needs the network).
 fn auth_guess(ctx: &Ctx, recorded: Option<&str>) -> String {
+    if let Some(way) = ctx.store.config().chosen_way() {
+        return way.as_str().into();
+    }
     if let Some(way) = recorded {
         return way.to_owned();
     }
@@ -608,108 +621,6 @@ fn set_paused(ctx: &Ctx, paused: bool) -> Result<(), Failure> {
 
 // -------------------------------------------------------------------------------------------- auth
 
-fn sources(ctx: &Ctx) -> Sources<'_> {
-    Sources {
-        wecoap: Box::new(|| wecoap_token(ctx).ok()),
-        gh: Box::new(auth::gh_token),
-        token: Box::new(|| token_store(ctx).get()),
-    }
-}
-
-fn wecoap_token(ctx: &Ctx) -> Result<String, String> {
-    let backend = Backend::from_env();
-    let session = SessionStore::for_store(&ctx.root)
-        .current(&backend, jiff::Timestamp::now().as_second())
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "this machine is not signed in to HaryX".to_owned())?;
-    auth::broker_token(backend.issuer(), &session.access_token).map_err(|e| e.to_string())
-}
-
-fn auth_verb(ctx: &Ctx, token_stdin: bool, wecoap: bool, clear: bool) -> Result<(), Failure> {
-    if clear {
-        token_store(ctx).clear();
-        if ctx.json {
-            ok_json(json!({}));
-        } else {
-            println!(
-                "Forgot the token on this machine. Revoke it on GitHub if it should stop working everywhere:\n  https://github.com/settings/personal-access-tokens"
-            );
-        }
-        return Ok(());
-    }
-    if token_stdin {
-        let mut text = String::new();
-        std::io::stdin()
-            .read_to_string(&mut text)
-            .map_err(|e| fail("io", e.to_string()))?;
-        let token = auth::validate_token(&text).map_err(|m| fail("refused", m))?;
-        token_store(ctx).set(&token)?;
-        if ctx.json {
-            ok_json(json!({"auth": "token"}));
-        } else {
-            println!(
-                "Token kept. It reaches your other machines with '{PROG} sync', end-to-end encrypted."
-            );
-            println!(
-                "{}",
-                dimmed(
-                    "Use a fine-grained token with Contents read/write on the vault repository only. A lost machine means revoking it on GitHub."
-                )
-            );
-        }
-        return Ok(());
-    }
-    if wecoap {
-        return link_wecoap(ctx);
-    }
-    let found = sources(ctx).first();
-    let way = found.as_ref().map_or("none", |(w, _)| w.as_str());
-    if ctx.json {
-        ok_json(json!({"auth": way}));
-        return Ok(());
-    }
-    match way {
-        "wecoap" => println!("git signs in with the GitHub account linked to your WeCoAp sign-in."),
-        "gh" => println!("git signs in with the gh CLI's GitHub login."),
-        "token" => println!("git signs in with the token kept by HaryX."),
-        _ => println!(
-            "No way in to GitHub yet. Any one of:\n  gh auth login\n  echo \"$TOKEN\" | {PROG} brain auth --token -\n  {PROG} brain auth --wecoap"
-        ),
-    }
-    Ok(())
-}
-
-fn link_wecoap(ctx: &Ctx) -> Result<(), Failure> {
-    let backend = Backend::from_env();
-    let store = SessionStore::for_store(&ctx.root);
-    let json = ctx.json;
-    let show = |url: &str| {
-        let opened = browser::open(url);
-        if json {
-            println!(
-                "{}",
-                json!({"event": "browser", "url": url, "opened": opened})
-            );
-        } else {
-            println!("Opening your browser to link GitHub to your WeCoAp sign-in…");
-            println!(
-                "{}",
-                dimmed(&format!("If it did not open, visit:\n  {url}"))
-            );
-        }
-    };
-    account::link_identity(&backend, &store, auth::IDP_ALIAS, LINK_TIMEOUT, show)
-        .map_err(|e| fail("auth", e.to_string()))?;
-    // Keycloak signs in even when it skipped the link: check that it is there.
-    wecoap_token(ctx).map_err(|e| fail("auth", e))?;
-    if json {
-        ok_json(json!({"auth": "wecoap"}));
-    } else {
-        println!("GitHub linked. git now signs in through your WeCoAp account on every machine.");
-    }
-    Ok(())
-}
-
 fn git_credential(ctx: &Ctx, operation: &str) {
     let mut input = String::new();
     let _ = std::io::stdin().read_to_string(&mut input);
@@ -717,7 +628,9 @@ fn git_credential(ctx: &Ctx, operation: &str) {
         return;
     }
     let request = auth::parse_request(&input);
-    if let Some((way, reply)) = auth::answer_get(&request, &sources(ctx)) {
+    if let Some((way, reply)) =
+        auth::answer_get(&request, &sources(ctx), ctx.store.config().chosen_way())
+    {
         print!("{reply}");
         let _ = ctx
             .store
@@ -788,7 +701,9 @@ fn doctor(ctx: &Ctx) -> Result<(), Failure> {
             install_hint("git-lfs")
         },
     ));
-    let way = sources(ctx).first().map(|(w, _)| w.as_str());
+    let way = sources(ctx)
+        .pick(ctx.store.config().chosen_way())
+        .map(|(w, _)| w.as_str());
     checks.push((
         "sign-in",
         way.is_some(),

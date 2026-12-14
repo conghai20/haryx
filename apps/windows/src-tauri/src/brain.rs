@@ -58,10 +58,39 @@ pub enum BrainAction {
         on: bool,
     },
     AuthWecoap,
+    /// The GitHub sign-ins this PC has, with their accounts (`brain-auth-list.json`).
+    AuthList,
+    /// git uses only this sign-in here.
+    AuthUse {
+        way: SignInWay,
+    },
+    /// The private repositories the sign-in in use reaches (`brain-repos.json`).
+    Repos,
     /// The token reaches the CLI on stdin only.
     AuthToken {
         token: String,
     },
+}
+
+/// A way `brain auth --use` takes; anything else never reaches the CLI.
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SignInWay {
+    Auto,
+    Wecoap,
+    Gh,
+    Token,
+}
+
+impl SignInWay {
+    fn word(self) -> &'static str {
+        match self {
+            SignInWay::Auto => "auto",
+            SignInWay::Wecoap => "wecoap",
+            SignInWay::Gh => "gh",
+            SignInWay::Token => "token",
+        }
+    }
 }
 
 impl BrainAction {
@@ -85,6 +114,9 @@ impl BrainAction {
             BrainAction::Schedule { on } => vec!["schedule", on_off(*on)],
             BrainAction::Agents { on } => vec!["agents", on_off(*on)],
             BrainAction::AuthWecoap => vec!["auth", "--wecoap"],
+            BrainAction::AuthList => vec!["auth", "--list"],
+            BrainAction::AuthUse { way } => vec!["auth", "--use", way.word()],
+            BrainAction::Repos => vec!["repos"],
             BrainAction::AuthToken { token } => {
                 let t = token.trim();
                 if t.is_empty() || t.len() > MAX_TOKEN || t.chars().any(char::is_whitespace) {
@@ -478,6 +510,24 @@ mod tests {
         assert_eq!(
             action(json!({"action": "authWecoap"})).argv().unwrap(),
             ["brain", "auth", "--wecoap", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "authList"})).argv().unwrap(),
+            ["brain", "auth", "--list", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "authUse", "way": "gh"}))
+                .argv()
+                .unwrap(),
+            ["brain", "auth", "--use", "gh", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "repos"})).argv().unwrap(),
+            ["brain", "repos", "--json"]
+        );
+        assert!(
+            serde_json::from_value::<BrainAction>(json!({"action": "authUse", "way": "--clear"}))
+                .is_err()
         );
         assert_eq!(BrainAction::Sync.timeout(), WORK_TIMEOUT);
         assert_eq!(BrainAction::AuthWecoap.timeout(), LINK_TIMEOUT);

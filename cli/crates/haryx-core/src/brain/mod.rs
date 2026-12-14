@@ -5,6 +5,7 @@ pub mod agents;
 pub mod auth;
 pub mod config;
 pub mod git;
+pub mod github;
 pub mod obsidian;
 pub mod scaffold;
 pub mod schedule;

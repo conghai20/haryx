@@ -231,3 +231,26 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     let paused = try configured(state: "paused", lastSyncAt: "\"\(last)\"", schedule: "on")
     #expect(Brain.readingCaption(paused, now: t0) == "Nothing syncs while paused")
 }
+
+private func fixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
+    let data = try Data(contentsOf: contractsDir.deletingLastPathComponent().appendingPathComponent("haryx/\(name)"))
+    return try HaryXFailure.decode(T.self, stdout: data, status: 0, stderr: "").get()
+}
+
+@Test func decodesSignInListFixture() throws {
+    let list = try fixture(BrainSignIns.self, "brain-auth-list.json")
+    #expect(list.chosen == "auto")
+    #expect(list.ways.map(\.way) == ["wecoap", "gh", "token"])
+    #expect(list.available.map(\.way) == ["gh", "token"])
+    #expect(Brain.signInLabel(list.ways[1]) == "GitHub CLI (gh) · octocat")
+    #expect(Brain.signInLabel(list.ways[2]) == "Token kept by HaryX")
+    #expect(Brain.signInProblem(list, current: "token") == "GitHub refused this sign-in")
+    #expect(Brain.signInProblem(list, current: "gh") == nil)
+}
+
+@Test func decodesReposFixture() throws {
+    let r = try fixture(BrainRepos.self, "brain-repos.json")
+    #expect(r.auth == "gh")
+    #expect(r.repos.map(\.name) == ["octocat/second-brain", "octo-org/team-notes"])
+    #expect(r.repos.allSatisfy { Brain.repoShapeOK($0.name) })
+}

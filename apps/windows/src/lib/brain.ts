@@ -38,7 +38,29 @@ export type BrainAction =
   | { action: "move"; path: string }
   | { action: "disconnect" }
   | { action: "schedule" | "agents"; on: boolean }
-  | { action: "authToken"; token: string };
+  | { action: "authToken"; token: string }
+  | { action: "authList" | "repos" }
+  | { action: "authUse"; way: SignInWay };
+
+export type SignInWay = "auto" | "wecoap" | "gh" | "token";
+
+/** `haryx brain auth --list --json` (contract brain-auth-list.json). */
+export interface BrainSignIn {
+  way: Exclude<SignInWay, "auto">;
+  available: boolean;
+  login: string | null;
+  error: string | null;
+}
+export interface BrainSignIns {
+  chosen: SignInWay;
+  ways: BrainSignIn[];
+}
+
+/** `haryx brain repos --json` (contract brain-repos.json). */
+export interface BrainRepo {
+  name: string;
+  url: string;
+}
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
@@ -77,6 +99,39 @@ export function parseBrainStatus(v: unknown): BrainStatus {
     failedSyncs: num(o.failedSyncs),
     error: e ? { kind: oneOf(e.kind, KINDS, "other"), message: str(e.message) ?? "" } : null,
   };
+}
+
+const WAYS = ["wecoap", "gh", "token"] as const;
+
+export function parseSignIns(v: unknown): BrainSignIns {
+  const o = obj(v);
+  return {
+    chosen: oneOf(o.chosen, [...WAYS, "auto"] as const, "auto"),
+    ways: (Array.isArray(o.ways) ? o.ways : [])
+      .map(obj)
+      .flatMap((w) =>
+        WAYS.includes(w.way as (typeof WAYS)[number])
+          ? [{ way: w.way as BrainSignIn["way"], available: w.available === true, login: str(w.login), error: str(w.error) }]
+          : [],
+      ),
+  };
+}
+
+export function parseRepos(v: unknown): BrainRepo[] {
+  const repos = obj(v).repos;
+  return (Array.isArray(repos) ? repos : [])
+    .map(obj)
+    .flatMap((r) => (str(r.name) && str(r.url) ? [{ name: str(r.name)!, url: str(r.url)! }] : []));
+}
+
+/** One sign-in in the picker: "GitHub CLI (gh) · octocat". Same words as macOS. */
+export function signInLabel(w: BrainSignIn): string {
+  return w.login ? `${authLabel(w.way)} · ${w.login}` : authLabel(w.way);
+}
+
+/** Why GitHub turned the sign-in in use down, or null. */
+export function signInProblem(list: BrainSignIns, current: BrainAuth): string | null {
+  return list.ways.find((w) => w.way === current)?.error ?? null;
 }
 
 export const BRAIN_TAGLINE = "Keep an Obsidian vault in a private GitHub repository, synced on every machine.";

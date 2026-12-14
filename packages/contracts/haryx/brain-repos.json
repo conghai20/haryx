@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "auth": "gh",
+  "repos": [
+    { "name": "octocat/second-brain", "url": "https://github.com/octocat/second-brain.git" },
+    { "name": "octo-org/team-notes", "url": "https://github.com/octo-org/team-notes.git" }
+  ]
+}

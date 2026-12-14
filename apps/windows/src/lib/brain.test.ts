@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../../packages/contracts/haryx/brain-status.json";
+import authList from "../../../../packages/contracts/haryx/brain-auth-list.json";
+import reposFixture from "../../../../packages/contracts/haryx/brain-repos.json";
 import {
   aheadBehindText,
   agentsCaption,
@@ -15,6 +17,8 @@ import {
   lfsText,
   obsidianButton,
   parseBrainStatus,
+  parseRepos,
+  parseSignIns,
   repoLabel,
   repoShapeOk,
   repoUrl,
@@ -22,6 +26,8 @@ import {
   scheduleLine,
   setupMissing,
   setupSteps,
+  signInLabel,
+  signInProblem,
   skippedText,
   stateLabel,
   syncPhrase,
@@ -163,5 +169,30 @@ describe("brain words", () => {
     expect(setupMissing(setupSteps("gh", null, "  ", ""))).toBe("Enter the repository.");
     expect(setupMissing(setupSteps("gh", null, "a/b", ""))).toBe("Choose a folder.");
     expect(setupMissing(setupSteps("token", "https://github.com/a/b.git", "", "/v"))).toBeNull();
+  });
+});
+
+
+describe("choosing the GitHub sign-in and repository", () => {
+  it("reads the sign-in list contract", () => {
+    const list = parseSignIns(authList);
+    expect(list.chosen).toBe("auto");
+    expect(list.ways.map((w) => w.way)).toEqual(["wecoap", "gh", "token"]);
+    expect(list.ways.filter((w) => w.available).map((w) => w.way)).toEqual(["gh", "token"]);
+    expect(signInLabel(list.ways[1]!)).toBe("GitHub CLI (gh) · octocat");
+    expect(signInLabel(list.ways[2]!)).toBe("Token kept by HaryX");
+    expect(signInProblem(list, "token")).toBe("GitHub refused this sign-in");
+    expect(signInProblem(list, "gh")).toBeNull();
+  });
+
+  it("drops unknown ways and malformed repositories", () => {
+    expect(parseSignIns({ chosen: "sso", ways: [{ way: "sso", available: true }] })).toEqual({ chosen: "auto", ways: [] });
+    expect(parseRepos({ repos: [{ name: "a/b" }, "x", { name: "c/d", url: "https://github.com/c/d.git" }] })).toEqual([
+      { name: "c/d", url: "https://github.com/c/d.git" },
+    ]);
+  });
+
+  it("reads the repositories contract", () => {
+    expect(parseRepos(reposFixture).map((r) => r.name)).toEqual(["octocat/second-brain", "octo-org/team-notes"]);
   });
 });

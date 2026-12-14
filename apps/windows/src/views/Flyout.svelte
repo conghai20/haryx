@@ -35,6 +35,7 @@
   import MenuButton, { type MenuSection } from "../components/MenuButton.svelte";
   import { sectionMenu } from "../lib/dashboardSections";
   import ProviderPanelBody from "../components/ProviderPanelBody.svelte";
+  import BrainFlyoutRow from "../components/BrainFlyoutRow.svelte";
   import { addItems } from "../lib/addActions";
   import { addRoute } from "../lib/addMenu";
   import { antigravity } from "../lib/antigravity.svelte";
@@ -444,6 +445,8 @@
       </div>
     {/if}
   {/each}
+  <!-- Below the provider rows, as on macOS: Second brain, once it is set up here. -->
+  <BrainFlyoutRow />
   {#if store.update?.state.phase === "ready"}
     <div class="update caption">
       <span>HaryX {store.update.state.readyVersion} is ready</span>

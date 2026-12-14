@@ -183,9 +183,17 @@ pub const WECOAP_LINKS: &[&str] = &[
 /// Anthropic's Claude Desktop download page (`haryx ai doctor`'s `desktopDownload`), matched exactly.
 pub const ANTHROPIC_LINKS: &[&str] = &["https://claude.com/download"];
 
+/// Second brain's fix buttons: installing git and Git LFS, and GitHub's storage billing.
+pub const BRAIN_LINKS: &[&str] = &[
+    "https://git-scm.com/downloads",
+    "https://git-lfs.com",
+    "https://github.com/settings/billing",
+];
+
 pub fn is_allowed_link(url: &str) -> bool {
     WECOAP_LINKS.contains(&url)
         || ANTHROPIC_LINKS.contains(&url)
+        || BRAIN_LINKS.contains(&url)
         || url == LINK_PREFIX
         || url
             .strip_prefix(LINK_PREFIX)
@@ -474,6 +482,10 @@ mod tests {
         assert!(!is_allowed_link("https://claude.com/download/x"));
         assert!(!is_allowed_link("https://sso.wecoap.com/admin/"));
         assert!(!is_allowed_link("https://www.wecoap.com/"));
+        for url in BRAIN_LINKS {
+            assert!(is_allowed_link(url), "{url}");
+        }
+        assert!(!is_allowed_link("https://github.com/settings/tokens"));
     }
 
     #[test]

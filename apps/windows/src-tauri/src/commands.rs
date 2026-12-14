@@ -348,13 +348,18 @@ pub fn reveal(what: String) -> Result<(), String> {
         }
         other => return Err(format!("cannot show {other}")),
     };
+    explorer(&args)
+}
+
+/// Run Explorer (Finder's `open` elsewhere) with `args`: a folder, or `/select,` and a file.
+pub fn explorer(args: &[std::ffi::OsString]) -> Result<(), String> {
     let opener = if cfg!(windows) {
         "explorer.exe"
     } else {
         "open"
     };
     std::process::Command::new(opener)
-        .args(&args)
+        .args(args)
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("cannot open Explorer: {e}"))

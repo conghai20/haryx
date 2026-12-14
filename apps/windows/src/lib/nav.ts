@@ -11,6 +11,7 @@ export type PaneId =
   | "auto"
   | "wake"
   | "mappings"
+  | "secondBrain"
   | "profiles"
   | "settings"
   | "tools"

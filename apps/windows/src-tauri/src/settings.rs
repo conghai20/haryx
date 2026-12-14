@@ -41,6 +41,8 @@ pub struct Prefs {
     /// A Claude session that ran 1 minute or longer finished.
     pub notify_session: bool,
     pub notify_auto_switch: bool,
+    /// Second brain: a new conflict, sync failing three times, GitHub sign-in needed.
+    pub notify_brain: bool,
     /// Show the active account's mascot in the tray instead of the HaryX mark.
     pub tray_mascot: bool,
     /// Claude Desktop per account: card buttons and the taskbar button per account.
@@ -85,6 +87,7 @@ impl Default for Prefs {
             notify_reset: true,
             notify_session: true,
             notify_auto_switch: true,
+            notify_brain: true,
             tray_mascot: false,
             desktop_per_account: false,
             mascot_styles: BTreeMap::new(),

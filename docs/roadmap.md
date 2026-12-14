@@ -50,6 +50,15 @@ waves: Grok Build, GitHub Copilot CLI and Zed first, then Cursor, Windsurf (Devi
 Editor apps are quit, switched and reopened. Zed shows its plan only, with no usage polling.
 Planned, awaiting approval. Plan: [new-providers-plan.md](new-providers-plan.md).
 
+## Second brain
+An Obsidian vault in a private GitHub repository, synced both ways on every machine running HaryX:
+`haryx brain` (init, sync every two minutes in the background, status, conflicts held back as Git
+markers until fixed, LFS for attachments), a Second brain page in both apps, the repository and
+the GitHub token carried to other machines by sync, a GitHub way in through the WeCoAp sign-in, and
+a `second-brain` skill that tells every installed AI agent where the vault is. Linux gets the sync
+command without a background installer. Planned, awaiting approval. Plan:
+[second-brain-plan.md](second-brain-plan.md).
+
 ## One AI dashboard for every provider
 The per-provider tabs are gone: Accounts, Usage, Sessions and Auto-switch show every provider
 (Claude, Gemini, Antigravity, Codex) on one page, a section per provider, with a provider filter

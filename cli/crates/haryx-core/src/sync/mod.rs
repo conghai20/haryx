@@ -12,6 +12,7 @@
 //! key check decides that the key changed.
 
 mod antigravity;
+mod brain;
 mod codex;
 pub mod crypto;
 pub mod merge;
@@ -520,6 +521,13 @@ fn pass(
         }
     }
 
+    let brain_tokens = brain::token_store(ctx);
+    for item in brain::brain_items(&brain_tokens, key, state, &remote.docs) {
+        if !sync_item(ctx, key, state, &remote, item, &mut report)? {
+            return Ok(None);
+        }
+    }
+
     let agy = antigravity::antigravity_store(ctx);
     for item in antigravity::antigravity_items(&agy, key, &mut report.skipped) {
         if !sync_item(ctx, key, state, &remote, item, &mut report)? {
@@ -885,6 +893,8 @@ mod api_tests;
 mod tests;
 #[cfg(test)]
 mod tests_antigravity;
+#[cfg(test)]
+mod tests_brain;
 #[cfg(test)]
 mod tests_codex;
 #[cfg(test)]

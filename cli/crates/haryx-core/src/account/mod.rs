@@ -90,10 +90,34 @@ pub fn login(
     timeout: Duration,
     open: impl FnOnce(&str),
 ) -> Result<User, AccountError> {
+    login_with(backend, store, timeout, &[], open)
+}
+
+/// Link another identity provider to the signed-in WeCoAp account (Keycloak's application-initiated
+/// action `idp_link:<alias>`), in the browser like [`login`], and keep the session it returns.
+/// Keycloak skips a link the user may not make and still signs in, so the caller checks the link.
+pub fn link_identity(
+    backend: &Backend,
+    store: &SessionStore,
+    alias: &str,
+    timeout: Duration,
+    open: impl FnOnce(&str),
+) -> Result<User, AccountError> {
+    let action = format!("idp_link:{alias}");
+    login_with(backend, store, timeout, &[("kc_action", &action)], open)
+}
+
+fn login_with(
+    backend: &Backend,
+    store: &SessionStore,
+    timeout: Duration,
+    extra: &[(&str, &str)],
+    open: impl FnOnce(&str),
+) -> Result<User, AccountError> {
     let loopback = Loopback::bind().map_err(|e| AccountError::Network(e.to_string()))?;
     let pkce = Pkce::generate();
     let redirect = loopback.redirect_uri();
-    open(&backend.authorize_url(&redirect, &pkce.challenge)?);
+    open(&backend.authorize_url_with(&redirect, &pkce.challenge, extra)?);
     let arrival = loopback.wait(timeout)?;
     let outcome = match &arrival.callback {
         Callback::Code(code) => backend
@@ -256,6 +280,25 @@ mod tests {
         let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .encode(Sha256::digest(verifier.as_bytes()));
         assert_eq!(query_param(&url, "code_challenge"), challenge);
+    }
+
+    #[test]
+    fn linking_asks_keycloak_for_the_idp_link_action() {
+        let (_dir, store) = store();
+        let stub = fake::keycloak(|_| Reply::json(200, &fake::tokens(None, "rt-2")));
+        let backend = fake::backend(&stub);
+        let seen = Arc::new(Seen::default());
+        link_identity(
+            &backend,
+            &store,
+            "github-repo",
+            Duration::from_secs(10),
+            browser("code=c", Arc::clone(&seen)),
+        )
+        .unwrap();
+        let url = seen.url.lock().unwrap().clone();
+        assert_eq!(query_param(&url, "kc_action"), "idp_link:github-repo");
+        assert_eq!(store.load().unwrap().unwrap().refresh_token, "rt-2");
     }
 
     #[test]

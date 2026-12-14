@@ -132,14 +132,27 @@ impl Backend {
     /// Where the browser goes to sign in: the WeCoAp SSO page, with every sign-in method. It comes
     /// back to `redirect` with `?code=`.
     pub fn authorize_url(&self, redirect: &str, challenge: &str) -> Result<String, AccountError> {
-        let params = [
+        self.authorize_url_with(redirect, challenge, &[])
+    }
+
+    /// [`Backend::authorize_url`] with more parameters, such as Keycloak's `kc_action`.
+    pub fn authorize_url_with(
+        &self,
+        redirect: &str,
+        challenge: &str,
+        extra: &[(&str, &str)],
+    ) -> Result<String, AccountError> {
+        let params: Vec<(&str, &str)> = [
             ("client_id", CLIENT_ID),
             ("response_type", "code"),
             ("scope", SCOPE),
             ("redirect_uri", redirect),
             ("code_challenge", challenge),
             ("code_challenge_method", "S256"),
-        ];
+        ]
+        .into_iter()
+        .chain(extra.iter().copied())
+        .collect();
         let endpoint = &self.discovery()?.authorization_endpoint;
         let sep = if endpoint.contains('?') { '&' } else { '?' };
         Ok(format!("{endpoint}{sep}{}", form(&params)))

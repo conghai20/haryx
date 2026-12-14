@@ -1,0 +1,40 @@
+//! The second brain's pasted token between two machines through the in-memory server.
+
+use super::brain::token_store;
+use super::remote::Remote;
+use super::tests::{Machine, World};
+use super::*;
+use crate::brain::auth::TokenStore;
+use crate::switcher::test_support::sample;
+
+const TOKEN: &str = "github_pat_11SECRET0123456789abcdef";
+
+fn store(w: &World, m: &Machine) -> TokenStore {
+    token_store(&m.ctx(&w.server, &w.objects))
+}
+
+#[test]
+fn a_pasted_token_reaches_the_other_machine_encrypted_and_a_removal_stays_local() {
+    let w = World::new();
+    let (a, b) = (Machine::new(sample()), Machine::new(sample()));
+    w.unlock(&a);
+    w.unlock(&b);
+    store(&w, &a).set(TOKEN).unwrap();
+    w.sync(&a);
+    for r in w.server.list().unwrap() {
+        assert!(
+            !r.body.contains("SECRET") && !r.body.contains("brain"),
+            "{}",
+            r.kind
+        );
+    }
+    w.sync(&b);
+    assert_eq!(store(&w, &b).get().as_deref(), Some(TOKEN));
+
+    // Removed on B after it synced: B stays without it, A keeps its own.
+    store(&w, &b).clear();
+    w.sync(&b);
+    assert_eq!(store(&w, &b).get(), None);
+    w.sync(&a);
+    assert_eq!(store(&w, &a).get().as_deref(), Some(TOKEN));
+}

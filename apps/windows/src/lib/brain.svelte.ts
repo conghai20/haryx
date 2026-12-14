@@ -56,7 +56,15 @@ class BrainStore {
     const timer = setInterval(() => {
       if (document.visibilityState === "visible" && !this.busy) void this.load();
     }, POLL_MS);
-    return () => clearInterval(timer);
+    // A sign-in done in a terminal shows as soon as the window comes forward.
+    const onFocus = () => {
+      if (!this.busy) void this.load();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
   }
 
   sync = () => this.run("Syncing", { action: "sync" });

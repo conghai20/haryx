@@ -7,7 +7,7 @@ import Observation
 /// notifications fire with both closed. A failed action's message is shown inline on the page.
 @MainActor @Observable
 final class BrainModel {
-    enum Action { case setUp, sync, open, pause, schedule, agents, wecoap, token }
+    enum Action { case setUp, sync, open, pause, schedule, agents, wecoap, token, move, disconnect }
 
     /// nil until first read, or on a cswap backend.
     private(set) var status: BrainStatus?
@@ -72,6 +72,12 @@ final class BrainModel {
         }
         await runStatus(.setUp, args + ["--json"])
     }
+
+    /// Point this Mac at another folder for the vault: an empty one, or a copy of it.
+    func move(to folder: String) async { await runStatus(.move, ["brain", "move", folder, "--json"]) }
+
+    /// Stop syncing here; the notes stay in their folder.
+    func disconnect() async { await runStatus(.disconnect, ["brain", "disconnect", "--json"]) }
 
     /// A failed sync still prints the status (with its error), so the page shows that, not a line.
     func syncNow() async { await runStatus(.sync, ["brain", "sync", "--json"]) }

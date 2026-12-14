@@ -35,6 +35,8 @@ export interface BrainStatus {
 export type BrainAction =
   | { action: "status" | "sync" | "open" | "pause" | "resume" | "authWecoap" }
   | { action: "init"; path: string; repo: string | null }
+  | { action: "move"; path: string }
+  | { action: "disconnect" }
   | { action: "schedule" | "agents"; on: boolean }
   | { action: "authToken"; token: string };
 
@@ -118,23 +120,13 @@ export function lastSyncText(at: string | null, now: number): string {
 const notes = (n: number): string => `${n} ${n === 1 ? "note" : "notes"}`;
 
 /** The header's reading, after the chip: "Synced 2 min ago", "Conflict in 1 note", "Sync failed"… */
-export function syncPhrase(s: Pick<BrainStatus, "state" | "lastSyncAt" | "conflicts">, now: number): string {
-  switch (s.state) {
-    case "conflict":
-      return `Conflict in ${notes(s.conflicts.length)}`;
-    case "paused":
-      return "Paused";
-    case "error":
-      return "Sync failed";
-    case "syncing":
-      return "Syncing";
-    default:
-      return s.lastSyncAt ? `Synced ${lastSyncText(s.lastSyncAt, now)}` : "Not synced yet";
-  }
+export function syncPhrase(s: Pick<BrainStatus, "lastSyncAt">, now: number): string {
+  return s.lastSyncAt ? `Last sync ${lastSyncText(s.lastSyncAt, now)}` : "Not synced yet";
 }
 
 /** When the next background sync comes: off, paused, or 2 minutes after the last one. */
 export function schedulePhrase(s: Pick<BrainStatus, "state" | "schedule" | "lastSyncAt">, now: number): string {
+  if (s.schedule === "on" && s.state === "error") return "Retrying every 2 minutes";
   if (s.schedule === "off") return "Background sync off";
   if (s.state === "paused") return "Nothing syncs while paused";
   const last = s.lastSyncAt ? Date.parse(s.lastSyncAt) : NaN;
@@ -220,7 +212,18 @@ export function skippedText(s: { agent: string; reason: string }): string {
 
 /** The flyout row's state words. */
 export function flyoutStateText(s: BrainStatus, now: number): string {
-  return s.state === "conflict" ? `${syncPhrase(s, now)} · pushes held` : syncPhrase(s, now);
+  switch (s.state) {
+    case "syncing":
+      return "Syncing";
+    case "conflict":
+      return `Conflict in ${notes(s.conflicts.length)} · pushes held`;
+    case "paused":
+      return "Paused";
+    case "error":
+      return "Sync failed";
+    default:
+      return s.lastSyncAt ? `Synced ${lastSyncText(s.lastSyncAt, now)}` : "Not synced yet";
+  }
 }
 
 /** Open in Obsidian, or Get Obsidian when it is not installed (`brain open` then opens the download page). */
@@ -254,8 +257,19 @@ export interface SetupSteps {
 }
 
 export function setupSteps(auth: BrainAuth, syncedRepo: string | null, repoField: string, folder: string): SetupSteps {
-  return { signedIn: auth !== "none", repo: syncedRepo != null || repoField.trim() !== "", folder: folder.trim() !== "" };
+  return { signedIn: auth !== "none", repo: !!syncedRepo || repoShapeOk(repoField), folder: folder !== "" };
 }
+
+/** The repository field holds `owner/name` or an https:// URL (what `haryx brain init` takes). */
+export function repoShapeOk(repo: string): boolean {
+  const r = repo.trim();
+  if (r.startsWith("https://")) return r.length > "https://".length;
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r);
+}
+
+/** The guide's Second brain section, and GitHub's page for a new fine-grained token. */
+export const BRAIN_GUIDE_URL = "https://haryx.wecoap.com/docs/guide/#second-brain";
+export const NEW_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 
 /** Why Set up is disabled: the first step not done, or null once all three are. */
 export function setupMissing(steps: SetupSteps): string | null {

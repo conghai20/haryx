@@ -189,6 +189,8 @@ pub const BRAIN_LINKS: &[&str] = &[
     "https://git-lfs.com",
     "https://github.com/settings/billing",
     "https://github.com/new",
+    "https://github.com/settings/personal-access-tokens/new",
+    "https://haryx.wecoap.com/docs/guide/#second-brain",
 ];
 
 pub fn is_allowed_link(url: &str) -> bool {

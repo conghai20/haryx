@@ -14,13 +14,18 @@ struct SecondBrainSetup: View {
     /// The repository from another machine, when one arrived by sync.
     private var syncedRepo: String? { status.repo.flatMap { $0.isEmpty ? nil : $0 } }
     private var signedIn: Bool { status.auth != "none" }
-    private var hasRepo: Bool { syncedRepo != nil || !repo.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var hasRepo: Bool { syncedRepo != nil || Brain.repoShapeOK(repo) }
+    /// Typed, but not as owner/name or a URL.
+    private var repoMisshaped: Bool { !repo.trimmingCharacters(in: .whitespaces).isEmpty && !Brain.repoShapeOK(repo) }
     private var blocker: String? { Brain.setupBlocker(signedIn: signedIn, hasRepo: hasRepo, hasFolder: !folder.isEmpty) }
 
     var body: some View {
         Section {
-            Text("Keep an Obsidian vault in a private GitHub repository, synced on every machine.")
-                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Text("Keep an Obsidian vault in a private GitHub repository, synced on every machine.")
+                    .foregroundStyle(.secondary)
+                Link("How it works", destination: Brain.guideURL)
+            }
         }
         Section {
             if signedIn {
@@ -38,7 +43,9 @@ struct SecondBrainSetup: View {
                     Text("From your other machines.")
                 }
             } else {
-                SettingRow("Repository", caption: "A private repository, created empty on GitHub first.", width: 240) {
+                SettingRow("Repository",
+                           caption: repoMisshaped ? "Use owner/name, for example you/second-brain." : "A private repository, created empty on GitHub first.",
+                           width: 240) {
                     HStack(spacing: 8) {
                         TextField("Repository", text: $repo, prompt: Text("owner/name")).labelsHidden()
                         Button("Create on GitHub") { NSWorkspace.shared.open(Brain.newRepoURL) }

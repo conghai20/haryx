@@ -66,7 +66,7 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(Brain.authLabel("gh") == "GitHub CLI (gh)")
     #expect(Brain.stateWord("syncing") == "Syncing")
     #expect(Brain.stateWord("not-configured") == "Not set up")
-    #expect(try Brain.syncPhrase(fixtureStatus()) == "Conflict in 1 note")
+    #expect(try Brain.syncPhrase(fixtureStatus(), now: fixtureStatus().lastSyncAt!.addingTimeInterval(120)) == "Last sync 2 min ago")
     #expect(try Brain.panelLine(fixtureStatus()) == "Conflict in 1 note · pushes held")
     #expect(try Brain.panelLine(configured()) == "Not synced yet")
     #expect(Brain.repoName("git@github.com:o/n.git") == "o/n")
@@ -155,7 +155,9 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(Brain.readingCaption(on, now: t0.addingTimeInterval(200)) == "Next sync any moment")
     let pending = try configured(lastSyncAt: last, schedule: "on", ahead: 2, behind: 1)
     #expect(Brain.readingCaption(pending, now: t0.addingTimeInterval(61)) == "Next sync in under a minute · 2 to send · 1 to receive")
-    #expect(Brain.syncPhrase(on, now: t0.addingTimeInterval(125)) == "Synced 2 min ago")
+    #expect(Brain.syncPhrase(on, now: t0.addingTimeInterval(125)) == "Last sync 2 min ago")
+    #expect(Brain.panelLine(on, now: t0.addingTimeInterval(125)) == "Synced 2 min ago")
+    #expect(Brain.schedulePhrase(try configured(state: "error", lastSyncAt: last, schedule: "on"), now: t0) == "Retrying every 2 minutes")
 }
 
 @Test func conflictTitleSaysHowLongPushesAreHeld() throws {
@@ -208,4 +210,13 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(Brain.repoWebURL("https://github.com/o/n/extra") == nil)
     #expect(Brain.repoWebURL("https://github.com/o/n?x=1") == nil)
     #expect(Brain.repoWebURL("https://github.com.evil.io/o/n") == nil)
+}
+
+@Test func repositoryShapeIsOwnerSlashNameOrAnURL() {
+    #expect(Brain.repoShapeOK("you/second-brain"))
+    #expect(Brain.repoShapeOK("https://github.com/you/second-brain.git"))
+    #expect(!Brain.repoShapeOK("second-brain"))
+    #expect(!Brain.repoShapeOK("a/b/c"))
+    #expect(!Brain.repoShapeOK("a /b"))
+    #expect(!Brain.repoShapeOK("https://"))
 }

@@ -11,7 +11,9 @@
 <div class="sign-in caption">
   <span>git needs a way in to GitHub. Choose one:</span>
   <button disabled={!!brain.busy} onclick={() => brain.run("Waiting for the browser", { action: "authWecoap" })}>Use my WeCoAp GitHub</button>
-  <span>or run <code>gh auth login</code>,</span>
+  <span>or run <code>gh auth login</code></span>
+  <button disabled={!!brain.busy} title="After signing in with gh in a terminal" onclick={() => void brain.load()}>Check again</button>
+  <span>or</span>
   <button disabled={!!brain.busy} onclick={() => (pasting = true)}>Paste a token…</button>
 </div>
 

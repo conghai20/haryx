@@ -26,17 +26,30 @@ struct SecondBrainPane: View {
             }
         }
         .paneFrame()
-        // Reads now and every 30 s while the page is on screen.
+        // Reads now and every 30 s while the page is on screen, and again whenever the app comes
+        // forward (a sign-in done in Terminal shows at once).
         .task { await brain.poll() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await brain.reload() }
+        }
     }
 }
 
 private struct SecondBrainConfigured: View {
     let brain: BrainModel
     let status: BrainStatus
+    @State private var confirmingDisconnect = false
 
     var body: some View {
-        Section { header }
+        Section {
+            header
+            if status.obsidian == "not-registered" {
+                Text("Obsidian doesn't know this vault yet: choose \(Text("Open folder as vault").bold()) and pick the folder.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
         if !status.conflicts.isEmpty, let path = status.path {
             Section { BrainConflictsBlock(vault: path, status: status) }
         }
@@ -45,16 +58,11 @@ private struct SecondBrainConfigured: View {
         }
         Section("Sync") { sync }
         Section("Vault") { vault }
-        Section("GitHub sign-in") {
-            LabeledContent("Signed in through") { Text(Brain.authLabel(status.auth)).foregroundStyle(.secondary) }
-            // The error block already offers the ways in when sign-in is what failed.
-            if status.auth == "none", status.error?.kind != "auth" { BrainSignInOptions(brain: brain) }
-        }
         Section("AI agents") { agents }
     }
 
-    /// The page's reading: state and last sync, then when the next sync comes and what waits to go
-    /// either way; Open in Obsidian is the page's one prominent button.
+    /// The state once, in the chip; beside it only times and counts. Open in Obsidian is the
+    /// page's one prominent button.
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             BrainStateChip(state: status.state)
@@ -64,11 +72,6 @@ private struct SecondBrainConfigured: View {
             }
             .help(status.lastSyncAt?.formatted(date: .abbreviated, time: .standard) ?? "No sync yet")
             Spacer(minLength: 8)
-            if status.obsidian == "not-registered" {
-                Text("Obsidian doesn't know this vault yet: choose \(Text("Open folder as vault").bold()) and pick the folder.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.trailing)
-            }
             Button(status.obsidian == "not-installed" ? "Get Obsidian" : "Open in Obsidian") { Task { await brain.open() } }
                 .buttonStyle(.glassProminent)
                 .disabled(brain.running != nil)
@@ -111,7 +114,25 @@ private struct SecondBrainConfigured: View {
                 Text(name).textSelection(.enabled).help(status.repo ?? "")
             }
         }
+        LabeledContent("Signed in through") { Text(Brain.authLabel(status.auth)).foregroundStyle(.secondary) }
+        // The error block already offers the ways in when sign-in is what failed.
+        if status.auth == "none", status.error?.kind != "auth" { BrainSignInOptions(brain: brain) }
         LabeledContent("Attachments") { Text(Brain.lfsText(status.lfsBytes)).foregroundStyle(.secondary) }
+        SettingActions {
+            Button("Change folder…", action: chooseNewFolder).buttonStyle(.glass)
+                .help("Use another folder: an empty one, or a copy of this vault")
+                .disabled(brain.running != nil)
+        } destructive: {
+            Button("Disconnect this Mac") { confirmingDisconnect = true }
+                .buttonStyle(.destructive)
+                .disabled(brain.running != nil)
+        }
+        .confirmationDialog("Disconnect this Mac from the second brain?", isPresented: $confirmingDisconnect) {
+            Button("Disconnect", role: .destructive) { Task { await brain.disconnect() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Background sync stops and your AI agents are unlinked. The notes stay in \(status.path ?? "their folder"); nothing changes on GitHub or on your other machines.")
+        }
     }
 
     @ViewBuilder private var agents: some View {
@@ -124,5 +145,18 @@ private struct SecondBrainConfigured: View {
         ForEach(status.agentsSkipped, id: \.agent) { skipped in
             Text(Brain.skippedLine(skipped)).font(.caption).foregroundStyle(.tertiary)
         }
+    }
+
+    private func chooseNewFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Use This Folder"
+        panel.message = "Choose an empty folder, or a copy of the vault."
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await brain.move(to: url.path) }
     }
 }

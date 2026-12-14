@@ -42,6 +42,12 @@ pub enum BrainAction {
         repo: Option<String>,
     },
     Sync,
+    /// Use another folder for the vault: an empty one, or a copy of it.
+    Move {
+        path: String,
+    },
+    /// Stop syncing on this PC; the notes stay.
+    Disconnect,
     Open,
     Pause,
     Resume,
@@ -71,6 +77,8 @@ impl BrainAction {
                 w
             }
             BrainAction::Sync => vec!["sync"],
+            BrainAction::Move { path } => vec!["move", text(path, "Choose a folder.")?],
+            BrainAction::Disconnect => vec!["disconnect"],
             BrainAction::Open => vec!["open"],
             BrainAction::Pause => vec!["pause"],
             BrainAction::Resume => vec!["resume"],
@@ -101,7 +109,7 @@ impl BrainAction {
 
     fn timeout(&self) -> Duration {
         match self {
-            BrainAction::Init { .. } | BrainAction::Sync => WORK_TIMEOUT,
+            BrainAction::Init { .. } | BrainAction::Move { .. } | BrainAction::Sync => WORK_TIMEOUT,
             BrainAction::AuthWecoap => LINK_TIMEOUT,
             _ => DEFAULT_TIMEOUT,
         }
@@ -385,6 +393,25 @@ pub fn brain_open_repo(brain: State<'_, Brain>) -> Result<(), String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn move_and_disconnect_build_fixed_words() {
+        assert_eq!(
+            action(json!({"action": "move", "path": "C:/Vault"}))
+                .argv()
+                .unwrap(),
+            ["brain", "move", "C:/Vault", "--json"]
+        );
+        assert!(
+            action(json!({"action": "move", "path": "--all"}))
+                .argv()
+                .is_err()
+        );
+        assert_eq!(
+            action(json!({"action": "disconnect"})).argv().unwrap(),
+            ["brain", "disconnect", "--json"]
+        );
+    }
 
     #[test]
     fn only_a_plain_github_repository_has_a_page() {

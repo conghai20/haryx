@@ -68,22 +68,22 @@ public enum Brain {
         }
     }
 
-    /// The page header's reading: "Synced 2 min ago", "Not synced yet", "Syncing", "Paused",
-    /// "Sync failed", "Conflict in 1 note".
+    /// The page header's reading beside the state chip: only the time, never the state again
+    /// ("Last sync 2 min ago", "Not synced yet").
     public static func syncPhrase(_ s: BrainStatus, now: Date = Date()) -> String {
+        s.lastSyncAt == nil ? "Not synced yet" : "Last sync \(lastSync(s.lastSyncAt, now: now))"
+    }
+
+    /// The menu bar row, which has no chip: "Synced 2 min ago", "Conflict in 1 note · pushes held",
+    /// "Syncing", "Paused", "Sync failed", "Not synced yet".
+    public static func panelLine(_ s: BrainStatus, now: Date = Date()) -> String {
         switch s.state {
         case "syncing": return "Syncing"
-        case "conflict": return "Conflict in \(notes(s.conflicts.count))"
+        case "conflict": return "Conflict in \(notes(s.conflicts.count)) · pushes held"
         case "paused": return "Paused"
         case "error": return "Sync failed"
         default: return s.lastSyncAt == nil ? "Not synced yet" : "Synced \(lastSync(s.lastSyncAt, now: now))"
         }
-    }
-
-    /// The menu bar row: the header's reading, with "· pushes held" on a conflict.
-    public static func panelLine(_ s: BrainStatus, now: Date = Date()) -> String {
-        let phrase = syncPhrase(s, now: now)
-        return s.state == "conflict" ? "\(phrase) · pushes held" : phrase
     }
 
     /// Seconds between background syncs (`brain schedule on`).
@@ -94,6 +94,8 @@ public enum Brain {
     public static func schedulePhrase(_ s: BrainStatus, now: Date = Date()) -> String {
         guard s.scheduleOn else { return "Background sync off" }
         if s.isPaused { return "Nothing syncs while paused" }
+        // A failing machine has no last sync to count from: say what it does instead of guessing.
+        if s.state == "error" { return "Retrying every 2 minutes" }
         guard let last = s.lastSyncAt else { return "Next sync any moment" }
         let remaining = last.addingTimeInterval(syncInterval).timeIntervalSince(now)
         if remaining <= 0 { return "Next sync any moment" }
@@ -215,6 +217,17 @@ public enum Brain {
     }
 
     public static let newRepoURL = URL(string: "https://github.com/new")!
+    public static let newTokenURL = URL(string: "https://github.com/settings/personal-access-tokens/new")!
+    public static let guideURL = URL(string: "https://haryx.wecoap.com/docs/guide/#second-brain")!
+
+    /// The repository field holds `owner/name` or an https:// URL (what `haryx brain init` takes).
+    public static func repoShapeOK(_ repo: String) -> Bool {
+        let r = repo.trimmingCharacters(in: .whitespaces)
+        if r.hasPrefix("https://") { return r.count > "https://".count }
+        let parts = r.split(separator: "/", omittingEmptySubsequences: false)
+        let plain = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
+        return parts.count == 2 && parts.allSatisfy { !$0.isEmpty && $0.unicodeScalars.allSatisfy(plain.contains) }
+    }
 
     /// A repository value safe to hand to `--repo`: non-empty, not a flag, no control characters.
     public static func validRepo(_ repo: String) -> Bool {

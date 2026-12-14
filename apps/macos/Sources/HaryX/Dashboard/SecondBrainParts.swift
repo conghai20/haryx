@@ -39,6 +39,8 @@ struct BrainSignInOptions: View {
                         .help("Links GitHub to your WeCoAp sign-in in the browser, once for every machine")
                 }
                 Text("or run \(Text("gh auth login").monospaced())").font(.callout).foregroundStyle(.secondary)
+                Button("Check again") { Task { await brain.reload() } }
+                    .help("After signing in with gh in Terminal")
                 Button("Paste a token…") { pastingToken = true }
             }
             .buttonStyle(.glass)
@@ -60,6 +62,7 @@ private struct BrainTokenSheet: View {
             SecureField("Token", text: $token).frame(width: 360)
             Text("Use a fine-grained token with Contents read and write on this repository only.")
                 .font(.caption).foregroundStyle(.secondary)
+            Link("Create a token on GitHub", destination: Brain.newTokenURL).font(.caption)
             if let error = brain.actionError {
                 Text(error).font(.caption).foregroundStyle(Brand.limit)
             }

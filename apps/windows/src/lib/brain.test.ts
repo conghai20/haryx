@@ -16,6 +16,7 @@ import {
   obsidianButton,
   parseBrainStatus,
   repoLabel,
+  repoShapeOk,
   repoUrl,
   schedulePhrase,
   scheduleLine,
@@ -78,9 +79,10 @@ describe("brain words", () => {
 
   it("reads the header: last sync, next sync, what waits", () => {
     const synced = { ...base, state: "synced" as const, conflicts: [], lastSyncAt: at(30_000) };
-    expect(syncPhrase(synced, NOW)).toBe("Synced just now");
+    expect(syncPhrase(synced, NOW)).toBe("Last sync just now");
     expect(syncPhrase({ ...synced, lastSyncAt: null }, NOW)).toBe("Not synced yet");
-    expect(syncPhrase(base, NOW)).toBe("Conflict in 1 note");
+    expect(syncPhrase({ ...base, lastSyncAt: at(120_000) }, NOW)).toBe("Last sync 2 min ago");
+    expect(schedulePhrase({ ...synced, state: "error", schedule: "on" }, NOW)).toBe("Retrying every 2 minutes");
     expect(schedulePhrase(synced, NOW)).toBe("Next sync in about 2 min");
     expect(schedulePhrase({ ...synced, lastSyncAt: at(80_000) }, NOW)).toBe("Next sync in under a minute");
     expect(schedulePhrase({ ...synced, lastSyncAt: at(5 * 60_000) }, NOW)).toBe("Next sync any moment");
@@ -139,6 +141,16 @@ describe("brain words", () => {
     expect(obsidianButton("not-installed")).toBe("Get Obsidian");
     expect(obsidianButton("registered")).toBe("Open in Obsidian");
     expect(lastSyncText(null, NOW)).toBe("never");
+  });
+
+  it("checks the repository's shape as it is typed", () => {
+    expect(repoShapeOk("you/second-brain")).toBe(true);
+    expect(repoShapeOk("https://github.com/you/second-brain.git")).toBe(true);
+    expect(repoShapeOk("second-brain")).toBe(false);
+    expect(repoShapeOk("a/b/c")).toBe(false);
+    expect(repoShapeOk("a /b")).toBe(false);
+    expect(repoShapeOk("https://")).toBe(false);
+    expect(setupMissing(setupSteps("gh", null, "second-brain", "/v"))).toBe("Enter the repository.");
   });
 
   it("orders setup: sign-in, repository, folder", () => {

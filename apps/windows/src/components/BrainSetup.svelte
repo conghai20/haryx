@@ -6,7 +6,7 @@
   import { open } from "@tauri-apps/plugin-dialog";
   import { api } from "../lib/api";
   import { brain } from "../lib/brain.svelte";
-  import { BRAIN_TAGLINE, authLabel, repoLabel, setupMissing, setupSteps, type BrainStatus } from "../lib/brain";
+  import { BRAIN_GUIDE_URL, BRAIN_TAGLINE, authLabel, repoLabel, repoShapeOk, setupMissing, setupSteps, type BrainStatus } from "../lib/brain";
   import Setting from "./Setting.svelte";
   import BrainSignIn from "./BrainSignIn.svelte";
   import Icon from "./Icon.svelte";
@@ -18,6 +18,8 @@
   let running = $derived(brain.busy === "Setting up");
   let steps = $derived(setupSteps(status.auth, status.repo, repo, folder));
   let missing = $derived(setupMissing(steps));
+  /** Typed, but not as owner/name or a URL. */
+  let misshaped = $derived(repo.trim() !== "" && !repoShapeOk(repo));
 
   async function choose() {
     try {
@@ -41,12 +43,15 @@
   <div class="settings-head">
     <h2 {id}>
       {title}
-      {#if done}<span class="done" aria-label="Done"><Icon name="check" size={13} /></span>{/if}
+      {#if done}<span class="done" role="img" aria-label="Done"><Icon name="check" size={13} /></span>{/if}
     </h2>
   </div>
 {/snippet}
 
-<p class="secondary tagline">{BRAIN_TAGLINE}</p>
+<p class="secondary tagline">
+  {BRAIN_TAGLINE}
+  <button class="plain guide-link" onclick={() => api.openLink(BRAIN_GUIDE_URL).catch((e) => (brain.error = String(e)))}>How it works</button>
+</p>
 
 <section class="settings-section" aria-labelledby="brain-step-signin">
   {@render head("brain-step-signin", "GitHub sign-in", steps.signedIn)}
@@ -64,7 +69,11 @@
       <span class="mono">{repoLabel(status.repo)}</span>
     </Setting>
   {:else}
-    <Setting label="Repository" caption="A private repository, created empty on GitHub first." for="brain-repo">
+    <Setting
+      label="Repository"
+      caption={misshaped ? "Use owner/name, for example you/second-brain." : "A private repository, created empty on GitHub first."}
+      for="brain-repo"
+    >
       <input id="brain-repo" bind:value={repo} placeholder="owner/name" spellcheck="false" autocomplete="off" />
       <button onclick={createRepo}>Create on GitHub</button>
     </Setting>
@@ -93,6 +102,10 @@
 <style>
   .tagline {
     margin: 0 0 16px;
+  }
+  .guide-link {
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   h2 {
     display: inline-flex;

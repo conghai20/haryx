@@ -90,6 +90,10 @@ describe("brain words", () => {
     expect(schedulePhrase({ ...synced, state: "paused" }, NOW)).toBe("Nothing syncs while paused");
     expect(scheduleLine({ ...synced, ahead: 2, behind: 0 }, NOW)).toBe("Next sync in about 2 min · 2 to send · 0 to receive");
     expect(aheadBehindText({ ahead: 0, behind: 0 })).toBeNull();
+    expect(scheduleLine({ ...synced, ahead: 0, behind: 0, lastSyncAt: at(80_000) }, NOW)).toBe(
+      "Next sync in under a minute · Up to date",
+    );
+    expect(scheduleLine({ ...synced, ahead: 0, behind: 0, state: "paused", schedule: "on" }, NOW)).toBe("Nothing syncs while paused");
   });
 
   it("says how long pushes have been held", () => {

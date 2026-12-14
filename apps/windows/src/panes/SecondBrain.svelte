@@ -97,11 +97,12 @@
       onchange={(on) => on !== (s.schedule === "on") && brain.run(on ? "Turning on background sync" : "Turning off background sync", { action: "schedule", on })}
     />
     <div class="setting-actions">
-      <button disabled={!!brain.busy || s.state === "syncing"} onclick={brain.sync}>{brain.busy === "Syncing" ? "Syncing…" : "Sync now"}</button>
+      <!-- Pausing is a CLI matter (haryx brain pause); the switch above is the everyday control.
+           A paused vault offers only the way back. -->
       {#if s.state === "paused"}
         <button disabled={!!brain.busy} onclick={() => brain.run("Resuming", { action: "resume" })}>Resume</button>
       {:else}
-        <button disabled={!!brain.busy} onclick={() => brain.run("Pausing", { action: "pause" })}>Pause</button>
+        <button disabled={!!brain.busy || s.state === "syncing"} onclick={brain.sync}>{brain.busy === "Syncing" ? "Syncing…" : "Sync now"}</button>
       {/if}
       {#if brain.busy && brain.busy !== "Syncing"}<span class="caption secondary" role="status">{brain.busy}…</span>{/if}
     </div>

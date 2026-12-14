@@ -103,11 +103,12 @@ public enum Brain {
         return "Next sync in about \(Int((remaining / 60).rounded())) min"
     }
 
-    /// The header's second line: the schedule, then what waits to go either way.
+    /// The header's second line: the schedule, then what waits to go either way, or "Up to date"
+    /// when a synced vault has nothing waiting.
     public static func readingCaption(_ s: BrainStatus, now: Date = Date()) -> String {
         let schedule = schedulePhrase(s, now: now)
-        guard let counts = aheadBehind(ahead: s.ahead, behind: s.behind) else { return schedule }
-        return "\(schedule) · \(counts)"
+        if let counts = aheadBehind(ahead: s.ahead, behind: s.behind) { return "\(schedule) · \(counts)" }
+        return s.state == "synced" ? "\(schedule) · Up to date" : schedule
     }
 
     /// "just now", "2 min ago", "3 hr ago", "1 day ago", or "never".

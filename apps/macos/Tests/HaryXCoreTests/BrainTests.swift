@@ -152,7 +152,7 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(Brain.schedulePhrase(on, now: t0.addingTimeInterval(45)) == "Next sync in about 1 min")
     #expect(Brain.schedulePhrase(on, now: t0.addingTimeInterval(61)) == "Next sync in under a minute")
     #expect(Brain.schedulePhrase(on, now: t0.addingTimeInterval(120)) == "Next sync any moment")
-    #expect(Brain.readingCaption(on, now: t0.addingTimeInterval(200)) == "Next sync any moment")
+    #expect(Brain.readingCaption(on, now: t0.addingTimeInterval(200)) == "Next sync any moment · Up to date")
     let pending = try configured(lastSyncAt: last, schedule: "on", ahead: 2, behind: 1)
     #expect(Brain.readingCaption(pending, now: t0.addingTimeInterval(61)) == "Next sync in under a minute · 2 to send · 1 to receive")
     #expect(Brain.syncPhrase(on, now: t0.addingTimeInterval(125)) == "Last sync 2 min ago")
@@ -219,4 +219,15 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(!Brain.repoShapeOK("a/b/c"))
     #expect(!Brain.repoShapeOK("a /b"))
     #expect(!Brain.repoShapeOK("https://"))
+}
+
+@Test func upToDateWhenNothingWaits() throws {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    let last = ISO8601DateFormatter().string(from: t0)
+    let synced = try configured(lastSyncAt: "\"\(last)\"", schedule: "on")
+    #expect(Brain.readingCaption(synced, now: t0.addingTimeInterval(80)) == "Next sync in under a minute · Up to date")
+    let waiting = try configured(lastSyncAt: "\"\(last)\"", schedule: "on", ahead: 2)
+    #expect(Brain.readingCaption(waiting, now: t0.addingTimeInterval(80)) == "Next sync in under a minute · 2 to send · 0 to receive")
+    let paused = try configured(state: "paused", lastSyncAt: "\"\(last)\"", schedule: "on")
+    #expect(Brain.readingCaption(paused, now: t0) == "Nothing syncs while paused")
 }

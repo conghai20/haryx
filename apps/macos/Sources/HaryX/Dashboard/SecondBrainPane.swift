@@ -89,11 +89,16 @@ private struct SecondBrainConfigured: View {
             Text("Every 2 minutes, also when the app is closed.")
         }
         .disabled(brain.running != nil)
+        // Pausing is a CLI matter (`haryx brain pause`); the switch above is the everyday control.
+        // A paused vault offers only the way back.
         SettingActions {
-            BrainSyncButton(brain: brain)
-            Button(status.isPaused ? "Resume" : "Pause") { Task { await brain.setPaused(!status.isPaused) } }
-                .buttonStyle(.glass)
-                .disabled(brain.running != nil)
+            if status.isPaused {
+                Button("Resume") { Task { await brain.setPaused(false) } }
+                    .buttonStyle(.glass)
+                    .disabled(brain.running != nil)
+            } else {
+                BrainSyncButton(brain: brain)
+            }
         }
         if let error = brain.actionError {
             Text(error).font(.callout).foregroundStyle(Brand.limit).textSelection(.enabled)

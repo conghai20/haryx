@@ -143,8 +143,10 @@ export function aheadBehindText(s: Pick<BrainStatus, "ahead" | "behind">): strin
 
 /** The header's second line: the schedule, then what is waiting when anything is. */
 export function scheduleLine(s: BrainStatus, now: number): string {
-  const waiting = aheadBehindText(s);
-  return waiting ? `${schedulePhrase(s, now)} · ${waiting}` : schedulePhrase(s, now);
+  const schedule = schedulePhrase(s, now);
+  const counts = aheadBehindText(s);
+  if (counts) return `${schedule} · ${counts}`;
+  return s.state === "synced" ? `${schedule} · Up to date` : schedule;
 }
 
 /** How long pushes have been held: "under a minute", "5 min", "2 hr", "1 day", "3 days". */

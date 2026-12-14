@@ -182,11 +182,21 @@ fn a_text_conflict_keeps_markers_and_holds_the_push_until_they_are_gone() {
     assert!(text.contains("<<<<<<< ") && text.contains("from a") && text.contains("from b"));
     assert_eq!(remote_file(&repo, "Other.md"), None, "push held");
     assert_eq!(b.store.state().conflicts, vec!["Note.md".to_owned()]);
+    let since = b.store.state().conflict_since.clone();
+    assert_eq!(since.as_deref(), Some("2026-12-14T09:00:00Z"));
 
     // Still marked: still held, and new edits keep waiting.
     b.write("Third.md", "more\n");
-    assert_eq!(b.sync(), Outcome::Conflict(vec!["Note.md".into()]));
+    assert_eq!(
+        b.sync_at("2026-12-15T10:00:00Z"),
+        Outcome::Conflict(vec!["Note.md".into()])
+    );
     assert_eq!(remote_file(&repo, "Third.md"), None);
+    assert_eq!(
+        b.store.state().conflict_since,
+        since,
+        "held since the first conflict"
+    );
 
     b.write("Note.md", "from a and b\n");
     assert_eq!(b.sync(), Outcome::Synced);
@@ -197,6 +207,7 @@ fn a_text_conflict_keeps_markers_and_holds_the_push_until_they_are_gone() {
     assert_eq!(remote_file(&repo, "Other.md").as_deref(), Some("unrelated"));
     assert_eq!(remote_file(&repo, "Third.md").as_deref(), Some("more"));
     assert!(b.store.state().conflicts.is_empty());
+    assert_eq!(b.store.state().conflict_since, None);
     assert_eq!(a.sync(), Outcome::Synced);
     assert_eq!(a.read("Note.md"), "from a and b\n");
 }

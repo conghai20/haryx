@@ -8,6 +8,7 @@
   "ahead": 2,
   "behind": 0,
   "conflicts": ["inbox/2026-12-14 Standup.md"],
+  "conflictSince": "2026-12-14T08:40:00Z",
   "auth": "gh",
   "schedule": "on",
   "agentsLinked": ["claude-code", "codex"],

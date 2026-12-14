@@ -1,6 +1,8 @@
 # Second brain — plan
 
-Status: **planned**, 2026-12-14, awaiting approval. Nothing built.
+Status: **building**, 2026-12-14. Approved by the owner on 2026-12-14 with everything in scope;
+the Second brain page goes under **Set up** in the sidebar; delivered as stacked PRs (CLI, then
+both apps). CLI built (tasks 1–8); apps next; the realm steps of task 7 wait on the owner.
 
 A second brain is an Obsidian vault kept in a private GitHub repository, synced both ways on every
 machine that runs HaryX. Obsidian, local AI agents, cloud agents and GitHub web edits all write to
@@ -213,6 +215,55 @@ products, so it stays as it is. Instead:
 
 The realm is owner-run from `deploy/` (local only). The HaryX API needs no change.
 
+### Task 0 result (2026-12-14)
+
+From Keycloak 26.8.2's source and the Keycloak and GitHub docs:
+
+- **Linking**: `kc_action=idp_link:github-repo` (Keycloak 26.3+) on the ordinary authorization
+  request; the legacy `/broker/{alias}/link` endpoint is off since 26.7.2. The user needs
+  `account/manage-account` or `manage-account-links` in the `haryx` client's scope, and the
+  `idp_link` required action must be enabled. When the check fails Keycloak skips the link
+  silently and still signs in, so HaryX reads the token afterwards to confirm the link.
+- **Reading the token**: `GET /realms/wecoap/broker/github-repo/token` (Identity Brokering API
+  V1: deprecated, on by default in 26.8) with `broker/read-token` in the access token. It answers
+  a form string, or JSON with the provider's JSON format on (26.4+), which also lets Keycloak
+  refresh an expiring GitHub token on read (502 when the refresh fails: link again). V2 rejects
+  public clients, so HaryX stays on V1 until a confidential haryx-api route reads it instead.
+  V1 does not check which client the access token came from: keep `read-token` out of other
+  clients' tokens.
+- **GitHub side**: an OAuth App's `repo` reaches every private repository and cannot be
+  narrowed. A **GitHub App** (Contents read/write on repositories the user picks, Metadata read,
+  Email addresses read) limits the token to the vault. From 2027-01-05 new GitHub apps only issue
+  expiring user tokens (8 h, 6-month refresh), so the provider runs with JSON format on either way.
+  **Unconfirmed**: that a GitHub App user token (`ghu_`) is accepted as a git password over HTTPS.
+  Task 7 tests it with one real push; if it fails, an OAuth App with
+  `repo user:email offline_access` is the fallback.
+- **Decision**: a GitHub App behind a `github` provider, alias `github-repo`, `storeToken`,
+  `linkOnly`, `hideOnLogin`, `trustEmail` off, `githubJsonFormat` on, scope `user:email`;
+  `broker/read-token` through `default-roles-wecoap` (or a `haryx-users` group) with full scope
+  limited on the other clients. Realm steps (`kcadm.sh`) are in the owner's `deploy/`.
+
+### As built (CLI)
+
+Where the build departs from the plan above, and why:
+
+- JSON is camelCase (`lastSyncAt`, `agentsLinked`, …) like every other haryx contract; the
+  contract adds `agentsSkipped` (shown on the page) and `failedSyncs` (the apps notify at 3).
+- `brain.path`, `brain.paused` and `brain.schedule` live in `<store>/brain/config.json` rather
+  than in `settings.json` with `LOCAL_ONLY_SETTINGS`: they are this machine's, and only
+  `brain.repo` is a `haryx config` key that syncs.
+- The pasted token syncs as a `provider-credential` row with `provider: "brain"` inside the
+  encrypted body, not a new row kind: the server's kind list needs no change and cannot tell it
+  from another tool's key.
+- The scheduled task is `dev.haryx.brain` (wake is `dev.haryx.wake`), `\HaryX\Brain` on Windows,
+  running `haryx brain sync --scheduled`.
+- `init` also turns the background sync on, links the agents skill, and refuses SSH remotes
+  (they would go around the credential helper). The first clone already uses only the HaryX
+  helper, so a global helper holding another GitHub login is never asked.
+- The vault repository sets `core.autocrlf=false` (and the first clone runs with it): Git for
+  Windows defaults to `true`, which checked notes out with CRLF while Obsidian writes LF. Found by
+  the Windows CI job.
+
 ## macOS app (`apps/macos/`)
 
 - **Second brain** page in the dashboard, in the shared settings-style layout. **Open in
@@ -239,16 +290,16 @@ disabled Set up. Show folder opens Explorer.
 
 | # | Task | Surface | Proof |
 |---|---|---|---|
-| 0 | **Spike**: GitHub as a Keycloak 26.8 broker with stored tokens. An OAuth app's `repo` scope reaches every private repository of the user; a GitHub App's user tokens can be limited to chosen repositories but expire in 8 h. Find which one `broker/<alias>/token` serves usefully, and whether Keycloak refreshes it. Decide the scope | realm | a written result in this plan, before task 7 |
-| 1 | Contract fixture `brain-status.json` | contracts | `cargo test` contract check |
-| 2 | `haryx-core::brain` scaffold and init, with `<path>` required and the refusals above | CLI | `cargo test` with a temp folder and a local bare repo; init without a path or into another repository fails |
-| 3 | `brain sync`, including markers, the held push, resuming after the markers go, binary conflict copies, push retry | CLI | `cargo test` with two clones of one bare repo, a forced text conflict and a forced LFS conflict |
-| 4 | Auth chain and `git-credential` helper; `gh` and keychain ways in; token as a `credential` sync row | CLI | `cargo test` (fake gh, fake keychain), helper protocol round trip |
-| 5 | Generalised scheduler, `brain schedule`; Linux text | CLI | `cargo test` for the plist, the task XML and the Linux lines |
-| 6 | `brain agents on/off`, skill text | CLI | `cargo test` against a temp home with two agents installed |
-| 6b | `brain open` and the `obsidian` status field: read `obsidian.json` per OS, the three cases | CLI | `cargo test` with fixture `obsidian.json` files (registered, other vaults only, missing) |
+| 0 | ✅ **Spike**: GitHub as a Keycloak 26.8 broker with stored tokens. An OAuth app's `repo` scope reaches every private repository of the user; a GitHub App's user tokens can be limited to chosen repositories but expire in 8 h. Find which one `broker/<alias>/token` serves usefully, and whether Keycloak refreshes it. Decide the scope | realm | a written result in this plan, before task 7 |
+| 1 | ✅ Contract fixture `brain-status.json` | contracts | `cargo test` contract check |
+| 2 | ✅ `haryx-core::brain` scaffold and init, with `<path>` required and the refusals above | CLI | `cargo test` with a temp folder and a local bare repo; init without a path or into another repository fails |
+| 3 | ✅ `brain sync`, including markers, the held push, resuming after the markers go, binary conflict copies, push retry | CLI | `cargo test` with two clones of one bare repo, a forced text conflict and a forced LFS conflict |
+| 4 | ✅ Auth chain and `git-credential` helper; `gh` and keychain ways in; token as a `credential` sync row | CLI | `cargo test` (fake gh, fake keychain), helper protocol round trip |
+| 5 | ✅ Generalised scheduler, `brain schedule`; Linux text | CLI | `cargo test` for the plist, the task XML and the Linux lines |
+| 6 | ✅ `brain agents on/off`, skill text | CLI | `cargo test` against a temp home with two agents installed |
+| 6b | ✅ `brain open` and the `obsidian` status field: read `obsidian.json` per OS, the three cases | CLI | `cargo test` with fixture `obsidian.json` files (registered, other vaults only, missing) |
 | 7 | WeCoAp `github-repo` link (realm steps in `deploy/`, client link flow, broker token read) | realm, CLI | one real link and one real push from this Mac |
-| 8 | Parser, help, `--json`; `cargo fmt --check`, `clippy` | CLI | `cargo test` |
+| 8 | ✅ Parser, help, `--json`; `cargo fmt --check`, `clippy` | CLI | `cargo test` |
 | 9 | macOS page (folder picker, Open in Obsidian), panel row, notifications | macOS | `swift build`, `swift test`; installed from the DMG and checked on screen: Set up disabled until a folder is chosen, Open in Obsidian in all three Obsidian states |
 | 10 | Windows page (folder picker, Open in Obsidian), flyout row, notifications | Windows | `npm run check`, `npm test`, `cargo test` in `src-tauri` |
 | 11 | User guide, landing guide, `CHANGELOG.md`, roadmap | docs | — |

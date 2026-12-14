@@ -11,6 +11,24 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- **Second brain**: an Obsidian vault in a private GitHub repository, synced both ways on every
+  machine that runs HaryX (`haryx brain`). `haryx brain init <folder> --repo <owner/name>` sets
+  it up in the folder you choose (never a default), turning a folder of notes into the repository
+  or cloning into an empty one, with Git LFS for attachments. A background sync runs every two
+  minutes (launchd on macOS, Task Scheduler on Windows). A note changed on two machines at once
+  keeps Git's conflict markers on the machine that synced second, and that machine holds its
+  pushes until the markers are gone; an attachment changed on both sides keeps both copies. git
+  signs in through HaryX (the WeCoAp GitHub link, the `gh` login, or a pasted token that syncs
+  end-to-end encrypted), never through the user's global credentials. The repository name syncs
+  as `brain.repo`, so other machines offer the setup. `haryx brain agents on` links a
+  `second-brain` skill into every installed AI agent; `haryx brain open` opens the vault in
+  Obsidian. `haryx brain move <folder>` points this machine at another folder (an empty one, cloned
+  into, or a copy of the vault; never a folder of other files), and `haryx brain disconnect` stops
+  syncing here and keeps the notes. Linux only: no background installer; `haryx brain schedule on` prints a systemd timer
+  and a crontab line instead, as for wake.
+
 ## [0.3.17] - 2026-12-11
 
 ### Fixed

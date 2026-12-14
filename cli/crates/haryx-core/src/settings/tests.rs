@@ -338,12 +338,25 @@ fn history_settings_round_trip_and_fall_back() {
     );
 }
 
+#[test]
+fn brain_repo_is_set_read_and_unset() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(load_brain_settings(dir.path()).repo, None);
+    set_setting(dir.path(), "brain.repo", "https://github.com/a/b.git").unwrap();
+    assert_eq!(
+        load_brain_settings(dir.path()).repo.as_deref(),
+        Some("https://github.com/a/b.git")
+    );
+    assert!(unset_setting(dir.path(), "brain.repo").unwrap());
+    assert_eq!(load_brain_settings(dir.path()).repo, None);
+}
+
 // ------------------------------------------------------------------------------------------ registry
 
 #[test]
 fn registry_defaults_match_the_structs() {
     let keys: Vec<String> = SETTING_SPECS.iter().map(SettingSpec::dotted).collect();
-    assert_eq!(keys.len(), 19);
+    assert_eq!(keys.len(), 20);
     let defaults: Vec<(String, SettingValue)> = SETTING_SPECS
         .iter()
         .map(|spec| (spec.dotted(), spec.default()))
@@ -371,6 +384,7 @@ fn registry_defaults_match_the_structs() {
         ("history.enabled", SettingValue::Bool(true)),
         ("history.import", SettingValue::Str("ask".into())),
         ("history.keepDays", SettingValue::Int(90)),
+        ("brain.repo", SettingValue::None),
     ];
     let expected: Vec<(String, SettingValue)> = expected
         .into_iter()
@@ -385,6 +399,7 @@ fn every_spec_maps_to_a_field() {
     let mut loaded = LoadedSettings::default();
     loaded.autoswitch.weekly_threshold = Some(95.0);
     loaded.autoswitch.model = Some("x".into());
+    loaded.brain.repo = Some("https://github.com/a/b.git".into());
     for spec in &SETTING_SPECS {
         assert_ne!(loaded.value(spec), SettingValue::None, "{}", spec.dotted());
     }

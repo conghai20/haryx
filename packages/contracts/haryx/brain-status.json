@@ -1,0 +1,20 @@
+{
+  "configured": true,
+  "path": "/Users/me/Documents/Personal Vault",
+  "repo": "https://github.com/conghai20/second-brain.git",
+  "branch": "main",
+  "state": "conflict",
+  "lastSyncAt": "2026-12-14T09:12:03Z",
+  "ahead": 2,
+  "behind": 0,
+  "conflicts": ["inbox/2026-12-14 Standup.md"],
+  "conflictSince": "2026-12-14T08:40:00Z",
+  "auth": "gh",
+  "schedule": "on",
+  "agentsLinked": ["claude-code", "codex"],
+  "agentsSkipped": [{"agent": "cursor", "reason": "cannot write ~/.cursor/skills: permission denied"}],
+  "lfsBytes": 52428800,
+  "obsidian": "registered",
+  "failedSyncs": 0,
+  "error": null
+}

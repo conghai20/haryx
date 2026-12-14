@@ -1,4 +1,4 @@
-//! The per-user Task Scheduler task that runs `haryx ai wake run --once` every minute (Windows).
+//! The per-user Task Scheduler task that runs a [`Job`] on its interval (Windows).
 //!
 //! The Windows form of the macOS LaunchAgent. "Run as soon as possible after a scheduled start is
 //! missed" (`StartWhenAvailable`) gives the same "fire late after sleep" behaviour, and the task runs as
@@ -11,16 +11,15 @@
 
 use std::path::Path;
 
-/// The task's path in Task Scheduler.
-pub const TASK_NAME: &str = r"\HaryX\Wake";
+use super::agent::Job;
 /// The windowless build that runs the tick, next to `haryx.exe`.
 pub const WINDOWLESS_EXE: &str = "haryxw.exe";
 
-/// The arguments the task passes: carried variables first, then the tick.
-pub fn arguments(env: &[(String, String)]) -> Vec<String> {
+/// The arguments the task passes: carried variables first, then the job's.
+pub fn arguments(job: &Job, env: &[(String, String)]) -> Vec<String> {
     env.iter()
         .flat_map(|(k, v)| ["--env".to_string(), format!("{k}={v}")])
-        .chain(["ai", "wake", "run", "--once"].map(String::from))
+        .chain(job.args.iter().map(|a| (*a).to_owned()))
         .collect()
 }
 
@@ -63,19 +62,21 @@ fn escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// The task definition for `exe` ticking every `interval_s` seconds. `start` is the first trigger time,
-/// local, as `YYYY-MM-DDTHH:MM:SS`.
-pub fn task_xml(exe: &Path, env: &[(String, String)], interval_s: u32, start: &str) -> String {
+/// The task definition for `job` run by `exe`. `start` is the first trigger time, local, as
+/// `YYYY-MM-DDTHH:MM:SS`.
+pub fn task_xml(job: &Job, exe: &Path, env: &[(String, String)], start: &str) -> String {
     let command = escape(&exe.to_string_lossy());
-    let args: Vec<String> = arguments(env).iter().map(|a| quote_arg(a)).collect();
+    let args: Vec<String> = arguments(job, env).iter().map(|a| quote_arg(a)).collect();
     let args = escape(&args.join(" "));
-    let minutes = interval_s.div_ceil(60).max(1);
+    let minutes = job.interval_s.div_ceil(60).max(1);
+    let description = escape(job.description);
+    let task_name = escape(job.task_name);
     format!(
         r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>HaryX: restart the 5-hour window of opted-in accounts when it resets.</Description>
-    <URI>{TASK_NAME}</URI>
+    <Description>{description}</Description>
+    <URI>{task_name}</URI>
   </RegistrationInfo>
   <Triggers>
     <TimeTrigger>
@@ -134,12 +135,13 @@ pub fn utf16_bytes(text: &str) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wake::agent::WAKE;
 
     #[test]
     fn arguments_carry_env_before_the_tick() {
         let env = vec![("HARYX_HOME".to_string(), r"D:\store".to_string())];
         assert_eq!(
-            arguments(&env),
+            arguments(&WAKE, &env),
             [
                 "--env",
                 r"HARYX_HOME=D:\store",
@@ -164,9 +166,9 @@ mod tests {
     #[test]
     fn task_runs_every_minute_and_catches_up_after_sleep() {
         let xml = task_xml(
+            &WAKE,
             Path::new(r"C:\Users\u\bin\haryxw.exe"),
             &[],
-            60,
             "2026-11-24T00:00:00",
         );
         assert!(xml.contains(r"<Command>C:\Users\u\bin\haryxw.exe</Command>"));
@@ -180,7 +182,12 @@ mod tests {
     #[test]
     fn task_xml_escapes_paths_and_env() {
         let env = vec![("HARYX_HOME".to_string(), r"C:\a & b".to_string())];
-        let xml = task_xml(Path::new(r"C:\x<y>.exe"), &env, 60, "2026-01-01T00:00:00");
+        let xml = task_xml(
+            &WAKE,
+            Path::new(r"C:\x<y>.exe"),
+            &env,
+            "2026-01-01T00:00:00",
+        );
         assert!(xml.contains(r"<Command>C:\x&lt;y&gt;.exe</Command>"));
         assert!(
             xml.contains(r#"--env &quot;HARYX_HOME=C:\a &amp; b&quot; ai"#),

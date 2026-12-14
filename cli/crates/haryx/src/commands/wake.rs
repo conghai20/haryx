@@ -118,7 +118,7 @@ fn set(
         numbers.join(", ")
     };
     println!("Wake {}: {changed}", if on { "on" } else { "off" });
-    if on && !agent::is_installed(&switcher.path_env().home) {
+    if on && !agent::is_installed(&switcher.path_env().home, &agent::WAKE) {
         println!(
             "{}",
             dimmed("Nothing checks yet: run `haryx ai wake install` to check every minute.")
@@ -185,7 +185,7 @@ fn account_json(state: Option<&AccountState>) -> Value {
 
 fn status(switcher: &Switcher, store: &WakeStore, json: bool) -> Result<(), CommandError> {
     let (config, state) = store.load().map_err(fail)?;
-    let installed = agent::is_installed(&switcher.path_env().home);
+    let installed = agent::is_installed(&switcher.path_env().home, &agent::WAKE);
     let infos = switcher.build_accounts_info();
     if json {
         let accounts: Vec<Value> = infos
@@ -336,7 +336,7 @@ fn run_ticks(
         if !woke.is_empty() {
             print_outcomes(&outcomes, false);
         }
-        std::thread::sleep(Duration::from_secs(u64::from(agent::INTERVAL_S)));
+        std::thread::sleep(Duration::from_secs(u64::from(agent::WAKE.interval_s)));
     }
 }
 
@@ -359,7 +359,7 @@ fn codex_pass() {
 /// Installs the background agent when it isn't, `Some(path)` when this call installed it.
 pub(super) fn ensure_agent() -> Result<Option<std::path::PathBuf>, CommandError> {
     let switcher = Switcher::from_process(false).map_err(fail)?;
-    if agent::is_installed(&switcher.path_env().home) {
+    if agent::is_installed(&switcher.path_env().home, &agent::WAKE) {
         return Ok(None);
     }
     let store = WakeStore::new(switcher.backup_dir());
@@ -372,7 +372,7 @@ fn install_agent(
 ) -> Result<std::path::PathBuf, CommandError> {
     let exe = std::env::current_exe().map_err(|e| fail(Error::Io(e)))?;
     let log = store.dir().join("wake.log");
-    agent::install(&switcher.path_env().home, &exe, &log).map_err(fail)
+    agent::install(&switcher.path_env().home, &agent::WAKE, &exe, &log).map_err(fail)
 }
 
 fn install(switcher: &Switcher, store: &WakeStore) -> Result<(), CommandError> {
@@ -383,7 +383,7 @@ fn install(switcher: &Switcher, store: &WakeStore) -> Result<(), CommandError> {
         "{}",
         dimmed(&format!(
             "Checks every {}s with {}.",
-            agent::INTERVAL_S,
+            agent::WAKE.interval_s,
             exe.display()
         ))
     );
@@ -391,7 +391,7 @@ fn install(switcher: &Switcher, store: &WakeStore) -> Result<(), CommandError> {
 }
 
 fn uninstall(switcher: &Switcher) -> Result<(), CommandError> {
-    let removed = agent::uninstall(&switcher.path_env().home).map_err(fail)?;
+    let removed = agent::uninstall(&switcher.path_env().home, &agent::WAKE).map_err(fail)?;
     println!(
         "{}",
         if removed {

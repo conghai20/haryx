@@ -140,7 +140,7 @@ use SettingKind::{Bool, Choice, Float, Int, String as Text};
 /// about this machine's own past transcripts. Every other setting syncs.
 pub const LOCAL_ONLY_SETTINGS: &[&str] = &["history.import"];
 
-pub static SETTING_SPECS: [SettingSpec; 19] = [
+pub static SETTING_SPECS: [SettingSpec; 20] = [
     SettingSpec::new(
         "autoswitch",
         "threshold",
@@ -285,6 +285,13 @@ pub static SETTING_SPECS: [SettingSpec; 19] = [
         "Days of usage history to keep (0 keeps everything)",
     )
     .range(0.0, 36500.0),
+    SettingSpec::new(
+        "brain",
+        "repo",
+        "repo",
+        Text,
+        "The second brain's GitHub repository; set by '{prog} brain init', synced so your other machines offer the setup",
+    ),
 ];
 
 /// Look up a spec by dotted key; an unknown key is an [`Error::Config`] listing the valid ones.
@@ -331,6 +338,7 @@ pub(super) fn field_value(loaded: &LoadedSettings, spec: &SettingSpec) -> Settin
         ("history", "enabled") => SettingValue::Bool(loaded.history.enabled),
         ("history", "import") => SettingValue::Str(loaded.history.import.clone()),
         ("history", "keep_days") => SettingValue::Int(loaded.history.keep_days),
+        ("brain", "repo") => opt_str(&loaded.brain.repo),
         _ => SettingValue::None,
     }
 }

@@ -4,6 +4,7 @@ mod account;
 pub(crate) mod accounts;
 mod antigravity;
 mod auto;
+mod brain;
 mod codex;
 mod config;
 mod desktop;
@@ -103,6 +104,7 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         Command::Account(action) => account::run(&action),
         Command::Sync(action) => sync::run(&action, debug),
         Command::Team(action) => team::run(&action, debug),
+        Command::Brain(action) => brain::run(&action, debug),
         Command::Profile(action) => profile::run(&action, debug),
         Command::Wake(action) => wake::run(&action, debug),
         Command::Statusline(action) => statusline::run(&action, debug),

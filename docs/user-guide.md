@@ -722,6 +722,53 @@ haryx team rotate work@example.com             # send a new token to everyone ho
   the accounts that go.
 - `haryx team show` lists the shares you hold as a member too, not only an admin's.
 
+### Second brain
+
+An Obsidian vault kept in a private GitHub repository and synced both ways on every machine that
+runs HaryX. Obsidian, your AI agents and edits on github.com all write to it; HaryX does the
+syncing, every two minutes in the background, whether Obsidian and the app are open or not.
+
+```sh
+haryx brain init "~/Documents/Personal Vault" --repo you/second-brain   # you choose the folder
+haryx brain status                 # state, last sync, conflicts, sign-in, Obsidian
+haryx brain sync                   # sync now
+haryx brain open                   # open the vault in Obsidian
+haryx brain pause                  # stop syncing (resume: haryx brain resume)
+haryx brain schedule off           # no background sync (on: every 2 minutes)
+haryx brain agents on              # tell installed AI agents where the vault is
+haryx brain doctor                 # git, git-lfs, sign-in, remote, Obsidian
+haryx brain move <folder>          # use another folder: an empty one, or a copy of the vault
+haryx brain disconnect             # stop syncing on this machine; your notes stay
+```
+
+- **The folder is always yours to choose.** `init` turns a folder of notes into the repository and
+  pushes it, or clones into an empty or new folder. A folder that is already another git repository
+  is refused. Attachments (images, PDFs, recordings) go to Git LFS; Obsidian's per-device layout
+  and trash are not synced.
+- **Other machines.** The repository name reaches your other machines through HaryX sync; run
+  `haryx brain init <folder>` there (no `--repo` needed), choosing the folder again since folders
+  differ per machine.
+- **Sign-in to GitHub.** git asks HaryX, which answers with the first way in that works: the
+  GitHub account linked to your WeCoAp sign-in (`haryx brain auth --wecoap`), the `gh` CLI's
+  login, or a fine-grained token you paste (`echo "$TOKEN" | haryx brain auth --token -`), which
+  reaches your other machines end-to-end encrypted. Use a token limited to the vault repository
+  with Contents read and write; on a lost machine, revoke it on GitHub. Your global git
+  credentials are not used for the vault, and not changed.
+- **Conflicts.** A note changed on two machines at once gets Git's conflict markers
+  (`<<<<<<<` … `>>>>>>>`) on the machine that synced second. That machine keeps committing your
+  other edits but holds its pushes until the markers are gone, so the other machines never see
+  them. Edit the note, remove the markers, and the next sync sends everything. An attachment
+  changed on both sides keeps the other machine's copy under its name and saves yours beside it as
+  `<name> (conflict <machine> <date>).<ext>`.
+- **AI agents.** `init` links a `second-brain` skill into every installed agent (Claude Code,
+  Codex, Gemini CLI, …). It tells them to find the vault with `haryx brain status --json`, write
+  new notes under `inbox/`, put attachments in `attachments/`, and never commit or touch
+  `.obsidian/`. Cloud agents read the same rules from `AGENTS.md` at the root of the vault.
+- **Don't run the Obsidian Git plugin** in the vault: two programs committing to one folder race
+  each other. `haryx brain doctor` warns when it is installed.
+- **Linux** has no background installer: `haryx brain schedule on` prints a systemd user timer
+  and a crontab line to paste.
+
 ---
 
 ## 10. Troubleshooting

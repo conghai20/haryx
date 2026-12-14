@@ -38,7 +38,15 @@ pub const AUTOSWITCH_STRATEGIES: &[&str] = &[
 ];
 
 /// The top-level sections, in registry order.
-pub(crate) const SECTIONS: [&str; 6] = ["autoswitch", "ui", "run", "updates", "usage", "history"];
+pub(crate) const SECTIONS: [&str; 7] = [
+    "autoswitch",
+    "ui",
+    "run",
+    "updates",
+    "usage",
+    "history",
+    "brain",
+];
 
 /// Policy knobs for the auto-switch engine (`haryx auto`).
 ///
@@ -203,6 +211,26 @@ pub fn load_history_settings(root: &Path) -> HistorySettings {
     }
 }
 
+/// The second brain's synced setting (`docs/second-brain-plan.md`). Only the repository syncs; the
+/// vault folder and the rest stay on each machine (`crate::brain::config`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BrainSettings {
+    pub repo: Option<String>,
+}
+
+/// Load the brain section; a missing or non-string value is unset.
+pub fn load_brain_settings(root: &Path) -> BrainSettings {
+    let repo = read_section(root, "brain")
+        .and_then(|section| {
+            section
+                .get("repo")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .filter(|r| !r.trim().is_empty());
+    BrainSettings { repo }
+}
+
 /// Every section's effective settings, as the loaders return them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LoadedSettings {
@@ -212,6 +240,7 @@ pub struct LoadedSettings {
     pub updates: UpdateSettings,
     pub usage: UsageSettings,
     pub history: HistorySettings,
+    pub brain: BrainSettings,
 }
 
 impl LoadedSettings {
@@ -224,6 +253,7 @@ impl LoadedSettings {
             updates: load_update_settings(root),
             usage: load_usage_settings(root),
             history: load_history_settings(root),
+            brain: load_brain_settings(root),
         }
     }
 

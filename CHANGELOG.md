@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
 ### Added
 
 - **Second brain: choose the GitHub sign-in and the repository** when setting up a new machine.
@@ -38,7 +40,6 @@ cannot be released without one. Sections, in this order, only when they have ent
 - **Second brain: drawings.** An Excalidraw drawing changed on two machines no longer gets conflict
   markers that break it: both copies are kept, as for images (`*.excalidraw.md` and `*.excalidraw`
   are `merge=binary`, added to existing vaults on their next sync).
-
 - **Sync: settings saved during a sync are kept.** A setting changed while HaryX sync talked to the
   server (such as the Notion runner saved by `brain notion connect`) was removed when the sync
   wrote back; sync now changes only the keys the merge changed, for settings and app preferences.
@@ -1460,7 +1461,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/conghai20/haryx/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/conghai20/haryx/compare/v0.3.17...v0.4.0
 [0.3.17]: https://github.com/conghai20/haryx/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/conghai20/haryx/compare/v0.3.15...v0.3.16

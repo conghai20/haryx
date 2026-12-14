@@ -1,0 +1,213 @@
+//! Switching a tool's live sign-in: lock, check the app, capture back, swap, verify, reopen, log.
+//!
+//! A tool rewrites its live sign-in when it refreshes (Grok rotates its refresh token), so the
+//! live value may be newer than the slot's sealed copy. Every switch first keeps the live sign-in
+//! in its own slot ("capture back"), and a sign-in HaryX does not know becomes a new slot rather
+//! than being overwritten. A failed swap puts the old live value back.
+
+use std::path::PathBuf;
+
+use super::app::AppControl;
+use super::store::{Account, Saved, SwapStore};
+use super::tool::{AppInfo, Secret, Tool};
+use crate::error::{Error, Result};
+use crate::fsutil;
+
+/// What capture back did with the live sign-in before it was replaced.
+#[derive(Debug, PartialEq)]
+pub enum Capture {
+    /// No live sign-in.
+    Nothing,
+    /// The live sign-in matched its slot's sealed copy.
+    Unchanged(i64),
+    /// The live sign-in was newer (a refresh) and was kept in slot `num`.
+    Kept(i64),
+    /// An account HaryX didn't know, saved as a new slot so it isn't lost.
+    SavedNew(Account),
+    /// A sign-in HaryX can't read: its exact text was copied to this file (0600) first.
+    BackedUp(PathBuf),
+}
+
+/// What [`switch`] did.
+#[derive(Debug)]
+pub struct Switched {
+    pub account: Account,
+    pub previous: Option<i64>,
+    pub capture: Capture,
+    /// The app was quit for the switch and started again (`--reopen`).
+    pub reopened: Option<AppInfo>,
+    /// Running CLI sessions: they keep the old account until restarted.
+    pub running_cli: Vec<u32>,
+}
+
+/// Switch options: `--reopen`, and the clock.
+#[derive(Clone, Copy, Debug)]
+pub struct SwitchOptions {
+    pub reopen: bool,
+    pub now: i64,
+}
+
+/// The tool, its slots and the machine's apps, as the swap flow uses them.
+#[derive(Clone, Copy)]
+pub struct Swap<'a> {
+    pub store: &'a SwapStore,
+    pub tool: &'a dyn Tool,
+    pub apps: &'a dyn AppControl,
+}
+
+/// Make slot `target` (number or alias) the tool's live sign-in.
+pub fn switch(swap: Swap<'_>, target: &str, opts: SwitchOptions) -> Result<Switched> {
+    let account = swap.store.find(target)?;
+    let _lock = swap.store.switch_lock()?;
+    let quit = close_app(swap, opts.reopen)?;
+    let result = swap_in(swap, &account, opts.now);
+    let reopened = match (&quit, &result) {
+        (Some(app), _) => reopen(swap.apps, app),
+        _ => None,
+    };
+    let (capture, previous) = result?;
+    Ok(Switched {
+        account: swap.store.find(&account.num.to_string())?,
+        previous,
+        capture,
+        reopened,
+        running_cli: swap.apps.pids(swap.tool.cli_processes()),
+    })
+}
+
+/// The `appRunning` check: the app's pids when it is open. With `reopen` it is quit instead, and
+/// returned so it can be started again.
+pub fn close_app(swap: Swap<'_>, reopen: bool) -> Result<Option<AppInfo>> {
+    let Some(app) = swap.tool.app() else {
+        return Ok(None);
+    };
+    let pids = swap.apps.pids(app.processes);
+    if pids.is_empty() {
+        return Ok(None);
+    }
+    if !reopen {
+        return Err(Error::AppRunning {
+            app: app.name.to_owned(),
+            pids,
+        });
+    }
+    swap.apps.quit(&app, &pids)?;
+    Ok(Some(app))
+}
+
+fn reopen(apps: &dyn AppControl, app: &AppInfo) -> Option<AppInfo> {
+    match apps.open(app) {
+        Ok(()) => Some(app.clone()),
+        Err(e) => {
+            log::warn!("could not reopen {}: {e}", app.name);
+            None
+        }
+    }
+}
+
+/// Capture back, write the slot's sign-in, check it took, and record the switch.
+fn swap_in(swap: Swap<'_>, account: &Account, now: i64) -> Result<(Capture, Option<i64>)> {
+    let (store, tool) = (swap.store, swap.tool);
+    let previous = store.list()?.1;
+    let live = tool.read_live()?;
+    let capture = capture(swap, live.as_ref(), now)?;
+    let secret = store.sealed(account)?;
+    if let Err(e) = install(tool, &secret, &account.identity) {
+        restore(tool, live.as_ref());
+        return Err(e);
+    }
+    store.set_active(Some(account.num))?;
+    store.log_switch(now, account.num)?;
+    Ok((capture, previous))
+}
+
+/// Write `secret` live and read it back: a store that silently kept another value fails here.
+fn install(tool: &dyn Tool, secret: &Secret, identity_key: &str) -> Result<()> {
+    tool.write_live(secret)?;
+    let now_live = tool.read_live()?;
+    let took = now_live
+        .as_ref()
+        .and_then(|s| tool.identity(s).ok())
+        .is_some_and(|id| id.key == identity_key);
+    if took {
+        Ok(())
+    } else {
+        Err(Error::Switch(format!(
+            "{} did not take the new sign-in",
+            tool.provider().label()
+        )))
+    }
+}
+
+/// Put the old live value back after a failed swap. Best effort: the failure is the error shown.
+pub(crate) fn restore(tool: &dyn Tool, live: Option<&Secret>) {
+    let put_back = match live {
+        Some(secret) => tool.write_live(secret),
+        None => tool.clear_live(),
+    };
+    if let Err(e) = put_back {
+        log::warn!(
+            "could not put back the previous {} sign-in: {e}",
+            tool.provider().label()
+        );
+    }
+}
+
+/// Keep the live sign-in in its slot before it is replaced (see the module docs).
+pub fn capture(swap: Swap<'_>, live: Option<&Secret>, now: i64) -> Result<Capture> {
+    let Some(secret) = live else {
+        return Ok(Capture::Nothing);
+    };
+    let Ok(identity) = swap.tool.identity(secret) else {
+        return back_up(swap.store, secret, now).map(Capture::BackedUp);
+    };
+    match swap.store.find_identity(&identity.key)? {
+        Some(slot) => Ok(if swap.store.capture(slot.num, secret, &identity)? {
+            Capture::Kept(slot.num)
+        } else {
+            Capture::Unchanged(slot.num)
+        }),
+        None => match swap.store.save(secret, &identity, None, None, now)? {
+            (account, Saved::Added) => Ok(Capture::SavedNew(account)),
+            (account, Saved::Updated) => Ok(Capture::Kept(account.num)),
+        },
+    }
+}
+
+/// Copy a live sign-in HaryX can't read to `<store>/backup/live-<unix seconds>`, owner read/write
+/// only. Never overwrites an earlier backup.
+fn back_up(store: &SwapStore, secret: &Secret, now: i64) -> Result<PathBuf> {
+    let dir = store.root().join("backup");
+    std::fs::create_dir_all(&dir)?;
+    let mut path = dir.join(format!("live-{now}"));
+    let mut n = 1;
+    while path.exists() {
+        path = dir.join(format!("live-{now}-{n}"));
+        n += 1;
+    }
+    fsutil::atomic_write_text(&path, secret.expose(), fsutil::WriteOptions::default())?;
+    Ok(path)
+}
+
+/// After a tool has started on its new sign-in: when the live value is the active slot's, keep it
+/// in the slot (capture back) and drop the previous value the live store kept.
+pub fn settle(swap: Swap<'_>) -> Result<()> {
+    let Some(live) = swap.tool.read_live()? else {
+        return Ok(());
+    };
+    let Ok(identity) = swap.tool.identity(&live) else {
+        return Ok(());
+    };
+    let active = swap.store.list()?.1;
+    let Some(slot) = swap.store.find_identity(&identity.key)? else {
+        return Ok(());
+    };
+    if active == Some(slot.num) {
+        swap.store.capture(slot.num, &live, &identity)?;
+        swap.tool.forget_previous()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

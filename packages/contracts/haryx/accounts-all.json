@@ -76,6 +76,60 @@
       "extras": {
         "active": 1
       }
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "active": 1,
+      "autoSwitch": null,
+      "supports": {
+        "switch": true,
+        "sessions": false,
+        "autoSwitch": true,
+        "wake": false,
+        "mappings": false,
+        "profiles": false
+      },
+      "error": null,
+      "extras": {
+        "active": 1
+      }
+    },
+    {
+      "id": "copilot",
+      "name": "GitHub Copilot",
+      "active": 1,
+      "autoSwitch": null,
+      "supports": {
+        "switch": true,
+        "sessions": false,
+        "autoSwitch": true,
+        "wake": false,
+        "mappings": false,
+        "profiles": false
+      },
+      "error": null,
+      "extras": {
+        "active": 1
+      }
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "active": 1,
+      "autoSwitch": null,
+      "supports": {
+        "switch": true,
+        "sessions": false,
+        "autoSwitch": false,
+        "wake": false,
+        "mappings": false,
+        "profiles": false
+      },
+      "error": null,
+      "extras": {
+        "active": 1
+      }
     }
   ],
   "accounts": [
@@ -410,6 +464,242 @@
         "keyHint": "abcd",
         "signedIn": true,
         "usage": null
+      }
+    },
+    {
+      "id": "grok:1",
+      "provider": "grok",
+      "num": 1,
+      "alias": "home",
+      "email": "alice@example.com",
+      "label": "home",
+      "plan": "SuperGrok",
+      "credential": "oauth",
+      "keyHint": null,
+      "active": true,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [
+        {
+          "kind": "month",
+          "label": "Month",
+          "pct": 42.0,
+          "resetsAt": "2027-01-01T00:00:00Z",
+          "expectedPct": 96.5,
+          "projectedExhaustionAt": "2027-01-10T05:47:18Z",
+          "willLastToReset": true,
+          "readAt": "2026-11-29T22:06:40Z",
+          "stale": false
+        }
+      ],
+      "usageError": null,
+      "extras": {
+        "num": 1,
+        "alias": "home",
+        "active": true,
+        "provider": "grok",
+        "credential": "oauth",
+        "email": "alice@example.com",
+        "plan": "SuperGrok",
+        "keyHint": null,
+        "signedIn": true,
+        "follows": [
+          "cli"
+        ],
+        "usage": {
+          "windows": [
+            {
+              "kind": "month",
+              "utilization": 42.0,
+              "resetsAt": "2027-01-01T00:00:00Z",
+              "source": "api",
+              "readAt": "2026-11-29T22:06:40Z",
+              "expectedPct": 96.5,
+              "projectedExhaustionAt": "2027-01-10T05:47:18Z",
+              "willLastToReset": true
+            }
+          ]
+        },
+        "usageError": null
+      }
+    },
+    {
+      "id": "grok:2",
+      "provider": "grok",
+      "num": 2,
+      "alias": null,
+      "email": null,
+      "label": "Key …wxyz",
+      "plan": null,
+      "credential": "api_key",
+      "keyHint": "wxyz",
+      "active": false,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [],
+      "usageError": null,
+      "extras": {
+        "num": 2,
+        "alias": null,
+        "active": false,
+        "provider": "grok",
+        "credential": "api_key",
+        "email": null,
+        "plan": null,
+        "keyHint": "wxyz",
+        "signedIn": true,
+        "follows": [],
+        "usage": null,
+        "usageError": null
+      }
+    },
+    {
+      "id": "copilot:1",
+      "provider": "copilot",
+      "num": 1,
+      "alias": null,
+      "email": "octocat",
+      "label": "octocat",
+      "plan": "Copilot Pro",
+      "credential": "oauth",
+      "keyHint": null,
+      "active": true,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [
+        {
+          "kind": "month",
+          "label": "Month",
+          "pct": 12.5,
+          "resetsAt": "2027-01-01T00:00:00Z",
+          "expectedPct": 96.5,
+          "projectedExhaustionAt": "2027-06-27T08:53:20Z",
+          "willLastToReset": true,
+          "readAt": "2026-11-29T22:06:40Z",
+          "stale": false
+        }
+      ],
+      "usageError": null,
+      "extras": {
+        "num": 1,
+        "alias": null,
+        "active": true,
+        "provider": "copilot",
+        "credential": "oauth",
+        "email": "octocat",
+        "plan": "Copilot Pro",
+        "keyHint": null,
+        "signedIn": true,
+        "follows": [
+          "cli"
+        ],
+        "usage": {
+          "windows": [
+            {
+              "kind": "month",
+              "utilization": 12.5,
+              "resetsAt": "2027-01-01T00:00:00Z",
+              "source": "api",
+              "readAt": "2026-11-29T22:06:40Z",
+              "expectedPct": 96.5,
+              "projectedExhaustionAt": "2027-06-27T08:53:20Z",
+              "willLastToReset": true
+            }
+          ]
+        },
+        "usageError": null
+      }
+    },
+    {
+      "id": "copilot:2",
+      "provider": "copilot",
+      "num": 2,
+      "alias": null,
+      "email": "hubot",
+      "label": "hubot",
+      "plan": null,
+      "credential": "oauth",
+      "keyHint": null,
+      "active": false,
+      "signedIn": false,
+      "disabled": false,
+      "windows": [],
+      "usageError": "GitHub refused the sign-in (401)",
+      "extras": {
+        "num": 2,
+        "alias": null,
+        "active": false,
+        "provider": "copilot",
+        "credential": "oauth",
+        "email": "hubot",
+        "plan": null,
+        "keyHint": null,
+        "signedIn": false,
+        "follows": [],
+        "usage": null,
+        "usageError": "GitHub refused the sign-in (401)"
+      }
+    },
+    {
+      "id": "zed:1",
+      "provider": "zed",
+      "num": 1,
+      "alias": null,
+      "email": "4242",
+      "label": "4242",
+      "plan": null,
+      "credential": "oauth",
+      "keyHint": null,
+      "active": true,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [],
+      "usageError": null,
+      "extras": {
+        "num": 1,
+        "alias": null,
+        "active": true,
+        "provider": "zed",
+        "credential": "oauth",
+        "email": "4242",
+        "plan": null,
+        "keyHint": null,
+        "signedIn": true,
+        "follows": [
+          "app"
+        ],
+        "usage": null,
+        "usageError": null
+      }
+    },
+    {
+      "id": "zed:2",
+      "provider": "zed",
+      "num": 2,
+      "alias": "work",
+      "email": "5151",
+      "label": "work",
+      "plan": null,
+      "credential": "oauth",
+      "keyHint": null,
+      "active": false,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [],
+      "usageError": null,
+      "extras": {
+        "num": 2,
+        "alias": "work",
+        "active": false,
+        "provider": "zed",
+        "credential": "oauth",
+        "email": "5151",
+        "plan": null,
+        "keyHint": null,
+        "signedIn": true,
+        "follows": [],
+        "usage": null,
+        "usageError": null
       }
     }
   ]

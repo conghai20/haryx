@@ -19,6 +19,10 @@ fn supports(p: Provider) -> Value {
         // Antigravity has no live sign-in to switch: `run` picks the account per session.
         Provider::Antigravity => (false, false, true, false, false, false),
         Provider::Codex => (true, true, true, false, false, false),
+        // Zed has no usage HaryX may read, so nothing to switch on.
+        // wave1: auto-switch for Grok and Copilot is advertised here; its engine is a later task.
+        Provider::Grok | Provider::Copilot => (true, false, true, false, false, false),
+        Provider::Zed => (true, false, false, false, false, false),
     };
     json!({
         "switch": switch,
@@ -133,6 +137,7 @@ fn account(p: Provider, a: &Value, quotas: &[(i64, Value)]) -> Value {
         Provider::Codex => (codex_windows(&a["usage"]), Value::Null),
         Provider::Antigravity => antigravity_windows(quota),
         Provider::Gemini => (Vec::new(), Value::Null),
+        Provider::Grok | Provider::Copilot | Provider::Zed => swap_windows(a),
     };
     json!({
         "id": format!("{}:{num}", p.name()),
@@ -222,6 +227,29 @@ fn codex_windows(usage: &Value) -> Vec<Value> {
             window(kind, label, w["utilization"].as_f64(), w, extra)
         })
         .collect()
+}
+
+/// The swap providers (`swap/usage.rs`): `day`, `week`, `month` or `period` windows.
+fn swap_windows(a: &Value) -> (Vec<Value>, Value) {
+    let windows = a["usage"]["windows"]
+        .as_array()
+        .map(|ws| {
+            ws.iter()
+                .filter_map(|w| {
+                    let kind = w["kind"].as_str()?;
+                    let label = match kind {
+                        "day" => "Day",
+                        "week" => "Week",
+                        "month" => "Month",
+                        _ => "Period",
+                    };
+                    let extra = json!({ "readAt": str_or_null(&w["readAt"]), "stale": false });
+                    window(kind, label, w["utilization"].as_f64(), w, extra)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    (windows, str_or_null(&a["usageError"]))
 }
 
 /// Antigravity: one window per model group and window, as used (not left) percent.

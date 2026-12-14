@@ -39,6 +39,9 @@ pub enum Error {
     /// A slot that came from a team share: its token, email and org are the sharer's.
     #[error("{0}")]
     SharedReadOnly(String),
+    /// A switch needs an editor app closed (`appRunning`, exit code 3); `--reopen` quits it.
+    #[error("{app} is open: quit it first, or switch with --reopen to quit and reopen it")]
+    AppRunning { app: String, pids: Vec<u32> },
     #[error("{0}")]
     Io(#[from] std::io::Error),
     #[error("{0}")]

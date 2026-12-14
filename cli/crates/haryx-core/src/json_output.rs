@@ -527,15 +527,20 @@ pub fn exception_name(err: &Error) -> &'static str {
         Error::Validation(_) | Error::SharedReadOnly(_) => "ValidationError",
         Error::Transfer(_) => "TransferError",
         Error::Migration(_) => "MigrationError",
+        Error::AppRunning { .. } => "AppRunningError",
     }
 }
 
 /// The structured error payload emitted on a handled error.
+/// `appRunning` also carries `code`, `app` and `pids`, so an app can offer to quit and reopen.
 pub fn error_envelope(err: &Error) -> Value {
-    json!({
-        "schemaVersion": SCHEMA_VERSION,
-        "error": {"type": exception_name(err), "message": err.to_string()},
-    })
+    let mut error = json!({"type": exception_name(err), "message": err.to_string()});
+    if let Error::AppRunning { app, pids } = err {
+        error["code"] = json!("appRunning");
+        error["app"] = json!(app);
+        error["pids"] = json!(pids);
+    }
+    json!({ "schemaVersion": SCHEMA_VERSION, "error": error })
 }
 
 #[cfg(test)]

@@ -32,6 +32,15 @@ fn reads() -> Vec<Read> {
             usage: None,
         },
     ]
+    .into_iter()
+    .chain(
+        [Provider::Grok, Provider::Copilot, Provider::Zed].map(|p| Read {
+            provider: p,
+            list: Ok(fixture(&format!("haryx/accounts-{}.json", p.name()))),
+            usage: None,
+        }),
+    )
+    .collect()
 }
 
 /// The checked-in contract is this module's output for the provider fixtures. Regenerate it with
@@ -58,6 +67,7 @@ fn every_account_gets_the_common_fields_and_keeps_its_own() {
         .collect();
     assert_eq!(ids[0], "claude:1");
     assert!(ids.contains(&"antigravity:2") && ids.contains(&"codex:2"));
+    assert!(ids.contains(&"grok:2") && ids.contains(&"copilot:2") && ids.contains(&"zed:2"));
     let claude = &feed["accounts"][0];
     assert_eq!(claude["label"], "work");
     assert_eq!(claude["plan"], "Team");
@@ -109,4 +119,33 @@ fn codex_and_antigravity_readings_become_windows() {
     assert_eq!(weekly["pct"].as_f64(), Some(9.0));
     assert_eq!(find("antigravity:2")["usageError"], "not signed in");
     assert_eq!(feed["providers"][2]["autoSwitch"]["on"], true);
+}
+
+#[test]
+fn swap_providers_map_their_windows_and_supports() {
+    let feed = build(&reads());
+    let grok = feed["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == "grok:1")
+        .unwrap();
+    assert_eq!(grok["windows"][0]["kind"], "month");
+    assert_eq!(grok["windows"][0]["pct"], 42.0);
+    let copilot2 = feed["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == "copilot:2")
+        .unwrap();
+    assert!(!copilot2["signedIn"].as_bool().unwrap());
+    assert!(copilot2["usageError"].is_string());
+    let zed = feed["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "zed")
+        .unwrap();
+    assert_eq!(zed["supports"]["switch"], true);
+    assert_eq!(zed["supports"]["autoSwitch"], false);
 }

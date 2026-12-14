@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "provider": "zed",
+  "active": 1,
+  "accounts": [
+    {
+      "num": 1,
+      "alias": null,
+      "active": true,
+      "provider": "zed",
+      "credential": "oauth",
+      "email": "4242",
+      "plan": null,
+      "keyHint": null,
+      "signedIn": true,
+      "follows": [
+        "app"
+      ],
+      "usage": null,
+      "usageError": null
+    },
+    {
+      "num": 2,
+      "alias": "work",
+      "active": false,
+      "provider": "zed",
+      "credential": "oauth",
+      "email": "5151",
+      "plan": null,
+      "keyHint": null,
+      "signedIn": true,
+      "follows": [],
+      "usage": null,
+      "usageError": null
+    }
+  ]
+}

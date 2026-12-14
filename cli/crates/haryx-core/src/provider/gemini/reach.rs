@@ -140,7 +140,7 @@ mod tests {
     #[test]
     fn a_projects_env_in_an_ancestor_hides_haryxs() {
         let (_t, home, project) = layout();
-        let parent_env = home.join("code/.env");
+        let parent_env = home.join("code").join(".env");
         std::fs::write(&parent_env, "export GEMINI_API_KEY = mine\n").unwrap();
         assert_eq!(
             env_file_read(&project, &home, true, false),

@@ -67,9 +67,13 @@ pub fn switch(store: &CodexStore, target: &str, now: i64) -> Result<Switched> {
         .iter()
         .find(|a| Some(a.num) == active && a.num != account.num)
         .cloned();
+    // Codex's own lock, from the read to the write: a refresh in between would be lost.
+    let held = live.lock()?;
     let raw = live.read_raw()?;
     let current = match raw.as_deref().map(AuthJson::parse).transpose() {
-        Ok(current) => current.filter(|a| a.identity().is_ok()),
+        Ok(current) => current
+            .filter(|a| a.identity().is_ok())
+            .map(|a| a.without_other_sessions()),
         Err(Error::Validation(e)) => {
             log::warn!("the live Codex sign-in is unreadable; it is backed up and replaced: {e}");
             None
@@ -81,7 +85,8 @@ pub fn switch(store: &CodexStore, target: &str, now: i64) -> Result<Switched> {
         (Some(text), None) => Capture::BackedUp(back_up_live(store, &text, now)?),
         _ => capture(store, current, now)?,
     };
-    live.write(&auth)?;
+    live.write_locked(&held, &auth)?;
+    drop(held);
     store.set_active(Some(account.num))?;
     store.log_switch(now, account.num)?;
     Ok(Switched {
@@ -153,7 +158,8 @@ fn keep_newer(store: &CodexStore, slot: &Account, live: &AuthJson) -> Result<boo
 pub fn repair(store: &CodexStore) -> Result<Repair> {
     let _lock = store.switch_lock()?;
     let live_store = store.live()?;
-    let Some(live) = live_store.read()? else {
+    let held = live_store.lock()?;
+    let Some(live) = live_store.read()?.map(|a| a.without_other_sessions()) else {
         return Ok(Repair::Idle);
     };
     let Ok(identity) = live.identity() else {
@@ -176,7 +182,7 @@ pub fn repair(store: &CodexStore) -> Result<Repair> {
         (Some(intruder), Some(active)) => {
             keep_newer(store, &intruder, &live)?;
             let auth = store.sealed(&active)?;
-            live_store.write(&auth)?;
+            live_store.write_locked(&held, &auth)?;
             Ok(Repair::Reinstalled { intruder, active })
         }
     }
@@ -205,7 +211,8 @@ pub fn sync_live(store: &CodexStore, codex_running: bool) -> Result<LiveSync> {
         return Ok(LiveSync::Idle);
     };
     let live_store = store.live()?;
-    let Some(live) = live_store.read()? else {
+    let held = live_store.lock()?;
+    let Some(live) = live_store.read()?.map(|a| a.without_other_sessions()) else {
         return Ok(LiveSync::Idle);
     };
     let belongs = live
@@ -225,7 +232,7 @@ pub fn sync_live(store: &CodexStore, codex_running: bool) -> Result<LiveSync> {
     if codex_running {
         return Ok(LiveSync::Waiting);
     }
-    live_store.write(&sealed)?;
+    live_store.write_locked(&held, &sealed)?;
     Ok(LiveSync::Installed)
 }
 

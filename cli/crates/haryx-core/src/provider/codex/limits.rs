@@ -164,8 +164,24 @@ pub fn parse_api(body: &Value, now: i64) -> Option<Reading> {
     })
 }
 
-/// A rollout's `rate_limits`, or `None` for a shape HaryX doesn't know.
+/// Codex's main rate-limit bucket. A rollout's `rate_limits` can also be a model's own bucket
+/// (`limit_id` such as `codex_<model>`, `codex-api/src/rate_limits.rs`); Codex names the main one
+/// `codex`, or leaves it unnamed (`core/src/state/session.rs`, `merge_rate_limit_fields`).
+const MAIN_LIMIT_ID: &str = "codex";
+
+/// Whether a rollout's `rate_limits` is the account's main bucket, not a model's own.
+pub fn is_main_bucket(rate_limits: &Value) -> bool {
+    match rate_limits.get("limit_id") {
+        None | Some(Value::Null) => true,
+        Some(id) => id.as_str() == Some(MAIN_LIMIT_ID),
+    }
+}
+
+/// A rollout's `rate_limits`, or `None` for a shape HaryX doesn't know or a model's own bucket.
 pub fn parse_log(rate_limits: &Value, read_at: i64) -> Option<Reading> {
+    if !is_main_bucket(rate_limits) {
+        return None;
+    }
     let window = |k: &str| rate_limits.get(k).and_then(log_window);
     let (five_hour, seven_day) = place([window("primary"), window("secondary")]);
     if five_hour.is_none() && seven_day.is_none() {
@@ -183,8 +199,11 @@ pub fn parse_log(rate_limits: &Value, read_at: i64) -> Option<Reading> {
     })
 }
 
-/// The newest rate-limit reading in rollouts modified at or after `since`.
-pub fn newest_log_reading(store: &CodexStore, since: i64) -> Option<Reading> {
+/// The newest rate-limit reading for `account` in rollouts modified at or after `since`. A session
+/// started before a switch keeps its account and keeps writing that account's limits, so a rollout
+/// whose `session_meta` names another creator is skipped. One that names none (an older Codex)
+/// counts, as before.
+pub fn newest_log_reading(store: &CodexStore, account: &Account, since: i64) -> Option<Reading> {
     let mut files: Vec<(i64, std::path::PathBuf)> = rollout::files(store.codex_home())
         .into_iter()
         .filter_map(|p| Some((rollout::mtime(&p)?, p)))
@@ -193,6 +212,9 @@ pub fn newest_log_reading(store: &CodexStore, since: i64) -> Option<Reading> {
     files.sort_by_key(|f| std::cmp::Reverse(f.0));
     for (mtime, path) in files {
         let text = std::fs::read_to_string(&path).unwrap_or_default();
+        if !written_by(&text, account) {
+            continue;
+        }
         let newest = text
             .lines()
             .rev()
@@ -209,6 +231,22 @@ pub fn newest_log_reading(store: &CodexStore, since: i64) -> Option<Reading> {
         }
     }
     None
+}
+
+/// Whether a rollout's session is `account`'s, or names no creator.
+fn written_by(text: &str, account: &Account) -> bool {
+    let creator = text.lines().find_map(|l| match rollout::parse_line(l)? {
+        Line::Meta {
+            account_id,
+            user_id,
+            ..
+        } => Some((account_id, user_id)),
+        _ => None,
+    });
+    match creator {
+        Some((None, None)) | None => true,
+        Some((account_id, user_id)) => super::history::created_by(account, &account_id, &user_id),
+    }
 }
 
 /// Ask `wham/usage` for one sign-in's limits.
@@ -261,7 +299,7 @@ pub fn read_all(
     for account in accounts.iter().filter(|a| a.credential == Kind::ChatGpt) {
         let entry = cache.slots.entry(account.num).or_default();
         let is_active = active == Some(account.num);
-        if is_active && let Some(r) = newest_log_reading(store, since) {
+        if is_active && let Some(r) = newest_log_reading(store, account, since) {
             entry.reading = Some(r);
         } else if network && account.signed_in && now as f64 >= entry.next_poll_at {
             poll(store, account, endpoints, now, is_active, entry);

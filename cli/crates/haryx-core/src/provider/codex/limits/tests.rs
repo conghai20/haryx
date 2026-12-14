@@ -193,3 +193,76 @@ fn the_usage_request_never_follows_a_redirect() {
     assert_eq!(err.status(), Some(302));
     assert_eq!(stub.requests().len(), 1);
 }
+
+/// A rollout named `name`, modified at `mtime`.
+fn write_rollout_at(home: &std::path::Path, name: &str, body: &str, mtime: i64) {
+    let day = home.join("sessions/2026/12/05");
+    std::fs::create_dir_all(&day).unwrap();
+    let file = day.join(format!("rollout-2026-12-05T10-00-00-{name}.jsonl"));
+    std::fs::write(&file, body).unwrap();
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(mtime as u64);
+    std::fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(at)
+        .unwrap();
+}
+
+#[test]
+fn the_active_slot_reads_only_its_own_sessions_logs() {
+    let (_sb, s) = store();
+    let (a, _) = s.save(&auth("a@x.com", "1"), None, None, 1).unwrap();
+    s.save(&auth("b@x.com", "1"), None, None, 1).unwrap();
+    // A session started before the switch to A still runs as B, and wrote last.
+    write_rollout_at(
+        s.codex_home(),
+        "mine",
+        &sample("acct-a", "user-a", 40.0),
+        NOW,
+    );
+    write_rollout_at(
+        s.codex_home(),
+        "old",
+        &sample("acct-b", "user-b", 90.0),
+        NOW + 5,
+    );
+    let r = newest_log_reading(&s, &a, 0).unwrap();
+    assert_eq!(r.five_hour.unwrap().used_pct, 40.0);
+}
+
+#[test]
+fn a_log_that_names_no_creator_still_counts() {
+    let (_sb, s) = store();
+    let (a, _) = s.save(&auth("a@x.com", "1"), None, None, 1).unwrap();
+    // An older Codex wrote no creator ids.
+    let body = sample("acct-a", "user-a", 55.0).replace(
+        r#","creator_account_id":"acct-a","creator_user_id":"user-a""#,
+        "",
+    );
+    assert!(!body.contains("creator_account_id"));
+    write_rollout_at(s.codex_home(), "legacy", &body, NOW);
+    let r = newest_log_reading(&s, &a, 0).unwrap();
+    assert_eq!(r.five_hour.unwrap().used_pct, 55.0);
+}
+
+#[test]
+fn model_specific_buckets_are_not_the_accounts_limits() {
+    let window = json!({"used_percent": 97.0, "window_minutes": 300, "resets_at": NOW});
+    let other = json!({"limit_id": "codex_bengalfox", "primary": window});
+    assert_eq!(parse_log(&other, NOW), None);
+    // No limit_id is Codex's main bucket, as Codex reads it.
+    let unnamed = json!({"primary": window});
+    assert!(parse_log(&unnamed, NOW).is_some());
+
+    // The newest line is a model's bucket: the reading is the line before it.
+    let (_sb, s) = store();
+    let (a, _) = s.save(&auth("a@x.com", "1"), None, None, 1).unwrap();
+    let main = sample("acct-a", "user-a", 30.0);
+    let counted = main.lines().find(|l| l.contains("token_count")).unwrap();
+    let last = counted.replace(r#""limit_id":"codex""#, r#""limit_id":"codex_bengalfox""#);
+    let last = last.replace(r#""used_percent":30"#, r#""used_percent":99"#);
+    write_rollout_at(s.codex_home(), "two", &format!("{main}\n{last}\n"), NOW);
+    let r = newest_log_reading(&s, &a, 0).unwrap();
+    assert_eq!(r.five_hour.unwrap().used_pct, 30.0);
+}

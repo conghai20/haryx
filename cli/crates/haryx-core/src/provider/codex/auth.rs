@@ -16,6 +16,8 @@ use crate::{Error, Result};
 /// The claim namespace that holds the ChatGPT ids and the plan.
 const AUTH_CLAIMS: &str = "https://api.openai.com/auth";
 const PROFILE_CLAIMS: &str = "https://api.openai.com/profile";
+/// Codex's other saved sign-ins, kept in the live document beside the active one.
+const OTHER_SESSIONS: &str = "other_sessions";
 
 /// A Codex sign-in document. Never printed.
 #[derive(Clone, PartialEq)]
@@ -116,6 +118,39 @@ impl AuthJson {
     /// The document as Codex stores it in a keyring: compact.
     pub fn to_compact(&self) -> String {
         serde_json::to_string(&self.doc).unwrap_or_default()
+    }
+
+    /// The other sign-ins Codex keeps beside the active one (`other_sessions`,
+    /// `login/src/auth/storage/saved_sessions.rs`), each with its own refresh token.
+    pub fn other_sessions(&self) -> Option<&Value> {
+        self.doc
+            .get(OTHER_SESSIONS)
+            .filter(|v| v.as_array().is_some_and(|a| !a.is_empty()))
+    }
+
+    /// This sign-in alone, without Codex's other sign-ins: what a slot keeps. A slot holding them
+    /// would put their refresh tokens back after Codex has rotated them.
+    pub fn without_other_sessions(&self) -> AuthJson {
+        let mut doc = self.doc.clone();
+        doc.remove(OTHER_SESSIONS);
+        AuthJson { doc }
+    }
+
+    /// This sign-in with `others` as its `other_sessions` (none when `None`).
+    pub fn with_other_sessions(&self, others: Option<&Value>) -> AuthJson {
+        let mut doc = self.without_other_sessions().doc;
+        if let Some(others) = others {
+            doc.insert(OTHER_SESSIONS.into(), others.clone());
+        }
+        AuthJson { doc }
+    }
+
+    /// Where Codex got these tokens (`tokens.oauth_provenance`, `login/src/token_data.rs`):
+    /// `(issuer, client_id)`, as the file has them. Older sign-ins have none.
+    pub fn oauth_provenance(&self) -> Option<(&str, &str)> {
+        let p = self.doc.get("tokens")?.get("oauth_provenance")?;
+        let field = |k: &str| p.get(k).and_then(Value::as_str);
+        Some((field("issuer")?, field("client_id")?))
     }
 
     pub fn kind(&self) -> Kind {

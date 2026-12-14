@@ -122,7 +122,7 @@ pub fn summarise(text: &str, fallback_time: i64) -> Session {
                 total,
                 rate_limits,
             }) => {
-                if let Some(rate_limits) = rate_limits {
+                if let Some(rate_limits) = rate_limits.filter(super::limits::is_main_bucket) {
                     session.limits = Some(LimitsSeen {
                         at: at.unwrap_or(fallback_time),
                         rate_limits,
@@ -236,6 +236,17 @@ fn write_index(path: &Path, index: &Index) -> crate::Result<()> {
     Ok(())
 }
 
+/// Whether a session whose `session_meta` names this creator is `account`'s.
+pub(super) fn created_by(
+    account: &super::Account,
+    account_id: &Option<String>,
+    user_id: &Option<String>,
+) -> bool {
+    account.credential == Kind::ChatGpt
+        && account.account_id == *account_id
+        && (user_id.is_none() || account.user_id == *user_id)
+}
+
 /// Who a session belongs to: `(slot, approximate)`.
 pub fn owner(
     session: &Session,
@@ -243,11 +254,9 @@ pub fn owner(
     switches: &[(i64, i64)],
 ) -> (Option<i64>, bool) {
     if session.account_id.is_some() || session.user_id.is_some() {
-        let found = accounts.iter().find(|a| {
-            a.credential == Kind::ChatGpt
-                && a.account_id == session.account_id
-                && (session.user_id.is_none() || a.user_id == session.user_id)
-        });
+        let found = accounts
+            .iter()
+            .find(|a| created_by(a, &session.account_id, &session.user_id));
         return (found.map(|a| a.num), false);
     }
     let active = switches

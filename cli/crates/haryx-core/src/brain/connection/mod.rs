@@ -152,7 +152,7 @@ pub struct Written {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placement<'a> {
     pub parent: &'a str,
-    /// The parent is a folder-kind item (a Notion database).
+    /// The parent is a Notion database: its children are rows.
     pub under_folder: bool,
 }
 

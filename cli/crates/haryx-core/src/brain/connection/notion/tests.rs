@@ -93,7 +93,32 @@ impl Transport for FakeNotion {
             }
             ("GET", ["data_sources", _]) => Ok(json!({"properties": {
                 "Name": {"type": "title"}, "Pages": {"type": "number"}}})),
-            ("GET", ["blocks", _, "children"]) => Ok(json!({"results": []})),
+            ("GET", ["blocks", parent, "children"]) => {
+                // Child pages in creation order, and the Books database under the root.
+                let mut results: Vec<Value> = self
+                    .pages
+                    .values()
+                    .filter(|p| p["in_trash"] != true && p["parent"]["page_id"] == *parent)
+                    .map(|p| json!({"object": "block", "id": p["id"], "type": "child_page"}))
+                    .collect();
+                if *parent == ROOT {
+                    results.push(json!({"object": "block", "id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "type": "child_database"}));
+                }
+                Ok(json!({"results": results, "has_more": false, "next_cursor": null}))
+            }
+            ("POST", ["data_sources", ds, "query"]) => {
+                let rows: Vec<Value> = self
+                    .pages
+                    .values()
+                    .filter(|p| p["in_trash"] != true && p["parent"]["data_source_id"] == *ds)
+                    .cloned()
+                    .collect();
+                Ok(json!({"results": rows, "has_more": false, "next_cursor": null}))
+            }
+            ("GET", ["databases", _]) => Ok(json!({
+                "object": "database", "title": [{"plain_text": "Books"}],
+                "last_edited_time": "2026-12-14T08:00:00.000Z",
+                "data_sources": [{"id": DS, "name": "Books"}]})),
             ("GET", ["pages", pid]) => self
                 .pages
                 .get(*pid)

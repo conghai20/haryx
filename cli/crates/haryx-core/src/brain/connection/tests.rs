@@ -122,14 +122,27 @@ impl Remote for Fake {
         let id = format!("new{}", self.next_id);
         self.calls
             .push(format!("create {title} under {}", at.parent));
-        self.add(&id, at.parent, title, kind, text);
+        // Like Notion: a row needs a database parent, a page a page parent.
+        let parent_is_db = self
+            .items
+            .get(at.parent)
+            .is_some_and(|p| p.kind == Kind::Folder);
+        if at.under_folder != parent_is_db {
+            return Err(RemoteError::Gone(format!(
+                "{} is not a data source",
+                at.parent
+            )));
+        }
+        // Like Notion: whatever HaryX creates is a page (it never creates databases).
+        let _ = kind;
+        self.add(&id, at.parent, title, Kind::Note, text);
         let item = &self.items[&id];
         Ok(RemoteItem {
             id,
             parent: item.parent.clone(),
             title: title.into(),
             edited: item.edited.clone(),
-            kind,
+            kind: Kind::Note,
         })
     }
 
@@ -448,7 +461,8 @@ fn new_vault_notes_are_created_parents_first() {
     assert_eq!(root, "root");
     assert_eq!(title_parent("Garden").1, ideas);
     let (trips, _, kind) = title_parent("Trips");
-    assert_eq!(kind, Kind::Folder);
+    assert_eq!(kind, Kind::Note, "Notion makes a page for a vault folder");
+    assert!(!vault.exists("Trips.md"));
     let (year, parent, _) = title_parent("2027");
     assert_eq!(parent, trips);
     assert_eq!(title_parent("Hanoi").1, year);
@@ -601,4 +615,66 @@ fn the_first_connect_merges_two_full_sides_without_losing_either() {
         "{quiet:?} {:?}",
         fake.calls
     );
+}
+
+#[test]
+fn a_vault_folder_without_a_note_stays_a_folder_through_notion() {
+    let mut fake = notion_with_pages();
+    let mut vault = Vault::new(Service::Notion);
+    vault.write("AWS/Certification/GenAI Pro/Embeddings.md", "dense\n");
+    for _ in 0..4 {
+        vault.step(&mut fake);
+    }
+    // Same folders, no notes made up for them, nothing renamed.
+    assert_eq!(
+        vault.read("AWS/Certification/GenAI Pro/Embeddings.md"),
+        "dense\n"
+    );
+    for made_up in ["AWS.md", "AWS/Certification.md", "AWS.md.md"] {
+        assert!(!vault.exists(made_up), "{made_up}");
+    }
+    let quiet = vault.step(&mut fake);
+    assert_eq!((quiet.pulled, quiet.pushed), (0, 0), "{quiet:?}");
+    // In Notion: a page per folder, the note a page under the innermost.
+    let page = |title: &str| {
+        fake.live()
+            .find(|(_, i)| i.title == title)
+            .map(|(id, i)| (id.clone(), i.parent.clone(), i.kind))
+            .unwrap_or_else(|| panic!("no page {title}"))
+    };
+    let (aws, _, kind) = page("AWS");
+    assert_eq!(kind, Kind::Note, "a page, not a database");
+    let (cert, parent, _) = page("Certification");
+    assert_eq!(parent, aws);
+    let (gen_ai, parent, _) = page("GenAI Pro");
+    assert_eq!(parent, cert);
+    assert_eq!(page("Embeddings").1, gen_ai);
+
+    // Text written on the folder's page in Notion becomes the folder's note.
+    fake.edit(&aws, |i| i.text = "about AWS\n".into());
+    vault.step(&mut fake);
+    assert_eq!(vault.read("AWS.md"), "about AWS\n");
+    assert_eq!(
+        vault.read("AWS/Certification/GenAI Pro/Embeddings.md"),
+        "dense\n"
+    );
+    let quiet = vault.step(&mut fake);
+    assert_eq!((quiet.pulled, quiet.pushed), (0, 0), "{quiet:?}");
+}
+
+#[test]
+fn a_new_machine_gets_empty_parent_pages_as_folders() {
+    let mut fake = Fake::new(Service::Notion);
+    fake.add("a", "root", "AWS", Kind::Note, "");
+    fake.add("c", "a", "Certification", Kind::Note, "");
+    fake.add("n", "c", "Embeddings", Kind::Note, "dense\n");
+    fake.add("w", "root", "Welcome", Kind::Note, "hi\n");
+    let mut vault = Vault::new(Service::Notion);
+    vault.step(&mut fake);
+    assert_eq!(vault.read("AWS/Certification/Embeddings.md"), "dense\n");
+    for made_up in ["AWS.md", "AWS/Certification.md"] {
+        assert!(!vault.exists(made_up), "{made_up}");
+    }
+    let quiet = vault.step(&mut fake);
+    assert_eq!((quiet.pulled, quiet.pushed), (0, 0), "{quiet:?}");
 }

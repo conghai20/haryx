@@ -131,11 +131,7 @@ impl Run<'_, '_> {
     }
 
     fn placement(&self, parent: &str) -> (String, bool) {
-        let under_folder = self
-            .map
-            .items
-            .get(parent)
-            .is_some_and(|i| i.kind == Kind::Folder);
+        let under_folder = self.map.items.get(parent).is_some_and(|i| i.database);
         (parent.to_owned(), under_folder)
     }
 
@@ -175,9 +171,10 @@ impl Run<'_, '_> {
         let listed = self.remote.changed(&self.map, since.as_deref())?;
         let ordered = parents_first(&self.map, listed);
         let before = self.blobs()?;
+        let parents: HashSet<String> = ordered.iter().map(|i| i.parent.clone()).collect();
         let mut newest = self.map.cursor.clone();
         for item in &ordered {
-            self.pull_one(item, &before)?;
+            self.pull_one(item, &before, &parents)?;
             if newest.as_deref().is_none_or(|n| later(&item.edited, n)) {
                 newest = Some(item.edited.clone());
             }
@@ -206,13 +203,23 @@ impl Run<'_, '_> {
         &mut self,
         item: &RemoteItem,
         before: &BTreeMap<String, String>,
+        parents: &HashSet<String>,
     ) -> Result<(), Stop> {
         let (folder, ext) = (self.folder(), self.ext());
         let Some(dir) = self.map.children_dir(&item.parent, folder, ext) else {
             return Ok(());
         };
         let existing = self.map.items.get(&item.id).cloned();
-        let suffix = if item.kind == Kind::Note { ext } else { "" };
+        // A page made for a vault folder with no note of its own stays a folder while the page
+        // has no text (`pull_page_folder`).
+        let page_folder = item.kind == Kind::Note
+            && match &existing {
+                Some(e) => e.kind == Kind::Folder && !e.database,
+                // New: a page with child pages and no text is a folder in the vault.
+                None => parents.contains(&item.id) && self.is_empty_page(item)?,
+            };
+        let as_kind = if page_folder { Kind::Folder } else { item.kind };
+        let suffix = if as_kind == Kind::Note { ext } else { "" };
         let stem = names::file_stem(&item.title);
         let service = self.service;
         let wanted = names::unique(&dir, &stem, suffix, |p| {
@@ -240,10 +247,14 @@ impl Run<'_, '_> {
         }
         let mut record = existing.clone().unwrap_or_default();
         record.path = path.clone();
-        record.kind = item.kind;
+        record.kind = as_kind;
         record.parent = item.parent.clone();
         record.title = item.title.clone();
+        if page_folder {
+            return self.pull_page_folder(item, record);
+        }
         if item.kind == Kind::Folder {
+            record.database = true;
             std::fs::create_dir_all(self.vault.join(&path))?;
             if existing.is_none() {
                 self.report.pulled += 1;
@@ -272,6 +283,24 @@ impl Run<'_, '_> {
         record.edited = item.edited.clone();
         record.seen = self.ctx.now.to_owned();
         record.pull_only = content.lossy;
+        // Notion stores a few things differently than the vault wrote them (the first `# Title`
+        // becomes the page title, `rust` fences become `rs`). When that is all that differs,
+        // the vault's text stands and the two sides agree.
+        let content = match existing.as_ref().map(|e| self.vault.join(&e.path)) {
+            Some(full) if full.is_file() => {
+                let mine = std::fs::read_to_string(&full).unwrap_or_default();
+                let text = if same_but_for_notion(&mine, &content.text, &item.title) {
+                    mine
+                } else {
+                    in_vault_form(&mine, &content.text, &item.title)
+                };
+                super::Content {
+                    text,
+                    lossy: content.lossy,
+                }
+            }
+            _ => content,
+        };
         if existing
             .as_ref()
             .is_some_and(|e| e.remote_hash == remote_hash)
@@ -302,6 +331,67 @@ impl Run<'_, '_> {
         if agreed {
             self.agreed.insert(item.id.clone());
         }
+        self.report.pulled += 1;
+        self.map.items.insert(item.id.clone(), record);
+        Ok(())
+    }
+
+    /// A new page with no text of its own.
+    fn is_empty_page(&mut self, item: &RemoteItem) -> Result<bool, Stop> {
+        let (parent, under_folder) = self.placement(&item.parent);
+        let content = self.remote.read(
+            &item.id,
+            &Placement {
+                parent: &parent,
+                under_folder,
+            },
+        )?;
+        Ok(content.text.trim().is_empty())
+    }
+
+    /// A page standing for a vault folder: stays a folder while empty. Once it has text in Notion,
+    /// the text becomes the folder's note (`X/` gains `X.md`) and the item a note.
+    fn pull_page_folder(&mut self, item: &RemoteItem, mut record: MapItem) -> Result<(), Stop> {
+        std::fs::create_dir_all(self.vault.join(&record.path))?;
+        let is_new = !self.map.items.contains_key(&item.id);
+        if is_new {
+            // Just read and found empty (`is_empty_page`).
+            record.edited = item.edited.clone();
+            self.report.pulled += 1;
+            self.map.items.insert(item.id.clone(), record);
+            return Ok(());
+        }
+        let unchanged = record.edited == item.edited;
+        record.edited = item.edited.clone();
+        if unchanged {
+            self.map.items.insert(item.id.clone(), record);
+            return Ok(());
+        }
+        let (parent, under_folder) = self.placement(&item.parent);
+        let content = self.remote.read(
+            &item.id,
+            &Placement {
+                parent: &parent,
+                under_folder,
+            },
+        )?;
+        if content.text.trim().is_empty() {
+            self.map.items.insert(item.id.clone(), record);
+            return Ok(());
+        }
+        let note = format!("{}{}", record.path, self.ext());
+        if self.vault.join(&note).exists() {
+            // The vault made the same note meanwhile: leave the page a folder, nothing is lost.
+            self.map.items.insert(item.id.clone(), record);
+            return Ok(());
+        }
+        write_note(&self.vault.join(&note), &content.text)?;
+        record.kind = Kind::Note;
+        record.path = note;
+        record.seen = self.ctx.now.to_owned();
+        record.remote_hash = text_hash(&content.text);
+        record.pull_only = content.lossy;
+        self.agreed.insert(item.id.clone());
         self.report.pulled += 1;
         self.map.items.insert(item.id.clone(), record);
         Ok(())
@@ -612,7 +702,8 @@ impl Run<'_, '_> {
             self.agreed.insert(created.id.clone());
         }
         self.report.pushed += 1;
-        Ok(Some((created.id, is_folder)))
+        // A page HaryX makes is never a database: its children are plain pages.
+        Ok(Some((created.id, false)))
     }
 
     /// Give every agreed item the blob its note now has.
@@ -761,4 +852,91 @@ fn same_title(title: &str, name: &str) -> bool {
             .and_then(|rest| rest.strip_prefix(" ("))
             .and_then(|rest| rest.strip_suffix(')'))
             .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// `notion` is `vault` as Notion stores it: without a first `# <title>` heading matching the page
+/// title, and with code fence languages in Notion's short names.
+fn same_but_for_notion(vault: &str, notion: &str, title: &str) -> bool {
+    fn norm(text: &str) -> String {
+        text.lines()
+            .map(|l| match l.trim_start().strip_prefix("```") {
+                Some(lang) => format!("```{}", fence_lang(lang.trim())),
+                None => l.trim_end().to_owned(),
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+            .trim()
+            .to_owned()
+    }
+    let heading = format!("# {title}");
+    let mine = vault.trim_start();
+    let without = mine
+        .strip_prefix(heading.as_str())
+        .filter(|rest| rest.is_empty() || rest.starts_with('\n'))
+        .unwrap_or(mine);
+    norm(without) == norm(notion)
+}
+
+/// Notion's new text in the form the vault note had: its `# <title>` heading back on top, and
+/// fence languages back to the long names the note used.
+fn in_vault_form(vault: &str, notion: &str, title: &str) -> String {
+    let heading = format!("# {title}");
+    let had_heading = vault
+        .trim_start()
+        .strip_prefix(heading.as_str())
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('\n'));
+    let long: Vec<&str> = vault
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("```"))
+        .map(str::trim)
+        .filter(|lang| fence_lang(lang) != *lang)
+        .collect();
+    let body: String = notion
+        .split_inclusive('\n')
+        .map(|l| {
+            let Some(lang) = l.trim_start().strip_prefix("```").map(str::trim) else {
+                return l.to_owned();
+            };
+            match long.iter().find(|full| fence_lang(full) == lang) {
+                Some(full) => l.replacen(lang, full, 1),
+                None => l.to_owned(),
+            }
+        })
+        .collect();
+    let starts_with_heading = body.trim_start().starts_with(&format!("{heading}\n"));
+    if had_heading && !starts_with_heading {
+        format!("{heading}\n\n{}", body.trim_start())
+    } else {
+        body
+    }
+}
+
+/// Fence language names Notion shortens.
+fn fence_lang(lang: &str) -> &str {
+    match lang {
+        "rust" => "rs",
+        "javascript" => "js",
+        "typescript" => "ts",
+        "python" => "py",
+        "shell" | "bash" | "sh" => "bash",
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod notion_form_tests {
+    use super::same_but_for_notion;
+
+    #[test]
+    fn a_dropped_title_heading_and_short_fence_names_are_the_same_note() {
+        let vault = "# Plan\n\nText\n\n```rust\nlet x = 1;\n```\n";
+        let notion = "Text\n\n```rs\nlet x = 1;\n```";
+        assert!(same_but_for_notion(vault, notion, "Plan"));
+        assert!(!same_but_for_notion(vault, notion, "Other"));
+        assert!(!same_but_for_notion(
+            vault,
+            "Text changed\n```rs\nlet x = 1;\n```",
+            "Plan"
+        ));
+    }
 }

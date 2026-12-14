@@ -4,6 +4,7 @@
 //! (`GET`/`PATCH /v1/pages/<id>/markdown`), changes found with `POST /v1/search`.
 
 pub mod files;
+mod obsidian;
 pub mod props;
 
 use std::collections::{HashMap, HashSet};
@@ -149,6 +150,11 @@ impl<T: Transport> Remote for NotionRemote<T> {
     }
 
     fn changed(&mut self, map: &Map, since: Option<&str>) -> Result<Vec<RemoteItem>, RemoteError> {
+        // A full scan walks the tree: search is eventually consistent (a new page shows up late)
+        // and a page missing from a full scan would be taken as deleted.
+        if since.is_none() {
+            return self.walk();
+        }
         let mut found: Vec<RemoteItem> = Vec::new();
         for ds in self.search("data_source", since)? {
             let Some(id) = ds["id"].as_str().and_then(dashed) else {
@@ -204,7 +210,8 @@ impl<T: Transport> Remote for NotionRemote<T> {
         let unknown = md["unknown_block_ids"]
             .as_array()
             .is_some_and(|u| !u.is_empty());
-        let (body, has_files) = files::localise(&mut self.t, &self.vault, body);
+        let restored = obsidian::restore(body);
+        let (body, has_files) = files::localise(&mut self.t, &self.vault, &restored);
         let mut text = String::new();
         if at.under_folder {
             let page = self.call("GET", &format!("/v1/pages/{id}"), None)?;
@@ -350,6 +357,135 @@ impl<T: Transport> Remote for NotionRemote<T> {
 }
 
 /// Keep the items whose parent chain reaches the root (or a mapped item), parents first known.
+impl<T: Transport> NotionRemote<T> {
+    /// Every page and database under the root, parents first, from the block tree.
+    fn walk(&mut self) -> Result<Vec<RemoteItem>, RemoteError> {
+        let mut found = Vec::new();
+        let mut queue = vec![(self.root.clone(), false)];
+        while let Some((parent, is_db)) = queue.pop() {
+            let children = if is_db {
+                self.rows(&parent)?
+            } else {
+                self.child_blocks(&parent)?
+            };
+            for item in children {
+                match item.kind {
+                    Kind::Folder => queue.push((item.id.clone(), true)),
+                    Kind::Note => queue.push((item.id.clone(), false)),
+                }
+                found.push(item);
+            }
+        }
+        Ok(found)
+    }
+
+    /// The child pages and databases among `page`'s blocks (databases as their data sources).
+    fn child_blocks(&mut self, page_id: &str) -> Result<Vec<RemoteItem>, RemoteError> {
+        let page = page_id;
+        let mut out = Vec::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let mut path = format!("/v1/blocks/{page}/children?page_size=100");
+            if let Some(c) = &cursor {
+                path.push_str(&format!("&start_cursor={c}"));
+            }
+            let res = self.call("GET", &path, None)?;
+            for b in res["results"].as_array().into_iter().flatten() {
+                let Some(id) = b["id"].as_str().and_then(dashed) else {
+                    continue;
+                };
+                match b["type"].as_str() {
+                    Some("child_page") => {
+                        let page = self.call("GET", &format!("/v1/pages/{id}"), None)?;
+                        if page["in_trash"] == true || page["archived"] == true {
+                            continue;
+                        }
+                        out.push(RemoteItem {
+                            id,
+                            parent: parent_of(&page, page_id),
+                            title: page_title(&page),
+                            edited: str_of(&page["last_edited_time"]),
+                            kind: Kind::Note,
+                        });
+                    }
+                    Some("child_database") => {
+                        let db = self.call("GET", &format!("/v1/databases/{id}"), None)?;
+                        for ds in db["data_sources"].as_array().into_iter().flatten() {
+                            let Some(ds_id) = ds["id"].as_str().and_then(dashed) else {
+                                continue;
+                            };
+                            self.data_sources.insert(ds_id.clone());
+                            out.push(RemoteItem {
+                                id: ds_id,
+                                parent: page.to_owned(),
+                                title: ds["name"]
+                                    .as_str()
+                                    .map(str::to_owned)
+                                    .unwrap_or_else(|| plain(&db["title"])),
+                                edited: str_of(&db["last_edited_time"]),
+                                kind: Kind::Folder,
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            cursor = res["next_cursor"].as_str().map(str::to_owned);
+            if res["has_more"] != true || cursor.is_none() {
+                return Ok(out);
+            }
+        }
+    }
+
+    /// The rows of a data source.
+    fn rows(&mut self, data_source: &str) -> Result<Vec<RemoteItem>, RemoteError> {
+        let mut out = Vec::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let mut body = json!({"page_size": 100});
+            if let Some(c) = &cursor {
+                body["start_cursor"] = Value::from(c.as_str());
+            }
+            let res = self.call(
+                "POST",
+                &format!("/v1/data_sources/{data_source}/query"),
+                Some(body),
+            )?;
+            for page in res["results"].as_array().into_iter().flatten() {
+                if page["in_trash"] == true || page["archived"] == true {
+                    continue;
+                }
+                let Some(id) = page["id"].as_str().and_then(dashed) else {
+                    continue;
+                };
+                out.push(RemoteItem {
+                    id,
+                    parent: data_source.to_owned(),
+                    title: page_title(page),
+                    edited: str_of(&page["last_edited_time"]),
+                    kind: Kind::Note,
+                });
+            }
+            cursor = res["next_cursor"].as_str().map(str::to_owned);
+            if res["has_more"] != true || cursor.is_none() {
+                return Ok(out);
+            }
+        }
+    }
+}
+
+/// A child page's parent: Notion's answer, else the page it was listed under.
+fn parent_of(page: &Value, listed_under: &str) -> String {
+    page["parent"]["page_id"]
+        .as_str()
+        .and_then(dashed)
+        .unwrap_or_else(|| listed_under.to_owned())
+}
+
+fn str_of(v: &Value) -> String {
+    v.as_str().unwrap_or_default().to_owned()
+}
+
 fn under_root(root: &str, map: &Map, found: Vec<RemoteItem>) -> Vec<RemoteItem> {
     let mut known: HashSet<String> = map.items.keys().cloned().collect();
     known.insert(root.to_owned());
@@ -417,5 +553,7 @@ pub fn page_id(link: &str) -> Option<String> {
     dashed(hex.get(hex.len().checked_sub(32)?..)?)
 }
 
+#[cfg(test)]
+mod live;
 #[cfg(test)]
 mod tests;

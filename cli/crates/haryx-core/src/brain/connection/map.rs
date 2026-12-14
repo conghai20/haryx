@@ -36,6 +36,9 @@ pub struct MapItem {
     pub remote_hash: String,
     /// The remote text could not hold everything: pulled, never pushed.
     pub pull_only: bool,
+    /// A folder that is a Notion database (its children are rows). A folder that is not is a
+    /// page standing for a vault folder with no note of its own.
+    pub database: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -113,7 +116,7 @@ impl Map {
                 Kind::Folder => item.path == dir,
                 Kind::Note => item.path.strip_suffix(ext) == Some(dir),
             };
-            matches.then(|| (id.clone(), item.kind == Kind::Folder))
+            matches.then(|| (id.clone(), item.database))
         })
     }
 

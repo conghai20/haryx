@@ -41,6 +41,30 @@ public struct BrainStatus: Decodable, Sendable, Equatable {
     public let obsidian: String
     public let failedSyncs: Int
     public let error: Failure?
+    /// Notion and Excalidraw+ mirrored into the vault; nil from a CLI older than connections.
+    public let connections: Connections?
+
+    public struct Connections: Decodable, Sendable, Equatable {
+        public let notion: Connection
+        public let excalidraw: Connection
+    }
+
+    /// `connections.<service>` in the contract.
+    public struct Connection: Decodable, Sendable, Equatable {
+        public let connected: Bool
+        /// The Notion root page's or the Excalidraw+ workspace's name.
+        public let root: String?
+        /// The machine that runs it.
+        public let machine: String?
+        public let runsHere: Bool
+        public let hasToken: Bool
+        /// `synced`, `importing`, `error`, `waiting` (runs on another machine) or `off`.
+        public let state: String
+        public let lastSyncAt: Date?
+        public let pages: Int
+        public let pullOnly: [String]
+        public let error: String?
+    }
 
     public var isSyncing: Bool { state == "syncing" }
     public var isPaused: Bool { state == "paused" }

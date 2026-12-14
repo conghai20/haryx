@@ -21,6 +21,25 @@ cannot be released without one. Sections, in this order, only when they have ent
   repositories the chosen sign-in reaches. In the macOS and Windows apps, the setup page's sign-in
   step becomes a picker when there is more than one, "Use another GitHub account" adds one, and the
   repository step offers "Your repositories" next to the field.
+- **Second brain: Notion and Excalidraw.** `haryx brain notion connect` keeps the whole vault and a
+  Notion page (with everything under it) in step, both ways, on each sync, so you can write in
+  Obsidian or Notion: pages as notes, child pages as folders, database rows as notes with their properties, files copied into
+  `attachments/notion/`, renames, moves and deletions (to Notion's trash). A note edited on both
+  sides is three-way merged; overlapping lines get markers in the vault and Notion keeps its text
+  until they are fixed. Notes already on both sides come together on the first connect; the same
+  name on both sides keeps both. `AGENTS.md`, `attachments/`, `drawings/`, `excalidraw/` and
+  drawings stay in the vault only. `haryx brain excalidraw connect` does the same for an Excalidraw+ workspace
+  into `excalidraw/`. `haryx brain import` saves an excalidraw.com share link's drawing in
+  `drawings/`; `haryx brain share` uploads one. One machine runs each connection (`run-here` moves
+  it). The tokens sync end-to-end encrypted. The macOS and Windows apps gain a Connections section
+  with Connect, Run on this machine and Import Excalidraw link. `brain-status.json` gains
+  `connections`; new settings `brain.notionMachine` and `brain.excalidrawMachine`.
+
+### Fixed
+
+- **Second brain: drawings.** An Excalidraw drawing changed on two machines no longer gets conflict
+  markers that break it: both copies are kept, as for images (`*.excalidraw.md` and `*.excalidraw`
+  are `merge=binary`, added to existing vaults on their next sync).
 
 ## [0.4.0] - 2026-12-14
 

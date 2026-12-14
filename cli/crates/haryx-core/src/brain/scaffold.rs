@@ -19,6 +19,11 @@ pub const LFS_EXTENSIONS: &[&str] = &[
     "webm", "zip",
 ];
 
+/// Excalidraw drawings: a text merge would put conflict markers inside the scene and the drawing
+/// would no longer open, so a drawing changed on two machines keeps both copies, as images do.
+pub const DRAWING_ATTRIBUTES: &[&str] =
+    &["*.excalidraw.md merge=binary", "*.excalidraw merge=binary"];
+
 /// The rules for anything that writes to the vault besides Obsidian: `AGENTS.md` at the vault's
 /// root for cloud agents, and the body of the `second-brain` skill for local ones.
 pub const RULES: &str = "\
@@ -31,6 +36,10 @@ This folder is an Obsidian vault, synced to GitHub by HaryX every two minutes.
   asked to.
 - Never touch `.obsidian/`. Never rewrite a note's properties block (the `---` block at the top).
 - Attachments (images, PDFs, recordings) go in `attachments/`.
+- New drawings go in `drawings/` as plain `.excalidraw` files (Excalidraw's scene JSON). Never edit
+  the drawing block of an `.excalidraw.md` note.
+- The vault may also be kept in step with Notion: write plain Markdown (headings, lists, links,
+  tables, code) so a note reads the same in both. A `.haryx/` folder is HaryX's; leave it alone.
 - Never commit or push: HaryX syncs. A note with `<<<<<<<` / `>>>>>>>` lines has a sync conflict;
   leave it to the user unless asked to resolve it.
 ";
@@ -146,19 +155,26 @@ fn ensure_lines(path: &Path, lines: &[String]) -> InitResult<bool> {
 pub fn write_files(vault: &Path) -> InitResult<()> {
     let ignore: Vec<String> = GITIGNORE.iter().map(|s| (*s).to_owned()).collect();
     ensure_lines(&vault.join(".gitignore"), &ignore)?;
-    let lfs: Vec<String> = LFS_EXTENSIONS
-        .iter()
-        .flat_map(|ext| {
-            [ext.to_string(), ext.to_uppercase()]
-                .map(|e| format!("*.{e} filter=lfs diff=lfs merge=lfs -text"))
-        })
-        .collect();
-    ensure_lines(&vault.join(".gitattributes"), &lfs)?;
+    ensure_attributes(vault)?;
     let agents = vault.join("AGENTS.md");
     if !agents.exists() {
         std::fs::write(&agents, format!("{AGENTS_MD_TITLE}{RULES}")).map_err(|e| io(&agents, e))?;
     }
     Ok(())
+}
+
+/// Add the LFS and drawing lines `.gitattributes` lacks (run on every sync, so a vault set up by an
+/// older HaryX gains new ones). `true` when the file changed.
+pub fn ensure_attributes(vault: &Path) -> InitResult<bool> {
+    let lines: Vec<String> = LFS_EXTENSIONS
+        .iter()
+        .flat_map(|ext| {
+            [ext.to_string(), ext.to_uppercase()]
+                .map(|e| format!("*.{e} filter=lfs diff=lfs merge=lfs -text"))
+        })
+        .chain(DRAWING_ATTRIBUTES.iter().map(|l| (*l).to_owned()))
+        .collect();
+    ensure_lines(&vault.join(".gitattributes"), &lines)
 }
 
 /// What [`init`] did.
@@ -305,6 +321,62 @@ fn prepare(git: &Git, branch: &str, exe: &Path, machine: &str) -> InitResult<Str
     Ok(branch.to_owned())
 }
 
+/// The files every vault carries, which HaryX writes.
+const OWN_FILES: &[&str] = &[".gitignore", ".gitattributes", "AGENTS.md"];
+
+/// Obsidian's settings folder: the vault's settings already on GitHub win over a new folder's.
+const OBSIDIAN_DIR: &str = ".obsidian/";
+/// Where this folder's own copy of a replaced settings file is kept, inside `.git`.
+const SETTINGS_BACKUP: &str = "haryx-init-backup";
+
+/// Settle a merge whose only conflicts are in HaryX's own files (an older HaryX wrote them with
+/// fewer lines) or Obsidian's settings: line files keep the remote's lines plus this folder's
+/// others, `AGENTS.md` and `.obsidian/` files keep the remote's (this folder's settings are saved
+/// under `.git/haryx-init-backup/`). `false` when a note conflicts (left for the caller to abort).
+fn settle_own_files(git: &Git) -> InitResult<bool> {
+    let unmerged = git.unmerged()?;
+    let settled = |p: &String| OWN_FILES.contains(&p.as_str()) || p.starts_with(OBSIDIAN_DIR);
+    if unmerged.is_empty() || !unmerged.iter().all(settled) {
+        return Ok(false);
+    }
+    let stage = |n: u8, path: &str| {
+        git.run(&["show", &format!(":{n}:{path}")])
+            .ok()
+            .filter(|o| o.success())
+            .map(|o| o.stdout)
+            .unwrap_or_default()
+    };
+    for path in &unmerged {
+        let theirs = stage(3, path);
+        if path.starts_with(OBSIDIAN_DIR) {
+            let backup = git.git_dir().join(SETTINGS_BACKUP).join(path);
+            if let Some(dir) = backup.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
+            }
+            std::fs::write(&backup, stage(2, path)).map_err(|e| io(&backup, e))?;
+        }
+        let text = if path == "AGENTS.md" || path.starts_with(OBSIDIAN_DIR) {
+            theirs
+        } else {
+            let mut out = theirs.clone();
+            if !out.is_empty() && !out.ends_with('\n') {
+                out.push('\n');
+            }
+            let have: std::collections::HashSet<&str> = theirs.lines().collect();
+            for line in stage(2, path).lines().filter(|l| !have.contains(l)) {
+                out.push_str(line);
+                out.push('\n');
+            }
+            out
+        };
+        let full = git.dir.join(path);
+        std::fs::write(&full, text).map_err(|e| io(&full, e))?;
+        git.ok(&["add", "--", path])?;
+    }
+    git.ok(&["commit", "-q", "--no-edit"])?;
+    Ok(true)
+}
+
 /// Commit what is in the folder, take in what the remote already has, push.
 fn finish(git: &Git, branch: &str) -> InitResult<()> {
     git.ok(&["add", "-A"])?;
@@ -317,16 +389,18 @@ fn finish(git: &Git, branch: &str) -> InitResult<()> {
     let remote_has_branch = git.ok(&["rev-parse", "--verify", "-q", &remote]).is_ok();
     if remote_has_branch {
         let merged = git.run(&["merge", "--no-edit", "--allow-unrelated-histories", &remote])?;
-        if !merged.success() {
+        if !merged.success() && !settle_own_files(git)? {
+            let clashing = git.unmerged().unwrap_or_default();
             let _ = git.run(&["merge", "--abort"]);
             return Err(InitError::Refused(format!(
-                "the folder and {remote} both have some of the same files with different contents; \
-                 move those files out of the folder and run init again ({})",
-                merged
-                    .stdout
-                    .lines()
-                    .find(|l| l.starts_with("CONFLICT"))
-                    .unwrap_or("conflict")
+                "the folder and {remote} both have these files with different contents: {}; \
+                 move them out of the folder and run init again",
+                clashing
+                    .iter()
+                    .filter(|p| !OWN_FILES.contains(&p.as_str()) && !p.starts_with(OBSIDIAN_DIR))
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
             )));
         }
     }

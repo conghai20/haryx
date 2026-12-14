@@ -29,7 +29,27 @@ export interface BrainStatus {
   obsidian: BrainObsidian;
   failedSyncs: number;
   error: { kind: BrainErrorKind; message: string } | null;
+  /** Notion and Excalidraw+ mirrored into the vault (src/lib/brainConnections.ts). */
+  connections: BrainConnections;
 }
+
+export type BrainService = "notion" | "excalidraw";
+
+/** `connections.<service>` in the contract. */
+export interface BrainConnection {
+  connected: boolean;
+  root: string | null;
+  machine: string | null;
+  runsHere: boolean;
+  hasToken: boolean;
+  /** `synced`, `importing`, `error`, `waiting` (runs on another machine) or `off`. */
+  state: string;
+  lastSyncAt: string | null;
+  pages: number;
+  pullOnly: string[];
+  error: string | null;
+}
+export type BrainConnections = Record<BrainService, BrainConnection>;
 
 /** The commands the backend runs (`src-tauri/src/brain.rs` `BrainAction`); nothing else reaches the CLI. */
 export type BrainAction =
@@ -40,7 +60,10 @@ export type BrainAction =
   | { action: "schedule" | "agents"; on: boolean }
   | { action: "authToken"; token: string }
   | { action: "authList" | "repos" }
-  | { action: "authUse"; way: SignInWay };
+  | { action: "authUse"; way: SignInWay }
+  | { action: "connect"; service: BrainService; token: string; root: string | null }
+  | { action: "disconnectService" | "runHere"; service: BrainService }
+  | { action: "import"; link: string };
 
 export type SignInWay = "auto" | "wecoap" | "gh" | "token";
 
@@ -98,6 +121,27 @@ export function parseBrainStatus(v: unknown): BrainStatus {
     obsidian: oneOf(o.obsidian, OBSIDIAN, "not-registered"),
     failedSyncs: num(o.failedSyncs),
     error: e ? { kind: oneOf(e.kind, KINDS, "other"), message: str(e.message) ?? "" } : null,
+    connections: {
+      notion: parseConnection(obj(o.connections).notion),
+      excalidraw: parseConnection(obj(o.connections).excalidraw),
+    },
+  };
+}
+
+/** A missing entry (a CLI older than connections) reads as not connected. */
+function parseConnection(v: unknown): BrainConnection {
+  const c = obj(v);
+  return {
+    connected: c.connected === true,
+    root: str(c.root),
+    machine: str(c.machine),
+    runsHere: c.runsHere === true,
+    hasToken: c.hasToken === true,
+    state: str(c.state) ?? "off",
+    lastSyncAt: str(c.lastSyncAt),
+    pages: num(c.pages),
+    pullOnly: strs(c.pullOnly),
+    error: str(c.error),
   };
 }
 

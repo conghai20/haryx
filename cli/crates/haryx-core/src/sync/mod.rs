@@ -521,7 +521,7 @@ fn pass(
         }
     }
 
-    let brain_tokens = brain::token_store(ctx);
+    let brain_tokens = brain::token_stores(ctx);
     for item in brain::brain_items(&brain_tokens, key, state, &remote.docs) {
         if !sync_item(ctx, key, state, &remote, item, &mut report)? {
             return Ok(None);

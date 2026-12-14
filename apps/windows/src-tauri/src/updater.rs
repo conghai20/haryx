@@ -191,6 +191,9 @@ pub const BRAIN_LINKS: &[&str] = &[
     "https://github.com/new",
     "https://github.com/settings/personal-access-tokens/new",
     "https://haryx.wecoap.com/docs/guide/#second-brain",
+    // Where the user creates a connection's token: Notion integrations, Excalidraw+.
+    "https://www.notion.so/profile/integrations",
+    "https://app.excalidraw.com",
 ];
 
 pub fn is_allowed_link(url: &str) -> bool {

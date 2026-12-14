@@ -183,13 +183,26 @@ pub fn validate_token(token: &str) -> Result<String, String> {
     Ok(token.to_owned())
 }
 
-/// The pasted token, kept like other HaryX secrets.
+/// A pasted token, kept like other HaryX secrets: the GitHub token, or a connection's (Notion's
+/// integration token, the Excalidraw+ API key), each under its own label.
 pub struct TokenStore {
     secrets: CredentialStore,
+    label: &'static str,
 }
 
 impl TokenStore {
+    /// The GitHub token.
     pub fn at(store_root: &Path, env: &PathEnv, keychain: Arc<dyn KeychainBackend>) -> Self {
+        TokenStore::labelled(store_root, env, keychain, SECRET_LABEL)
+    }
+
+    /// A connection's token, `<service>-token`.
+    pub fn labelled(
+        store_root: &Path,
+        env: &PathEnv,
+        keychain: Arc<dyn KeychainBackend>,
+        label: &'static str,
+    ) -> Self {
         let root = store_root.join("brain");
         let host = StoreHost {
             platform: env.os,
@@ -201,6 +214,7 @@ impl TokenStore {
         };
         TokenStore {
             secrets: CredentialStore::with_keychain(host, keychain, Tunables::default()),
+            label,
         }
     }
 
@@ -208,18 +222,18 @@ impl TokenStore {
     pub fn get(&self) -> Option<String> {
         let (token, unreadable) =
             self.secrets
-                .read_account_credentials_ex(SECRET_SLOT, SECRET_LABEL, false);
+                .read_account_credentials_ex(SECRET_SLOT, self.label, false);
         (!unreadable && !token.is_empty()).then_some(token)
     }
 
     pub fn set(&self, token: &str) -> crate::Result<()> {
         self.secrets
-            .write_account_credentials(SECRET_SLOT, SECRET_LABEL, token)
+            .write_account_credentials(SECRET_SLOT, self.label, token)
     }
 
     pub fn clear(&self) {
         self.secrets
-            .delete_account_credentials(SECRET_SLOT, SECRET_LABEL);
+            .delete_account_credentials(SECRET_SLOT, self.label);
     }
 }
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Second brain: an Obsidian vault kept in a private GitHub repository by the haryx CLI
   // (`haryx brain …`). Not set up: the setup steps. Set up: the reading (state, last and next
-  // sync, what waits, Open in Obsidian), any conflicts or error, then the Sync, Vault, GitHub
+  // sync, what waits, Open in Obsidian), any conflicts or error, then the Sync, Connections, Vault, GitHub
   // sign-in and AI agents sections. Same layout, order and words as macOS.
   import { onMount } from "svelte";
   import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -27,6 +27,7 @@
   import BrainSetup from "../components/BrainSetup.svelte";
   import BrainNotices from "../components/BrainNotices.svelte";
   import BrainSignIn from "../components/BrainSignIn.svelte";
+  import BrainConnections from "../components/BrainConnections.svelte";
 
   /** The folder path's length before it is cut in the middle. */
   const PATH_CHARS = 48;
@@ -107,6 +108,11 @@
       {#if brain.busy && brain.busy !== "Syncing"}<span class="caption secondary" role="status">{brain.busy}…</span>{/if}
     </div>
     {#if brain.error}<div class="banner error inline-error" role="alert">{brain.error}</div>{/if}
+  </section>
+
+  <section class="settings-section" aria-labelledby="brain-connections">
+    {@render head("brain-connections", "Connections")}
+    <BrainConnections status={s} now={store.now} />
   </section>
 
   <section class="settings-section" aria-labelledby="brain-vault">

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use haryx_core::agents::env::AgentEnv;
 use haryx_core::brain::auth::{self, TokenStore, Way};
-use haryx_core::brain::config::BrainConfig;
+use haryx_core::brain::config::{BrainConfig, SkippedAgent};
 use haryx_core::brain::obsidian::{self, ObsidianEnv, ObsidianState, Opened};
 use haryx_core::brain::scaffold::{self, InitError};
 use haryx_core::brain::status::{self, BrainStatus, Inputs, State};
@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use super::{CommandError, guard};
 use crate::cli::{BrainAction, BrainVerb};
 
+mod connections;
 mod sign_in;
 
 use sign_in::{auth_verb, choose_way, list_repos, list_ways, sources};
@@ -149,6 +150,9 @@ fn dispatch(ctx: &Ctx, verb: &BrainVerb) -> Result<(), Failure> {
             ..
         } => auth_verb(ctx, *token_stdin, *wecoap, *clear),
         BrainVerb::Repos => list_repos(ctx),
+        BrainVerb::Connection(name, verb) => connections::run(ctx, *name, verb),
+        BrainVerb::Import { link, name } => connections::import(ctx, link, name.as_deref()),
+        BrainVerb::Share { path } => connections::share_drawing(ctx, path),
         BrainVerb::Agents(state) => set_agents(ctx, state.is_on()),
         BrainVerb::Doctor => doctor(ctx),
         BrainVerb::GitCredential { .. } => Ok(()),
@@ -226,14 +230,17 @@ fn current_status(ctx: &Ctx) -> BrainStatus {
     let config = ctx.store.config();
     let state = ctx.store.state();
     let obsidian = obsidian::state(&obsidian_env(ctx), config.path.as_deref());
-    status::status(Inputs {
+    let mut s = status::status(Inputs {
         config: &config,
         state: &state,
         repo: load_brain_settings(&ctx.root).repo,
         auth: auth_guess(ctx, state.auth.as_deref()),
         schedule_installed: schedule_installed(ctx, &config),
         obsidian,
-    })
+    });
+    let vault = config.path.as_deref().filter(|p| p.join(".git").is_dir());
+    s.connections = connections::statuses(ctx, vault, &state);
+    s
 }
 
 fn print_status(ctx: &Ctx) -> Result<(), Failure> {
@@ -390,14 +397,17 @@ fn init(ctx: &Ctx, path: &Path, repo: Option<&str>) -> Result<(), Failure> {
             done.repo
         );
     }
-    if let Err(f) = set_schedule(ctx, true) {
+    // Done quietly: with --json the status below is the only line printed.
+    if let Err(f) = apply_schedule(ctx, true) {
         warning_or_quiet(
             ctx,
             &format!("Background sync not turned on: {}", f.message),
         );
     }
-    if let Err(f) = set_agents(ctx, true) {
-        warning_or_quiet(ctx, &format!("AI agents not linked: {}", f.message));
+    match apply_agents(ctx, true) {
+        Ok((linked, skipped)) if !ctx.json => print_agents(ctx, true, &linked, &skipped),
+        Ok(_) => {}
+        Err(f) => warning_or_quiet(ctx, &format!("AI agents not linked: {}", f.message)),
     }
     if ctx.json {
         println!(
@@ -426,11 +436,13 @@ fn sync(ctx: &Ctx, scheduled: bool) -> Result<(), Failure> {
     let exe = exe()?;
     let machine = machine::default_name();
     let now = now_iso();
+    let step = |git: &git::Git| connections::step_all(ctx, git);
     let outcome = brain_sync::sync(&SyncContext {
         store: &ctx.store,
         exe: &exe,
         machine: &machine,
         now: &now,
+        connections: Some(&step),
     });
     if ctx.json {
         println!(
@@ -573,6 +585,25 @@ fn open(ctx: &Ctx) -> Result<(), Failure> {
 // ------------------------------------------------------------------------------ schedule, pause
 
 fn set_schedule(ctx: &Ctx, on: bool) -> Result<(), Failure> {
+    let supported = apply_schedule(ctx, on)?;
+    if ctx.json {
+        ok_json(json!({"schedule": if on { "on" } else { "off" }}));
+    } else if on && !supported {
+        println!("{}", schedule::linux_instructions(&exe()?));
+    } else if on {
+        println!(
+            "Background sync on: every {} minutes.",
+            schedule::JOB.interval_s / 60
+        );
+    } else {
+        println!("Background sync off. '{PROG} brain sync' still syncs on demand.");
+    }
+    Ok(())
+}
+
+/// Install or remove the background job and record it; prints nothing (`init` prints one status).
+/// `true` when this OS has a job to install.
+fn apply_schedule(ctx: &Ctx, on: bool) -> Result<bool, Failure> {
     let mut config = ctx.store.config();
     let home = &ctx.path_env.home;
     let supported = matches!(ctx.path_env.os, HostOs::MacOs | HostOs::Windows);
@@ -589,19 +620,7 @@ fn set_schedule(ctx: &Ctx, on: bool) -> Result<(), Failure> {
     }
     config.schedule = on;
     ctx.store.save_config(&config)?;
-    if ctx.json {
-        ok_json(json!({"schedule": if on { "on" } else { "off" }}));
-    } else if on && !supported {
-        println!("{}", schedule::linux_instructions(&exe()?));
-    } else if on {
-        println!(
-            "Background sync on: every {} minutes.",
-            schedule::JOB.interval_s / 60
-        );
-    } else {
-        println!("Background sync off. '{PROG} brain sync' still syncs on demand.");
-    }
-    Ok(())
+    Ok(supported)
 }
 
 fn set_paused(ctx: &Ctx, paused: bool) -> Result<(), Failure> {
@@ -641,6 +660,13 @@ fn git_credential(ctx: &Ctx, operation: &str) {
 // ------------------------------------------------------------------------------------------ agents
 
 fn set_agents(ctx: &Ctx, on: bool) -> Result<(), Failure> {
+    let (linked, skipped) = apply_agents(ctx, on)?;
+    print_agents(ctx, on, &linked, &skipped);
+    Ok(())
+}
+
+/// Link or unlink the skill and record it; prints nothing.
+fn apply_agents(ctx: &Ctx, on: bool) -> Result<(Vec<String>, Vec<SkippedAgent>), Failure> {
     let env = AgentEnv::from_process()?;
     let real = agents::write_skill(&ctx.store)?;
     let (linked, skipped) = if on {
@@ -654,26 +680,29 @@ fn set_agents(ctx: &Ctx, on: bool) -> Result<(), Failure> {
         s.agents_linked = linked.clone();
         s.agents_skipped = skipped.clone();
     })?;
+    Ok((linked, skipped))
+}
+
+fn print_agents(ctx: &Ctx, on: bool, linked: &[String], skipped: &[SkippedAgent]) {
     if ctx.json {
         ok_json(json!({"agentsLinked": linked, "agentsSkipped": skipped}));
-        return Ok(());
+        return;
     }
     if !on {
         println!("The second-brain skill is removed from your AI agents.");
-        return Ok(());
+        return;
     }
     if linked.is_empty() {
         println!("No installed AI agent took the second-brain skill.");
     } else {
         println!("Linked the second-brain skill into: {}", linked.join(", "));
     }
-    for s in &skipped {
+    for s in skipped {
         println!(
             "  {}",
             dimmed(&format!("skipped {}: {}", s.agent, s.reason))
         );
     }
-    Ok(())
 }
 
 // ------------------------------------------------------------------------------------------ doctor

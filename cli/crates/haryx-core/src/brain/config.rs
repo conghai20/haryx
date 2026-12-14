@@ -86,6 +86,17 @@ pub struct BrainState {
     pub auth: Option<String>,
     pub agents_linked: Vec<String>,
     pub agents_skipped: Vec<SkippedAgent>,
+    /// What each connection's last step on this machine left, by service (`notion`, `excalidraw`).
+    pub connections: std::collections::BTreeMap<String, ConnectionState>,
+}
+
+/// One connection's last step here.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConnectionState {
+    pub last_sync_at: Option<String>,
+    /// Why the last step stopped or skipped items; cleared by a step without one.
+    pub error: Option<String>,
 }
 
 /// `<store>/brain`.

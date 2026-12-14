@@ -129,6 +129,8 @@ fn dispatch(ctx: &Ctx, verb: &BrainVerb) -> Result<(), Failure> {
         BrainVerb::Init { path, repo } => init(ctx, path, repo.as_deref()),
         BrainVerb::Sync { scheduled } => sync(ctx, *scheduled),
         BrainVerb::Open => open(ctx),
+        BrainVerb::Move { path } => move_vault(ctx, path),
+        BrainVerb::Disconnect => disconnect(ctx),
         BrainVerb::Schedule(state) => set_schedule(ctx, state.is_on()),
         BrainVerb::Pause => set_paused(ctx, true),
         BrainVerb::Resume => set_paused(ctx, false),
@@ -454,6 +456,73 @@ fn sync(ctx: &Ctx, scheduled: bool) -> Result<(), Failure> {
         Outcome::Busy => println!("A sync is already running."),
         Outcome::Paused => println!("Sync is paused. Run '{PROG} brain resume' to start it again."),
         Outcome::NotConfigured => {}
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------------------------ move, disconnect
+
+fn move_vault(ctx: &Ctx, path: &Path) -> Result<(), Failure> {
+    let mut config = ctx.store.config();
+    let old = require_vault(&config)?;
+    let repo = git::Git::at(&old)
+        .config("remote.origin.url")
+        .ok_or_else(|| fail("other", "the vault has no remote"))?;
+    let done = scaffold::move_to(
+        path,
+        &repo,
+        &config.branch,
+        &exe()?,
+        &machine::default_name(),
+    )?;
+    if done.path != old {
+        let _ = scaffold::remove_helper(&git::Git::at(&old));
+    }
+    config.path = Some(done.path.clone());
+    config.branch = done.branch;
+    ctx.store.save_config(&config)?;
+    ctx.store.update_state(|s| {
+        s.conflicts.clear();
+        s.conflict_since = None;
+        s.error = None;
+        s.failed_syncs = 0;
+    })?;
+    if ctx.json {
+        println!(
+            "{}",
+            serde_json::to_string(&current_status(ctx)).unwrap_or_default()
+        );
+    } else {
+        println!(
+            "The vault is now {}. {} is left as it is.",
+            accent(&done.path.to_string_lossy()),
+            old.display()
+        );
+    }
+    Ok(())
+}
+
+fn disconnect(ctx: &Ctx) -> Result<(), Failure> {
+    let config = ctx.store.config();
+    let vault = require_vault(&config)?;
+    if matches!(ctx.path_env.os, HostOs::MacOs | HostOs::Windows) {
+        agent::uninstall(&ctx.path_env.home, &schedule::JOB)?;
+    }
+    if let Ok(env) = AgentEnv::from_process() {
+        agents::unlink(&env, &agents::skill_dir(&ctx.store));
+    }
+    let _ = scaffold::remove_helper(&git::Git::at(&vault));
+    ctx.store.forget()?;
+    if ctx.json {
+        println!(
+            "{}",
+            serde_json::to_string(&current_status(ctx)).unwrap_or_default()
+        );
+    } else {
+        println!(
+            "This machine no longer syncs the second brain. Your notes stay in {}.",
+            vault.display()
+        );
     }
     Ok(())
 }

@@ -122,6 +122,17 @@ impl BrainStore {
         write_json(&self.state_path(), state)
     }
 
+    /// Forget this machine's vault: no folder, no schedule, nothing recorded. The branch is kept,
+    /// and the synced `brain.repo` setting is not touched, so the setup is offered again.
+    pub fn forget(&self) -> Result<()> {
+        let config = BrainConfig {
+            branch: self.config().branch,
+            ..BrainConfig::default()
+        };
+        self.save_config(&config)?;
+        self.save_state(&BrainState::default())
+    }
+
     /// Read, change and write the state.
     pub fn update_state(&self, change: impl FnOnce(&mut BrainState)) -> Result<BrainState> {
         let mut state = self.state();

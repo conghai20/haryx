@@ -260,6 +260,9 @@ Where the build departs from the plan above, and why:
 - `init` also turns the background sync on, links the agents skill, and refuses SSH remotes
   (they would go around the credential helper). The first clone already uses only the HaryX
   helper, so a global helper holding another GitHub login is never asked.
+- The vault repository sets `core.autocrlf=false` (and the first clone runs with it): Git for
+  Windows defaults to `true`, which checked notes out with CRLF while Obsidian writes LF. Found by
+  the Windows CI job.
 
 ## macOS app (`apps/macos/`)
 

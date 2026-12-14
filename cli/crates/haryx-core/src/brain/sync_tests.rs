@@ -129,6 +129,10 @@ fn init_turns_a_folder_of_notes_into_the_vault_and_pushes() {
         None,
         "ignored"
     );
+    assert_eq!(
+        Git::at(&notes).config("core.autocrlf").as_deref(),
+        Some("false")
+    );
     let helpers = Git::at(&notes)
         .ok(&["config", "--local", "--get-all", "credential.helper"])
         .unwrap();

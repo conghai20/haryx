@@ -30,6 +30,7 @@ use haryx_core::provider::Provider;
 mod account_parser;
 mod accounts_parser;
 mod antigravity_parser;
+mod brain_parser;
 mod codex_parser;
 mod desktop_parser;
 mod gemini_parser;
@@ -48,6 +49,7 @@ mod wake_parser;
 
 pub use account_parser::AccountAction;
 pub use antigravity_parser::AntigravityAction;
+pub use brain_parser::{BrainAction, BrainVerb, Switch};
 pub use clap::Error;
 pub use codex_parser::CodexAction;
 pub use desktop_parser::DesktopAction;
@@ -181,6 +183,8 @@ pub enum Command {
     Sync(SyncAction),
     /// `team [...]` (top level): share token accounts with the members of a team.
     Team(TeamAction),
+    /// `brain [...]` (top level): the second brain, an Obsidian vault synced through GitHub.
+    Brain(BrainAction),
     /// `ai --provider gemini …`: Gemini CLI accounts.
     Gemini { action: GeminiAction, json: bool },
     /// `ai --provider antigravity …`: Antigravity CLI accounts.
@@ -351,6 +355,7 @@ impl Command {
             Self::Account(AccountAction::RenameMachine { .. }) => "account machine rename",
             Self::Sync(_) => "sync",
             Self::Team(_) => "team",
+            Self::Brain(_) => "brain",
             Self::Gemini { .. } => "gemini",
             Self::Antigravity { .. } => "antigravity",
             Self::Codex { .. } => "codex",
@@ -441,6 +446,7 @@ pub fn parse(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
         }
         Some((first, rest)) if first == "sync" => sync_parser::parse(rest),
         Some((first, rest)) if first == "team" => team_parser::parse(rest),
+        Some((first, rest)) if first == "brain" => brain_parser::parse(rest),
         Some((first, _)) if AI_ONLY.contains(&first.as_str()) => Err(top::moved_to_ai(first)),
         Some((first, rest)) if rest.is_empty() && TOP_HELP.contains(&first.as_str()) => {
             Err(top::help())

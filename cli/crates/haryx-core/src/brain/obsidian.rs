@@ -236,10 +236,10 @@ fn launch_app(env: &ObsidianEnv) -> bool {
     };
     let mut cmd = if env.os == HostOs::MacOs {
         let mut c = Command::new("/usr/bin/open");
-        c.arg("-a").arg(&app);
+        c.arg("-a").arg(app);
         c
     } else {
-        Command::new(&app)
+        Command::new(app)
     };
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())

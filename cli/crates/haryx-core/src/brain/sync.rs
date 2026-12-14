@@ -174,10 +174,11 @@ fn run(
     for _ in 0..PUSH_ATTEMPTS {
         git.ok(&["fetch", "-q", "origin"])?;
         let remote_exists = has_ref(git, &remote);
-        if remote_exists && count(git, &format!("HEAD..{remote}")) > 0 {
-            if let Some(marked) = merge(git, &remote, ctx)? {
-                return Ok(Outcome::Conflict(marked));
-            }
+        if remote_exists
+            && count(git, &format!("HEAD..{remote}")) > 0
+            && let Some(marked) = merge(git, &remote, ctx)?
+        {
+            return Ok(Outcome::Conflict(marked));
         }
         if !has_ref(git, "HEAD") || (remote_exists && count(git, &format!("{remote}..HEAD")) == 0) {
             return Ok(Outcome::Synced);

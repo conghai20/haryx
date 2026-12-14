@@ -3,7 +3,6 @@
 use super::brain::token_store;
 use super::remote::Remote;
 use super::tests::{Machine, World};
-use super::*;
 use crate::brain::auth::TokenStore;
 use crate::switcher::test_support::sample;
 

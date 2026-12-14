@@ -336,7 +336,7 @@ fn run_ticks(
         if !woke.is_empty() {
             print_outcomes(&outcomes, false);
         }
-        std::thread::sleep(Duration::from_secs(u64::from(agent::INTERVAL_S)));
+        std::thread::sleep(Duration::from_secs(u64::from(agent::WAKE.interval_s)));
     }
 }
 
@@ -383,7 +383,7 @@ fn install(switcher: &Switcher, store: &WakeStore) -> Result<(), CommandError> {
         "{}",
         dimmed(&format!(
             "Checks every {}s with {}.",
-            agent::INTERVAL_S,
+            agent::WAKE.interval_s,
             exe.display()
         ))
     );

@@ -57,7 +57,7 @@ status, conflicts held back as Git markers until fixed, LFS for attachments), a 
 both apps with a quick Open in Obsidian button (also in the menu bar panel and tray), the repository
 and the GitHub token carried to other machines by sync, a GitHub way in through the WeCoAp sign-in,
 and a `second-brain` skill that tells every installed AI agent where the vault is. Linux gets the
-sync command without a background installer. Planned, awaiting approval. Plan:
+sync command without a background installer. Building: the CLI is done, the apps are next. Plan:
 [second-brain-plan.md](second-brain-plan.md).
 
 ## One AI dashboard for every provider

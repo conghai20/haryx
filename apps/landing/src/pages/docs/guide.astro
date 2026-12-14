@@ -9,6 +9,8 @@ import { CODEX_RELEASED } from "../../lib/providers";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const doc = (path: string) => `${base}docs/${path}`;
 const PLATFORM_URL = "https://haryx.wecoap.com/platform/";
+// Flip to true in the release that ships `haryx brain` (the badge goes away).
+const BRAIN_RELEASED = false;
 
 // "On this page", in the order of the h2s below.
 const TOC = [
@@ -649,6 +651,52 @@ haryx team rotate work@example.com             # send a new token to everyone ho
       sync and hide again when it locks. An account shared with an older HaryX reads "An account shared before this
       version" until that admin's app syncs once with this version. Removing a member or leaving names the accounts
       that go. <code>haryx team show</code> lists the shares you hold as a member too.
+    </li>
+  </ul>
+
+  <h3 id="second-brain">Second brain{!BRAIN_RELEASED && <span class="badge">In the next release</span>}</h3>
+  <p>
+    An Obsidian vault kept in a private GitHub repository and synced both ways on every machine that runs HaryX.
+    Obsidian, your AI agents and edits on github.com all write to it; HaryX syncs every two minutes in the background,
+    whether Obsidian and the app are open or not.
+  </p>
+  <Cmd code={`haryx brain init "~/Documents/Personal Vault" --repo you/second-brain   # you choose the folder
+haryx brain status                 # state, last sync, conflicts, sign-in, Obsidian
+haryx brain sync                   # sync now
+haryx brain open                   # open the vault in Obsidian
+haryx brain pause                  # stop syncing (resume: haryx brain resume)
+haryx brain schedule off           # no background sync (on: every 2 minutes)
+haryx brain agents on              # tell installed AI agents where the vault is
+haryx brain doctor                 # git, git-lfs, sign-in, remote, Obsidian`} />
+  <ul>
+    <li>
+      <strong>The folder is always yours to choose.</strong> <code>init</code> turns a folder of notes into the
+      repository and pushes it, or clones into an empty or new folder. A folder that is already another git repository
+      is refused. Attachments go to Git LFS; Obsidian's per-device layout and trash are not synced.
+    </li>
+    <li>
+      <strong>Other machines.</strong> The repository name reaches them through HaryX sync: run
+      <code>haryx brain init &lt;folder&gt;</code> there, choosing the folder again.
+    </li>
+    <li>
+      <strong>Sign-in to GitHub.</strong> git asks HaryX, which answers with the first way in that works: the GitHub
+      account linked to your WeCoAp sign-in (<code>haryx brain auth --wecoap</code>), the <code>gh</code> CLI's login,
+      or a fine-grained token you paste (<code>echo "$TOKEN" | haryx brain auth --token -</code>), which reaches your
+      other machines end-to-end encrypted. Your global git credentials are not used for the vault.
+    </li>
+    <li>
+      <strong>Conflicts.</strong> A note changed on two machines at once gets Git's conflict markers on the machine
+      that synced second, which holds its pushes until the markers are gone. An attachment changed on both sides keeps
+      both copies.
+    </li>
+    <li>
+      <strong>AI agents.</strong> A <code>second-brain</code> skill tells every installed agent where the vault is and
+      how to write to it (new notes under <code>inbox/</code>, never commit); cloud agents read the same rules from
+      <code>AGENTS.md</code> in the vault.
+    </li>
+    <li>
+      Don't run the Obsidian Git plugin in the vault. <strong>Linux</strong> has no background installer:
+      <code>haryx brain schedule on</code> prints a systemd timer and a crontab line.
     </li>
   </ul>
 

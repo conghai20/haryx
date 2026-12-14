@@ -187,13 +187,12 @@ pub fn init(
     let empty_or_new = match std::fs::read_dir(&path) {
         Ok(mut entries) => entries.next().is_none(),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            let parent = path.parent().filter(|p| p.is_dir()).ok_or_else(|| {
-                InitError::Refused(format!(
+            if !path.parent().is_some_and(Path::is_dir) {
+                return Err(InitError::Refused(format!(
                     "{} does not exist, and neither does the folder it would go in",
                     path.display()
-                ))
-            })?;
-            let _ = parent;
+                )));
+            }
             true
         }
         Err(e) => return Err(io(&path, e)),
@@ -214,7 +213,13 @@ pub fn init(
         }
         false
     } else if empty_or_new {
+        // Only HaryX's helper, from the first request: a global one may hold another GitHub login.
+        let helper = format!("credential.helper={}", helper_command(exe));
         Git::at(path.parent().unwrap_or(Path::new("."))).ok(&[
+            "-c",
+            "credential.helper=",
+            "-c",
+            &helper,
             "clone",
             "--origin",
             "origin",

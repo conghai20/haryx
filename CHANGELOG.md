@@ -34,6 +34,10 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Fixed
 
+- Second brain: setting it up from the macOS app no longer shows the new vault's status as an
+  error. `haryx brain init --json` printed the background-sync and AI-agent answers before the
+  status, so the app could not read its reply; it now prints the status alone, as every other
+  `--json` answer does. The setup itself always went through.
 - Codex: switching accounts while Codex runs no longer loses the tokens Codex was just refreshing.
   HaryX now holds Codex's own `auth.lock` from reading the live sign-in to writing it, as Codex
   does, so a parked account no longer comes back signed out with `refresh_token_reused`.

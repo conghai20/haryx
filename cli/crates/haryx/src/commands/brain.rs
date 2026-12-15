@@ -377,13 +377,14 @@ fn init(ctx: &Ctx, path: &Path, repo: Option<&str>) -> Result<(), Failure> {
             done.repo
         );
     }
-    if let Err(f) = set_schedule(ctx, true) {
+    // The silent halves: `--json` answers with the status below and nothing before it.
+    if let Err(f) = apply_schedule(ctx, true) {
         warning_or_quiet(
             ctx,
             &format!("Background sync not turned on: {}", f.message),
         );
     }
-    if let Err(f) = set_agents(ctx, true) {
+    if let Err(f) = apply_agents(ctx, true) {
         warning_or_quiet(ctx, &format!("AI agents not linked: {}", f.message));
     }
     if ctx.json {
@@ -560,6 +561,25 @@ fn open(ctx: &Ctx) -> Result<(), Failure> {
 // ------------------------------------------------------------------------------ schedule, pause
 
 fn set_schedule(ctx: &Ctx, on: bool) -> Result<(), Failure> {
+    let supported = apply_schedule(ctx, on)?;
+    if ctx.json {
+        ok_json(json!({"schedule": if on { "on" } else { "off" }}));
+    } else if on && !supported {
+        println!("{}", schedule::linux_instructions(&exe()?));
+    } else if on {
+        println!(
+            "Background sync on: every {} minutes.",
+            schedule::JOB.interval_s / 60
+        );
+    } else {
+        println!("Background sync off. '{PROG} brain sync' still syncs on demand.");
+    }
+    Ok(())
+}
+
+/// Installs or removes the background job and records the choice, printing nothing (`init` runs
+/// it too, and its `--json` answer is one document). Returns whether this OS has a job to install.
+fn apply_schedule(ctx: &Ctx, on: bool) -> Result<bool, Failure> {
     let mut config = ctx.store.config();
     let home = &ctx.path_env.home;
     let supported = matches!(ctx.path_env.os, HostOs::MacOs | HostOs::Windows);
@@ -576,19 +596,7 @@ fn set_schedule(ctx: &Ctx, on: bool) -> Result<(), Failure> {
     }
     config.schedule = on;
     ctx.store.save_config(&config)?;
-    if ctx.json {
-        ok_json(json!({"schedule": if on { "on" } else { "off" }}));
-    } else if on && !supported {
-        println!("{}", schedule::linux_instructions(&exe()?));
-    } else if on {
-        println!(
-            "Background sync on: every {} minutes.",
-            schedule::JOB.interval_s / 60
-        );
-    } else {
-        println!("Background sync off. '{PROG} brain sync' still syncs on demand.");
-    }
-    Ok(())
+    Ok(supported)
 }
 
 fn set_paused(ctx: &Ctx, paused: bool) -> Result<(), Failure> {
@@ -727,20 +735,26 @@ fn git_credential(ctx: &Ctx, operation: &str) {
 
 // ------------------------------------------------------------------------------------------ agents
 
-fn set_agents(ctx: &Ctx, on: bool) -> Result<(), Failure> {
+/// Links (or unlinks) the second-brain skill and records which agents took it, printing nothing:
+/// `init` runs it too, and its `--json` answer is one document.
+fn apply_agents(ctx: &Ctx, on: bool) -> Result<agents::LinkReport, Failure> {
     let env = AgentEnv::from_process()?;
     let real = agents::write_skill(&ctx.store)?;
-    let (linked, skipped) = if on {
-        let report = agents::link(&env, &real);
-        (report.linked, report.skipped)
+    let report = if on {
+        agents::link(&env, &real)
     } else {
         agents::unlink(&env, &real);
-        (Vec::new(), Vec::new())
+        agents::LinkReport::default()
     };
     ctx.store.update_state(|s| {
-        s.agents_linked = linked.clone();
-        s.agents_skipped = skipped.clone();
+        s.agents_linked = report.linked.clone();
+        s.agents_skipped = report.skipped.clone();
     })?;
+    Ok(report)
+}
+
+fn set_agents(ctx: &Ctx, on: bool) -> Result<(), Failure> {
+    let agents::LinkReport { linked, skipped } = apply_agents(ctx, on)?;
     if ctx.json {
         ok_json(json!({"agentsLinked": linked, "agentsSkipped": skipped}));
         return Ok(());

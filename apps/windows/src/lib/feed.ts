@@ -268,7 +268,9 @@ export function feedArgs(ids: readonly string[] | null): string[] {
 
 /** A haryx older than the feed: clap's words for a subcommand it does not have. */
 export function isUnknownCommand(message: string): boolean {
-  return /unrecognized subcommand|unexpected argument|invalid subcommand|unknown command|invalid value/i.test(message);
+  // "invalid value" only for `--only`: an older haryx that lacks a provider rejects its id there
+  // (clap's "invalid value 'grok' for '--only <ONLY>'"); any other invalid value is a real error.
+  return /unrecognized subcommand|unexpected argument|invalid subcommand|unknown command|invalid value '[^']*' for '--only\b/i.test(message);
 }
 
 // ---- Handing each store its accounts ----

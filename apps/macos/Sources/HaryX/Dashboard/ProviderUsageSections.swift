@@ -98,7 +98,7 @@ struct QuotaSection: View {
             ForEach(store.feed.list(id)) { account in
                 GroupBox {
                     VStack(alignment: .leading, spacing: 8) {
-                        if account.windows.isEmpty, SwapProviders.readsUsage(account.provider) || !account.signedIn {
+                        if account.windows.isEmpty {
                             Text(FeedStatusLine.status(account).0 ?? "No reading yet").font(.callout).foregroundStyle(.secondary)
                         }
                         ForEach(Dictionary(grouping: account.windows, by: { $0.group ?? "" }).sorted { $0.key < $1.key }, id: \.key) { group, windows in

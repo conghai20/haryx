@@ -3,7 +3,7 @@
   // month that triggers a switch (`haryx ai --provider <id> auto`, 50–100%).
   import { feed } from "../lib/feed.svelte";
   import { store } from "../lib/store.svelte";
-  import { AUTO_FOOTER, SWAP_RULE, autoCaption, isSwapProvider } from "../lib/swap";
+  import { AUTO_FOOTER, SWAP_DEFAULT_THRESHOLD, SWAP_RULE, autoCaption, isSwapProvider } from "../lib/swap";
   import { swap } from "../lib/swap.svelte";
   import AutoSwitchRule from "../components/AutoSwitchRule.svelte";
 
@@ -28,7 +28,7 @@
   caption={autoCaption(name)}
   disabled={!!store.busy}
   ontoggle={(on) => set({ on })}
-  threshold={auto?.threshold ?? null}
+  threshold={auto?.threshold ?? SWAP_DEFAULT_THRESHOLD}
   rule={SWAP_RULE}
   onthreshold={setThreshold}
   windowCaption="its monthly allowance"

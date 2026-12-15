@@ -43,7 +43,7 @@ describe("Grok, Copilot and Zed in the feed", () => {
     const zed = inUseOf(of("zed"))!;
     expect(zed.windows).toEqual([]);
     expect(hasUsage("zed")).toBe(false);
-    expect(feedStatus(zed, null)).toBeNull();
+    expect(feedStatus(zed, null)?.text).toBe("HaryX reads no usage for Zed.");
   });
 
   it("says why a Copilot account has no reading, and a Grok key bills per token", () => {
@@ -123,5 +123,8 @@ describe("swap commands", () => {
 
   it("falls back to the bundled haryx when an older one does not know a provider", () => {
     expect(isUnknownCommand("error: invalid value 'grok' for '--only <ONLY>'")).toBe(true);
+    // Any other invalid value is a real error, never hidden behind the bundled haryx.
+    expect(isUnknownCommand("error: invalid value '200' for '--threshold <N>'")).toBe(false);
+    expect(isUnknownCommand("Codex: invalid value in auth.json")).toBe(false);
   });
 });

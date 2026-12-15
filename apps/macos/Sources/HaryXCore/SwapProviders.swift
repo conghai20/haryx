@@ -19,6 +19,9 @@ public enum SwapProviders {
     /// Zed has no usage to read: its accounts show no reading at all, not "No reading yet".
     public static func readsUsage(_ id: String) -> Bool { id != "zed" }
 
+    /// What a Zed account says where others show their reading, the same on both apps.
+    public static func noUsageNote(_ id: String) -> String { "HaryX reads no usage for \(name(id) ?? id)." }
+
     /// The macOS app HaryX quits and reopens around a change (the CLI's `AppInfo.mac_bundle`).
     public static func bundleId(_ id: String) -> String? { id == "zed" ? "dev.zed.Zed" : nil }
 

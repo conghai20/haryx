@@ -43,7 +43,7 @@
   import { gemini } from "../lib/gemini.svelte";
   import { feed } from "../lib/feed.svelte";
   import { hasUsage, providerName, tightestWindow } from "../lib/feed";
-  import { AUTO_SWAP_PROVIDERS, autoHelp, isSwapProvider } from "../lib/swap";
+  import { AUTO_SWAP_PROVIDERS, SWAP_DEFAULT_THRESHOLD, autoHelp, isSwapProvider } from "../lib/swap";
   import { swap } from "../lib/swap.svelte";
   import { resetLabel } from "../lib/antigravity";
   import { moodOf, seedOf } from "../lib/accountActions";
@@ -424,7 +424,7 @@
       class:on
       role="switch"
       aria-checked={on}
-      title={autoHelp(providerName(open, feed.feed), feed.provider(open)?.autoSwitch?.threshold ?? 95)}
+      title={autoHelp(providerName(open, feed.feed), feed.provider(open)?.autoSwitch?.threshold ?? SWAP_DEFAULT_THRESHOLD)}
       disabled={!!store.busy}
       onclick={() => swap.setAuto(p, { on: !on })}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>

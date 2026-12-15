@@ -14,6 +14,10 @@ export const AUTO_SWAP_PROVIDERS: readonly SwapProvider[] = ["grok", "copilot"];
 /** `auto --threshold N`: 50 to 100, the CLI's default 95; the stepper moves in 5s, as Codex's. */
 export const SWAP_RULE: ThresholdRule = { min: 50, max: 100, step: 5 };
 
+/** The CLI's threshold before the feed has one (macOS `SwapProviders.defaultThreshold`): the
+ *  stepper shows it, so − and + work on a first run. */
+export const SWAP_DEFAULT_THRESHOLD = 95;
+
 export function isSwapProvider(id: string): id is SwapProvider {
   return (SWAP_PROVIDERS as readonly string[]).includes(id);
 }

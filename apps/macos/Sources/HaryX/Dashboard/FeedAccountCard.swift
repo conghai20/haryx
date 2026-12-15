@@ -96,13 +96,18 @@ struct FeedReading: View {
     let account: Feed.Account
     var figureSize: CGFloat = 28
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        // Zed has no reading: no empty figure and bars, its status line says so instead.
+        if account.windows.isEmpty, !SwapProviders.readsUsage(account.provider) { EmptyView() } else { reading }
+    }
+
+    @ViewBuilder private var reading: some View {
         let lead = account.tightest
         let other = Feed.tightest(account.windows.filter { $0 != lead })
         let week = other?.kind == "sevenDay" ? other : lead?.kind == "sevenDay" ? lead : nil
         // A model window's group goes on the status line: beside the figure only its span fits.
         let leadSpan = lead.map { $0.group == nil ? $0.label : $0.label.components(separatedBy: " · ").last ?? $0.label }
-        CardReading(lead: lead?.usage(), leadLabel: leadSpan ?? (account.windows.isEmpty && SwapProviders.readsUsage(account.provider) ? "No limits read" : "—"),
+        CardReading(lead: lead?.usage(), leadLabel: leadSpan ?? (account.windows.isEmpty ? "No limits read" : "—"),
                     // The same model group is said once, on the status line.
                     other: other?.usage(), otherTitle: (other?.group == lead?.group ? other?.shortLabel : other?.label) ?? "—",
                     otherSeconds: other?.seconds ?? UsageWindow.sevenDaySeconds,
@@ -128,7 +133,7 @@ struct FeedStatusLine: View {
         if a.disabled { return ("Off: out of rotation", false) }
         if let error = a.usageError { return (error, true) }
         if a.isAtLimit { return (LimitCopy.atLimitUntil(a.limitResetsAt), false) }
-        if a.windows.isEmpty, !SwapProviders.readsUsage(a.provider) { return (nil, false) }
+        if a.windows.isEmpty, !SwapProviders.readsUsage(a.provider) { return (SwapProviders.noUsageNote(a.provider), false) }
         if a.windows.isEmpty { return (a.isAPIKey ? "API key: billed per token, no 5-hour or weekly limit" : "No reading yet", false) }
         if let stale = a.windows.first(where: \.stale) { return ("\(stale.label): last reading shown", false) }
         if let group = a.tightest?.group { return ("Closest to its limit: \(group)", false) }

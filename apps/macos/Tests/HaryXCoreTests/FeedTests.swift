@@ -75,6 +75,8 @@ private func contract(_ name: String) throws -> Data {
     #expect(Feed.isUnknownCommand(status: 2, stderr: "error: unrecognized subcommand 'accounts'\n\nUsage: haryx ai"))
     #expect(!Feed.isUnknownCommand(status: 0, stderr: "unrecognized subcommand"))
     #expect(!Feed.isUnknownCommand(status: 1, stderr: "Error: no accounts"))
+    #expect(Feed.isUnknownCommand(status: 2, stderr: "error: invalid value 'grok' for '--only <ONLY>'"))
+    #expect(!Feed.isUnknownCommand(status: 2, stderr: "error: invalid value '200' for '--threshold <N>'"))
 }
 
 @Test func savedProviderTabMapsToTheOpenRow() {

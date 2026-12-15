@@ -11,6 +11,12 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Fixed
+
+- Codex: the background job that restarts Codex's background server after a switch now finds a
+  `codex` installed by Homebrew or in `~/.local/bin`. It ran with launchd's bare PATH and reported
+  "no `codex` on PATH", so new sessions stayed on the previous account.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added

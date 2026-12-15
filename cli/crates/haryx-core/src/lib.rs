@@ -13,6 +13,7 @@ pub mod locking;
 pub mod paths;
 pub mod process;
 pub mod spawn;
+pub mod tool_version;
 
 // Formatting and policy (leaves).
 pub mod appearance;

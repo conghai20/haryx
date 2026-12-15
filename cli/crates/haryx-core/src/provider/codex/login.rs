@@ -56,15 +56,17 @@ fn find_codex(path_var: Option<&std::ffi::OsStr>, home: Option<&Path>) -> Option
     })
 }
 
-/// `codex --version` (`codex-cli 0.98.0`), when it answers.
+/// `codex --version` (`codex-cli 0.98.0`), when it answers; remembered per executable.
 pub fn codex_version(bin: &Path) -> Option<String> {
-    let opts = crate::spawn::RunOptions {
-        env: vec![("NO_COLOR".into(), "1".into())],
-        timeout: Some(VERSION_TIMEOUT),
-        ..Default::default()
-    };
-    let out = crate::spawn::run(&[bin.as_os_str(), "--version".as_ref()], &opts).ok()?;
-    crate::provider::gemini::home::parse_version(&out.stdout)
+    crate::tool_version::cached(bin, |bin| {
+        let opts = crate::spawn::RunOptions {
+            env: vec![("NO_COLOR".into(), "1".into())],
+            timeout: Some(VERSION_TIMEOUT),
+            ..Default::default()
+        };
+        let out = crate::spawn::run(&[bin.as_os_str(), "--version".as_ref()], &opts).ok()?;
+        crate::provider::gemini::home::parse_version(&out.stdout)
+    })
 }
 
 /// An empty, private staging `CODEX_HOME` with a random name in the store, deleted when dropped.

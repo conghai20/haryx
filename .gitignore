@@ -4,7 +4,7 @@ build/
 *.xcodeproj
 .DS_Store
 target/
-.claude/worktrees/
+.claude/
 dist/
 packaging/pypi/dist/
 

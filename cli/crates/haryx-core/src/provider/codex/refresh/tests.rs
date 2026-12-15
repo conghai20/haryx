@@ -267,3 +267,69 @@ fn the_token_request_never_follows_a_redirect() {
     assert!(matches!(err, RefreshError::Transient(_)), "{err:?}");
     assert_eq!(stub.requests().len(), 1, "the redirect was not followed");
 }
+
+/// `auth` with Codex's `tokens.oauth_provenance`.
+fn with_provenance(auth: &AuthJson, issuer: &str, client_id: &str) -> AuthJson {
+    let mut v: Value = serde_json::from_str(&auth.to_compact()).unwrap();
+    v["tokens"]["oauth_provenance"] = json!({"issuer": issuer, "client_id": client_id});
+    AuthJson::parse(&v.to_string()).unwrap()
+}
+
+#[test]
+fn refreshes_where_codex_got_the_token_when_that_is_openai() {
+    let plain = expiring("a@x.com", NOW - 10);
+    let (url, client) = refresh_target(&plain, &Endpoints::openai());
+    assert_eq!(url, "https://auth.openai.com/oauth/token");
+    assert_eq!(client, CLIENT_ID);
+
+    let staged = with_provenance(&plain, "https://auth-staging.openai.com/", "app_other123");
+    let (url, client) = refresh_target(&staged, &Endpoints::openai());
+    assert_eq!(url, "https://auth-staging.openai.com/oauth/token");
+    assert_eq!(client, "app_other123");
+}
+
+#[test]
+fn an_issuer_outside_openai_never_gets_the_refresh_token() {
+    let plain = expiring("a@x.com", NOW - 10);
+    for issuer in [
+        "http://auth.openai.com",
+        "https://evil.example",
+        "https://openai.com.evil.example",
+        "https://evilopenai.com",
+        "https://auth.openai.com@evil.example",
+        "https://auth.openai.com:8443",
+        "https://auth.openai.com/x?y=1",
+        "auth.openai.com",
+        "",
+    ] {
+        let odd = with_provenance(&plain, issuer, "app_other123");
+        let (url, client) = refresh_target(&odd, &Endpoints::openai());
+        assert_eq!(url, "https://auth.openai.com/oauth/token", "{issuer}");
+        assert_eq!(client, CLIENT_ID, "{issuer}");
+    }
+    let odd_client = with_provenance(&plain, "https://auth.openai.com", "app x\"");
+    assert_eq!(
+        refresh_target(&odd_client, &Endpoints::openai()).1,
+        CLIENT_ID
+    );
+}
+
+#[test]
+fn a_refresh_sends_codexs_recorded_client_id() {
+    let new_access = jwt(&json!({"exp": NOW + 3600}));
+    let answer = json!({"access_token": new_access, "refresh_token": "rt-new"}).to_string();
+    let stub = Stub::start(move |_| Reply::json(200, &answer));
+    let (_sb, s) = store();
+    let auth = with_provenance(
+        &expiring("a@x.com", NOW - 10),
+        "https://auth.openai.com",
+        "app_other123",
+    );
+    let (a, _) = s.save(&auth, None, None, 1).unwrap();
+    let auth = fresh_sign_in(&s, &a, &endpoints(&stub), NOW).unwrap();
+    let body: Value = serde_json::from_str(&stub.requests()[0].body).unwrap();
+    assert_eq!(body["client_id"], "app_other123");
+    // Codex keeps the provenance with the rotated tokens; so does HaryX.
+    let v: Value = serde_json::from_str(&auth.to_compact()).unwrap();
+    assert_eq!(v["tokens"]["oauth_provenance"]["client_id"], "app_other123");
+}

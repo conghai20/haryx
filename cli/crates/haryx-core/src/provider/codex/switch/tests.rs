@@ -384,3 +384,100 @@ fn a_live_copy_without_last_refresh_and_equal_token_times_keeps_the_sealed_one()
     repair(&s).unwrap();
     assert_eq!(s.sealed(&a).unwrap().refresh_token(), Some("rt-a1"));
 }
+
+#[test]
+fn switch_waits_for_a_refresh_codex_makes_under_its_lock() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    let auth_file = s.codex_home().join(crate::provider::codex::live::AUTH_FILE);
+    let lock_path = s.codex_home().join(crate::provider::codex::live::AUTH_LOCK);
+    // A running Codex takes auth.lock, refreshes account A over the network, and writes the
+    // rotated tokens before letting go.
+    let codex =
+        crate::locking::FileLock::lock(&lock_path, std::time::Duration::from_secs(5)).unwrap();
+    let rotated = refreshed_at(&auth("a@x.com", "a2"), "2026-12-05T00:00:00Z");
+    let switching = std::thread::scope(|scope| {
+        let handle = scope.spawn(|| switch(&s, "work", 200));
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        std::fs::write(&auth_file, rotated.to_pretty()).unwrap();
+        drop(codex);
+        handle.join().unwrap()
+    });
+    let done = switching.unwrap();
+    assert_eq!(
+        done.captured,
+        Capture::Kept {
+            num: a.num,
+            updated: true
+        },
+        "the switch read the live sign-in after Codex's refresh"
+    );
+    let a = s.resolve("home").unwrap();
+    assert_eq!(s.sealed(&a).unwrap().refresh_token(), Some("rt-a2"));
+}
+
+#[test]
+fn the_live_lock_is_held_from_read_to_write() {
+    let (_sb, s) = store();
+    let live = s.live().unwrap();
+    let held = live.lock().unwrap();
+    // A write under the held lock does not wait on itself.
+    live.write_locked(&held, &auth("a@x.com", "a1")).unwrap();
+    // Anyone else, Codex included, waits.
+    let lock_path = s.codex_home().join(crate::provider::codex::live::AUTH_LOCK);
+    let mut other = crate::locking::FileLock::new(&lock_path, std::time::Duration::from_millis(50));
+    assert!(!other.acquire(None).unwrap());
+    drop(held);
+    assert!(other.acquire(None).unwrap());
+}
+
+/// `auth` with Codex's `other_sessions` beside it, as Codex writes when two accounts are signed in.
+fn with_other(a: &AuthJson, other: &AuthJson) -> AuthJson {
+    let mut v: Value = serde_json::from_str(&a.to_compact()).unwrap();
+    let other: Value = serde_json::from_str(&other.to_compact()).unwrap();
+    v["other_sessions"] = Value::Array(vec![other]);
+    AuthJson::parse(&v.to_string()).unwrap()
+}
+
+/// Codex replacing `auth.json` itself.
+fn codex_writes(s: &CodexStore, a: &AuthJson) {
+    let path = s.codex_home().join(crate::provider::codex::live::AUTH_FILE);
+    std::fs::write(path, a.to_pretty()).unwrap();
+}
+
+#[test]
+fn slots_never_keep_codexs_other_sessions() {
+    let (_sb, s) = store();
+    let (a, _) = two_accounts(&s);
+    switch(&s, "home", 100).unwrap();
+    // Codex signed in a second account beside A, and later rotated its tokens.
+    let other_v1 = auth("c@x.com", "c1");
+    let rotated = refreshed_at(&auth("a@x.com", "a2"), "2026-12-05T00:00:00Z");
+    codex_writes(&s, &with_other(&rotated, &other_v1));
+    switch(&s, "work", 200).unwrap();
+    let sealed = s.sealed(&s.resolve("home").unwrap()).unwrap();
+    assert_eq!(sealed.refresh_token(), Some("rt-a2"));
+    assert!(sealed.other_sessions().is_none(), "slot A keeps A alone");
+    // The live sign-in is B's, and still has Codex's other sign-in.
+    let live = s.live().unwrap().read().unwrap().unwrap();
+    assert_eq!(live_email(&s).as_deref(), Some("b@x.com"));
+    assert_eq!(
+        live.other_sessions().unwrap()[0]["tokens"]["refresh_token"],
+        "rt-c1"
+    );
+    // Codex rotates the other sign-in's tokens; switching back keeps the rotated ones, not a copy
+    // from a slot.
+    let other_v2 = auth("c@x.com", "c2");
+    let b_live = live.without_other_sessions();
+    codex_writes(&s, &with_other(&b_live, &other_v2));
+    switch(&s, "home", 300).unwrap();
+    let live = s.live().unwrap().read().unwrap().unwrap();
+    assert_eq!(live.refresh_token(), Some("rt-a2"));
+    assert_eq!(
+        live.other_sessions().unwrap()[0]["tokens"]["refresh_token"],
+        "rt-c2"
+    );
+    assert_eq!(s.list().unwrap().0.len(), 2, "no slot made for C");
+    assert!(s.sealed(&a).unwrap().other_sessions().is_none());
+}

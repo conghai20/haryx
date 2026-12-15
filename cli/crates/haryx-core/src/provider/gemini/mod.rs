@@ -13,6 +13,7 @@
 pub mod files;
 pub mod home;
 pub mod install;
+pub mod reach;
 pub mod usage;
 
 use std::path::{Path, PathBuf};

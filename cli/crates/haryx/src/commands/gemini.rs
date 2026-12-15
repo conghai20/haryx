@@ -52,12 +52,13 @@ pub fn run(action: &GeminiAction, json: bool) -> Result<(), CommandError> {
         }
         GeminiAction::Switch { account } => {
             let switched = store.switch(account, now).map_err(fail)?;
+            let warnings = [shell_overrides(), env_file_warnings(&store)].concat();
             done(
                 &store,
                 json,
                 "Plain `gemini` now uses",
                 &switched,
-                &shell_overrides(),
+                &warnings,
             )
         }
         GeminiAction::Run { account, args } => run_as(&store, account.as_deref(), args),
@@ -178,6 +179,16 @@ fn done(
         }
     }
     Ok(())
+}
+
+/// Where the default `.env` a switch writes does not reach a plain `gemini` started in this
+/// folder: a project's `.env`, or a folder Gemini CLI does not trust ([`gemini::reach`]).
+fn env_file_warnings(store: &GeminiStore) -> Vec<String> {
+    let gemini_dir = store.default_gemini_dir();
+    let (Some(home), Ok(cwd)) = (gemini_dir.parent(), std::env::current_dir()) else {
+        return Vec::new();
+    };
+    gemini::reach::warnings(home, &cwd, &format!("{CMD} run"))
 }
 
 /// Variables in this shell that a plain `gemini` started from it would use instead of the switch.
@@ -320,6 +331,12 @@ fn doctor(store: &GeminiStore, json: bool) -> Result<(), CommandError> {
         ),
     }
     println!("Gemini accounts: {accounts}");
+    let active = store.list().ok().and_then(|(_, active)| active);
+    if active.is_some() {
+        for w in [shell_overrides(), env_file_warnings(store)].concat() {
+            println!("Note: {w}");
+        }
+    }
     Ok(())
 }
 

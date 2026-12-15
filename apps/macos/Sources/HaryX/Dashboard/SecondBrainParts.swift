@@ -127,6 +127,7 @@ struct BrainErrorBlock: View {
     let brain: BrainModel
     let error: BrainStatus.Failure
     let failedSyncs: Int
+    @State private var showDetails = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -136,7 +137,7 @@ struct BrainErrorBlock: View {
                 Text(streak).font(.caption).foregroundStyle(.secondary)
             }
             // git's own words, for whoever wants them.
-            DisclosureGroup("Details") {
+            Fold("Details", isExpanded: $showDetails) {
                 Text(error.message).font(.caption.monospaced()).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

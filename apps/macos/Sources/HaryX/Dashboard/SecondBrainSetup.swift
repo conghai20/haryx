@@ -11,6 +11,7 @@ struct SecondBrainSetup: View {
     let status: BrainStatus
     @State private var folder = ""
     @State private var repo = ""
+    @State private var showOtherAccount = false
 
     /// The repository from another machine, when one arrived by sync.
     private var syncedRepo: String? { status.repo.flatMap { $0.isEmpty ? nil : $0 } }
@@ -31,7 +32,7 @@ struct SecondBrainSetup: View {
         Section {
             if signedIn {
                 signInPicker
-                DisclosureGroup("Use another GitHub account") { BrainSignInOptions(brain: brain) }
+                Fold("Use another GitHub account", isExpanded: $showOtherAccount) { BrainSignInOptions(brain: brain) }
             } else {
                 BrainSignInOptions(brain: brain)
             }

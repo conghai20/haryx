@@ -30,6 +30,12 @@ cannot be released without one. Sections, in this order, only when they have ent
   with `haryx ai profile export`, name it, and it is encrypted in the tab with your sync key and
   uploaded in parts. Up to 3 profiles, 1 GB each.
 
+### Fixed
+
+- **Clicking a collapsible's label opens it, not only its chevron.** On macOS, Second Brain's
+  pull-only file list, its sync error "Details", and "Use another GitHub account" now toggle from
+  the whole label row, like every other collapsible. The Windows app and HaryX web already did.
+
 ## [0.5.2] - 2026-12-15
 
 ### Added

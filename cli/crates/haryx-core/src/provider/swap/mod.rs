@@ -56,7 +56,7 @@ pub(crate) mod fake;
 pub use store::{Account, Saved, SwapStore};
 pub use tool::{AppInfo, Credential, Identity, Secret, SignIn, Tool, Usage, UsageWindow};
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::paths::PathEnv;
 use crate::provider::Provider;
 
@@ -74,12 +74,4 @@ pub fn tool_for(provider: Provider, env: &PathEnv) -> Option<Result<Box<dyn Tool
 /// Whether a provider goes through this module.
 pub fn is_swap(provider: Provider) -> bool {
     matches!(provider, Provider::Grok | Provider::Copilot | Provider::Zed)
-}
-
-/// The error of an adapter that is not written yet.
-pub(crate) fn not_built(provider: Provider) -> Error {
-    Error::Validation(format!(
-        "{} accounts are not available in this build yet",
-        provider.label()
-    ))
 }

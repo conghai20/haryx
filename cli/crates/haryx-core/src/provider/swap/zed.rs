@@ -285,7 +285,8 @@ mod tests {
         assert!(zed.cli_processes().is_empty());
         let live = sign_in("1", "tok");
         assert_eq!(zed.usage(&live).unwrap(), None);
-        assert_eq!(zed.refresh(&live).unwrap(), None);
+        assert!(!zed.needs_refresh(&live, 0));
+        assert!(zed.refresh(&live, 0).is_err());
         assert_eq!(zed.api_key("k").unwrap(), None);
     }
 

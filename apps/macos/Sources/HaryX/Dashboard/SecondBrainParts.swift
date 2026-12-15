@@ -122,6 +122,37 @@ struct BrainConflictsBlock: View {
     }
 }
 
+/// Files the sync left out: each with why, and Show in Finder for the ones on disk.
+struct BrainSkippedBlock: View {
+    let vault: String
+    let files: [BrainStatus.SkippedFile]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Left out of the sync · everything else syncs", systemImage: "exclamationmark.triangle.fill")
+                .font(.callout.weight(.semibold)).foregroundStyle(Brand.warn)
+            ForEach(files, id: \.path) { file in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Brain.skippedName(file)).font(.callout).textSelection(.enabled)
+                        Text(Brain.skippedReason(file.reason)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    if file.reason != "notion-link", let full = Brain.notePath(vault: vault, note: file.path) {
+                        Button("Show in Finder") {
+                            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: full)])
+                        }
+                        .buttonStyle(.glass)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.warnFill.opacity(0.12), in: .rect(cornerRadius: 10))
+    }
+}
+
 /// The last sync's error and the one button that fixes it.
 struct BrainErrorBlock: View {
     let brain: BrainModel

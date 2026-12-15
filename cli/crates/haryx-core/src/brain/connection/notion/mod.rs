@@ -16,6 +16,7 @@ use serde_json::{Map as JsonMap, Value, json};
 use super::map::{Kind, Map};
 use super::transport::{HttpTransport, Transport};
 use super::{Content, Placement, Remote, RemoteError, RemoteItem, Service, Written};
+use crate::brain::config::SkippedFile;
 
 pub const API: &str = "https://api.notion.com";
 pub const VERSION: &str = "2026-12-01";
@@ -34,6 +35,8 @@ pub struct NotionRemote<T: Transport> {
     /// Data source id → its `properties` schema.
     schemas: HashMap<String, JsonMap<String, Value>>,
     data_sources: HashSet<String>,
+    /// Files the reads could not copy into the vault.
+    skipped: Vec<SkippedFile>,
 }
 
 impl NotionRemote<HttpTransport> {
@@ -61,6 +64,7 @@ impl<T: Transport> NotionRemote<T> {
             vault,
             schemas: HashMap::new(),
             data_sources: HashSet::new(),
+            skipped: Vec::new(),
         }
     }
 
@@ -145,6 +149,10 @@ impl<T: Transport> NotionRemote<T> {
 }
 
 impl<T: Transport> Remote for NotionRemote<T> {
+    fn take_skipped(&mut self) -> Vec<SkippedFile> {
+        std::mem::take(&mut self.skipped)
+    }
+
     fn service(&self) -> Service {
         Service::Notion
     }
@@ -211,7 +219,8 @@ impl<T: Transport> Remote for NotionRemote<T> {
             .as_array()
             .is_some_and(|u| !u.is_empty());
         let restored = obsidian::restore(body);
-        let (body, has_files) = files::localise(&mut self.t, &self.vault, &restored);
+        let (body, has_files) =
+            files::localise(&mut self.t, &self.vault, &restored, &mut self.skipped);
         let mut text = String::new();
         if at.under_folder {
             let page = self.call("GET", &format!("/v1/pages/{id}"), None)?;

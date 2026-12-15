@@ -8,9 +8,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::config::{BrainState, BrainStore, ErrorKind, SyncFailure};
+use super::config::{BrainState, BrainStore, ErrorKind, SkippedFile, SyncFailure};
 use super::git::{Git, GitError};
 use super::scaffold;
+use super::stage::stage;
 use crate::locking::FileLock;
 
 /// Pushes rejected because the remote moved, before giving up until the next sync.
@@ -72,6 +73,17 @@ pub fn classify(err: &GitError) -> SyncFailure {
             ErrorKind::LfsMissing
         }
         GitError::Failed { .. }
+            if [
+                "gh001",
+                "exceeds github's file size limit",
+                "size must be less than or equal to",
+            ]
+            .iter()
+            .any(|s| lower.contains(s)) =>
+        {
+            ErrorKind::TooLarge
+        }
+        GitError::Failed { .. }
             if lower.contains("lfs")
                 && (lower.contains("quota")
                     || lower.contains("exceeded")
@@ -130,9 +142,16 @@ pub fn sync(ctx: &SyncContext<'_>) -> crate::Result<Outcome> {
     let previous = ctx.store.state();
     // A vault set up by an older HaryX gains new attribute lines; the commit below carries them.
     let _ = scaffold::ensure_attributes(&vault);
+    let mut skipped = None;
     let result = scaffold::ensure_helper(&git, ctx.exe)
-        .and_then(|_| run(&git, &config.branch, ctx, &previous));
-    ctx.store.update_state(|s| record(s, &result, ctx.now))?;
+        .and_then(|_| run(&git, &config.branch, ctx, &previous, &mut skipped));
+    ctx.store.update_state(|s| {
+        record(s, &result, ctx.now);
+        // Only a sync that staged changes knows what it left out; otherwise the last list stands.
+        if let Some(files) = skipped {
+            s.skipped_files = files;
+        }
+    })?;
     lock.release();
     result.map_err(|e| crate::Error::General(classify(&e).message))
 }
@@ -168,6 +187,7 @@ fn run(
     branch: &str,
     ctx: &SyncContext<'_>,
     previous: &BrainState,
+    skipped: &mut Option<Vec<SkippedFile>>,
 ) -> Result<Outcome, GitError> {
     if git.merging() {
         let mut paths = git.unmerged()?;
@@ -178,10 +198,10 @@ fn run(
         if !marked.is_empty() {
             return Ok(Outcome::Conflict(marked));
         }
-        git.ok(&["add", "-A"])?;
+        stage(git)?;
         git.ok(&["commit", "-q", "--no-edit"])?;
     }
-    commit_local(git, ctx)?;
+    *skipped = Some(commit_local(git, ctx)?);
     let remote = format!("origin/{branch}");
     let mut connections = ctx.connections;
     for _ in 0..PUSH_ATTEMPTS {
@@ -234,9 +254,10 @@ pub fn count(git: &Git, range: &str) -> u64 {
         .unwrap_or(0)
 }
 
-/// Commit everything changed here as `<machine>: <time>`.
-fn commit_local(git: &Git, ctx: &SyncContext<'_>) -> Result<(), GitError> {
-    git.ok(&["add", "-A"])?;
+/// Commit everything changed here as `<machine>: <time>`, but for the files [`stage`] leaves
+/// out, which it returns.
+fn commit_local(git: &Git, ctx: &SyncContext<'_>) -> Result<Vec<SkippedFile>, GitError> {
+    let skipped = stage(git)?;
     let staged = !git.run(&["diff", "--cached", "--quiet"])?.success();
     if staged {
         git.ok(&[
@@ -246,7 +267,7 @@ fn commit_local(git: &Git, ctx: &SyncContext<'_>) -> Result<(), GitError> {
             &format!("{}: {}", ctx.machine, ctx.now),
         ])?;
     }
-    Ok(())
+    Ok(skipped)
 }
 
 /// Merge `remote`. `Some(notes)` when notes kept conflict markers (the merge stays open).
@@ -277,7 +298,7 @@ fn merge(git: &Git, remote: &str, ctx: &SyncContext<'_>) -> Result<Option<Vec<St
     if !marked.is_empty() {
         return Ok(Some(marked));
     }
-    git.ok(&["add", "-A"])?;
+    stage(git)?;
     git.ok(&["commit", "-q", "--no-edit"])?;
     Ok(None)
 }

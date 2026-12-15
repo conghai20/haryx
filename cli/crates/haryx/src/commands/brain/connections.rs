@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use haryx_core::PROG;
 use haryx_core::brain::auth::TokenStore;
-use haryx_core::brain::config::BrainState;
+use haryx_core::brain::config::{BrainState, SkippedFile};
 use haryx_core::brain::connection::{
     self, Map, NOTION_TOKEN_LABEL, Remote, Service, StepContext, notion,
 };
@@ -314,7 +314,34 @@ pub(super) fn step_all(ctx: &Ctx, git: &Git) -> Result<bool, GitError> {
             let entry = st.connections.entry(s.as_str().to_owned()).or_default();
             entry.last_sync_at = Some(now.clone());
             entry.error = error;
+            entry.skipped_files =
+                notion_skipped(&git.dir, &entry.skipped_files, report.skipped_files);
         });
     }
     Ok(committed)
+}
+
+/// Most Notion files reported as left out at once.
+const MAX_SKIPPED: usize = 50;
+
+/// A page is read only when it changes, so a file left out stays reported across steps until a
+/// later read copies it into the vault.
+fn notion_skipped(
+    vault: &Path,
+    before: &[SkippedFile],
+    found: Vec<SkippedFile>,
+) -> Vec<SkippedFile> {
+    let kept: Vec<SkippedFile> = before
+        .iter()
+        .filter(|old| !found.iter().any(|f| f.path == old.path))
+        .cloned()
+        .collect();
+    let mut all: Vec<SkippedFile> = kept
+        .into_iter()
+        .chain(found)
+        .filter(|f| !vault.join(&f.path).exists())
+        .collect();
+    all.sort_by(|a, b| a.path.cmp(&b.path));
+    all.truncate(MAX_SKIPPED);
+    all
 }

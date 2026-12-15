@@ -17,6 +17,7 @@
   "obsidian": "registered",
   "failedSyncs": 0,
   "error": null,
+  "skippedFiles": [{"path": "raw/interview.bin", "bytes": 150000000, "reason": "too-large"}],
   "connections": {
     "notion": {
       "connected": true,
@@ -28,7 +29,8 @@
       "lastSyncAt": "2026-12-14T09:12:03Z",
       "pages": 412,
       "pullOnly": ["Meetings/2026-12-01 Sprint.md"],
-      "error": null
+      "error": null,
+      "skippedFiles": [{"path": "attachments/notion/Recording.mp4", "bytes": 0, "reason": "notion-link"}]
     }
   }
 }

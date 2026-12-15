@@ -251,6 +251,89 @@ pub struct Notified {
     pub conflicts: Vec<String>,
     pub failing: bool,
     pub auth: bool,
+    /// Skipped files already notified, each once while it stays skipped.
+    pub skipped_files: Vec<String>,
+    /// The urgent error kind (`lfs-quota`, `too-large`) already notified.
+    pub urgent_kind: Option<String>,
+}
+
+/// Errors that will not clear by retrying: notified on the first failure.
+const URGENT_KINDS: &[&str] = &["lfs-quota", "too-large"];
+/// More newly skipped files than this notify as one notice.
+const SKIPPED_NOTICE_LIMIT: usize = 3;
+
+/// The words macOS uses for an error kind's headline (`Brain.errorHeadline`), for the urgent ones.
+fn urgent_headline(kind: &str) -> &'static str {
+    match kind {
+        "lfs-quota" => "Git LFS storage is full",
+        _ => "GitHub refused a file over 100 MB",
+    }
+}
+
+/// "video.mov (150.0 MB)", or the bare path when the size is not known (as macOS).
+fn skipped_name(file: &Value) -> String {
+    let path = file["path"].as_str().unwrap_or_default();
+    match file["bytes"].as_u64().filter(|b| *b > 0) {
+        #[allow(clippy::cast_precision_loss)]
+        Some(bytes) => format!("{path} ({:.1} MB)", bytes as f64 / 1_000_000.0),
+        None => path.to_owned(),
+    }
+}
+
+/// Why a file was left out (as macOS and `src/lib/brain.ts`).
+fn skipped_reason(reason: &str) -> &'static str {
+    match reason {
+        "too-large" => {
+            "Over GitHub's 100 MB limit for a file, so it stays on this machine. Store its type in \
+             Git LFS (.gitattributes) or move it out of the vault."
+        }
+        "too-large-for-lfs" => "Over Git LFS's 2 GB limit for a file, so it stays on this machine.",
+        "unreadable" => "Git can't read it (permissions or a locked file).",
+        "notion-link" => {
+            "Not copied from Notion; the note keeps Notion's link, which expires within the hour."
+        }
+        _ => "Left out of the sync.",
+    }
+}
+
+/// The vault's skipped files, then Notion's.
+fn skipped_files(status: &Value) -> Vec<&Value> {
+    [
+        &status["skippedFiles"],
+        &status["connections"]["notion"]["skippedFiles"],
+    ]
+    .into_iter()
+    .filter_map(Value::as_array)
+    .flatten()
+    .filter(|f| f["path"].as_str().is_some())
+    .collect()
+}
+
+/// One notice per newly skipped file, or one for all of them past the limit.
+fn skipped_notices(files: &[&Value], before: &[String]) -> Vec<(String, String)> {
+    let fresh: Vec<&&Value> = files
+        .iter()
+        .filter(|f| {
+            !before
+                .iter()
+                .any(|p| Some(p.as_str()) == f["path"].as_str())
+        })
+        .collect();
+    if fresh.len() > SKIPPED_NOTICE_LIMIT {
+        return vec![(
+            format!("Second brain: {} files left out of the sync", fresh.len()),
+            "Everything else syncs. Open Second brain to see which.".into(),
+        )];
+    }
+    fresh
+        .into_iter()
+        .map(|f| {
+            (
+                format!("Second brain: {} left out", skipped_name(f)),
+                skipped_reason(f["reason"].as_str().unwrap_or_default()).to_owned(),
+            )
+        })
+        .collect()
 }
 
 /// The notices `status` raises against what was notified before, and what is notified after.
@@ -274,7 +357,24 @@ pub fn notices(before: &Notified, status: &Value) -> (Vec<(String, String)>, Not
             )
         })
         .collect();
-    if failing && !before.failing {
+    let urgent_kind = error["kind"]
+        .as_str()
+        .filter(|k| URGENT_KINDS.contains(k))
+        .map(str::to_owned);
+    if let Some(kind) = urgent_kind.as_deref()
+        && before.urgent_kind.as_deref() != Some(kind)
+    {
+        let message = error["message"]
+            .as_str()
+            .filter(|m| !m.is_empty())
+            .unwrap_or("Open Second brain to fix it.");
+        out.push((
+            format!("Second brain: {}", urgent_headline(kind)),
+            message.to_owned(),
+        ));
+    }
+    // An urgent error was notified on its first failure; the streak would say it again.
+    if failing && !before.failing && urgent_kind.is_none() {
         let failed = status["failedSyncs"].as_u64().unwrap_or(0);
         let message = error["message"]
             .as_str()
@@ -288,10 +388,17 @@ pub fn notices(before: &Notified, status: &Value) -> (Vec<(String, String)>, Not
             "Open Second brain to choose a way in.".into(),
         ));
     }
+    let skipped = skipped_files(status);
+    out.extend(skipped_notices(&skipped, &before.skipped_files));
     let after = Notified {
         conflicts,
         failing,
         auth,
+        skipped_files: skipped
+            .iter()
+            .filter_map(|f| f["path"].as_str().map(str::to_owned))
+            .collect(),
+        urgent_kind,
     };
     (out, after)
 }
@@ -672,12 +779,18 @@ mod tests {
     fn the_fixture_notifies_its_conflict_once() {
         let status = fixture();
         let (posts, after) = notices(&Notified::default(), &status);
+        let titles: Vec<&str> = posts.iter().map(|(t, _)| t.as_str()).collect();
         assert_eq!(
-            posts,
-            [(
-                "Second brain: conflict in inbox/2026-12-14 Standup.md".to_owned(),
-                "Remove the conflict markers; pushes are held until then.".to_owned()
-            )]
+            titles,
+            [
+                "Second brain: conflict in inbox/2026-12-14 Standup.md",
+                "Second brain: raw/interview.bin (150.0 MB) left out",
+                "Second brain: attachments/notion/Recording.mp4 left out",
+            ]
+        );
+        assert_eq!(
+            posts[0].1,
+            "Remove the conflict markers; pushes are held until then."
         );
         let (again, _) = notices(&after, &status);
         assert!(again.is_empty());
@@ -710,6 +823,40 @@ mod tests {
             notices(&reset, &wordless).0[0].1,
             "The last 3 syncs failed."
         );
+    }
+
+    #[test]
+    fn skipped_files_notify_once_and_urgent_errors_at_once() {
+        let big = json!({"configured": true, "skippedFiles":
+            [{"path": "big.bin", "bytes": 150_000_000, "reason": "too-large"}]});
+        let (posts, after) = notices(&Notified::default(), &big);
+        assert_eq!(posts.len(), 1);
+        assert_eq!(posts[0].0, "Second brain: big.bin (150.0 MB) left out");
+        assert!(notices(&after, &big).0.is_empty());
+        let many: Vec<Value> = (1..=5)
+            .map(|i| json!({"path": format!("f{i}"), "bytes": 0, "reason": "unreadable"}))
+            .collect();
+        let many = json!({"configured": true, "skippedFiles": many});
+        let (posts, _) = notices(&Notified::default(), &many);
+        assert_eq!(posts.len(), 1);
+        assert_eq!(posts[0].0, "Second brain: 5 files left out of the sync");
+
+        let quota = json!({"configured": true, "failedSyncs": 1,
+            "error": {"kind": "lfs-quota", "message": "LFS budget exceeded"}});
+        let (posts, after) = notices(&Notified::default(), &quota);
+        assert_eq!(posts.len(), 1);
+        assert_eq!(posts[0].0, "Second brain: Git LFS storage is full");
+        let streak = json!({"configured": true, "failedSyncs": 3,
+            "error": {"kind": "lfs-quota", "message": "LFS budget exceeded"}});
+        assert!(notices(&after, &streak).0.is_empty());
+    }
+
+    #[test]
+    fn an_older_notified_file_still_reads() {
+        let old: Notified =
+            serde_json::from_str(r#"{"conflicts":["a.md"],"failing":true,"auth":false}"#).unwrap();
+        assert_eq!(old.conflicts, ["a.md"]);
+        assert!(old.skipped_files.is_empty() && old.urgent_kind.is_none());
     }
 
     #[test]

@@ -201,6 +201,10 @@ pub trait Remote {
     fn move_to(&mut self, id: &str, at: &Placement<'_>) -> Result<(), RemoteError>;
     /// Into the service's trash, never deleted for good.
     fn trash(&mut self, id: &str, kind: Kind) -> Result<(), RemoteError>;
+    /// Files the reads so far could not copy into the vault, emptying the list.
+    fn take_skipped(&mut self) -> Vec<crate::brain::config::SkippedFile> {
+        Vec::new()
+    }
 }
 
 /// SHA-256 of a remote text, to tell a real remote change from a same-minute edit time.

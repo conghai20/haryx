@@ -32,6 +32,20 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Fixed
 
+- **A file too large for GitHub no longer stops Second Brain from syncing.** A file over GitHub's
+  100 MB limit that is not stored in Git LFS (or over LFS's 2 GB), or one git cannot read, is left
+  out of the commit and stays on this machine; everything else keeps syncing. Before, the push
+  failed on every sync until the commit was undone. `haryx brain status` lists the files left out
+  and why (`skippedFiles` in `--json`), and so does the Second Brain page on macOS and Windows, with
+  Show in Finder / Show folder.
+- **Second Brain says at once when a file is left out or storage is full.** Both apps notify once
+  per file left out (one notice for more than three), and notify "Git LFS storage is full" or
+  "GitHub refused a file over 100 MB" on the first failed sync instead of after three. A push
+  GitHub refuses for a large file now reads as `error.kind = too-large`, not `other`.
+- **Notion files that could not be copied are reported.** A Notion attachment over 100 MB or one
+  whose download failed used to keep Notion's link silently, and that link expires within the
+  hour. It is now listed under `connections.notion.skippedFiles` and notified like other skipped
+  files.
 - **Clicking a collapsible's label opens it, not only its chevron.** On macOS, Second Brain's
   pull-only file list, its sync error "Details", and "Use another GitHub account" now toggle from
   the whole label row, like every other collapsible. The Windows app and HaryX web already did.

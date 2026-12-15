@@ -84,6 +84,7 @@ fn kind_code(kind: &haryx_core::brain::ErrorKind) -> &'static str {
         GitMissing => "git-missing",
         LfsMissing => "lfs-missing",
         Network => "network",
+        TooLarge => "too-large",
         Other => "other",
     }
 }
@@ -306,6 +307,17 @@ fn print_status(ctx: &Ctx) -> Result<(), Failure> {
         warning("Notes with conflict markers (pushes are held until you remove them):");
         for c in &s.conflicts {
             println!("  {c}");
+        }
+    }
+    let skipped: Vec<_> = s
+        .skipped_files
+        .iter()
+        .chain(&s.connections.notion.skipped_files)
+        .collect();
+    if !skipped.is_empty() {
+        warning("Files the sync left out (everything else syncs):");
+        for f in skipped {
+            println!("  {}", haryx_core::brain::stage::describe(f));
         }
     }
     if let Some(e) = &s.error {

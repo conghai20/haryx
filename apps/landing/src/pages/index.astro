@@ -15,13 +15,15 @@ import Sections from "../components/Sections.astro";
 import Roadmap from "../components/Roadmap.astro";
 import Install from "../components/Install.astro";
 import { latestRelease } from "../lib/release";
-import { CODEX_RELEASED } from "../lib/providers";
+import { CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
 
 // HaryX web lives on the same origin, behind the same proxy (deploy/nginx: /platform/ goes to its container).
 const WEB_URL = new URL("platform/", Astro.site).href;
 const release = await latestRelease();
 const title = "HaryX — a control center for your AI coding accounts";
-const OTHER_CLIS = CODEX_RELEASED
+const OTHER_CLIS = SWAP_RELEASED
+  ? "Gemini, Antigravity, Codex, Grok, GitHub Copilot and Zed accounts too."
+  : CODEX_RELEASED
   ? "Gemini, Antigravity and Codex CLI accounts too."
   : "Gemini and Antigravity CLI accounts too; Codex in the next release.";
 const description = `See every Claude account's 5-hour and weekly usage, choose which one Claude Code runs as, and switch before one runs dry. ${OTHER_CLIS} macOS, Windows, a CLI and the web. Free and open source.`;

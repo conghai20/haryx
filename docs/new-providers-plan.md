@@ -2,7 +2,8 @@
 
 Status: **wave 1 built** (2026-12-15) from the no-account spike plus clean-room facts taken from
 cockpit-tools (owner's decision, below). The hand test with two real accounts per tool is still
-owed before a release. Wave 2 not started: Windsurf meets its stop condition (see the facts).
+owed before a release (hand test pending). Docs, changelog and landing updated. Wave 2 (Cursor,
+Kiro) not started; Windsurf meets its stop condition (see the facts).
 
 HaryX manages Claude, Gemini, Antigravity and Codex accounts. This plan adds six more coding tools,
 in two waves:

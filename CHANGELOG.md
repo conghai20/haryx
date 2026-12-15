@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-15
+
 ### Changed
 
 - **The macOS dashboard opens about 30% faster** (1.0 s to 0.75 s after launch settles, 0.83 s to
@@ -1536,7 +1538,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/conghai20/haryx/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/conghai20/haryx/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/conghai20/haryx/compare/v0.3.17...v0.4.0
 [0.3.17]: https://github.com/conghai20/haryx/compare/v0.3.16...v0.3.17

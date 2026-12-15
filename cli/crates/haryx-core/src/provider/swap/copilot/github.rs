@@ -46,15 +46,39 @@ impl GitHubApi for SystemGitHub {
 /// A failure in words, never with the request's headers or body.
 fn fetch_error(e: FetchError) -> Error {
     let why = match e {
-        FetchError::Http { status: 401, .. } => {
-            "GitHub refused the Copilot sign-in (401): sign in again with `copilot login`".into()
-        }
-        FetchError::Http { status, .. } => format!("GitHub answered HTTP {status}"),
+        FetchError::Http { status, .. } => return http_error(status),
         FetchError::Timeout => "GitHub did not answer in time".into(),
         FetchError::Json(_) => "GitHub's answer was not JSON".into(),
         other => format!("could not reach GitHub: {other}"),
     };
     Error::Credential(why)
+}
+
+/// The start of the error for a refused or rate-limited call (HTTP 403, 429).
+const LIMITED: &str = "GitHub refused or limited the request";
+
+/// GitHub's answer `status`, in words.
+pub(crate) fn http_error(status: u16) -> Error {
+    Error::Credential(match status {
+        401 => {
+            "GitHub refused the Copilot sign-in (401): sign in again with `copilot login`".into()
+        }
+        403 | 429 => format!(
+            "{LIMITED} (HTTP {status}); HaryX asks again on its next run, the reading shown is stale"
+        ),
+        _ => format!("GitHub answered HTTP {status}"),
+    })
+}
+
+/// Whether `err` is GitHub refusing or rate-limiting a call: no more calls with that token
+/// this run.
+pub(crate) fn is_limited(err: &Error) -> bool {
+    matches!(err, Error::Credential(why) if why.starts_with(LIMITED))
+}
+
+/// Whether `host` is github.com, the only host whose tokens HaryX sends to [`API`].
+pub fn is_github_com(host: &str) -> bool {
+    host.eq_ignore_ascii_case("github.com") || host.eq_ignore_ascii_case("www.github.com")
 }
 
 /// The login of the account `token` belongs to.

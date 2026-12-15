@@ -24,9 +24,9 @@ pub fn run(provider: Provider, action: &SwapAction, json: bool) -> Result<(), Co
     guard::refuse_root()?;
     // Read a key before anything else: the prompt must not run under the store's locks.
     let key = match action {
-        SwapAction::AddKey { key, .. } => {
+        SwapAction::AddKey { stdin, .. } => {
             let question = format!("{} API key: ", provider.label());
-            Some(gemini::read_key(key.as_deref(), &question)?)
+            Some(gemini::read_key(stdin.then_some("-"), &question)?)
         }
         _ => None,
     };

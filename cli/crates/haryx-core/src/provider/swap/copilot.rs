@@ -15,7 +15,11 @@
 //! - **Account name.** The item is found by service alone; its account name (`host:login`) is
 //!   kept as found and written back as recorded with each account, never guessed.
 //! - **Identity.** The login from that account name when it reads as `host:login`, otherwise from
-//!   `GET https://api.github.com/user`. Tokens (`gho_`) never expire and are never refreshed.
+//!   `GET https://api.github.com/user` (github.com accounts only). Tokens (`gho_`) never expire
+//!   and are never refreshed. A token GitHub refuses or rate-limits (403, 429) is not sent again
+//!   until the next run.
+//! - **GitHub Enterprise.** A token for another host is never sent to api.github.com: the
+//!   identity comes from the account name alone, and usage is not read.
 //! - **Environment.** `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` win over the saved
 //!   sign-in, so a switch has no effect while one is set: [`Tool::warnings`] says so.
 //! - **Per OS.** macOS: generic password, service `copilot-cli` (docs). Linux: Secret Service
@@ -28,7 +32,7 @@ mod signin;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -93,6 +97,8 @@ pub struct Copilot {
     token_var: Option<&'static str>,
     /// Logins read from GitHub this run, by token, so a sign-in wait polls GitHub once.
     logins: Mutex<HashMap<String, String>>,
+    /// Tokens GitHub refused or rate-limited this run: not sent again until the next run.
+    limited: Mutex<HashSet<String>>,
 }
 
 impl Copilot {
@@ -108,7 +114,23 @@ impl Copilot {
             api,
             token_var,
             logins: Mutex::new(HashMap::new()),
+            limited: Mutex::new(HashSet::new()),
         }
+    }
+
+    /// One GitHub call with `token`, unless GitHub refused or limited it earlier this run.
+    fn call<T>(&self, token: &str, f: impl FnOnce(&dyn GitHubApi) -> Result<T>) -> Result<T> {
+        if self.limited.lock().is_ok_and(|l| l.contains(token)) {
+            return Err(github::http_error(429));
+        }
+        let out = f(self.api.as_ref());
+        if let Err(e) = &out
+            && github::is_limited(e)
+            && let Ok(mut l) = self.limited.lock()
+        {
+            l.insert(token.to_owned());
+        }
+        out
     }
 
     fn read_config(&self) -> Result<Config> {
@@ -144,11 +166,18 @@ impl Copilot {
         if let Some(found) = account.and_then(host_login) {
             return Ok(found);
         }
+        if let Some(host) = account.and_then(account_host)
+            && !github::is_github_com(&host)
+        {
+            return Err(Error::Credential(format!(
+                "HaryX cannot tell which GitHub Enterprise account ({host}) this is"
+            )));
+        }
         let known = self.logins.lock().ok().and_then(|m| m.get(token).cloned());
         let login = match known {
             Some(l) => l,
             None => {
-                let l = github::login(self.api.as_ref(), token)?;
+                let l = self.call(token, |api| github::login(api, token))?;
                 if let Ok(mut m) = self.logins.lock() {
                     m.insert(token.to_owned(), l.clone());
                 }
@@ -157,6 +186,16 @@ impl Copilot {
         };
         Ok(("github.com".into(), login))
     }
+}
+
+/// The host of a keychain account name `https://ghe.example.com:octocat`, when it names one.
+fn account_host(account: &str) -> Option<String> {
+    let (host, _) = account.rsplit_once(':')?;
+    let host = host
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/');
+    (host.contains('.') && !host.contains(['/', ' ', '@'])).then(|| host.to_owned())
 }
 
 /// `(host, login)` from a keychain account name `https://github.com:octocat`.
@@ -207,20 +246,35 @@ impl Tool for Copilot {
             .then(|| Secret::new(sign_in.to_text())))
     }
 
+    /// `config.json` first, then the keychain item; a failed keychain write puts `config.json`
+    /// back, so a failure never leaves one account's users with another's token.
     fn write_live(&self, secret: &Secret) -> Result<()> {
         let sign_in = Saved::parse(secret.expose())?;
-        let config = self.read_config()?;
-        match (&sign_in.keychain, &self.keychain) {
-            (Some(entry), Some(k)) => k.write(&entry.to_text())?,
-            (Some(_), None) => {
-                return Err(Error::CredentialWrite(
-                    "this GitHub Copilot sign-in lives in a keychain HaryX cannot write here"
-                        .into(),
-                ));
-            }
-            (None, _) => self.clear_keychain(true)?,
+        if sign_in.keychain.is_some() && self.keychain.is_none() {
+            return Err(Error::CredentialWrite(
+                "this GitHub Copilot sign-in lives in a keychain HaryX cannot write here".into(),
+            ));
         }
-        self.write_config(&config, &sign_in.config)
+        let before = self.config.read()?;
+        let config = signin::parse_config(before.as_deref())?;
+        self.write_config(&config, &sign_in.config)?;
+        let keychain = match (&sign_in.keychain, &self.keychain) {
+            (Some(entry), Some(k)) => k.write(&entry.to_text()),
+            _ => self.clear_keychain(true),
+        };
+        if let Err(e) = keychain {
+            let put_back = match &before {
+                Some(text) => self.config.write(text),
+                None => self.config.clear(),
+            };
+            if let Err(back) = put_back {
+                log::warn!(
+                    "copilot: config.json not put back after a failed keychain write: {back}"
+                );
+            }
+            return Err(e);
+        }
+        Ok(())
     }
 
     fn clear_live(&self) -> Result<()> {
@@ -266,10 +320,18 @@ impl Tool for Copilot {
 
     fn usage(&self, secret: &Secret) -> Result<Option<Usage>> {
         let sign_in = Saved::parse(secret.expose())?;
-        let (_, token) = sign_in
+        let (account, token) = sign_in
             .token()
             .ok_or_else(|| Error::Validation("not a GitHub Copilot sign-in HaryX saved".into()))?;
-        github::usage(self.api.as_ref(), token, now()).map(Some)
+        if let Some(host) = account.and_then(account_host)
+            && !github::is_github_com(&host)
+        {
+            return Err(Error::General(format!(
+                "HaryX does not read GitHub Enterprise usage ({host})"
+            )));
+        }
+        self.call(token, |api| github::usage(api, token, now()))
+            .map(Some)
     }
 
     fn warnings(&self) -> Vec<String> {

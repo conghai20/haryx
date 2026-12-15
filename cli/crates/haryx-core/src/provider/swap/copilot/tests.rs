@@ -429,3 +429,108 @@ mod usage {
         assert_eq!(s.api.calls.load(Ordering::SeqCst), 1);
     }
 }
+
+/// A keychain whose writes fail.
+struct BrokenKeychain;
+
+impl KeychainOps for BrokenKeychain {
+    fn find(&self, _item: &Item) -> Result<Option<KeychainEntry>> {
+        Ok(None)
+    }
+
+    fn store(&self, _item: &Item, _entry: &KeychainEntry) -> Result<()> {
+        Err(Error::CredentialWrite("keychain locked".into()))
+    }
+
+    fn delete(&self, _item: &Item) -> Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_failed_keychain_write_leaves_config_json_as_it_was() {
+    let s = Setup::new();
+    let before = r#"{ "firstLaunchAt": 1, "loggedInUsers": ["octocat"] }"#;
+    s.write_config(before);
+    let keychain = LiveKeychain::new(Arc::new(BrokenKeychain), item(), "copilot");
+    let tool = Copilot::new(s.dir.path().into(), Some(keychain), s.api.clone(), None);
+    let mut keys = Config::new();
+    keys.insert("loggedInUsers".into(), json!(["hubot"]));
+    let other = Saved {
+        keychain: Some(KeychainEntry {
+            account: "https://github.com:hubot".into(),
+            password: TOKEN_B.into(),
+        }),
+        config: keys,
+    };
+
+    let err = tool.write_live(&Secret::new(other.to_text())).unwrap_err();
+
+    assert!(matches!(err, Error::CredentialWrite(_)), "{err:?}");
+    assert_eq!(std::fs::read_to_string(s.config_path()).unwrap(), before);
+}
+
+#[test]
+fn an_enterprise_account_never_sends_its_token_to_github_com() {
+    let s = Setup::new();
+    s.sign_in("https://ghe.example.com:octocat", TOKEN_A);
+    let tool = s.tool(true);
+    let live = tool.read_live().unwrap().unwrap();
+
+    let id = tool.identity(&live).unwrap();
+    let usage = tool.usage(&live).unwrap_err().to_string();
+
+    assert_eq!(id.key, "ghe.example.com:octocat");
+    assert!(usage.contains("Enterprise"), "{usage}");
+    assert_eq!(s.api.calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn an_enterprise_account_name_without_a_login_does_not_ask_github_com() {
+    let s = Setup::new();
+    s.sign_in("https://ghe.example.com:not a login", TOKEN_A);
+    let tool = s.tool(true);
+    let live = tool.read_live().unwrap().unwrap();
+
+    assert!(tool.identity(&live).is_err());
+    assert_eq!(s.api.calls.load(Ordering::SeqCst), 0);
+}
+
+/// GitHub, refusing every call with `status`.
+struct LimitedGitHub {
+    status: u16,
+    calls: AtomicUsize,
+}
+
+impl GitHubApi for LimitedGitHub {
+    fn get(&self, _path: &str, _token: &str) -> Result<Value> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Err(github::http_error(self.status))
+    }
+}
+
+#[test]
+fn a_limited_token_is_not_sent_again_this_run() {
+    for status in [403, 429] {
+        let s = Setup::new();
+        s.sign_in("copilot", TOKEN_A);
+        let api = Arc::new(LimitedGitHub {
+            status,
+            calls: AtomicUsize::new(0),
+        });
+        let tool = Copilot::new(
+            s.dir.path().into(),
+            Some(LiveKeychain::new(s.ops.clone(), item(), "copilot")),
+            api.clone(),
+            None,
+        );
+        let live = tool.read_live().unwrap().unwrap();
+
+        assert!(tool.identity(&live).is_err());
+        let again = tool.usage(&live).unwrap_err().to_string();
+
+        assert_eq!(api.calls.load(Ordering::SeqCst), 1, "HTTP {status}");
+        assert!(again.contains("next"), "{again}");
+        assert!(!again.contains(TOKEN_A), "{again}");
+    }
+}

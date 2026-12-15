@@ -91,10 +91,7 @@ pub fn add(swap: Swap<'_>, runner: &dyn SignInRunner, opts: &AddOptions) -> Resu
         Ok(SignInEnd::SignedIn(secret)) => secret,
         Ok(SignInEnd::Cancelled) => return put_back(swap, parked.as_ref(), false),
         Ok(SignInEnd::TimedOut) => return put_back(swap, parked.as_ref(), true),
-        Err(e) => {
-            switch::restore(swap.tool, parked.as_ref());
-            return Err(e);
-        }
+        Err(e) => return Err(switch::undo(swap.tool, parked.as_ref(), e)),
     };
     match keep(swap, &secret, opts) {
         Ok((account, saved)) => Ok(Added::Saved {
@@ -102,10 +99,7 @@ pub fn add(swap: Swap<'_>, runner: &dyn SignInRunner, opts: &AddOptions) -> Resu
             saved,
             capture,
         }),
-        Err(e) => {
-            switch::restore(swap.tool, parked.as_ref());
-            Err(e)
-        }
+        Err(e) => Err(switch::undo(swap.tool, parked.as_ref(), e)),
     }
 }
 
@@ -148,7 +142,11 @@ fn keep(swap: Swap<'_>, secret: &Secret, opts: &AddOptions) -> Result<(Account, 
 }
 
 fn put_back(swap: Swap<'_>, parked: Option<&Secret>, timed_out: bool) -> Result<Added> {
-    switch::restore(swap.tool, parked);
+    if let Err(e) = switch::restore(swap.tool, parked) {
+        let label = swap.tool.provider().label();
+        let cancelled = Error::Switch(format!("The {label} sign-in did not finish"));
+        return Err(switch::mixed(swap.tool, &cancelled, &e));
+    }
     swap.tool.forget_previous()?;
     Ok(Added::Cancelled { timed_out })
 }

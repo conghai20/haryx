@@ -21,6 +21,10 @@ pub enum Error {
     Config(String),
     #[error("{0}")]
     Switch(String),
+    /// A failed switch whose old live sign-in could not be put back (`liveMixed`): the tool may
+    /// hold part of each. The message says how to recover; it never carries a token.
+    #[error("{0}")]
+    LiveMixed(String),
     #[error("{0}")]
     Session(String),
     #[error("{0}")]

@@ -17,6 +17,7 @@
 //! through [`token`] (Grok rotates refresh tokens; see [`super::refresh`]).
 
 mod billing;
+mod proxy;
 mod token;
 
 use std::path::{Path, PathBuf};
@@ -62,17 +63,18 @@ impl Endpoints {
     }
 
     /// Grok's defaults, with the proxy moved as Grok moves it (`GROK_CLI_CHAT_PROXY_BASE_URL`,
-    /// then `GROK_PROXY_URL`).
-    fn from_env() -> Self {
-        let proxy = ["GROK_CLI_CHAT_PROXY_BASE_URL", "GROK_PROXY_URL"]
-            .iter()
-            .filter_map(|k| std::env::var(k).ok())
-            .map(|v| v.trim().trim_end_matches('/').to_owned())
-            .find(|v| !v.is_empty());
-        Endpoints {
-            proxy: proxy.unwrap_or_else(|| billing::PROXY_BASE.into()),
+    /// then `GROK_PROXY_URL`) when the override is safe to send tokens to ([`proxy::check`]).
+    /// The second value is the warning for a refused override.
+    fn from_env() -> (Self, Option<String>) {
+        let values = proxy::VARS.map(|k| (k, std::env::var(k).ok()));
+        let vars: Vec<(&str, Option<&str>)> =
+            values.iter().map(|(k, v)| (*k, v.as_deref())).collect();
+        let (proxy, warning) = proxy::pick(&vars);
+        let endpoints = Endpoints {
+            proxy,
             ..Endpoints::grok()
-        }
+        };
+        (endpoints, warning)
     }
 }
 
@@ -82,6 +84,8 @@ pub struct GrokTool {
     endpoints: Endpoints,
     /// `grok --version`, asked once per process.
     version: OnceLock<Option<String>>,
+    /// Shown by `list` and `doctor`: a refused proxy override.
+    warnings: Vec<String>,
 }
 
 /// The Grok adapter for this machine.
@@ -93,7 +97,10 @@ pub fn tool(env: &PathEnv) -> Result<Box<dyn Tool>> {
     let auth = non_empty("GROK_AUTH_PATH")
         .map(PathBuf::from)
         .unwrap_or_else(|| home.join("auth.json"));
-    Ok(Box::new(GrokTool::at(&auth, Endpoints::from_env())))
+    let (endpoints, warning) = Endpoints::from_env();
+    Ok(Box::new(
+        GrokTool::at(&auth, endpoints).with_warnings(warning),
+    ))
 }
 
 impl GrokTool {
@@ -103,6 +110,14 @@ impl GrokTool {
             live: LiveFile::new(auth).locked_by(auth.with_file_name(LOCK_FILE)),
             endpoints,
             version: OnceLock::new(),
+            warnings: Vec::new(),
+        }
+    }
+
+    fn with_warnings(self, warning: Option<String>) -> Self {
+        GrokTool {
+            warnings: warning.into_iter().collect(),
+            ..self
         }
     }
 
@@ -297,6 +312,10 @@ impl Tool for GrokTool {
         }
         let now = jiff::Timestamp::now().as_second();
         billing::read(&self.endpoints.proxy, &map, self.client_version(), now).map(Some)
+    }
+
+    fn warnings(&self) -> Vec<String> {
+        self.warnings.clone()
     }
 
     fn needs_refresh(&self, secret: &Secret, now: i64) -> bool {

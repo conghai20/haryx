@@ -180,3 +180,115 @@ fn settle_keeps_the_tools_rotation_and_drops_the_previous_value() {
         Secret::new("bob:t2")
     );
 }
+
+#[test]
+fn a_registry_failure_after_the_install_puts_the_old_sign_in_back() {
+    let (_sb, s) = store();
+    let tool = FakeTool::new(Some("alice:t1"));
+    let apps = FakeApps::default();
+    seed(&s, &tool, "alice:t1");
+    seed(&s, &tool, "bob:t1");
+    s.set_active(Some(1)).unwrap();
+    let registry = s.root().join("accounts.json");
+    tool.after_next_write(move |_| {
+        std::fs::remove_file(&registry).unwrap();
+        std::fs::create_dir(&registry).unwrap();
+    });
+    let swap = Swap {
+        store: &s,
+        tool: &tool,
+        apps: &apps,
+    };
+    assert!(switch(swap, "2", AT).is_err());
+    assert_eq!(tool.live_text().as_deref(), Some("alice:t1"));
+}
+
+#[test]
+fn a_switch_log_failure_does_not_fail_the_switch() {
+    let (_sb, s) = store();
+    let tool = FakeTool::new(Some("alice:t1"));
+    let apps = FakeApps::default();
+    seed(&s, &tool, "alice:t1");
+    seed(&s, &tool, "bob:t1");
+    s.set_active(Some(1)).unwrap();
+    std::fs::create_dir_all(s.root().join("switches.log")).unwrap();
+    let swap = Swap {
+        store: &s,
+        tool: &tool,
+        apps: &apps,
+    };
+    switch(swap, "2", AT).unwrap();
+    assert_eq!(tool.live_text().as_deref(), Some("bob:t1"));
+    assert_eq!(s.list().unwrap().1, Some(2));
+}
+
+#[test]
+fn a_failed_put_back_says_the_live_sign_in_may_be_mixed() {
+    let (_sb, s) = store();
+    let tool = FakeTool::new(Some("alice:t1"));
+    let apps = FakeApps::default();
+    seed(&s, &tool, "alice:t1");
+    seed(&s, &tool, "bob:secret-token");
+    s.set_active(Some(1)).unwrap();
+    tool.garble_next_write.store(true, Ordering::SeqCst);
+    tool.after_next_write(|live| live.fail_writes.store(true, Ordering::SeqCst));
+    let swap = Swap {
+        store: &s,
+        tool: &tool,
+        apps: &apps,
+    };
+    let err = switch(swap, "2", AT).unwrap_err();
+    assert!(matches!(err, Error::LiveMixed(_)), "{err:?}");
+    let text = err.to_string();
+    assert!(text.contains("mixed"), "{text}");
+    assert!(text.contains("switch"), "{text}");
+    assert!(
+        !text.contains("secret-token") && !text.contains("t1"),
+        "{text}"
+    );
+}
+
+#[test]
+fn settle_does_not_ask_for_the_identity_of_a_sign_in_a_slot_already_holds() {
+    let (_sb, s) = store();
+    let tool = FakeTool::new(Some("alice:t1"));
+    let apps = FakeApps::default();
+    seed(&s, &tool, "alice:t1");
+    seed(&s, &tool, "bob:t1");
+    let swap = Swap {
+        store: &s,
+        tool: &tool,
+        apps: &apps,
+    };
+    switch(swap, "2", AT).unwrap();
+    assert!(tool.live.previous().unwrap().is_some());
+    let before = tool.identity_calls.load(Ordering::SeqCst);
+
+    settle(swap).unwrap();
+    settle(swap).unwrap();
+
+    assert_eq!(tool.identity_calls.load(Ordering::SeqCst), before);
+    assert_eq!(tool.live.previous().unwrap(), None);
+}
+
+#[test]
+fn settle_leaves_the_previous_value_when_the_live_sign_in_is_another_slots() {
+    let (_sb, s) = store();
+    let tool = FakeTool::new(Some("alice:t1"));
+    let apps = FakeApps::default();
+    seed(&s, &tool, "alice:t1");
+    seed(&s, &tool, "bob:t1");
+    let swap = Swap {
+        store: &s,
+        tool: &tool,
+        apps: &apps,
+    };
+    switch(swap, "2", AT).unwrap();
+    tool.live.write("alice:t1").unwrap();
+    let before = tool.identity_calls.load(Ordering::SeqCst);
+
+    settle(swap).unwrap();
+
+    assert_eq!(tool.identity_calls.load(Ordering::SeqCst), before);
+    assert!(tool.live.previous().unwrap().is_some());
+}

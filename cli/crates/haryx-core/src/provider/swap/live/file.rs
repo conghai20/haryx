@@ -77,6 +77,33 @@ impl LiveFile {
         f()
     }
 
+    /// Read, change and write the file under one hold of the tool's lock, keeping the replaced
+    /// file beside it. `change` gets the current text and answers the new one (`None` removes the
+    /// file); it runs before anything is written, so its error leaves the file untouched.
+    pub fn update(
+        &self,
+        change: impl FnOnce(Option<&str>) -> Result<Option<String>>,
+    ) -> Result<()> {
+        self.with_lock(|| {
+            let current = self.read_unlocked()?;
+            let next = change(current.as_deref())?;
+            self.keep_previous()?;
+            match next {
+                Some(text) => {
+                    if let Some(dir) = self.path.parent() {
+                        std::fs::create_dir_all(dir)?;
+                    }
+                    fsutil::atomic_write_text(&self.path, &text, WriteOptions::default())?;
+                }
+                None => match std::fs::remove_file(&self.path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                    _ => {}
+                },
+            }
+            Ok(())
+        })
+    }
+
     fn read_unlocked(&self) -> Result<Option<String>> {
         let text = read_or_empty(&self.path)?;
         Ok((!text.trim().is_empty()).then_some(text))

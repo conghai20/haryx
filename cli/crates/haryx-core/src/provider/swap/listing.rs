@@ -53,14 +53,15 @@ pub fn account_json(a: &Account, view: &ListView<'_>) -> Value {
 /// Each signed-in slot's usage, read from its sealed sign-in. A tool without usage (Zed) gives an
 /// empty map. Errors are kept per slot, in words.
 pub fn read_usage(store: &SwapStore, tool: &dyn Tool, accounts: &[Account]) -> UsageBySlot {
+    let now = jiff::Timestamp::now().as_second();
     accounts
         .iter()
         .filter(|a| a.signed_in)
         .filter_map(|a| {
-            let reading = store
-                .sealed(a)
-                .and_then(|secret| tool.usage(&secret))
-                .map_err(|e| e.to_string());
+            // A parked sign-in near expiry is refreshed (and sealed) first.
+            let reading = super::refresh::fresh_sign_in(store, tool, a, now)
+                .map_err(|e| e.to_string())
+                .and_then(|secret| tool.usage(&secret).map_err(|e| e.to_string()));
             match reading {
                 Ok(None) => None,
                 Ok(Some(u)) => Some((a.num, Ok(u))),

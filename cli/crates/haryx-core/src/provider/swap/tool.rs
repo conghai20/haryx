@@ -152,10 +152,20 @@ pub trait Tool: Send + Sync {
     fn warnings(&self) -> Vec<String> {
         Vec::new()
     }
-    /// A refreshed sign-in when it is near expiry, `None` when it needs none or never expires.
-    // wave1: nothing calls `refresh` yet; the Grok task wires it (under `provider::lease`).
-    fn refresh(&self, _secret: &Secret) -> Result<Option<Secret>> {
-        Ok(None)
+    /// Whether a sign-in is near expiry and can be refreshed (a parked one, before use).
+    fn needs_refresh(&self, _secret: &Secret, _now: i64) -> bool {
+        false
+    }
+    /// The refreshed sign-in. Only [`super::refresh::fresh_sign_in`] calls this, under the
+    /// switch lock and the refresh lease, and seals the answer before anything uses it.
+    fn refresh(
+        &self,
+        _secret: &Secret,
+        _now: i64,
+    ) -> std::result::Result<Secret, super::refresh::RefreshError> {
+        Err(super::refresh::RefreshError::Transient(
+            "this tool's sign-ins are not refreshed".into(),
+        ))
     }
 }
 

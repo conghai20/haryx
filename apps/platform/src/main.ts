@@ -1,10 +1,9 @@
 import { mount } from "svelte";
-import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
-import "@fontsource-variable/space-grotesk";
+import "./assets/albula.css";
 import "./app.css";
 import App from "./App.svelte";
-import { followSystemTheme } from "./lib/theme";
+import { theme } from "./lib/theme.svelte";
 
-followSystemTheme(document.documentElement, window.matchMedia("(prefers-color-scheme: dark)"));
+theme.start();
 mount(App, { target: document.getElementById("app")! });

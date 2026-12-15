@@ -1,0 +1,111 @@
+---
+// The mascots: every account gets one, and its mood is the account's state. Drawn from the apps'
+// own sprite data (Mascot.astro).
+import Mascot from "./Mascot.astro";
+import type { Mood } from "../../../windows/src/lib/mascot";
+
+// What each mood means, with the reading that puts a mascot in it (the apps' own thresholds).
+const CAST: { species: string; mood: Mood; left: number | null; says: string }[] = [
+  { species: "cat", mood: "idle", left: 62, says: "Plenty left" },
+  { species: "robot", mood: "running", left: 54, says: "Working now" },
+  { species: "frog", mood: "angry", left: 21, says: "Under a quarter" },
+  { species: "chick", mood: "tired", left: 8, says: "Nearly out" },
+  { species: "ghost", mood: "sleeping", left: 0, says: "Sleeps until reset" },
+  { species: "bunny", mood: "error", left: null, says: "Needs a sign-in" },
+];
+---
+
+<section class="mascots section" aria-labelledby="mascots-title">
+  <div class="frame">
+    <div class="sec-head sec-head--center" data-reveal>
+      <span class="eyebrow">Mascots</span>
+      <h2 id="mascots-title" class="h2">Every account has a face.</h2>
+      <p class="lede">
+        Eight pixel species, one per account. Its mood is the account's state, so you can read your accounts from the
+        corner of your eye.
+      </p>
+    </div>
+    <ol class="cast" data-stagger>
+      {
+        CAST.map((c) => (
+          <li class="member">
+            <span class="sprite" data-bob>
+              <Mascot species={c.species} mood={c.mood} class="sprite-svg" />
+            </span>
+            <span class="meter" aria-hidden="true">
+              <span class:list={["meter-fill", { "meter-fill--low": c.left !== null && c.left <= 25 }]} style={`--w:${c.left ?? 0}%`} />
+            </span>
+            <span class="left">{c.left === null ? "Signed out" : `${c.left}% left`}</span>
+            <span class="says">{c.says}</span>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  .cast {
+    list-style: none;
+    margin: clamp(48px, 6vw, 80px) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(16px, 2.4vw, 32px);
+  }
+  .member {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+  .sprite {
+    display: block;
+    width: clamp(64px, 7vw, 104px);
+    transition: transform 0.35s var(--ease-out);
+  }
+  .member:hover .sprite {
+    transform: translateY(-6px);
+  }
+  .sprite :global(.sprite-svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .meter {
+    position: relative;
+    width: 100%;
+    max-width: 120px;
+    height: 6px;
+    margin-top: 10px;
+    border-radius: 3px;
+    background: var(--track);
+    overflow: hidden;
+  }
+  .meter-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--w);
+    border-radius: 3px;
+    background: var(--live-fill);
+  }
+  .meter-fill--low {
+    background: var(--amber-fill);
+  }
+  .left {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.0625rem;
+    letter-spacing: -0.01em;
+  }
+  .says {
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+  @media (max-width: 900px) {
+    .cast {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: 40px;
+    }
+  }
+</style>

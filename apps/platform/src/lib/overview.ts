@@ -137,3 +137,19 @@ export function weekPath(points: readonly WeekPoint[], now: number, width: numbe
   const last = x(points[points.length - 1]!.at).toFixed(1);
   return { line, area: `${line} L${last} ${height} L${first} ${height} Z` };
 }
+
+/** The most accounts the Overview lists as needing attention; the rest live on Accounts. */
+export const ATTENTION_MAX = 4;
+
+/**
+ * Accounts worth a look now: any reading at 85% or more, or a reading gone stale, fullest first.
+ * The account used last is left out: the Overview shows it above.
+ */
+export function needsAttention(view: Overview, now: number): AccountOverview[] {
+  const peak = (a: AccountOverview) => Math.max(a.reading?.fiveHourPct ?? 0, a.reading?.sevenDayPct ?? 0);
+  return view.accounts
+    .filter((a) => a.id !== view.lastUsed?.id && a.reading)
+    .filter((a) => peak(a) >= 85 || isStale(a.reading!.at, now))
+    .sort((a, b) => peak(b) - peak(a))
+    .slice(0, ATTENTION_MAX);
+}

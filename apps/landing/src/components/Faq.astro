@@ -1,0 +1,117 @@
+---
+// Short answers to what people ask before installing. Facts only; each matches the docs.
+const QA = [
+  [
+    "Is HaryX free?",
+    "Yes. HaryX is free and open source under the MIT license. It doesn't change what you pay your AI providers; it helps you use the plans you already have.",
+  ],
+  [
+    "Does HaryX send my prompts anywhere?",
+    "No. HaryX sends no model requests. It keeps each login on your machine and chooses which one the official, unmodified CLI uses.",
+  ],
+  [
+    "Will it switch accounts without asking?",
+    "Only if you turn auto-switch on. It is off until you start it, and moves work only at the threshold you set.",
+  ],
+  [
+    "What does sync store on the server?",
+    "Encrypted data only. Readings, profiles and shared accounts are encrypted end to end, and unlocked only in your apps and your browser tab.",
+  ],
+  [
+    "Which systems does it run on?",
+    "A menu bar app on macOS 26 or later, a tray app on Windows 10 22H2 or 11, the haryx command on macOS, Linux and Windows, and HaryX web in any browser.",
+  ],
+  [
+    "Is HaryX made by Anthropic?",
+    "No. HaryX is an independent project, not made, endorsed or supported by Anthropic.",
+  ],
+] as const;
+---
+
+<section class="faq frame section" id="faq" aria-labelledby="faq-title">
+  <div class="sec-head" data-reveal>
+    <span class="eyebrow">Questions</span>
+    <h2 id="faq-title" class="h2">Before you install.</h2>
+  </div>
+  <div class="qa" data-stagger>
+    {
+      QA.map(([q, a]) => (
+        <details class="item">
+          <summary>
+            <span>{q}</span>
+            <span class="plus" aria-hidden="true" />
+          </summary>
+          <p>{a}</p>
+        </details>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: clamp(32px, 5vw, 80px);
+    align-items: start;
+  }
+  .qa {
+    border-top: 1px solid var(--rule);
+  }
+  .item {
+    border-bottom: 1px solid var(--rule);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 22px 0;
+    cursor: pointer;
+    list-style: none;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+    letter-spacing: -0.01em;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--live);
+    outline-offset: 4px;
+    border-radius: var(--r-tag);
+  }
+  .plus {
+    position: relative;
+    flex: none;
+    width: 28px;
+    height: 28px;
+  }
+  .plus::before,
+  .plus::after {
+    content: "";
+    position: absolute;
+    inset: 50% 6px auto;
+    height: 1.5px;
+    margin-top: -0.75px;
+    background: currentColor;
+    transition: transform 0.3s var(--ease-out);
+  }
+  .plus::after {
+    transform: rotate(90deg);
+  }
+  .item[open] .plus::after {
+    transform: rotate(0deg);
+  }
+  .item p {
+    padding: 0 48px 24px 0;
+    color: var(--ink-2);
+    max-width: 64ch;
+  }
+  @media (max-width: 900px) {
+    .faq {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

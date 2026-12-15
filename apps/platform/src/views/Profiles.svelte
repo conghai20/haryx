@@ -3,7 +3,7 @@
   import ProfileList from "../components/ProfileList.svelte";
 </script>
 
-<SyncGate what="your profiles">
+<SyncGate>
   {#snippet children(synced)}
     <ProfileList {synced} />
   {/snippet}

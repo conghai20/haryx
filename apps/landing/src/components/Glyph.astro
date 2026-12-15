@@ -1,0 +1,246 @@
+---
+// Small diagrams that say what a feature does, drawn from the product's own shapes: the tide staff
+// (a track, a fill, a "should be by now" tick), account dots, machines and the browser.
+// Ink lines for structure, cyan for the live account, amber for "ahead of pace". Decorative.
+export type GlyphKind =
+  | "usage"
+  | "switch"
+  | "pin"
+  | "relogin"
+  | "google"
+  | "codex"
+  | "swap"
+  | "carry"
+  | "skills"
+  | "brain"
+  | "web"
+  | "team";
+interface Props {
+  kind: GlyphKind;
+  class?: string;
+}
+const { kind, class: className } = Astro.props;
+---
+
+<svg class:list={["glyph", className]} viewBox="0 0 160 72" aria-hidden="true">
+  {
+    kind === "usage" && (
+      <g>
+        <rect class="track" x="4" y="16" width="152" height="8" rx="4" />
+        <rect class="live" x="4" y="16" width="94" height="8" rx="4" />
+        <line class="tick" x1="110" y1="10" x2="110" y2="30" />
+        <rect class="track" x="4" y="46" width="152" height="8" rx="4" />
+        <rect class="warn" x="4" y="46" width="134" height="8" rx="4" />
+        <line class="tick" x1="104" y1="40" x2="104" y2="60" />
+      </g>
+    )
+  }
+  {
+    kind === "switch" && (
+      <g>
+        <circle class="dot" cx="20" cy="18" r="9" />
+        <circle class="dot" cx="20" cy="54" r="9" />
+        <circle class="dot dot--live" cx="140" cy="36" r="11" />
+        <path class="line" d="M32 54 C 80 54, 90 36, 124 36" />
+        <path class="line line--faint" d="M32 18 C 70 18, 90 30, 124 34" />
+        <path class="arrow" d="M116 30 L126 36 L116 42" />
+      </g>
+    )
+  }
+  {
+    kind === "pin" && (
+      <g>
+        <path class="line" d="M6 22 h28 l8 8 h56 v34 h-92 z" />
+        <circle class="dot dot--live" cx="52" cy="47" r="9" />
+        <path class="line line--faint" d="M110 47 h44" />
+        <rect class="term" x="118" y="14" width="40" height="28" rx="4" />
+        <path class="line" d="M126 24 l6 4 -6 4" />
+      </g>
+    )
+  }
+  {
+    kind === "relogin" && (
+      <g>
+        <path class="line" d="M108 36 a28 28 0 1 1 -8 -20" />
+        <path class="arrow" d="M92 10 L102 16 L96 26" />
+        <circle class="dot dot--live" cx="80" cy="36" r="10" />
+        <circle class="dot" cx="140" cy="36" r="7" />
+        <circle class="dot" cx="20" cy="36" r="7" />
+      </g>
+    )
+  }
+  {
+    kind === "google" && (
+      <g>
+        <rect class="track" x="40" y="12" width="116" height="7" rx="3.5" />
+        <rect class="live" x="40" y="12" width="60" height="7" rx="3.5" />
+        <rect class="track" x="40" y="32" width="116" height="7" rx="3.5" />
+        <rect class="fill" x="40" y="32" width="88" height="7" rx="3.5" />
+        <rect class="track" x="40" y="52" width="116" height="7" rx="3.5" />
+        <rect class="fill" x="40" y="52" width="30" height="7" rx="3.5" />
+        <circle class="dot dot--live" cx="14" cy="15.5" r="7" />
+        <circle class="dot" cx="14" cy="35.5" r="7" />
+        <circle class="dot" cx="14" cy="55.5" r="7" />
+      </g>
+    )
+  }
+  {
+    kind === "codex" && (
+      <g>
+        <text class="label" x="4" y="22">5h</text>
+        <rect class="track" x="34" y="13" width="122" height="8" rx="4" />
+        <rect class="live" x="34" y="13" width="48" height="8" rx="4" />
+        <text class="label" x="4" y="56">week</text>
+        <rect class="track" x="34" y="47" width="122" height="8" rx="4" />
+        <rect class="fill" x="34" y="47" width="84" height="8" rx="4" />
+      </g>
+    )
+  }
+  {
+    kind === "swap" && (
+      <g>
+        <circle class="dot dot--soon" cx="28" cy="36" r="13" />
+        <circle class="dot dot--soon" cx="80" cy="36" r="13" />
+        <circle class="dot dot--soon" cx="132" cy="36" r="13" />
+        <path class="line line--faint" d="M41 36 h26 M93 36 h26" />
+      </g>
+    )
+  }
+  {
+    kind === "carry" && (
+      <g>
+        <rect class="term" x="4" y="14" width="52" height="34" rx="4" />
+        <path class="line" d="M0 54 h60" />
+        <rect class="term" x="104" y="14" width="52" height="34" rx="4" />
+        <path class="line" d="M100 54 h60" />
+        <path class="line line--live" d="M64 31 h30" />
+        <path class="arrow arrow--live" d="M88 25 L96 31 L88 37" />
+        <rect class="live" x="18" y="24" width="24" height="5" rx="2.5" />
+        <rect class="live" x="118" y="24" width="24" height="5" rx="2.5" />
+      </g>
+    )
+  }
+  {
+    kind === "skills" && (
+      <g>
+        <circle class="dot dot--live" cx="80" cy="36" r="12" />
+        <circle class="dot" cx="16" cy="14" r="7" />
+        <circle class="dot" cx="16" cy="58" r="7" />
+        <circle class="dot" cx="144" cy="14" r="7" />
+        <circle class="dot" cx="144" cy="58" r="7" />
+        <path class="line line--faint" d="M23 17 L68 32 M23 55 L68 40 M137 17 L92 32 M137 55 L92 40" />
+      </g>
+    )
+  }
+  {
+    kind === "brain" && (
+      <g>
+        <rect class="term" x="4" y="10" width="40" height="52" rx="4" />
+        <path class="line line--faint" d="M12 24 h24 M12 34 h24 M12 44 h16" />
+        <rect class="term" x="116" y="10" width="40" height="52" rx="4" />
+        <path class="line line--faint" d="M124 24 h24 M124 34 h24 M124 44 h16" />
+        <path class="line line--live" d="M52 30 h56" />
+        <path class="line line--live" d="M108 42 h-56" />
+        <path class="arrow arrow--live" d="M100 25 L108 30 L100 35" />
+        <path class="arrow arrow--live" d="M60 37 L52 42 L60 47" />
+      </g>
+    )
+  }
+  {
+    kind === "web" && (
+      <g>
+        <rect class="term" x="4" y="8" width="34" height="22" rx="3" />
+        <rect class="term" x="4" y="42" width="34" height="22" rx="3" />
+        <rect class="term" x="96" y="8" width="60" height="56" rx="5" />
+        <path class="line" d="M96 20 h60" />
+        <path class="line line--live" d="M42 19 C 66 19, 70 36, 92 36 M42 53 C 66 53, 70 36, 92 36" />
+        <rect class="live" x="104" y="30" width="30" height="5" rx="2.5" />
+        <rect class="fill" x="104" y="42" width="44" height="5" rx="2.5" />
+        <rect class="fill" x="104" y="52" width="20" height="5" rx="2.5" />
+      </g>
+    )
+  }
+  {
+    kind === "team" && (
+      <g>
+        <circle class="dot dot--live" cx="22" cy="36" r="12" />
+        <circle class="dot" cx="132" cy="12" r="8" />
+        <circle class="dot" cx="132" cy="36" r="8" />
+        <circle class="dot" cx="132" cy="60" r="8" />
+        <path class="line line--live" d="M36 36 C 80 36, 90 12, 122 12 M36 36 H122 M36 36 C 80 36, 90 60, 122 60" />
+        <rect class="lock" x="70" y="30" width="14" height="12" rx="2" />
+        <path class="line" d="M73 30 v-4 a4 4 0 0 1 8 0 v4" />
+      </g>
+    )
+  }
+</svg>
+
+<style>
+  .glyph {
+    display: block;
+    width: 100%;
+    max-width: 200px;
+    height: auto;
+    overflow: visible;
+  }
+  .track {
+    fill: var(--track);
+  }
+  .fill {
+    fill: var(--ink-3);
+    opacity: 0.55;
+  }
+  .live {
+    fill: var(--live-fill);
+  }
+  .warn {
+    fill: var(--amber-fill);
+  }
+  .tick {
+    stroke: var(--ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .dot {
+    fill: var(--ground);
+    stroke: var(--ink-3);
+    stroke-width: 2;
+  }
+  .dot--live {
+    fill: var(--live-fill);
+    stroke: none;
+  }
+  .dot--soon {
+    stroke-dasharray: 3 4;
+  }
+  .line,
+  .arrow {
+    fill: none;
+    stroke: var(--ink-3);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .line--faint {
+    opacity: 0.45;
+  }
+  .line--live,
+  .arrow--live {
+    stroke: var(--live-fill);
+  }
+  .arrow {
+    stroke: var(--ink);
+  }
+  .term {
+    fill: none;
+    stroke: var(--ink-3);
+    stroke-width: 2;
+  }
+  .lock {
+    fill: var(--ink);
+  }
+  .label {
+    fill: var(--ink-3);
+    font: 500 11px var(--font-text);
+  }
+</style>

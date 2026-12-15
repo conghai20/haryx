@@ -1,17 +1,23 @@
 <script lang="ts">
-  // The split: the hero on the left (the account read last, or the passphrase form), the sections on
-  // the right. On phones the hero sits above the sections.
+  // The console shell: a fixed sidebar (sections, Jump to, the account used last, you) and the
+  // section in a scrolling column beside it. On phones the sidebar is a drawer under a top bar.
   import { onMount, tick } from "svelte";
+  import MenuIcon from "@lucide/svelte/icons/menu";
   import SearchIcon from "@lucide/svelte/icons/search";
+  import * as Sheet from "$lib/components/ui/sheet/index.js";
   import { auth } from "./lib/auth.svelte";
   import { clock } from "./lib/clock.svelte";
   import { overview } from "./lib/overview";
-  import { phoneHero, SECTIONS, sectionFromHash, type SectionId } from "./lib/sections";
+  import { SECTIONS, sectionFromHash, type SectionId } from "./lib/sections";
   import { vault } from "./lib/vault.svelte";
-  import Hero from "./components/Hero.svelte";
-  import TideLine from "./components/brand/TideLine.svelte";
+  import Sidebar from "./components/shell/Sidebar.svelte";
+  import ThemeMenu from "./components/shell/ThemeMenu.svelte";
+  import Wordmark from "./components/brand/Wordmark.svelte";
+  import WeekTideLine from "./components/brand/WeekTideLine.svelte";
+  import { reveal } from "./lib/motion";
   import AccountSheet from "./components/AccountSheet.svelte";
   import CommandMenu from "./components/CommandMenu.svelte";
+  import Overview from "./views/Overview.svelte";
   import Accounts from "./views/Accounts.svelte";
   import Usage from "./views/Usage.svelte";
   import Profiles from "./views/Profiles.svelte";
@@ -36,22 +42,25 @@
   }
   let openId = $state<string | null>(null);
   let searching = $state(false);
+  let drawer = $state(false);
   let heading = $state<HTMLHeadingElement>();
-  let tabs = $state<HTMLElement>();
-  // The phone tab bar scrolls sideways; a fade on the edge that has more tabs past it says so.
-  let moreStart = $state(false);
-  let moreEnd = $state(false);
-  function measureTabs() {
-    if (!tabs) return;
-    moreStart = tabs.scrollLeft > 1;
-    moreEnd = tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1;
-  }
 
   const view = $derived(vault.synced ? overview(vault.synced, clock.now) : null);
   const opened = $derived(view?.accounts.find((a) => a.id === openId) ?? null);
   const active = $derived(SECTIONS.find((s) => s.id === current)!);
-  const compactHero = $derived(phoneHero(current, vault.state) === "compact");
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  const count = $derived(current === "accounts" && view ? view.accounts.length : null);
+
+  /** What each page is for, under its title. */
+  const LEDE: Record<SectionId, string> = {
+    overview: "The account you used last and how every account filled this week. Readings are the newest your machines synced, not live.",
+    accounts: "Every synced account with its newest 5-hour and week readings and the machines that use it.",
+    usage: "Tokens each account used, by month, added up across your machines.",
+    profiles: "Setup profiles saved from the HaryX app, to apply on another machine.",
+    team: "Share accounts with the people you work with.",
+    machines: "The Macs and PCs signed in to HaryX with this account.",
+    privacy: "What HaryX keeps for you, what you allowed, and your data.",
+  };
 
   $effect(() => {
     document.title = joining ? "Join a team · HaryX" : `${active.label} · HaryX`;
@@ -61,8 +70,9 @@
     const stop = vault.track();
     const onHash = async () => {
       current = sectionFromHash(location.hash);
+      drawer = false;
       await tick();
-      tabs?.querySelector("[aria-current=page]")?.scrollIntoView({ inline: "center", block: "nearest" });
+      document.getElementById("main")?.scrollTo({ top: 0 });
       heading?.focus({ preventScroll: true });
     };
     const onKey = (e: KeyboardEvent) => {
@@ -73,26 +83,23 @@
     };
     addEventListener("hashchange", onHash);
     addEventListener("keydown", onKey);
-    addEventListener("resize", measureTabs);
     void auth.init();
     return () => {
       stop();
       removeEventListener("hashchange", onHash);
       removeEventListener("keydown", onKey);
-      removeEventListener("resize", measureTabs);
     };
-  });
-
-  $effect(() => {
-    if (!tabs) return;
-    tabs.querySelector("[aria-current=page]")?.scrollIntoView({ inline: "center", block: "nearest" });
-    measureTabs();
   });
 
   $effect(() => {
     if (auth.status !== "signedIn") return;
     void vault.loadConsents().then(() => vault.loadMachines());
   });
+
+  const openAccount = (id: string) => {
+    drawer = false;
+    openId = id;
+  };
 </script>
 
 {#if auth.status === "starting"}
@@ -102,64 +109,69 @@
 {:else if joining}
   <Join target={joinTarget} onDone={leaveJoin} />
 {:else}
-  <a href="#content" class="bg-ink text-background sr-only z-50 px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
-  <div class="relative min-h-dvh [--bar:5rem] lg:grid lg:grid-cols-[minmax(26rem,40%)_1fr]">
-    <div class="border-rule lg:border-r"><Hero {view} compact={compactHero} onOpenAccount={(id) => (openId = id)} /></div>
-    <div class="pointer-events-none -my-3 h-10 lg:hidden" aria-hidden="true"><TideLine class="h-10" /></div>
+  <a href="#main" class="bg-panel text-ink sr-only z-50 rounded-xl px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
 
-    <div class="pointer-events-none fixed inset-x-0 top-[calc(var(--bar)+1rem)] z-30 hidden h-6 lg:block" aria-hidden="true"><TideLine class="h-6" /></div>
+  <div class="bg-rail flex h-dvh overflow-hidden">
+    <aside class="hidden w-[248px] shrink-0 lg:block" aria-label="HaryX">
+      <Sidebar {current} {view} {isMac} onSearch={() => (searching = true)} onOpenAccount={openAccount} />
+    </aside>
 
-    <div class="relative z-10 min-w-0">
-      <div class="bg-background border-rule sticky top-0 z-20 border-b px-4 sm:px-8 lg:border-b-0 lg:px-14 lg:pb-10">
-        <div class="flex items-end justify-between gap-6 lg:h-(--bar)">
-          <nav
-            aria-label="Sections"
-            bind:this={tabs}
-            onscroll={measureTabs}
-            class="tab-scroller -mb-px flex min-w-0 gap-6 overflow-x-auto pt-4 pr-6 sm:gap-8 lg:mb-0 lg:pt-0 lg:pr-0"
-            class:more-start={moreStart}
-            class:more-end={moreEnd}
-          >
-            {#each SECTIONS as s (s.id)}
-              <a
-                href="#{s.id}"
-                aria-current={s.id === current ? "page" : undefined}
-                class="border-b-2 pb-4 text-[15px] font-medium whitespace-nowrap no-underline transition-colors {s.id === current ? 'border-ink text-ink' : 'text-ink-3 hover:text-ink border-transparent'}"
-              >{s.label}</a>
-            {/each}
-          </nav>
-          <button
-            class="border-rule text-ink-3 hover:text-ink hover:border-rule-strong mb-3 hidden h-9 shrink-0 items-center gap-3 rounded-[2px] border px-3 text-sm transition-colors md:flex"
-            onclick={() => (searching = true)}
-          >
-            <SearchIcon class="size-4" aria-hidden="true" />
-            Jump to
-            <kbd class="border-rule rounded-[2px] border px-1.5 font-mono text-[11px]">{isMac ? "⌘" : "Ctrl"} K</kbd>
-          </button>
+    <div class="flex min-w-0 flex-1 flex-col lg:py-2 lg:pr-2">
+      <!-- Phones: a top bar with the drawer and Jump to. -->
+      <header class="bg-rail flex h-14 shrink-0 items-center justify-between gap-3 px-3 lg:hidden">
+        <button class="text-ink-2 hover:text-ink hover:bg-panel grid size-10 place-items-center rounded-xl" onclick={() => (drawer = true)} aria-label="Open navigation">
+          <MenuIcon class="size-5" aria-hidden="true" />
+        </button>
+        <a href="https://haryx.wecoap.com" class="text-ink text-[16px] no-underline" aria-label="HaryX home page"><Wordmark /></a>
+<div class="flex items-center">
+          <ThemeMenu />
+        <button class="text-ink-2 hover:text-ink hover:bg-panel grid size-10 place-items-center rounded-xl" onclick={() => (searching = true)} aria-label="Jump to">
+          <SearchIcon class="size-5" aria-hidden="true" />
+        </button>
         </div>
-      </div>
+      </header>
 
-      <main id="content" class="px-4 pt-6 pb-24 sm:px-8 lg:px-14 lg:pt-8">
-        <h2 bind:this={heading} tabindex="-1" class="figure mb-4 text-[clamp(1.75rem,3vw,2.75rem)] outline-none sm:mb-8">
-          {active.label}{#if current === "accounts" && view}<span class="text-ink-3 ml-3 align-baseline">{view.accounts.length}</span>{/if}
-        </h2>
-        {#if current === "accounts"}
-          <Accounts {view} onOpen={(id) => (openId = id)} />
-        {:else if current === "usage"}
-          <Usage />
-        {:else if current === "profiles"}
-          <Profiles />
-        {:else if current === "team"}
-          <Team />
-        {:else if current === "machines"}
-          <Machines />
-        {:else}
-          <Privacy />
-        {/if}
+      <main id="main" class="bg-background lg:border-panel-edge relative min-h-0 flex-1 overflow-y-auto lg:rounded-3xl lg:border" tabindex="-1">
+        {#key current}
+        <div class="mx-auto w-full max-w-[1320px] px-4 pt-6 pb-16 sm:px-8 sm:pt-9 lg:px-10" use:reveal>
+          <div class="relative mb-6 sm:mb-8" data-reveal>
+            <h1 bind:this={heading} tabindex="-1" class="figure text-[clamp(1.75rem,2.6vw,2.25rem)] leading-tight outline-none">
+              {active.label}{#if count !== null}<span class="text-ink-3 ml-2.5">{count}</span>{/if}
+            </h1>
+            <p class="text-ink-2 mt-1.5 max-w-2xl text-[15px]">{LEDE[current]}</p>
+            {#if current === "overview" && view?.lastUsed && view.lastUsed.week.length >= 2}
+              <div class="pointer-events-none mt-5 h-5" aria-hidden="true"><WeekTideLine points={view.lastUsed.week} /></div>
+            {/if}
+          </div>
+
+          {#if current === "overview"}
+            <Overview {view} onOpen={openAccount} />
+          {:else if current === "accounts"}
+            <Accounts {view} onOpen={openAccount} />
+          {:else if current === "usage"}
+            <Usage />
+          {:else if current === "profiles"}
+            <Profiles />
+          {:else if current === "team"}
+            <Team />
+          {:else if current === "machines"}
+            <Machines />
+          {:else}
+            <Privacy />
+          {/if}
+        </div>
+        {/key}
       </main>
     </div>
   </div>
 
+  <Sheet.Root bind:open={drawer}>
+    <Sheet.Content side="left" class="bg-rail w-[280px] p-0">
+      <Sheet.Title class="sr-only">Navigation</Sheet.Title>
+      <Sidebar {current} {view} {isMac} onSearch={() => { drawer = false; searching = true; }} onOpenAccount={openAccount} onNavigate={() => (drawer = false)} />
+    </Sheet.Content>
+  </Sheet.Root>
+
   <AccountSheet account={opened} onClose={() => (openId = null)} />
-  <CommandMenu bind:open={searching} sections={SECTIONS} {view} onOpenAccount={(id) => { location.hash = "#accounts"; openId = id; }} />
+  <CommandMenu bind:open={searching} sections={SECTIONS} {view} onOpenAccount={openAccount} />
 {/if}

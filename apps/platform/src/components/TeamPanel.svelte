@@ -42,6 +42,7 @@
   let team = $state<TeamDetail | null>(null);
   let failed = $state(false);
   let prints = $state<Record<string, FingerprintCheck>>({});
+  const mismatched = $derived(Object.values(prints).filter((c) => c.state === "mismatch").length);
   let confirming = $state<Pending | null>(null);
   let busy = $state(false);
   let actionError = $state("");
@@ -193,7 +194,11 @@
   {#if !c || c.state === "missing"}
     <span class="text-ink-3">no key published yet</span>
   {:else if c.state === "mismatch"}
-    <span class="text-red-text" role="alert">Fingerprint mismatch: HaryX says <span class="font-mono">{c.claimed}</span>, the key gives <span class="font-mono">{c.value}</span>. Don't approve or share until this is explained.</span>
+    <span class="bg-red/12 text-red-text rounded px-1.5 py-0.5 text-xs font-semibold">Key mismatch</span>
+    <details class="text-ink-3 mt-1 text-xs">
+      <summary class="cursor-pointer select-none">Show fingerprints</summary>
+      <p class="mt-1">HaryX says <span class="font-mono">{c.claimed}</span>; the key gives <span class="font-mono">{c.value}</span>.</p>
+    </details>
   {:else}
     <span class="font-mono">{c.value}</span>
   {/if}
@@ -204,8 +209,8 @@
 {:else if failed}
   <State kind="error" title="Could not load this team" onAction={load} />
 {:else if team}
-  <div class="grid gap-10">
-    <section aria-labelledby="team-h" class="border-rule grid gap-4 border-t pt-6">
+  <div class="grid gap-4 xl:gap-5">
+    <section aria-labelledby="team-h" class="panel grid gap-4 p-6 sm:p-8">
       {#if renaming}
         <form class="flex flex-wrap gap-2" onsubmit={rename}>
           <label class="sr-only" for="team-rename">Team name</label>
@@ -217,7 +222,7 @@
         {#if renameError}<p class="text-red-text text-sm" role="alert">{renameError}</p>{/if}
       {:else}
         <div class="flex flex-wrap items-center justify-between gap-4">
-          <h3 id="team-h" class="text-2xl font-semibold">{team.name}</h3>
+          <h3 id="team-h" class="figure text-2xl">{team.name}</h3>
           {#if isAdmin}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
@@ -239,26 +244,34 @@
       {/if}
       <p class="text-ink-2 text-sm">
         Your fingerprint:
-        {#if mine?.state === "ok"}<span class="text-ink font-mono text-[15px]">{mine.value}</span>{:else if me}{@render print(me)}{:else}<span class="text-ink-3">not shown</span>{/if}.
+        {#if mine?.state === "ok"}<span class="text-ink font-mono text-[15px]">{mine.value}</span>{:else if me}{@render print(me)}{:else}<span class="text-ink-3">not published yet; open HaryX on a signed-in Mac or PC to publish it</span>{/if}.
         Admins compare it with you before they approve you.
       </p>
       <p class="text-ink-2 text-sm" role="status">{notice.text}</p>
     </section>
 
+    {#if mismatched > 0}
+      <section class="border-red/40 bg-red/6 grid gap-1 rounded-xl border px-5 py-4 text-sm" role="alert">
+        <p class="text-red-text font-semibold">{mismatched === 1 ? "One member's key" : `${mismatched} members' keys`} don't match the fingerprint HaryX published.</p>
+        <p class="text-ink-2">Don't approve or share with them yet. Ask each to open HaryX on their Mac or PC so it publishes its key again, then compare fingerprints with them by a channel you trust.</p>
+      </section>
+    {/if}
+
     {#if waiting.length > 0}
-      <section aria-labelledby="team-waiting-h" class="grid gap-3">
-        <h3 id="team-waiting-h" class="text-lg font-semibold">Waiting for approval <span class="text-ink-3 ml-1 font-normal">{waiting.length}</span></h3>
+      <section aria-labelledby="team-waiting-h" class="panel grid gap-3 px-6 pt-6 pb-2 sm:px-8">
+        <h3 id="team-waiting-h" class="text-base font-semibold">Waiting for approval <span class="text-ink-3 ml-1 font-normal">{waiting.length}</span></h3>
         <p class="text-ink-2 max-w-[40rem] text-sm">Approve only after the person reads you the fingerprint from their HaryX app and it matches the one here.</p>
-        <ul class="border-rule border-b">
+        <ul class="divide-rule divide-y">
           {#each waiting as m (m.userId)}
-            <li class="border-rule flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t py-4">
+            <li class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
               <div class="grid min-w-0 flex-[1_1_18rem] gap-1">
                 <p class="text-[17px] font-semibold break-words">{m.label}</p>
                 <p class="text-sm">{@render print(m)}</p>
                 <p class="text-ink-3 text-sm">Asked <time datetime={m.joinedAt}>{exactTime(m.joinedAt)}</time></p>
               </div>
               <div class="flex flex-wrap gap-2">
-                <Button onclick={() => ask("approve", m)} disabled={blocked(m)} title={blocked(m) ? "The fingerprint can't be checked" : undefined}>Approve</Button>
+                <Button onclick={() => ask("approve", m)} disabled={blocked(m)}>Approve</Button>
+                {#if blocked(m)}<span class="text-ink-3 self-center text-xs">Waiting for a key that checks out</span>{/if}
                 <Button variant="destructive-outline" onclick={() => ask("remove", m)}>Decline</Button>
               </div>
             </li>
@@ -267,11 +280,11 @@
       </section>
     {/if}
 
-    <section aria-labelledby="team-members-h" class="grid gap-3">
-      <h3 id="team-members-h" class="text-lg font-semibold">Members <span class="text-ink-3 ml-1 font-normal">{listed.length}</span></h3>
-      <ul class="border-rule border-b">
+    <section aria-labelledby="team-members-h" class="panel grid gap-3 px-6 pt-6 pb-2 sm:px-8">
+      <h3 id="team-members-h" class="text-base font-semibold">Members <span class="text-ink-3 ml-1 font-normal">{listed.length}</span></h3>
+      <ul class="divide-rule divide-y">
         {#each listed as m (m.userId)}
-          <li class="border-rule flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t py-5">
+          <li class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5">
             <div class="grid min-w-0 flex-[1_1_18rem] gap-1">
               <p class="flex flex-wrap items-baseline gap-x-3 text-[17px] font-semibold">
                 <span class="break-words">{m.label}</span>
@@ -286,7 +299,8 @@
             {#if isAdmin && m.userId !== auth.userId}
               <div class="flex flex-wrap gap-2">
                 {#if m.status === "pending"}
-                  <Button onclick={() => ask("approve", m)} disabled={blocked(m)} title={blocked(m) ? "The fingerprint can't be checked" : undefined}>Approve</Button>
+                  <Button onclick={() => ask("approve", m)} disabled={blocked(m)}>Approve</Button>
+                {#if blocked(m)}<span class="text-ink-3 self-center text-xs">Waiting for a key that checks out</span>{/if}
                 {:else if m.role === "member"}
                   <Button variant="ghost" onclick={() => ask("promote", m)}>Make admin</Button>
                 {:else}
@@ -302,8 +316,8 @@
       </ul>
     </section>
 
-    <section aria-labelledby="team-shares-h" class="grid gap-3">
-      <h3 id="team-shares-h" class="text-lg font-semibold">Shared accounts <span class="text-ink-3 ml-1 font-normal">{accounts.length}</span></h3>
+    <section aria-labelledby="team-shares-h" class="panel grid gap-3 px-6 pt-6 pb-2 sm:px-8">
+      <h3 id="team-shares-h" class="text-base font-semibold">Shared accounts <span class="text-ink-3 ml-1 font-normal">{accounts.length}</span></h3>
       {#if accounts.length === 0}
         <p class="text-ink-3 max-w-[40rem] text-sm">{isAdmin ? "Nothing shared yet. Share a setup-token or API-key account from the HaryX app." : "Nothing is shared with you in this team yet."}</p>
       {:else}
@@ -312,11 +326,11 @@
         {:else if names === "failed"}
           <p class="text-red-text max-w-[40rem] text-sm" role="alert">Could not read the account names. Reload the page to try again.</p>
         {/if}
-        <ul class="border-rule border-b">
+        <ul class="divide-rule divide-y">
           {#each accounts as a (a.shareId)}
             {@const l = labels.get(a.shareId)}
             {@const s = shaped?.shares.find((x) => x.shareId === a.shareId)}
-            <li class="border-rule grid gap-1 border-t py-4">
+            <li class="grid gap-1 py-4">
               <p class={["text-[17px] font-semibold break-words", !l && "text-ink-2"]}>{nameOf(a.shareId)}</p>
               <p class="text-ink-3 text-sm break-words">
                 {#if l}{l.kind === "api-key" ? "API key" : "Setup token"}{l.alias ? ` · ${l.email}` : ""} ·{/if}

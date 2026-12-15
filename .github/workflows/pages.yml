@@ -9,10 +9,14 @@ on:
     branches: [main]
     paths:
       - "apps/landing/**"
+      - "apps/windows/src/lib/**"
+      - "packages/mascots/**"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "apps/landing/**"
+      - "apps/windows/src/lib/**"
+      - "packages/mascots/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -28,6 +32,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # The site draws the mascots with the Windows app's renderer (apps/windows/src/lib/mascot.ts),
+      # and Vite reads that folder's tsconfig, which extends @tsconfig/svelte: install its packages.
+      - run: npm ci --ignore-scripts
+        working-directory: apps/windows
       - uses: withastro/action@v6
         with:
           path: ./apps/landing

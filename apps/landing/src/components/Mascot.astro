@@ -1,0 +1,18 @@
+---
+// A pixel mascot drawn as SVG at build time, from the same sprite data and renderer the apps use
+// (apps/windows/src/lib/mascot.ts), so the site's mascots are the apps' mascots.
+import { CANVAS, pixels, stillPose, type Mood } from "../../../windows/src/lib/mascot";
+
+interface Props {
+  species: string;
+  mood?: Mood;
+  hue?: number | null;
+  class?: string;
+}
+const { species, mood = "idle", hue = null, class: className } = Astro.props;
+const grid = pixels({ species, hue }, stillPose(mood));
+---
+
+<svg class={className} viewBox={`0 0 ${CANVAS} ${CANVAS}`} shape-rendering="crispEdges" aria-hidden="true">
+  {grid.map((row, y) => row.map((c, x) => c && <rect x={x} y={y} width="1.02" height="1.02" fill={c} />))}
+</svg>

@@ -62,8 +62,6 @@
   }
 </script>
 
-<p class="text-ink-2 mb-10 max-w-2xl">What HaryX may keep for you, your data export, and your WeCoAp account. Each choice is yours and can be changed here at any time.</p>
-
 {#if consents === null && !failed}
   <State kind="loading" />
 {:else if failed}
@@ -71,13 +69,14 @@
 {:else}
   {#if actionError && !withdrawing}<p class="text-red-text mb-4 text-sm" role="alert">{actionError}</p>{/if}
   <p class="text-ink-2 text-sm empty:mb-0 mb-4" role="status">{notice.text}</p>
-  <div class="max-w-3xl">
+  <h2 class="text-ink-3 mb-3 px-1 text-xs font-medium">What HaryX may keep · each choice is yours and can be changed here at any time</h2>
+  <div class="panel divide-rule grid max-w-4xl divide-y px-6 sm:px-8">
     {#each consents! as c (c.purpose)}
-      <section class="border-rule grid gap-3 border-t py-8 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="consent-{c.purpose}">
+      <section class="grid gap-3 py-7 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="consent-{c.purpose}">
         <div class="grid gap-2">
-          <h3 id="consent-{c.purpose}" class="flex items-center gap-3 text-lg font-semibold">
+          <h3 id="consent-{c.purpose}" class="flex items-center gap-2.5 text-base font-semibold">
             {PURPOSES[c.purpose].title}
-            <span class="text-sm font-medium {c.granted ? 'text-live-text' : 'text-ink-3'}">{c.granted ? "On" : "Off"}</span>
+            <span class="rounded-md px-1.5 py-0.5 text-xs font-medium {c.granted ? 'bg-live-wash text-live-text' : 'bg-secondary text-ink-3'}">{c.granted ? "On" : "Off"}</span>
           </h3>
           <p class="text-ink-2 max-w-xl">{PURPOSES[c.purpose].grants}</p>
           {#if c.at}<p class="text-ink-3 text-sm">{c.granted ? "Allowed" : "Withdrawn"} <time datetime={c.at}>{exactTime(c.at)}</time> · policy of {c.version}</p>{/if}
@@ -105,22 +104,25 @@
   </div>
 {/if}
 
-<section class="border-rule grid max-w-3xl gap-3 border-t py-8 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="your-data">
+<h2 class="text-ink-3 mt-8 mb-3 px-1 text-xs font-medium">Your data and account</h2>
+<div class="panel divide-rule grid max-w-4xl divide-y px-6 sm:px-8">
+<section class="grid gap-3 py-7 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="your-data">
   <div class="grid gap-2">
-    <h3 id="your-data" class="text-lg font-semibold">Your data</h3>
+    <h3 id="your-data" class="text-base font-semibold">Your data</h3>
     <p class="text-ink-2 max-w-xl">Download everything HaryX holds about you as one JSON file. HaryX keeps your verified email to send account mail: a welcome, new sign-ins, the first upload of encrypted sync data from each new sign-in, machines signed out, a receipt when you withdraw a consent or reset sync, a notice when HaryX's privacy policy changes, and a warning 30 and 7 days before it erases your data after 12 months without use. Release mail is sent only if you allow it above.</p>
     {#if exportError}<p class="text-red-text text-sm" role="alert">{exportError}</p>{/if}
   </div>
   <div class="sm:pt-1"><Button variant="outline" onclick={download}>Download my data</Button></div>
 </section>
 
-<section class="border-rule grid max-w-3xl gap-3 border-t border-b py-8 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="wecoap-account">
+<section class="grid gap-3 py-7 sm:grid-cols-[1fr_auto] sm:gap-x-10" aria-labelledby="wecoap-account">
   <div class="grid gap-2">
-    <h3 id="wecoap-account" class="text-lg font-semibold">Your WeCoAp account</h3>
+    <h3 id="wecoap-account" class="text-base font-semibold">Your WeCoAp account</h3>
     <p class="text-ink-2 max-w-xl">Password, sign-in methods, sessions and deleting your account are managed by WeCoAp. Deleting it removes your WeCoAp ID for every WeCoAp product.</p>
   </div>
   <div class="sm:pt-1"><Button variant="outline" href={accountConsoleUrl()} target="_blank" rel="noopener">Open WeCoAp account</Button></div>
 </section>
+</div>
 
 <AlertDialog.Root open={withdrawing !== null} onOpenChange={(open) => { if (!open && !busy) withdrawing = null; }}>
   <AlertDialog.Content>

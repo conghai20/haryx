@@ -104,6 +104,89 @@ function playHero(): void {
     .add(() => tide.classList.add("is-swelling"));
 }
 
+/** The product shot leans back under the headline and stands upright as the page scrolls. */
+function setupStage(): void {
+  const shot = document.querySelector<HTMLElement>("[data-shot]");
+  if (!shot || !animate) return;
+  gsap.fromTo(
+    shot,
+    { rotateX: 16, scale: 0.94, y: 24 },
+    {
+      rotateX: 0,
+      scale: 1,
+      y: 0,
+      ease: "none",
+      scrollTrigger: { trigger: shot, start: "top 95%", end: "top 25%", scrub: 0.6 },
+    },
+  );
+  gsap.from(shot, { opacity: 0, y: 60, duration: 1.3, delay: 0.5, ease: EXPO_OUT });
+  gsap.from("[data-hero-in]", { opacity: 0, y: 16, duration: 0.9, stagger: 0.08, delay: 0.25, ease: EXPO_OUT });
+}
+
+/** Panels in a [data-stagger] group rise in one after another when the group scrolls into view. */
+function setupStaggers(): void {
+  if (!animate) return;
+  document.querySelectorAll<HTMLElement>("[data-stagger]").forEach((group) => {
+    gsap.from(group.querySelectorAll(":scope > *"), {
+      opacity: 0,
+      y: 28,
+      duration: 0.9,
+      stagger: 0.07,
+      ease: EXPO_OUT,
+      clearProps: "transform,opacity",
+      scrollTrigger: { trigger: group, start: "top 85%", once: true },
+    });
+  });
+}
+
+/** Figures count up from zero the first time they scroll into view: data-count="10.2" data-suffix="B". */
+function setupCounts(): void {
+  document.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
+    const to = Number(el.dataset.count);
+    const digits = (el.dataset.count!.split(".")[1] ?? "").length;
+    const suffix = el.dataset.suffix ?? "";
+    if (!animate || !Number.isFinite(to)) return;
+    const state = { v: 0 };
+    gsap.to(state, {
+      v: to,
+      duration: 1.6,
+      ease: "power2.out",
+      onUpdate: () => (el.textContent = state.v.toFixed(digits) + suffix),
+      scrollTrigger: { trigger: el, start: "top 90%", once: true },
+    });
+  });
+}
+
+/** The platform tour: tabs swap the screenshot; on wide screens they also advance on their own. */
+function setupTour(): void {
+  document.querySelectorAll<HTMLElement>("[data-tour]").forEach((tour) => {
+    const tabs = Array.from(tour.querySelectorAll<HTMLButtonElement>("[role=tab]"));
+    const panes = Array.from(tour.querySelectorAll<HTMLElement>("[role=tabpanel]"));
+    const show = (i: number, focus = false): void => {
+      tabs.forEach((t, j) => {
+        t.setAttribute("aria-selected", String(i === j));
+        t.tabIndex = i === j ? 0 : -1;
+      });
+      panes.forEach((p, j) => {
+        if (j === i) {
+          p.hidden = false;
+          if (animate) gsap.fromTo(p, { opacity: 0, y: 14, scale: 0.985 }, { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: EXPO_OUT });
+        } else p.hidden = true;
+      });
+      if (focus) tabs[i]?.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => show(i));
+      t.addEventListener("keydown", (e) => {
+        const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        show((i + step + tabs.length) % tabs.length, true);
+      });
+    });
+  });
+}
+
 /** The hero mark's halves drift apart as the page scrolls and lean toward the pointer. */
 function setupMarkDrift(): void {
   const art = document.querySelector<HTMLElement>("[data-drift]");
@@ -190,9 +273,13 @@ function setupJoin(): void {
 
 setupReveals();
 setupMarkDrift();
+setupTour();
 document.fonts.ready.then(() => {
   playHero();
   document.querySelectorAll<HTMLElement>("[data-tide]").forEach((fig) => setupTideDemo(fig, animate));
+  setupStage();
+  setupStaggers();
+  setupCounts();
   setupRoadmap();
   setupJoin();
   ScrollTrigger.refresh();

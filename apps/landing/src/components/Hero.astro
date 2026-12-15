@@ -1,6 +1,6 @@
 ---
-import Mark from "./Mark.astro";
 import Install from "./Install.astro";
+import Mark from "./Mark.astro";
 import type { Release } from "../lib/release";
 import { CODEX_COMING, PROVIDERS_IN_USE } from "../lib/providers";
 
@@ -8,6 +8,8 @@ interface Props {
   release: Release | null;
 }
 const { release } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const WEB_URL = new URL("platform/", Astro.site).href;
 ---
 
 <section class="hero" aria-labelledby="hero-title">
@@ -16,6 +18,11 @@ const { release } = Astro.props;
   </div>
 
   <div class="frame copy">
+    <a class="news" href="#web" data-hero-in>
+      <span class="news-tag">New</span>
+      <span>HaryX web: every account, every machine, one page</span>
+      <span class="arrow" aria-hidden="true">&rarr;</span>
+    </a>
     <h1 id="hero-title" class="title" data-hero-title>Take control of your AI&nbsp;workflow.</h1>
     <div class="tide" aria-hidden="true" data-hero-tide>
       <svg class="tideline" viewBox="0 0 1440 80" preserveAspectRatio="none">
@@ -28,9 +35,28 @@ const { release } = Astro.props;
       One control center for your {PROVIDERS_IN_USE} accounts: see what each has left, and switch before one runs
       dry. {CODEX_COMING}
     </p>
-    <div class="action" id="install-top">
+    <div class="action" id="install-top" data-hero-in>
       <Install release={release} />
     </div>
+    <p class="also" data-hero-in>
+      Or <a href={WEB_URL}>open HaryX web</a> to see every machine's accounts in your browser.
+    </p>
+  </div>
+
+  <div class="frame stage" data-stage>
+    <figure class="shot" data-shot>
+      <picture>
+        <source srcset={`${base}shots/platform-hero-dark.webp`} media="(prefers-color-scheme: dark)" />
+        <img
+          src={`${base}shots/platform-hero-light.webp`}
+          width="2208"
+          height="844"
+          alt="HaryX web: alex at 62% of the 5-hour window and 71% of the week, beside this week's chart naming the accounts filling up"
+          fetchpriority="high"
+        />
+      </picture>
+      <figcaption>HaryX web, with sample accounts.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -40,12 +66,12 @@ const { release } = Astro.props;
        height, but never wider than 45% of the frame, so it can't run over the copy on a tall,
        narrow window. */
     --frame-w: calc(min(100vw, var(--max)) - 2 * var(--gutter));
-    --mark-h: min(clamp(360px, 78vh, 860px), var(--frame-w) * 0.45 * 60 / 44);
+    --mark-h: min(clamp(300px, 58vh, 640px), var(--frame-w) * 0.4 * 60 / 44);
     --clear-w: calc(var(--frame-w) - var(--mark-h) * 44 / 60 - 48px);
     position: relative;
-    min-height: max(640px, min(100svh, 1000px));
     display: grid;
-    align-items: end;
+    align-content: start;
+    padding-top: clamp(40px, 9vh, 104px);
     padding-bottom: clamp(40px, 6vw, 88px);
     isolation: isolate;
     /* The full-bleed tide line is 100vw, which includes a classic scrollbar's width. */
@@ -90,7 +116,7 @@ const { release } = Astro.props;
 
   .copy {
     display: grid;
-    gap: 24px;
+    gap: 22px;
     padding-top: clamp(24px, 7vh, 64px);
   }
   .copy .lede {
@@ -100,11 +126,62 @@ const { release } = Astro.props;
   .title {
     font-family: var(--font-display);
     font-weight: 500;
-    font-size: clamp(3rem, min(7.4vw, 10.5vh), 6rem);
+    font-size: clamp(2.75rem, min(6.4vw, 9.5vh), 5.25rem);
     line-height: 0.96;
     letter-spacing: -0.04em;
     max-width: min(15ch, var(--clear-w));
     text-wrap: balance;
+  }
+
+  .news {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+    text-decoration: none;
+    transition: border-color 0.2s var(--ease-out);
+  }
+  .news:hover {
+    color: var(--ink);
+  }
+  .news-tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--live-wash);
+    color: var(--live);
+    font-weight: 600;
+    font-size: 0.75rem;
+  }
+
+  /* The product, large: HaryX web in a browser frame. It leans back and stands up as you scroll. */
+  .stage {
+    position: relative;
+    z-index: 1;
+    margin-top: clamp(56px, 8vw, 104px);
+    perspective: 1800px;
+  }
+
+  .shot {
+    margin: 0;
+    transform-origin: 50% 0;
+  }
+  .shot figcaption {
+    margin-top: 14px;
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+  .also {
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .shot img {
+    display: block;
+    width: 100%;
+    height: auto;
   }
 
   .action {

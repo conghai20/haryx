@@ -1,6 +1,5 @@
 ---
-import "@fontsource-variable/space-grotesk";
-import "@fontsource-variable/geist";
+import "../styles/albula.css";
 import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
 
@@ -121,19 +120,25 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
     padding: 0;
     display: grid;
   }
+  .side ul {
+    gap: 2px;
+  }
   .side a {
     display: block;
-    padding: 5px 0 5px 12px;
-    border-left: 2px solid var(--rule);
+    padding: 7px 12px;
+    border-radius: var(--r-control);
     text-decoration: none;
     color: var(--ink-2);
+    transition: background-color 0.2s var(--ease-out), color 0.2s var(--ease-out);
   }
   .side a:hover {
     color: var(--ink);
+    background: var(--track);
   }
   .side a[aria-current="page"] {
     color: var(--ink);
-    border-left-color: var(--live);
+    background: var(--panel);
+    box-shadow: var(--panel-lift);
     font-weight: 500;
   }
 
@@ -211,7 +216,7 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
   .prose :global(p),
   .prose :global(li) {
     color: var(--ink-2);
-    max-width: 64ch;
+    max-width: 38rem;
   }
   .prose :global(strong) {
     color: var(--ink);
@@ -225,7 +230,10 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
     gap: 6px;
   }
   .prose :global(:not(pre) > code) {
-    font-size: 0.875em;
+    font-size: 0.85em;
+    padding: 1px 5px;
+    border-radius: var(--r-tag);
+    background: var(--track);
     color: var(--ink);
     overflow-wrap: anywhere;
   }
@@ -241,8 +249,8 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
     vertical-align: 2px;
   }
   .prose :global(.note) {
-    padding-left: 14px;
-    border-left: 2px solid var(--rule-strong);
+    padding-left: 16px;
+    border-left: 2px solid var(--live-fill);
   }
   .prose :global(.lead) {
     font-size: 1.1875rem;
@@ -267,6 +275,10 @@ const here = Astro.url.pathname.replace(/\/?$/, "/");
   }
   .prose :global(.table-wrap) {
     overflow-x: auto;
+    border-top: 1px solid var(--rule-strong);
+  }
+  .prose :global(.table-wrap tr:last-child td) {
+    border-bottom: 0;
   }
 
   @media (max-width: 860px) {

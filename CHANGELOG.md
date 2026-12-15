@@ -21,8 +21,32 @@ cannot be released without one. Sections, in this order, only when they have ent
   announced once per run, and Only when I check stays silent. A new switch in the notification
   settings, "A HaryX update is available or ready to install", turns it off, and it syncs between
   machines as `notifications.update`. On macOS, clicking it opens About & Updates.
+- **HaryX web has an Overview page.** It opens on the account you used last (its 5-hour and week
+  readings, at display size), beside a chart of every account's week: the account used last in
+  cyan, anything at 85% or more in amber or red, each named at its line's end with its own dash.
+  Below it, "Needs attention" lists up to four accounts at 85% or more or with a stale reading.
+- **A light, dark or system theme switch in HaryX web**, next to the logo; the choice is kept in
+  your browser.
+
+### Changed
+
+- **HaryX web is redesigned.** A sidebar with the HaryX mark, the sections, Jump to (⌘K) and the
+  account used last replaces the top bar; pages sit in rounded panels; the active section is marked
+  by a stretch of the tide line, and on Overview the line under the title is your last-used
+  account's real week. Pages and panels ease in, figures count up and chart lines draw in, all
+  skipped under Reduce motion. Team shows a mismatched key as one tag and one banner with what to
+  do, and says why Approve is unavailable.
+- **The website is redesigned.** The hero carries the install command and a view of HaryX web;
+  features read as short lines with a drawing and one command each; new sections show HaryX web's
+  pages, the mascots and what each mood means, where each app lives, and common questions. Docs
+  pages use lighter tables and code blocks and a narrower text column.
+- **HaryX web and the website are set in Albula Pro** (licensed), the HARYX title included; code
+  stays in Geist Mono. Apps and CLI: no change, as these are the two websites only.
 
 ### Fixed
+
+- **HaryX web's Profiles page no longer loads forever** when the sync key is missing; it asks you to
+  unlock instead.
 
 - **A new release reaches the apps within the hour.** Both apps checked once a day, and that check
   read an answer the `haryx` CLI had kept for up to a day, so a release could take up to two days to

@@ -25,13 +25,13 @@
   --track: rgb(16 24 39 / 0.08);
   --selection: rgb(34 211 238 / 0.45);
 
-  --font-display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
-  --font-text: "Geist Variable", "Geist", system-ui, sans-serif;
+  --font-display: "Albula Pro", system-ui, sans-serif;
+  --font-text: "Albula Pro", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
 
   --gutter: clamp(16px, 4.5vw, 72px);
   --max: 1440px;
-  --space-section: clamp(96px, 14vw, 200px);
+  --space-section: clamp(88px, 11vw, 160px);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -226,4 +226,131 @@ html[data-still] *::after {
 
 .skip:focus {
   top: 12px;
+}
+
+/* ── SaaS surfaces (shared with HaryX web): raised panels with a hairline edge, 12px corners,
+   8px controls, 4px tags. Depth comes from a soft two-step shadow, never a gradient card. */
+:root {
+  --panel: #ffffff;
+  --panel-2: #f8fafc;
+  --panel-edge: rgb(16 24 39 / 0.09);
+  --panel-lift: 0 1px 2px rgb(16 24 39 / 0.04), 0 12px 32px -12px rgb(16 24 39 / 0.14);
+  --panel-lift-strong: 0 2px 6px rgb(16 24 39 / 0.05), 0 40px 80px -24px rgb(16 24 39 / 0.28);
+  --r-panel: 12px;
+  --r-frame: 16px;
+  --r-control: 8px;
+  --r-tag: 4px;
+  --glow: rgb(34 211 238 / 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --panel: #131c2c;
+    --panel-2: #172236;
+    --panel-edge: rgb(241 245 249 / 0.09);
+    --panel-lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -16px rgb(0 0 0 / 0.6);
+    --panel-lift-strong: 0 2px 6px rgb(0 0 0 / 0.3), 0 40px 100px -24px rgb(0 0 0 / 0.75);
+    --glow: rgb(34 211 238 / 0.14);
+  }
+}
+:root[data-theme="dark"] {
+  --panel: #131c2c;
+  --panel-2: #172236;
+  --panel-edge: rgb(241 245 249 / 0.09);
+  --panel-lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  --panel-lift-strong: 0 2px 6px rgb(0 0 0 / 0.3), 0 40px 100px -24px rgb(0 0 0 / 0.75);
+  --glow: rgb(34 211 238 / 0.14);
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--r-panel);
+  box-shadow: var(--panel-lift);
+}
+
+/* Section heading: a small eyebrow, the title, a lede. */
+.sec-head {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+}
+.sec-head--center {
+  margin-inline: auto;
+  text-align: center;
+  justify-items: center;
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--live);
+}
+.eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--live-fill);
+  box-shadow: 0 0 0 4px var(--live-wash);
+}
+.h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(2.125rem, 4.4vw, 3.5rem);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.sec-head .lede {
+  max-width: 56ch;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-control);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s var(--ease-out),
+    border-color 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn--primary {
+  background: var(--ink);
+  color: var(--ground);
+}
+.btn--primary:hover {
+  background: color-mix(in srgb, var(--ink) 86%, var(--live-fill));
+}
+.btn--ghost {
+  border: 1px solid var(--rule-strong);
+  color: var(--ink);
+}
+.btn--ghost:hover {
+  border-color: var(--ink);
+}
+.btn .arrow {
+  transition: transform 0.25s var(--ease-out);
+}
+.btn:hover .arrow {
+  transform: translateX(3px);
+}
+
+.section {
+  padding-top: var(--space-section);
 }

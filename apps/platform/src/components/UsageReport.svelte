@@ -32,7 +32,8 @@
 {#if months.length === 0}
   <State kind="empty" title="No synced usage yet" detail="Usage appears here after a machine with Sync on runs a sync. It holds tokens per account, day and model, never project names or conversations." />
 {:else}
-  <div class="mb-10 flex flex-wrap items-end gap-x-10 gap-y-6">
+  <section class="panel overflow-hidden" aria-label="Usage for {monthLabel(month)}">
+  <div class="border-rule flex flex-wrap items-end gap-x-10 gap-y-5 border-b px-6 pt-6 pb-6 sm:px-8">
     <div class="grid gap-2">
       <span id="usage-month-label" class="text-ink-2 text-sm">Month</span>
       <Select.Root type="single" value={month} onValueChange={(v) => (chosen = v)}>
@@ -44,30 +45,30 @@
     </div>
     <div class="grid gap-1">
       <span class="text-ink-2 text-sm">Tokens, all accounts</span>
-      <span class="figure text-[40px]" title={exact(monthTotal)}>{shortTokens(monthTotal)}</span>
+      <span class="figure text-[40px] leading-none" title={exact(monthTotal)}>{shortTokens(monthTotal)}</span>
     </div>
-    <p class="text-ink-3 pb-1 text-sm">All machines added up · tokens only, no prices</p>
+    <p class="text-ink-3 pb-0.5 text-sm sm:ml-auto">All machines added up · tokens only, no prices</p>
   </div>
 
   {#if report.length === 0}
-    <State kind="empty" title="Nothing in {monthLabel(month)}" />
+    <div class="px-6 py-10 sm:px-8"><State kind="empty" title="Nothing in {monthLabel(month)}" /></div>
   {:else}
-    <ul class="border-rule max-w-5xl border-b">
+    <ul class="divide-rule grid divide-y px-2 py-2 sm:px-3">
       {#each report as acc, i (keyOf(acc))}
         {@const expanded = isOpen(acc, i)}
         {@const title = accountTitle(synced.accounts, acc.account)}
-        <li class="border-rule border-t">
+        <li class="py-1">
           <button
-            class="hover:bg-muted grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-6 gap-y-2 py-6 text-left transition-colors md:grid-cols-[minmax(0,1.4fr)_8rem_minmax(13rem,auto)_1rem]"
+            class="hover:bg-secondary grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-6 gap-y-2 rounded-xl px-4 py-4 text-left transition-colors sm:px-5 md:grid-cols-[minmax(0,1.4fr)_8rem_minmax(13rem,auto)_1rem]"
             aria-expanded={expanded}
             aria-controls="usage-{i}"
             onclick={() => (open = { ...open, [keyOf(acc)]: !expanded })}
           >
             <span class="min-w-0">
-              <span class="block truncate text-[17px] font-semibold">{title}</span>
+              <span class="block truncate text-[15px] font-semibold">{title}</span>
               <span class="text-ink-3 block truncate text-sm">{acc.account && title !== acc.account ? acc.account : `${acc.machineIds.length} ${acc.machineIds.length === 1 ? "machine" : "machines"}`}</span>
             </span>
-            <span class="figure text-right text-[28px] md:text-left" title={exact(acc.total)}>{shortTokens(acc.total)}</span>
+            <span class="figure text-right text-[24px] md:text-left" title={exact(acc.total)}>{shortTokens(acc.total)}</span>
             <span class="text-ink-2 col-span-2 text-sm md:col-span-1">
               {#if acc.latest}<span class="whitespace-nowrap {tone(acc.latest.fiveHourPct)}">5h {acc.latest.fiveHourPct === null ? "no reading" : `${Math.round(acc.latest.fiveHourPct)}%`}</span><span class="text-ink-3 mx-1.5" aria-hidden="true">·</span><span class="whitespace-nowrap {tone(acc.latest.sevenDayPct)}">Week {acc.latest.sevenDayPct === null ? "no reading" : `${Math.round(acc.latest.sevenDayPct)}%`}</span>{:else}No readings{/if}
             </span>
@@ -75,7 +76,7 @@
           </button>
 
           {#if expanded}
-            <div id="usage-{i}" class="pb-8">
+            <div id="usage-{i}" class="px-4 pt-1 pb-5 sm:px-5">
               <Table.Root>
                 <Table.Header>
                   <Table.Row class="border-rule hover:bg-transparent">
@@ -107,7 +108,7 @@
                     </Table.Row>
                     {#if openDay === dayKey}
                       <Table.Row class="border-rule hover:bg-transparent">
-                        <Table.Cell colspan={6} class="bg-muted px-4 py-4 whitespace-normal">
+                        <Table.Cell colspan={6} class="bg-secondary rounded-xl px-4 py-4 whitespace-normal">
                           <dl class="grid gap-4 text-sm">
                             {#each d.models as m (m.model)}
                               <div class="grid gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]">
@@ -131,4 +132,5 @@
       {/each}
     </ul>
   {/if}
+  </section>
 {/if}

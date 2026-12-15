@@ -25,13 +25,13 @@
 </script>
 
 {#if kind === "loading"}
-  <div class="border-rule grid border-t" role="status" aria-label="Loading">
+  <div class="panel grid px-6 sm:px-8" role="status" aria-label="Loading">
     {#each [0, 1, 2] as i (i)}
-      <div class="border-rule grid gap-3 border-b py-6"><Skeleton class="h-5 w-1/3" /><Skeleton class="h-3 w-1/2" /></div>
+      <div class="border-rule grid gap-3 border-b py-6 last:border-b-0"><Skeleton class="h-5 w-1/3" /><Skeleton class="h-3 w-1/2" /></div>
     {/each}
   </div>
 {:else if c}
-  <div class="border-rule max-w-xl border-t py-10" role={kind === "error" ? "alert" : "status"}>
+  <div class="panel max-w-2xl p-6 sm:p-8" role={kind === "error" ? "alert" : "status"}>
     <h2 class="text-xl font-semibold">{title ?? c.title}</h2>
     {#if detail ?? c.detail}<p class="text-ink-2 mt-2">{detail ?? c.detail}</p>{/if}
     {#if children}<div class="mt-5">{@render children()}</div>{/if}

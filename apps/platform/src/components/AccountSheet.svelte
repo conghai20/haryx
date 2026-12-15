@@ -33,7 +33,7 @@
       <Sheet.Header class="border-rule border-b px-6 pt-8 pr-14 pb-6 sm:px-8 sm:pr-14">
         <Mascot style={a.mascot} class="mb-3 size-14" />
         <Sheet.Title class="figure text-[40px] break-words">{a.title}</Sheet.Title>
-        <Sheet.Description class="text-ink-2 break-all">{a.account.email}</Sheet.Description>
+        <Sheet.Description class="text-ink-2 break-all">{a.account.alias ? a.account.email : a.account.organizationName || "No organization"}</Sheet.Description>
         <p class="text-ink-3 mt-2 text-sm">
           {[a.account.organizationName, a.account.priority !== null ? `Switch order ${a.account.priority}` : "No switch order set", a.account.disabled ? "Held out of rotation" : ""].filter(Boolean).join(" · ")}
         </p>

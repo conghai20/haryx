@@ -145,15 +145,40 @@ struct BannerView: View {
     }
 }
 
+// Share icon lookups across card menus until the dashboard closes. Keep discovering
+// installed apps when menus are built so newly installed terminals remain available.
+@MainActor
+final class TerminalIcons {
+    private var icons: [URL: NSImage] = [:]
+
+    func icon(for url: URL) -> NSImage {
+        if let icon = icons[url] { return icon }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        icons[url] = icon
+        return icon
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var terminalIcons: TerminalIcons?
+}
+
 /// Terminal picker used by menus: "Run in ▸ Terminal / Warp / …".
 struct TerminalMenuItems: View {
+    @Environment(\.terminalIcons) private var icons
     let action: (TerminalApp) -> Void
     var body: some View {
         ForEach(TerminalApp.installed) { app in
             Button {
                 action(app)
             } label: {
-                if let icon = app.icon { Label { Text(app.title) } icon: { Image(nsImage: icon) } } else { Text(app.title) }
+                if let url = app.appURL {
+                    Label { Text(app.title) } icon: {
+                        Image(nsImage: icons?.icon(for: url) ?? NSWorkspace.shared.icon(forFile: url.path))
+                    }
+                } else {
+                    Text(app.title)
+                }
             }
         }
     }

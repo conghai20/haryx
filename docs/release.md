@@ -31,6 +31,8 @@ front of it). The cask's `binary` stanza links the same file.
    (`components/Features.astro`), the roadmap (`components/Roadmap.astro`, with `docs/roadmap.md`),
    the platform cards (`pages/index.astro`), the docs pages, and the user guide
    (`docs/user-guide.md` and `pages/docs/guide.astro`, kept in step).
+   Flip the release flags in `apps/landing/src/lib/providers.ts` for what ships. This step is
+   required (`CLAUDE.md`, "every release ships its features on the landing site").
 1. Move the `## [Unreleased]` entries of `CHANGELOG.md` under `## [<version>] - <date>` (Breaking
    changes first) and add its compare link. The release notes are that section
    (`scripts/release/notes.sh <version>`); the release fails without it.

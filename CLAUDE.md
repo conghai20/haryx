@@ -44,6 +44,26 @@ Known exceptions today:
 - **Desktop widget** is macOS-only. The Windows 11 Widgets board takes widgets only from packaged
   (MSIX) Windows App SDK apps; the Windows app is an unpackaged Tauri/NSIS install.
 
+## Rule: every release ships its features on the landing site
+
+A release is not done until the landing site (`apps/landing`) shows what it ships. In the same
+release, before the tag:
+
+- Add or update each shipped feature on the site: "What it does" (`components/Features.astro`),
+  the tools strip (`components/Tools.astro`), the roadmap (`components/Roadmap.astro`, with
+  `docs/roadmap.md`), the platform cards and FAQ (`pages/index.astro`, `components/Faq.astro`), and
+  the docs pages and user guide (`pages/docs/*`, `docs/user-guide.md`).
+- Flip the release flags in `apps/landing/src/lib/providers.ts` (`CODEX_RELEASED`,
+  `SWAP_RELEASED`, and any new one) for what this release ships, so nothing shipped still reads
+  "coming in the next release".
+- When HaryX web's look changes, retake the screenshots in `apps/landing/public/shots/` from the
+  preview (`apps/platform/preview.html`).
+- Merge that as a `chore`/`docs` PR to main with the release, so Pages deploys it with the
+  version.
+
+**Why:** Grok, Copilot and Zed shipped in 0.5.0, but `SWAP_RELEASED` stayed false through 0.5.2,
+so the site told visitors they were still coming.
+
 ## Installing a rebuilt macOS app
 
 Install from the DMG (`apps/macos/scripts/package-dmg.sh`, then copy its `HaryX.app` into

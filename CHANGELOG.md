@@ -18,6 +18,12 @@ cannot be released without one. Sections, in this order, only when they have ent
   out the account cards, rather than first at a default size, and the terminal icons in each
   card's "Run in" menu are looked up once per open dashboard. macOS only: both changes are to the
   AppKit window and SwiftUI views, which the Windows app (Tauri) does not have.
+- **Opening the AI pages costs less CPU.** The Gemini, Antigravity and Codex doctors remember each
+  tool's version until its executable changes (another path, modification time or size, or after a
+  day), so they stop starting Gemini CLI's Node on every page open: about 0.9 s of CPU each time.
+  `haryx ai wake status` lists the accounts without reading each one's credentials from the
+  Keychain (0.3 s of CPU and 0.8 s of waiting per call before). Both apps get this through the CLI;
+  neither app changes.
 
 ### Fixed
 

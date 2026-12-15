@@ -66,11 +66,7 @@ fn resolve(switcher: &Switcher, accounts: &[String]) -> Result<Vec<String>, Comm
         .first()
         .is_some_and(|a| a.eq_ignore_ascii_case(wake::ALL))
     {
-        return Ok(switcher
-            .build_accounts_info()
-            .iter()
-            .map(|i| i.num())
-            .collect());
+        return Ok(switcher.account_records().iter().map(|i| i.num()).collect());
     }
     accounts
         .iter()
@@ -186,7 +182,8 @@ fn account_json(state: Option<&AccountState>) -> Value {
 fn status(switcher: &Switcher, store: &WakeStore, json: bool) -> Result<(), CommandError> {
     let (config, state) = store.load().map_err(fail)?;
     let installed = agent::is_installed(&switcher.path_env().home, &agent::WAKE);
-    let infos = switcher.build_accounts_info();
+    // Names only: reading every account's credentials here cost a Keychain call per account.
+    let infos = switcher.account_records();
     if json {
         let accounts: Vec<Value> = infos
             .iter()

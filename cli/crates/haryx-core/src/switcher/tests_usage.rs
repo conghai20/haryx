@@ -170,3 +170,22 @@ fn snapshot_carries_policy_and_kind() {
     assert_eq!(snapshot.accounts.len(), 2);
     assert_eq!(snapshot.accounts[0].kind, "oauth");
 }
+
+#[test]
+fn account_records_name_the_accounts_without_touching_the_keychain() {
+    let s = TestSwitcher::macos().with_roster(sample());
+    s.set_live("account1@example.com", "");
+    let records = s.account_records();
+    assert_eq!(records.iter().map(|r| r.number).collect::<Vec<_>>(), [1, 2]);
+    assert_eq!(records[1].email, "account2@example.com");
+    assert!(
+        records
+            .iter()
+            .all(|r| !r.is_active && r.credentials.is_empty())
+    );
+    assert!(s.keychain().all_calls().is_empty());
+    // The full pass over the same roster does read credentials, so the check above can fail.
+    let infos = s.build_accounts_info();
+    assert!(infos[0].is_active);
+    assert!(!s.keychain().all_calls().is_empty());
+}

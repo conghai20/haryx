@@ -149,3 +149,28 @@ fn swap_providers_map_their_windows_and_supports() {
     assert_eq!(zed["supports"]["switch"], true);
     assert_eq!(zed["supports"]["autoSwitch"], false);
 }
+
+#[test]
+fn grok_and_copilot_report_their_auto_switch_and_zed_none() {
+    let feed = build(&reads());
+    let provider = |id: &str| {
+        feed["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(
+        provider("grok")["autoSwitch"],
+        json!({"on": true, "threshold": 95.0})
+    );
+    assert_eq!(
+        provider("copilot")["autoSwitch"],
+        json!({"on": false, "threshold": 95.0})
+    );
+    assert!(provider("zed")["autoSwitch"].is_null());
+    // The settings stay in the list's own envelope too, not as a provider extra.
+    assert_eq!(provider("grok")["extras"]["autoSwitch"], true);
+}

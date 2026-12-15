@@ -348,3 +348,16 @@ fn the_active_slot_and_another_machines_lease_are_never_refreshed() {
     assert!(matches!(err, RefreshError::Transient(_)));
     assert!(stub.requests().is_empty());
 }
+
+#[test]
+fn only_oauth_sign_ins_rotate_and_their_expiry_orders_two_copies() {
+    let dir = TempDir::new().unwrap();
+    let tool = grok(&dir, "http://127.0.0.1:9");
+    let signed_in = secret(&oauth("u-1", "a", "r", NOW + 3600));
+    assert!(tool.rotates(&signed_in));
+    assert_eq!(tool.expires_at(&signed_in), Some(NOW + 3600));
+    let key = tool.api_key("xai-abcdefgh1234").unwrap().unwrap();
+    assert!(!tool.rotates(&key));
+    assert_eq!(tool.expires_at(&key), None);
+    assert!(!tool.rotates(&Secret::new("not json")));
+}

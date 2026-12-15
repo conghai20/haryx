@@ -16,18 +16,22 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 /// Grok refreshes this long before expiry (grok-build `model.rs`, early invalidation).
 const MARGIN_S: i64 = 300;
 
-fn expires_at(map: &Map<String, Value>) -> Option<i64> {
+/// When the access token expires, unix seconds.
+pub fn expires_at(map: &Map<String, Value>) -> Option<i64> {
     text(map, "expires_at")?
         .parse::<jiff::Timestamp>()
         .ok()
         .map(|t| t.as_second())
 }
 
+/// An OAuth sign-in with a refresh token: one whose refresh token rotates.
+pub fn rotates(map: &Map<String, Value>) -> bool {
+    text(map, "auth_mode") != Some("api_key") && text(map, "refresh_token").is_some()
+}
+
 /// An OAuth sign-in with a refresh token whose access token expires within the margin.
 pub fn needs_refresh(map: &Map<String, Value>, now: i64) -> bool {
-    text(map, "auth_mode") != Some("api_key")
-        && text(map, "refresh_token").is_some()
-        && expires_at(map).is_some_and(|exp| exp - now <= MARGIN_S)
+    rotates(map) && expires_at(map).is_some_and(|exp| exp - now <= MARGIN_S)
 }
 
 /// `application/x-www-form-urlencoded`.

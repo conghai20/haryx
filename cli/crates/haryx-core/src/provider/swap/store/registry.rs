@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::Account;
 use crate::error::{Error, Result};
 use crate::provider::Provider;
+use crate::provider::swap::autoswitch::Settings;
 use crate::provider::swap::tool::Identity;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -13,6 +14,8 @@ pub(super) struct Registry {
     pub active: Option<i64>,
     #[serde(default)]
     pub accounts: Vec<Account>,
+    #[serde(default)]
+    pub settings: Settings,
 }
 
 pub(super) fn new_account(num: i64, identity: &Identity, now: i64) -> Account {

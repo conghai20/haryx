@@ -2,7 +2,7 @@
 //! HaryX swaps ([`haryx_core::provider::swap`]).
 
 use clap::error::ErrorKind;
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use haryx_core::provider::Provider;
 
 use super::help::{self, p};
@@ -38,6 +38,17 @@ pub enum SwapAction {
         account: String,
         name: Option<String>,
     },
+    /// Grok and Copilot: show or set auto-switch.
+    Auto {
+        on: Option<bool>,
+        threshold: Option<f64>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum OnOff {
+    On,
+    Off,
 }
 
 #[derive(Parser, Debug)]
@@ -104,9 +115,27 @@ enum Action {
         #[arg(long, conflicts_with = "name")]
         unset: bool,
     },
+    /// Show or set auto-switch: move to the account with the most left when one runs low (Grok
+    /// and Copilot)
+    Auto {
+        #[arg(value_enum)]
+        state: Option<OnOff>,
+        /// Switch when the active account's tightest window reaches this percent (50-100)
+        #[arg(long)]
+        threshold: Option<f64>,
+    },
 }
 
 const SUPPORTED: &str = "list, add, switch, login, remove, alias";
+
+/// The verbs only some swap providers have.
+fn has_verb(provider: Provider, verb: &str) -> bool {
+    match verb {
+        "add-key" => provider == Provider::Grok,
+        "auto" => matches!(provider, Provider::Grok | Provider::Copilot),
+        _ => true,
+    }
+}
 
 fn command(provider: Provider) -> clap::Command {
     let id = provider.name();
@@ -125,10 +154,10 @@ fn command(provider: Provider) -> clap::Command {
 }
 
 fn unsupported(provider: Provider, verb: &str) -> Error {
-    let extra = if provider == Provider::Grok {
-        ", add-key"
-    } else {
-        ""
+    let extra = match provider {
+        Provider::Grok => ", auto, add-key",
+        Provider::Copilot => ", auto",
+        _ => "",
     };
     command(provider).error(
         ErrorKind::InvalidSubcommand,
@@ -143,8 +172,7 @@ fn unsupported(provider: Provider, verb: &str) -> Error {
 pub(super) fn parse(provider: Provider, rest: &[String]) -> Result<Invocation, Error> {
     if let Some(first) = rest.first()
         && !first.starts_with('-')
-        && (command(provider).find_subcommand(first).is_none()
-            || (first == "add-key" && provider != Provider::Grok))
+        && (command(provider).find_subcommand(first).is_none() || !has_verb(provider, first))
     {
         return Err(unsupported(provider, first));
     }
@@ -172,6 +200,10 @@ pub(super) fn parse(provider: Provider, rest: &[String]) -> Result<Invocation, E
             }
             SwapAction::Alias { account, name }
         }
+        Action::Auto { state, threshold } => SwapAction::Auto {
+            on: state.map(|s| s == OnOff::On),
+            threshold,
+        },
     };
     Ok(Invocation {
         debug: args.debug,
@@ -279,5 +311,36 @@ mod tests {
         assert!(!err.contains("add-key"), "{err}");
         let err = parsed(Provider::Grok, &["wake"]).unwrap_err().to_string();
         assert!(err.contains("add-key"), "{err}");
+    }
+
+    #[test]
+    fn auto_is_for_grok_and_copilot_only() {
+        assert_eq!(
+            parsed(
+                Provider::Grok,
+                &["auto", "on", "--threshold", "80", "--json"]
+            )
+            .unwrap(),
+            (
+                SwapAction::Auto {
+                    on: Some(true),
+                    threshold: Some(80.0)
+                },
+                true
+            )
+        );
+        assert_eq!(
+            parsed(Provider::Copilot, &["auto"]).unwrap().0,
+            SwapAction::Auto {
+                on: None,
+                threshold: None
+            }
+        );
+        let err = parsed(Provider::Zed, &["auto", "on"])
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("not available for Zed"), "{err}");
+        let err = parsed(Provider::Copilot, &["run"]).unwrap_err().to_string();
+        assert!(err.contains("auto"), "{err}");
     }
 }

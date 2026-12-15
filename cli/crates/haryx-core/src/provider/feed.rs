@@ -19,8 +19,8 @@ fn supports(p: Provider) -> Value {
         // Antigravity has no live sign-in to switch: `run` picks the account per session.
         Provider::Antigravity => (false, false, true, false, false, false),
         Provider::Codex => (true, true, true, false, false, false),
-        // Zed has no usage HaryX may read, so nothing to switch on.
-        // wave1: auto-switch for Grok and Copilot is advertised here; its engine is a later task.
+        // Grok and Copilot switch on their usage (`swap/autoswitch.rs`); Zed has no usage HaryX
+        // may read, so nothing to switch on.
         Provider::Grok | Provider::Copilot => (true, false, true, false, false, false),
         Provider::Zed => (true, false, false, false, false, false),
     };
@@ -79,6 +79,9 @@ fn active(p: Provider, envelope: &Value) -> Value {
 fn auto_switch(p: Provider, envelope: &Value) -> Value {
     match (p, envelope["autoSwitch"].as_bool()) {
         (Provider::Antigravity, Some(on)) => json!({ "on": on, "threshold": null }),
+        (Provider::Grok | Provider::Copilot, Some(on)) => {
+            json!({ "on": on, "threshold": envelope["threshold"].as_f64() })
+        }
         _ => Value::Null,
     }
 }

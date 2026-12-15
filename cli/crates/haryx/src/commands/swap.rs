@@ -7,6 +7,7 @@ use haryx_core::paths::PathEnv;
 use haryx_core::provider::Provider;
 use haryx_core::provider::swap::add::{self, AddOptions, Added, SystemSignIn};
 use haryx_core::provider::swap::app::SystemApps;
+use haryx_core::provider::swap::autoswitch;
 use haryx_core::provider::swap::listing::{self, ListView};
 use haryx_core::provider::swap::switch::{self, Capture, Swap, SwitchOptions, Switched};
 use haryx_core::provider::swap::{Account, SwapStore, Tool, tool_for};
@@ -114,6 +115,7 @@ fn act(
             }
             Ok(())
         }
+        SwapAction::Auto { on, threshold } => auto(store, *on, *threshold, json),
         SwapAction::Alias {
             account,
             name: alias,
@@ -169,20 +171,117 @@ fn list(swap: Swap<'_>, json: bool) -> haryx_core::Result<()> {
     Ok(())
 }
 
-/// `list --json`'s payload, after keeping a sign-in the running tool rotated.
+/// `list --json`'s payload, after keeping a sign-in the running tool rotated and applying
+/// auto-switch to what it read (as Codex's `list` does). The switch message goes to stderr.
 fn payload(swap: Swap<'_>) -> haryx_core::Result<Value> {
     if let Err(e) = switch::settle(swap) {
         log::debug!("settle before list: {e}");
     }
-    let (accounts, active) = swap.store.list()?;
+    let provider = swap.tool.provider();
+    let (accounts, _) = swap.store.list()?;
     let usage = listing::read_usage(swap.store, swap.tool, &accounts);
+    let now = jiff::Timestamp::now().as_second();
+    match autoswitch::check(swap, &usage, now) {
+        Ok(Some((decision, _))) => eprintln!("{}", autoswitch::message(provider, &decision)),
+        Ok(None) => {}
+        // A switch that could not happen never fails the list; the next look tries again.
+        Err(e) => eprintln!("{} auto-switch did not switch: {e}", provider.label()),
+    }
+    let (accounts, active) = swap.store.list()?;
     let view = ListView {
-        provider: swap.tool.provider(),
+        provider,
         active,
         follows: swap.tool.follows(),
         usage: &usage,
+        auto: auto_settings(swap.store),
     };
     Ok(listing::list_json(&accounts, &view))
+}
+
+/// The auto-switch settings `list --json` carries: Grok and Copilot only.
+fn auto_settings(store: &SwapStore) -> Option<autoswitch::Settings> {
+    autoswitch::supported(store.provider()).then(|| store.settings().unwrap_or_default())
+}
+
+/// `auto [on|off] [--threshold N]`: show or set the policy. Turning it on installs the background
+/// agent, so it works with HaryX closed (as Codex's does).
+fn auto(
+    store: &SwapStore,
+    on: Option<bool>,
+    threshold: Option<f64>,
+    json: bool,
+) -> haryx_core::Result<()> {
+    let provider = store.provider();
+    let mut settings = store.settings()?;
+    if let Some(on) = on {
+        settings.auto_switch = on;
+    }
+    if let Some(t) = threshold {
+        if !t.is_finite() || !autoswitch::THRESHOLD_RANGE.contains(&t) {
+            return Err(Error::Validation(format!(
+                "threshold must be between 50 and 100, got {t}"
+            )));
+        }
+        settings.threshold = t;
+    }
+    if on.is_some() || threshold.is_some() {
+        store.set_settings(settings.clone())?;
+    }
+    if on == Some(true) {
+        match super::wake::ensure_agent() {
+            Ok(Some(path)) if !json => {
+                println!("Installed the background agent: {}", path.display())
+            }
+            Ok(_) => {}
+            Err(e) => eprintln!(
+                "Auto-switch is on, but the background agent could not be installed ({}); it runs \
+                 only while HaryX or a haryx command looks.",
+                e.message
+            ),
+        }
+    }
+    if json {
+        print_json(&json!({
+            "schemaVersion": 1,
+            "provider": provider.name(),
+            "autoSwitch": settings.auto_switch,
+            "threshold": settings.threshold,
+        }));
+    } else {
+        println!(
+            "{} auto-switch: {} at {:.0}%.",
+            provider.label(),
+            if settings.auto_switch { "on" } else { "off" },
+            settings.threshold
+        );
+    }
+    Ok(())
+}
+
+/// The wake agent's minute for Grok and Copilot: auto-switch while it is on. Returns what to tell
+/// the user; a failure is logged, never fatal.
+pub(super) fn background_notes(now: i64) -> Vec<String> {
+    let Ok(env) = PathEnv::from_process() else {
+        return Vec::new();
+    };
+    [Provider::Grok, Provider::Copilot]
+        .into_iter()
+        .flat_map(|provider| {
+            let pass = SwapStore::from_env(&env, provider).and_then(|store| {
+                let tool = open_tool(provider, &env)?;
+                let swap = Swap {
+                    store: &store,
+                    tool: tool.as_ref(),
+                    apps: &SystemApps,
+                };
+                autoswitch::background(swap, now)
+            });
+            pass.unwrap_or_else(|e| {
+                log::warn!("wake: {} auto-switch: {e}", provider.label());
+                Vec::new()
+            })
+        })
+        .collect()
 }
 
 /// The warnings of every swap tool this build has (Copilot: a token in the environment), for
@@ -312,6 +411,7 @@ fn report(store: &SwapStore, a: &Account, json: bool, text: &str) {
             active,
             follows: &[],
             usage: &empty,
+            auto: None,
         };
         print_json(&json!({"schemaVersion": 1, "account": listing::account_json(a, &view)}));
     } else {

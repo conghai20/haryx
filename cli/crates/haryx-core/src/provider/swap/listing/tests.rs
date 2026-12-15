@@ -74,6 +74,12 @@ pub(crate) fn sample(provider: Provider) -> Value {
         active: Some(1),
         follows,
         usage: &usage,
+        auto: crate::provider::swap::autoswitch::supported(provider).then(|| {
+            crate::provider::swap::autoswitch::Settings {
+                auto_switch: provider == Provider::Grok,
+                ..Default::default()
+            }
+        }),
     };
     list_json(&accounts, &view)
 }

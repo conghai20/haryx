@@ -418,6 +418,16 @@ surface are in the table after the list.
    - Tasks 4–6 touch only their own adapter file and tests, so they are independent of each other.
 7. `[depends: 4,5,6][opus]` Feed rows, auto-switch policies (Grok, Copilot), alerts, and sync rows
    with the shared lease for Grok OAuth. Two-machine sync tests.
+   - Done (2026-12-15). `haryx ai --provider grok|copilot auto [on|off] [--threshold N]` (50–100,
+     default 95, off), kept in `providers/<id>/accounts.json`; `list` applies it, and so does the
+     wake agent every 5 minutes. A Grok target is refreshed first under the lease; one this
+     machine may not refresh is passed over. Alerts need no CLI change: the apps feed their
+     threshold alerts from the same `windows`. Sync rows carry `identity`, so a machine takes a
+     slot without the tool's server; a newer copy for the active slot waits in its slot while the
+     tool runs and goes live on the next look after it closes.
+   - The lease adds `leaseLive`: a machine where the Grok account is live takes the lease from one
+     that only parks it, since the tool there refreshes it anyway. Two machines using one Grok
+     account live at once is still not prevented (the Codex limit); the user guide must say so.
 8. `[depends: 7][sonnet]` macOS app: provider table rows and glyphs, the Add flow (terminal sign-in
    or "Sign in in Zed, then come back"), the quit-and-reopen confirmation, Auto-switch sections,
    alerts, Remove wording, and the desktop widget (Grok and Copilot).
@@ -496,8 +506,9 @@ difference if task 0 or 12 finds it untestable.
 - **Copilot tokens in sync.** A `gho_` token never expires and may carry GitHub scopes beyond
   Copilot, so a leaked sync key would expose the GitHub account, not just Copilot. The owner chose
   to sync it like the other static tokens (2026-12-14). The rows stay end-to-end encrypted, the
-  user guide names this. *(Task 7 checks what `remove` does to a synced row; if the row stays on
-  the server, the guide says so.)*
+  user guide names this. *(Task 7, done: `remove` drops the slot here only. Its row stays on the
+  server, so the other machines keep the account and its token, and this machine does not take it
+  back. The guide says so.)*
 - **Tokens in logs.** Never printed, logged or put in JSON; `keyHint` is 4 characters. Security review
   in tasks 11 and 21.
 

@@ -46,5 +46,7 @@
       "usage": null,
       "usageError": null
     }
-  ]
+  ],
+  "autoSwitch": true,
+  "threshold": 95.0
 }

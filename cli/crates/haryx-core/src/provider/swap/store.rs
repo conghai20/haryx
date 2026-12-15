@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use super::autoswitch::{Settings, THRESHOLD_RANGE};
 use super::tool::{Credential, Identity, Secret};
 use crate::credentials::{CredentialStore, KeychainBackend, StoreHost, Tunables};
 use crate::error::{Error, Result};
@@ -59,6 +60,14 @@ impl LeaseSlot for Account {
     fn lease_key(&self) -> String {
         self.identity.clone()
     }
+}
+
+/// A slot's sign-in as sync carries it ([`SwapStore::take_synced`]).
+pub struct Synced {
+    pub secret: Secret,
+    pub identity: Identity,
+    pub rev: u64,
+    pub signed_in: bool,
 }
 
 /// What [`SwapStore::save`] did.
@@ -127,6 +136,25 @@ impl SwapStore {
         Ok((reg.accounts, reg.active))
     }
 
+    /// The auto-switch policy (Grok, Copilot).
+    pub fn settings(&self) -> Result<Settings> {
+        Ok(self.read()?.settings)
+    }
+
+    pub fn set_settings(&self, settings: Settings) -> Result<()> {
+        if !THRESHOLD_RANGE.contains(&settings.threshold) {
+            return Err(Error::Validation(format!(
+                "the auto-switch threshold is a percentage from {} to {}",
+                THRESHOLD_RANGE.start(),
+                THRESHOLD_RANGE.end()
+            )));
+        }
+        self.update(|reg| {
+            reg.settings = settings;
+            Ok(())
+        })
+    }
+
     pub fn find(&self, target: &str) -> Result<Account> {
         find(&self.read()?, target, self.provider).cloned()
     }
@@ -184,6 +212,34 @@ impl SwapStore {
         let account = account.clone();
         self.write(&reg)?;
         Ok((account, saved))
+    }
+
+    /// Take a sign-in sync brought into the slot holding its identity, else a new slot, with the
+    /// row's `rev` and signed-in state as they are: the row already counts the change, so `rev`
+    /// is not bumped (a bump would send the same sign-in back out as newer).
+    pub fn take_synced(&self, synced: &Synced, now: i64) -> Result<Account> {
+        let _lock = self.lock()?;
+        let mut reg = self.read()?;
+        let index = match reg
+            .accounts
+            .iter()
+            .position(|a| a.identity == synced.identity.key)
+        {
+            Some(i) => i,
+            None => {
+                let num = reg.accounts.iter().map(|a| a.num).max().unwrap_or(0) + 1;
+                reg.accounts.push(new_account(num, &synced.identity, now));
+                reg.accounts.len() - 1
+            }
+        };
+        self.seal(reg.accounts[index].num, &synced.secret)?;
+        let account = &mut reg.accounts[index];
+        apply_identity(account, &synced.identity);
+        account.signed_in = synced.signed_in;
+        account.rev = synced.rev;
+        let account = account.clone();
+        self.write(&reg)?;
+        Ok(account)
     }
 
     /// Capture back: keep `secret` (the live sign-in, maybe rotated by the tool) in slot `num`.

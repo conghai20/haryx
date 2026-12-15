@@ -46,5 +46,7 @@
       "usage": null,
       "usageError": "GitHub refused the sign-in (401)"
     }
-  ]
+  ],
+  "autoSwitch": false,
+  "threshold": 95.0
 }

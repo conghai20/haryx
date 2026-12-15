@@ -1102,3 +1102,34 @@ fn codex_auto_switch_threshold_must_be_between_50_and_100() {
     assert_eq!(set("100").code, 0);
     assert_eq!(set("75").code, 0);
 }
+
+#[test]
+fn grok_and_copilot_auto_switch_settings_round_trip_and_zed_has_none() {
+    let s = Sandbox::new();
+    let low = s.run(&["ai", "--provider", "grok", "auto", "--threshold", "10"]);
+    assert_ne!(low.code, 0, "{}", low.out);
+    assert!(low.err.contains("between 50 and 100"), "{}", low.err);
+
+    let set = s.run(&[
+        "ai",
+        "--provider",
+        "copilot",
+        "auto",
+        "off",
+        "--threshold",
+        "80",
+        "--json",
+    ]);
+    assert_eq!(set.code, 0, "{}", set.err);
+    let v: Value = serde_json::from_str(&set.out).unwrap();
+    assert_eq!(v["provider"], "copilot");
+    assert_eq!(v["autoSwitch"], false);
+    assert_eq!(v["threshold"], 80.0);
+    let shown = s.run(&["ai", "--provider", "copilot", "auto", "--json"]);
+    let v: Value = serde_json::from_str(&shown.out).unwrap();
+    assert_eq!(v["threshold"], 80.0, "kept");
+
+    let zed = s.run(&["ai", "--provider", "zed", "auto"]);
+    assert_ne!(zed.code, 0);
+    assert!(zed.err.contains("not available for Zed"), "{}", zed.err);
+}

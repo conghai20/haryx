@@ -110,7 +110,12 @@ fn swap_in(swap: Swap<'_>, account: &Account, now: i64) -> Result<(Capture, Opti
     let (store, tool) = (swap.store, swap.tool);
     let previous = store.list()?.1;
     let live = tool.read_live()?;
-    let capture = capture(swap, live.as_ref(), now)?;
+    // A newer synced copy waiting for the tool to close is already in its slot: the live value
+    // is the older one, so it is not captured back over it.
+    let capture = match (super::synced::take_pending(swap, previous)?, previous) {
+        (true, Some(num)) => Capture::Unchanged(num),
+        _ => capture(swap, live.as_ref(), now)?,
+    };
     let secret = store.sealed(account)?;
     if let Err(e) = install(tool, &secret, &account.identity) {
         restore(tool, live.as_ref());
@@ -192,6 +197,9 @@ fn back_up(store: &SwapStore, secret: &Secret, now: i64) -> Result<PathBuf> {
 /// After a tool has started on its new sign-in: when the live value is the active slot's, keep it
 /// in the slot (capture back) and drop the previous value the live store kept.
 pub fn settle(swap: Swap<'_>) -> Result<()> {
+    if super::synced::settle_pending(swap)? {
+        return Ok(());
+    }
     let Some(live) = swap.tool.read_live()? else {
         return Ok(());
     };

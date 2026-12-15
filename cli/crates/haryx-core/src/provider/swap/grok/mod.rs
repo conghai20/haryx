@@ -308,6 +308,14 @@ impl Tool for GrokTool {
         token::refresh(&self.endpoints.token, map, now)
             .map(|m| Secret::new(Value::Object(m).to_string()))
     }
+
+    fn rotates(&self, secret: &Secret) -> bool {
+        entry(secret).is_ok_and(|map| token::rotates(&map))
+    }
+
+    fn expires_at(&self, secret: &Secret) -> Option<i64> {
+        entry(secret).ok().and_then(|map| token::expires_at(&map))
+    }
 }
 
 #[cfg(test)]

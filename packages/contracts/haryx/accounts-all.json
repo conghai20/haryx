@@ -81,7 +81,10 @@
       "id": "grok",
       "name": "Grok",
       "active": 1,
-      "autoSwitch": null,
+      "autoSwitch": {
+        "on": true,
+        "threshold": 95.0
+      },
       "supports": {
         "switch": true,
         "sessions": false,
@@ -92,14 +95,19 @@
       },
       "error": null,
       "extras": {
-        "active": 1
+        "active": 1,
+        "autoSwitch": true,
+        "threshold": 95.0
       }
     },
     {
       "id": "copilot",
       "name": "GitHub Copilot",
       "active": 1,
-      "autoSwitch": null,
+      "autoSwitch": {
+        "on": false,
+        "threshold": 95.0
+      },
       "supports": {
         "switch": true,
         "sessions": false,
@@ -110,7 +118,9 @@
       },
       "error": null,
       "extras": {
-        "active": 1
+        "active": 1,
+        "autoSwitch": false,
+        "threshold": 95.0
       }
     },
     {

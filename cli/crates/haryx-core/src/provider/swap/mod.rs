@@ -39,6 +39,7 @@
 
 pub mod add;
 pub mod app;
+pub mod autoswitch;
 pub mod copilot;
 pub mod grok;
 pub mod listing;
@@ -46,6 +47,7 @@ pub mod live;
 pub mod refresh;
 pub mod store;
 pub mod switch;
+pub mod synced;
 pub mod tool;
 pub mod usage;
 pub mod zed;

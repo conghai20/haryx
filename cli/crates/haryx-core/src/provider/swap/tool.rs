@@ -167,6 +167,16 @@ pub trait Tool: Send + Sync {
             "this tool's sign-ins are not refreshed".into(),
         ))
     }
+    /// Whether this sign-in's refresh token rotates (Grok OAuth): each refresh revokes the copy
+    /// it used, so only the machine holding the slot's refresh lease may refresh it.
+    fn rotates(&self, _secret: &Secret) -> bool {
+        false
+    }
+    /// When the sign-in's access token expires, unix seconds: of two copies of one account, the
+    /// later one is the newer refresh (sync). `None` for tokens that do not expire.
+    fn expires_at(&self, _secret: &Secret) -> Option<i64> {
+        None
+    }
 }
 
 #[cfg(test)]

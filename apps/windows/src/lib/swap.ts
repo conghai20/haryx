@@ -62,7 +62,7 @@ export function appRunningOf(stdout: string): AppRunning | null {
 
 /** The question before a switch quits the app and reopens it on the new account. */
 export function quitToSwitch(app: string): { title: string; message: string; okLabel: string } {
-  return { title: `Quit ${app} to switch?`, message: "It reopens on the new account.", okLabel: `Quit and Switch` };
+  return { title: `Quit ${app} to switch?`, message: "It reopens on the new account.", okLabel: "Quit and Reopen" };
 }
 
 /** `switch --json`'s `runningCli`: the tool's CLI processes still running on the old account. */
@@ -74,7 +74,7 @@ export function runningCliOf(out: object): number[] {
 /** What a switch tells about CLI sessions already running. Grok picks the change up by itself. */
 export function runningCliWarning(provider: SwapProvider, name: string, pids: readonly number[]): string | null {
   if (pids.length === 0 || provider !== "copilot") return null;
-  return `Copilot sessions already running stay on the old account. Restart them to use ${name}.`;
+  return `GitHub Copilot sessions already running stay on the old account. Restart them to use ${name}.`;
 }
 
 /** `auto --json`: the policy as the CLI keeps it. */
@@ -90,15 +90,31 @@ export function withAuto(feed: Feed, id: string, auto: { on: boolean; threshold:
 }
 
 /** Remove's question: the account goes from this PC only, synced copies elsewhere stay. */
-export const REMOVE_MESSAGE = "HaryX forgets this account on this PC. Copies synced to your other machines stay.";
+export const REMOVE_MESSAGE =
+  "HaryX forgets this account on this PC. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.";
 
 /** Zed signs in inside Zed: HaryX opens it and waits for the new sign-in (up to 10 minutes). */
 export const ZED_ADD = {
   title: "Sign in in Zed, then come back",
   message:
-    "HaryX opens Zed and waits up to 10 minutes for the new sign-in; a terminal window shows the progress. If Zed is open, it quits and reopens first.",
+    "HaryX opens Zed and waits up to 10 minutes for the new sign-in. If Zed is open, it quits and reopens first.",
   okLabel: "Open Zed",
 };
+
+/** The line shown once Grok's or Copilot's own sign-in has opened (macOS `signInSubtitle`). */
+export const SIGN_IN_LINE: Record<"grok" | "copilot", string> = {
+  grok: "Grok Build is signing you in. Your browser should open; sign in there with the account to add.",
+  copilot: "GitHub Copilot CLI is signing you in. Follow its steps here; your browser opens GitHub.",
+};
+
+/** Auto-switch's caption, footer and the flyout switch's tooltip, the same words as macOS. */
+export const AUTO_FOOTER = "Checks every 5 minutes, even with HaryX closed.";
+export function autoCaption(name: string): string {
+  return `Moves ${name} to the signed-in account with the most left when the one in use reaches the line.`;
+}
+export function autoHelp(name: string, threshold: number): string {
+  return `Switch ${name} to the account with the most left when the one in use passes ${Math.round(threshold)}%. ${AUTO_FOOTER}`;
+}
 
 /** The line under a card's name: Zed's user id (its name stands in for it until it has an alias). */
 export function swapDetail(a: FeedAccount): string | null {

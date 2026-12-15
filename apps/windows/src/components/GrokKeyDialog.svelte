@@ -26,18 +26,18 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="grok-key-title" onclose={onclose}>
+<dialog bind:this={dialog} aria-labelledby="grok-key-title" aria-describedby="grok-key-about" onclose={onclose}>
   <form onsubmit={submit}>
     <h2 id="grok-key-title">Add xAI API Key</h2>
-    <p class="caption secondary">Grok bills API keys per token. The key is stored encrypted and passed over stdin, never in process arguments.</p>
-    <label class="field">
-      <span>Alias</span>
-      <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={alias} placeholder="Optional, e.g. api" autocomplete="off" autofocus />
-    </label>
+    <p class="caption secondary" id="grok-key-about">Grok bills API keys per token. The key is stored encrypted and passed over stdin, never in process arguments.</p>
     <label class="field">
       <span>API key</span>
-      <input type="password" bind:value={key} autocomplete="off" spellcheck="false" required />
+      <!-- svelte-ignore a11y_autofocus -->
+      <input type="password" bind:value={key} autocomplete="off" spellcheck="false" required autofocus />
+    </label>
+    <label class="field">
+      <span>Name (optional)</span>
+      <input bind:value={alias} autocomplete="off" />
     </label>
     {#if error}<p class="caption problem" role="alert">{error.text}</p>{/if}
     <div class="buttons">

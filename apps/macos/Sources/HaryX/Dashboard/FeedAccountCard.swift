@@ -67,7 +67,8 @@ struct FeedAccountCard: View {
 
     /// The email when the name is an alias, then the kind ("ChatGPT", "API key …abcd").
     private var meta: String {
-        [account.email == account.label ? nil : account.email, store.kind(account)].compactMap { $0 }.joined(separator: " · ")
+        if let zed = SwapProviders.detail(account) { return zed }
+        return [account.email == account.label ? nil : account.email, store.kind(account)].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

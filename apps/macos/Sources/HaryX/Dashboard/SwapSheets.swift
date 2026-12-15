@@ -31,10 +31,12 @@ struct SwapSheetView: View {
 
     private var title: String {
         switch sheet {
-        case .addKey(let p): "Add \(store.providerName(p)) API Key"
+        case .addKey: "Add xAI API Key"
         case .rename(let a): "Rename \(a.label)"
         }
     }
+
+    private var isAddKey: Bool { if case .addKey = sheet { true } else { false } }
 
     private var canSave: Bool {
         if case .addKey = sheet { return !key.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -44,6 +46,10 @@ struct SwapSheetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(title).font(.headline)
+            if case .addKey = sheet {
+                Text("Grok bills API keys per token. The key is stored encrypted and passed over stdin, never in process arguments.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Form {
                 if case .addKey = sheet {
                     SecureField("API key", text: $key)
@@ -59,7 +65,7 @@ struct SwapSheetView: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") { Task { await save() } }
+                Button(isAddKey ? "Add" : "Save") { Task { await save() } }
                     .keyboardShortcut(.defaultAction).disabled(!canSave || working)
             }
         }

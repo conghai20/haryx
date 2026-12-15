@@ -43,7 +43,7 @@
   import { gemini } from "../lib/gemini.svelte";
   import { feed } from "../lib/feed.svelte";
   import { hasUsage, providerName, tightestWindow } from "../lib/feed";
-  import { AUTO_SWAP_PROVIDERS, isSwapProvider } from "../lib/swap";
+  import { AUTO_SWAP_PROVIDERS, autoHelp, isSwapProvider } from "../lib/swap";
   import { swap } from "../lib/swap.svelte";
   import { resetLabel } from "../lib/antigravity";
   import { moodOf, seedOf } from "../lib/accountActions";
@@ -424,7 +424,7 @@
       class:on
       role="switch"
       aria-checked={on}
-      title="Switch {providerName(open, feed.feed)} to the account with the most left when the active one runs low"
+      title={autoHelp(providerName(open, feed.feed), feed.provider(open)?.autoSwitch?.threshold ?? 95)}
       disabled={!!store.busy}
       onclick={() => swap.setAuto(p, { on: !on })}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>

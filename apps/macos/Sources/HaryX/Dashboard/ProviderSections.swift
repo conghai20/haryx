@@ -207,7 +207,7 @@ struct ProviderAddActions: View {
             Button("Save Codex's Current Sign-In") { Task { _ = await store.codex.importCurrent() } }
         case "grok":
             Button("Sign In to Grok…") { store.signInSwap("grok") }
-            Button("Add Grok API Key…") { router.open(.swap(.addKey("grok"))) }
+            Button("Add xAI API Key…") { router.open(.swap(.addKey("grok"))) }
         case "copilot":
             Button("Sign In to GitHub Copilot…") { store.signInSwap("copilot") }
         case "zed":

@@ -7,13 +7,14 @@ import HaryXCore
 extension AppStore {
     /// Add an account, or sign a signed-out one in again (the CLI keeps one slot per identity): the
     /// tool's own sign-in in the sign-in window. Grok and Copilot run `grok login` / `copilot login`
-    /// there; Zed opens and HaryX waits for its sign-in. With Zed open, asks to quit it first.
+    /// there; Zed opens and HaryX waits for its sign-in, after saying so (it quits and reopens an
+    /// open Zed first). The same steps and words as the Windows app.
     func signInSwap(_ id: String, again account: Feed.Account? = nil) {
         guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
-        var args = ["ai", "--provider", id, "add"]
-        if SwapProviders.appSignIn.contains(id), Self.isAppRunning(id) {
-            guard Self.confirmQuit(SwapProviders.AppRunning(app: providerName(id)), forAdd: true) else { return }
-            args.append("--reopen")
+        var args = ["ai", "--provider", id] + (account.map { ["login", String($0.num)] } ?? ["add"])
+        if SwapProviders.appSignIn.contains(id) {
+            guard Self.confirmZedAdd() else { return }
+            if Self.isAppRunning(id) { args.append("--reopen") }
         }
         let name = providerName(id)
         let title = account.map { "Sign In to \(name) Again (\($0.label))" } ?? "Add \(name) Account"
@@ -47,12 +48,12 @@ extension AppStore {
         case .success(let r) where r.status == 0:
             await feed.refresh([a.provider])
             let done = try? CSwapJSON.decoder.decode(SwapProviders.Switched.self, from: r.stdout)
-            let note = SwapProviders.runningSessionsNote(provider: a.provider, name: providerName(a.provider),
+            let note = SwapProviders.runningSessionsNote(provider: a.provider, account: a.label,
                                                          running: done?.runningCli.count ?? 0)
-            flash(["Switched \(providerName(a.provider)) to \(a.label).", note].compactMap { $0 }.joined(separator: " "))
+            flash(["\(providerName(a.provider)) now uses \(a.label).", note].compactMap { $0 }.joined(separator: " "))
         case .success(let r):
             if !reopen, let running = SwapProviders.AppRunning.parse(r.stdout) {
-                guard Self.confirmQuit(running, forAdd: false) else { return }
+                guard Self.confirmQuit(running) else { return }
                 return await switchSwap(a, reopen: true)
             }
             await feed.refresh([a.provider])
@@ -82,11 +83,20 @@ extension AppStore {
     }
 
     /// "Quit Zed to switch? It reopens on the new account."
-    private static func confirmQuit(_ running: SwapProviders.AppRunning, forAdd: Bool) -> Bool {
+    private static func confirmQuit(_ running: SwapProviders.AppRunning) -> Bool {
+        confirm(running.question, running.detail, button: SwapProviders.AppRunning.quitButton)
+    }
+
+    /// "Sign in in Zed, then come back": Zed's Add says what happens before it quits or opens Zed.
+    private static func confirmZedAdd() -> Bool {
+        confirm(SwapProviders.zedAddTitle, SwapProviders.zedAddMessage, button: SwapProviders.zedAddButton)
+    }
+
+    private static func confirm(_ title: String, _ text: String, button: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = forAdd ? running.addQuestion : running.question
-        alert.informativeText = forAdd ? running.addDetail : running.detail
-        alert.addButton(withTitle: "Quit and Reopen")
+        alert.messageText = title
+        alert.informativeText = text
+        alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Cancel")
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn

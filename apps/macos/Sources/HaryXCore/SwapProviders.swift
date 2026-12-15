@@ -34,7 +34,13 @@ public enum SwapProviders {
 
     /// "Remove … ?" says this: removing forgets the account on this Mac only.
     public static let removeMessage =
-        "HaryX forgets this account on this Mac. The sign-in the tool uses now is left alone, and synced copies on other machines stay."
+        "HaryX forgets this account on this Mac. The sign-in the tool uses now is left alone, and copies synced to your other machines stay."
+
+    /// Zed signs in inside Zed: before an Add, HaryX says so, then opens Zed and waits for the sign-in.
+    public static let zedAddTitle = "Sign in in Zed, then come back"
+    public static let zedAddMessage =
+        "HaryX opens Zed and waits up to 10 minutes for the new sign-in. If Zed is open, it quits and reopens first."
+    public static let zedAddButton = "Open Zed"
 
     /// The CLI's `appRunning` refusal (exit 3): the app holds the sign-in, so it must quit first.
     public struct AppRunning: Decodable, Equatable, Sendable {
@@ -65,9 +71,8 @@ public enum SwapProviders {
         public var question: String { "Quit \(app) to switch?" }
         /// The confirmation's text.
         public var detail: String { "It reopens on the new account." }
-        /// The same before an Add, where the app must quit so HaryX can watch its sign-in.
-        public var addQuestion: String { "Quit \(app) to add an account?" }
-        public var addDetail: String { "It reopens so you can sign in." }
+        /// The confirmation's button.
+        public static let quitButton = "Quit and Reopen"
     }
 
     /// `switch --json` on success: the CLI processes still on the old account.
@@ -84,11 +89,11 @@ public enum SwapProviders {
         }
     }
 
-    /// After a switch with `tool` sessions running: they keep the old account until restarted (Grok
-    /// picks the change up by itself, so it says nothing).
-    public static func runningSessionsNote(provider: String, name: String, running: Int) -> String? {
+    /// After a switch with Copilot sessions running: they keep the old account until restarted (Grok
+    /// picks the change up by itself, so it says nothing). `account` is the account switched to.
+    public static func runningSessionsNote(provider: String, account: String, running: Int) -> String? {
         guard running > 0, provider == "copilot" else { return nil }
-        return "Running \(name) sessions keep the old account until you restart them."
+        return "GitHub Copilot sessions already running stay on the old account. Restart them to use \(account)."
     }
 
     /// Auto-switch's caption and footer, the same on both apps.
@@ -97,16 +102,23 @@ public enum SwapProviders {
     }
     /// The menu bar panel's Auto-switch tooltip.
     public static func autoSwitchHelp(name: String, threshold: Double) -> String {
-        "Switch \(name) to the account with the most left when the one in use passes \(Int(threshold))%. Checks in the background, even with HaryX closed."
+        "Switch \(name) to the account with the most left when the one in use passes \(Int(threshold))%. \(autoSwitchFooter)"
     }
-    public static let autoSwitchFooter = "Checks in the background, even with HaryX closed."
+    public static let autoSwitchFooter = "Checks every 5 minutes, even with HaryX closed."
+
+    /// The line under a Zed card's name: its user id, which the feed carries as `email`.
+    public static func detail(_ a: Feed.Account) -> String? {
+        guard a.provider == "zed" else { return nil }
+        guard let id = a.email, id != a.label else { return "User ID" }
+        return "User ID \(id)"
+    }
 
     /// The sign-in window's line while the CLI waits.
     public static func signInSubtitle(_ id: String) -> String {
         switch id {
         case "grok": "Grok Build is signing you in. Your browser should open; sign in there with the account to add."
         case "copilot": "GitHub Copilot CLI is signing you in. Follow its steps here; your browser opens GitHub."
-        case "zed": "Sign in in Zed, then come back. HaryX saves the account once Zed has it."
+        case "zed": "\(zedAddTitle). HaryX waits up to 10 minutes for the new sign-in."
         default: "Signing in…"
         }
     }
@@ -115,18 +127,24 @@ public enum SwapProviders {
 // MARK: - Notices
 
 extension NotificationRules {
-    /// Grok's and Copilot's readings from the feed, through Codex's rules: the active account's 80/95%
-    /// levels and run-out forecast for each window, a reset, and a signed-out account. Every key
-    /// carries the feed id (`grok:1`), so its scope is that provider (`scope(of:)`).
-    public static func feed(name: String, previous: [Feed.Account], current: [Feed.Account]) -> [Notice] {
+    /// Grok's and Copilot's readings from the feed, through Codex's rules: a switch of the account in
+    /// use, the active account's 80/95% levels and run-out forecast for each window, a reset, and a
+    /// signed-out account. Every key carries the feed id (`grok:1`), so its scope is that provider
+    /// (`scope(of:)`). The words match the Windows app's (`swap.rs`).
+    public static func feed(name: String, previous: [Feed.Account], current: [Feed.Account], now: Date = Date()) -> [Notice] {
         let before = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var notices: [Notice] = []
+        if let active = current.first(where: \.active), let old = previous.first(where: \.active), old.id != active.id {
+            notices.append(Notice(key: "switch:\(active.id):\(Int(now.timeIntervalSince1970))", category: .switched,
+                                  title: "\(name) switched to \(active.label)",
+                                  body: "From \(old.label). New \(name) sessions use \(active.label)."))
+        }
         for account in current where !account.disabled {
             if account.active { notices += feedUsageNotices(name: name, account) }
             if !account.signedIn {
                 notices.append(Notice(key: "relogin:\(account.id)", category: .login,
-                                      title: "\(name): \(account.label) was signed out",
-                                      body: "Sign in again from Accounts to keep using this account."))
+                                      title: "\(name): \(account.label) is signed out",
+                                      body: "Open HaryX and choose Sign in again on its \(name) card."))
             }
             if let old = before[account.id] { notices += feedResetNotices(name: name, before: old, after: account) }
         }
@@ -137,7 +155,7 @@ extension NotificationRules {
         var out: [Notice] = []
         for window in a.windows {
             guard let pct = window.pct else { continue }
-            let span = window.label.lowercased()
+            let span = feedSpan(window)
             let resetKey = windowKey(window.resetsAt)
             if let level = usageLevels.last(where: { pct >= $0 }) {
                 let reset = window.resetsAt.map { " Resets \($0.formatted(.relative(presentation: .named)))." } ?? ""
@@ -161,7 +179,17 @@ extension NotificationRules {
                   let o = old.pct, let n = new.pct, o >= exhaustedPct, n < recoveredPct else { return nil }
             return Notice(key: "reset:\(after.id):\(new.kind):\(windowKey(old.resetsAt))", category: .reset,
                           title: "\(name): \(after.label) is ready again",
-                          body: "Its \(new.label.lowercased()) limit has reset (\(Int(n))% used).")
+                          body: "Its \(feedSpan(new)) limit has reset (\(Int(n))% used).")
+        }
+    }
+
+    /// "monthly" for a `month` window, as the Windows app says it; else the feed's label.
+    static func feedSpan(_ w: Feed.Window) -> String {
+        switch w.kind {
+        case "day": "daily"
+        case "week": "weekly"
+        case "month": "monthly"
+        default: w.label.lowercased()
         }
     }
 }

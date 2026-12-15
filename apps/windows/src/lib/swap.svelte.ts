@@ -14,6 +14,7 @@ import { store } from "./store.svelte";
 import {
   REMOVE_MESSAGE,
   ZED_ADD,
+  SIGN_IN_LINE,
   addKeyArgs,
   appRunningOf,
   autoArgs,
@@ -86,6 +87,7 @@ class SwapStore {
       if (!ok) return;
     }
     await actions.terminal({ kind: "swap-add", provider, again: again?.num ?? null });
+    if (provider !== "zed") store.flash(SIGN_IN_LINE[provider]);
   }
 
   async addKey(alias: string, key: string): Promise<boolean> {

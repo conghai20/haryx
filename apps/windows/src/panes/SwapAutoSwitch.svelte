@@ -3,7 +3,7 @@
   // month that triggers a switch (`haryx ai --provider <id> auto`, 50–100%).
   import { feed } from "../lib/feed.svelte";
   import { store } from "../lib/store.svelte";
-  import { SWAP_RULE, isSwapProvider } from "../lib/swap";
+  import { AUTO_FOOTER, SWAP_RULE, autoCaption, isSwapProvider } from "../lib/swap";
   import { swap } from "../lib/swap.svelte";
   import AutoSwitchRule from "../components/AutoSwitchRule.svelte";
 
@@ -25,12 +25,12 @@
 <AutoSwitchRule
   provider={id}
   on={auto?.on ?? false}
-  caption="Moves {name} to the account with the most left when the one in use reaches the line."
+  caption={autoCaption(name)}
   disabled={!!store.busy}
   ontoggle={(on) => set({ on })}
   threshold={auto?.threshold ?? null}
   rule={SWAP_RULE}
   onthreshold={setThreshold}
   windowCaption="its monthly allowance"
-  footer="Checks every 5 minutes, even with HaryX closed."
+  footer={AUTO_FOOTER}
 />

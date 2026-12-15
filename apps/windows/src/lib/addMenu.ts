@@ -37,8 +37,8 @@ export const ADD_ACTIONS: Readonly<Record<string, readonly AddEntry[]>> = {
     { action: "grok-sign-in", label: "Sign In to Grok…" },
     { action: "grok-key", label: "Add xAI API Key…" },
   ],
-  copilot: [{ action: "copilot-sign-in", label: "Sign In with GitHub…" }],
-  zed: [{ action: "zed-sign-in", label: "Sign In in Zed…" }],
+  copilot: [{ action: "copilot-sign-in", label: "Sign In to GitHub Copilot…" }],
+  zed: [{ action: "zed-sign-in", label: "Sign In to Zed…" }],
 };
 
 /** The providers the page's Add Account menu lists, in provider order: every one not hidden in Preferences. */

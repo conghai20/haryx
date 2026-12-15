@@ -4,7 +4,12 @@ import { ADD_ACTIONS, parseAddRoute } from "./addMenu";
 import { hasUsage, inUseOf, isUnknownCommand, parseFeed, providerName, shownProviders, tightestWindow } from "./feed";
 import { feedStatus } from "./feedCard";
 import {
+  AUTO_FOOTER,
+  REMOVE_MESSAGE,
+  SIGN_IN_LINE,
+  ZED_ADD,
   addKeyArgs,
+  autoCaption,
   appRunningOf,
   autoArgs,
   parseAuto,
@@ -74,13 +79,13 @@ describe("swap commands", () => {
     expect(appRunningOf(out)).toEqual({ app: "Zed", pids: [42] });
     expect(appRunningOf(JSON.stringify({ error: { message: "nope" } }))).toBeNull();
     expect(appRunningOf("not json")).toBeNull();
-    expect(quitToSwitch("Zed")).toEqual({ title: "Quit Zed to switch?", message: "It reopens on the new account.", okLabel: "Quit and Switch" });
+    expect(quitToSwitch("Zed")).toEqual({ title: "Quit Zed to switch?", message: "It reopens on the new account.", okLabel: "Quit and Reopen" });
   });
 
   it("warns about running Copilot sessions only", () => {
     expect(runningCliOf({ runningCli: [1, 2] })).toEqual([1, 2]);
     expect(runningCliOf({})).toEqual([]);
-    expect(runningCliWarning("copilot", "work", [1])).toMatch(/Restart them to use work/);
+    expect(runningCliWarning("copilot", "work", [1])).toBe("GitHub Copilot sessions already running stay on the old account. Restart them to use work.");
     expect(runningCliWarning("grok", "work", [1])).toBeNull();
     expect(runningCliWarning("copilot", "work", [])).toBeNull();
   });
@@ -93,6 +98,15 @@ describe("swap commands", () => {
     expect(parseAuto({})).toBeNull();
   });
 
+  it("says the same words as the macOS app", () => {
+    expect(REMOVE_MESSAGE).toBe("HaryX forgets this account on this PC. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.");
+    expect(autoCaption("Grok")).toBe("Moves Grok to the signed-in account with the most left when the one in use reaches the line.");
+    expect(AUTO_FOOTER).toBe("Checks every 5 minutes, even with HaryX closed.");
+    expect(ZED_ADD.title).toBe("Sign in in Zed, then come back");
+    expect(ZED_ADD.message).toBe("HaryX opens Zed and waits up to 10 minutes for the new sign-in. If Zed is open, it quits and reopens first.");
+    expect(SIGN_IN_LINE.copilot).toBe("GitHub Copilot CLI is signing you in. Follow its steps here; your browser opens GitHub.");
+  });
+
   it("keeps doctor warnings per provider", () => {
     const w = [{ provider: "copilot", message: "GH_TOKEN is set" }];
     expect(warningsFor(w, "copilot")).toEqual(["GH_TOKEN is set"]);
@@ -102,8 +116,8 @@ describe("swap commands", () => {
 
   it("adds through the provider's own sign-in, and Grok's key dialog by route", () => {
     expect(ADD_ACTIONS.grok?.map((e) => e.label)).toEqual(["Sign In to Grok…", "Add xAI API Key…"]);
-    expect(ADD_ACTIONS.copilot?.map((e) => e.label)).toEqual(["Sign In with GitHub…"]);
-    expect(ADD_ACTIONS.zed?.map((e) => e.label)).toEqual(["Sign In in Zed…"]);
+    expect(ADD_ACTIONS.copilot?.map((e) => e.label)).toEqual(["Sign In to GitHub Copilot…"]);
+    expect(ADD_ACTIONS.zed?.map((e) => e.label)).toEqual(["Sign In to Zed…"]);
     expect(parseAddRoute("add-grok-key")).toBe("grok-key");
   });
 

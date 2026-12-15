@@ -56,9 +56,10 @@ private func feed(editing id: String, _ edit: (inout [String: Any]) -> Void) thr
 @Test func onlyCopilotWarnsAboutRunningSessions() throws {
     let done = try CSwapJSON.decoder.decode(SwapProviders.Switched.self, from: Data(#"{"runningCli":[1,2],"reopened":null}"#.utf8))
     #expect(done.runningCli == [1, 2] && done.reopened == nil)
-    #expect(SwapProviders.runningSessionsNote(provider: "copilot", name: "GitHub Copilot", running: 2) != nil)
-    #expect(SwapProviders.runningSessionsNote(provider: "copilot", name: "GitHub Copilot", running: 0) == nil)
-    #expect(SwapProviders.runningSessionsNote(provider: "grok", name: "Grok", running: 3) == nil)
+    #expect(SwapProviders.runningSessionsNote(provider: "copilot", account: "work", running: 2)
+        == "GitHub Copilot sessions already running stay on the old account. Restart them to use work.")
+    #expect(SwapProviders.runningSessionsNote(provider: "copilot", account: "work", running: 0) == nil)
+    #expect(SwapProviders.runningSessionsNote(provider: "grok", account: "work", running: 3) == nil)
 }
 
 @Test func feedNoticesCoverLevelsPaceSignOutAndReset() throws {
@@ -70,16 +71,26 @@ private func feed(editing id: String, _ edit: (inout [String: Any]) -> Void) thr
     let keys = NotificationRules.feed(name: "Grok", previous: [], current: grok).map(\.key)
     #expect(keys.contains { $0.hasPrefix("usage:grok:1:month:95:") })
     #expect(keys.contains { $0.hasPrefix("pace:grok:1:month:") })
+    let titles = NotificationRules.feed(name: "Grok", previous: [], current: grok).map(\.title)
+    #expect(titles.contains { $0.hasSuffix("at 96% of monthly limit") })
     #expect(keys.allSatisfy { NotificationRules.scope(of: $0) == .feed("grok") })
 
     let copilot = try feed().accounts.filter { $0.provider == "copilot" }
     let signedOut = NotificationRules.feed(name: "GitHub Copilot", previous: [], current: copilot)
     #expect(signedOut.map(\.key) == ["relogin:copilot:2"])
-    #expect(signedOut.first?.title == "GitHub Copilot: hubot was signed out")
+    #expect(signedOut.first?.title == "GitHub Copilot: hubot is signed out")
 
     let reset = try feed().accounts.filter { $0.provider == "grok" }
     let resetKeys = NotificationRules.feed(name: "Grok", previous: grok, current: reset).map(\.key)
     #expect(resetKeys.contains { $0.hasPrefix("reset:grok:1:month:") })
+}
+
+@Test func sharesItsWordsWithTheWindowsApp() {
+    #expect(SwapProviders.removeMessage == "HaryX forgets this account on this Mac. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.")
+    #expect(SwapProviders.autoSwitchCaption(name: "Grok") == "Moves Grok to the signed-in account with the most left when the one in use reaches the line.")
+    #expect(SwapProviders.autoSwitchFooter == "Checks every 5 minutes, even with HaryX closed.")
+    #expect(SwapProviders.zedAddTitle == "Sign in in Zed, then come back")
+    #expect(SwapProviders.AppRunning.quitButton == "Quit and Reopen")
 }
 
 @Test func zedHasNoUsageNotices() throws {

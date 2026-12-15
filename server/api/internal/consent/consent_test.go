@@ -20,6 +20,7 @@ import (
 
 	"github.com/conghai20/haryx/server/api/internal/auth"
 	"github.com/conghai20/haryx/server/api/internal/db"
+	"github.com/conghai20/haryx/server/api/internal/objstore"
 	syncapi "github.com/conghai20/haryx/server/api/internal/sync"
 )
 
@@ -65,7 +66,7 @@ func newEnv(t *testing.T) *env {
 	mux := http.NewServeMux()
 	mux.Handle("/api/v1/consents", Routes(pool))
 	mux.Handle("/api/v1/consents/", Routes(pool))
-	data := Require(pool, Sync, syncapi.Routes(pool))
+	data := Require(pool, Sync, syncapi.Routes(pool, objstore.NewMemory()))
 	mux.Handle("/api/v1/sync/", data)
 	mux.Handle("/api/v1/profiles", data)
 	mux.Handle("/api/v1/profiles/", data)
@@ -351,7 +352,7 @@ func TestDatabaseRules(t *testing.T) {
 	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "consent_required" {
 		t.Fatalf("insert without consent: %v", err)
 	}
-	ungated := syncapi.Routes(e.pool)
+	ungated := syncapi.Routes(e.pool, objstore.NewMemory())
 	e.expect(send(ungated, &cliA, "POST", "/api/v1/sync/rows", map[string]string{"kind": "settings", "body": "eA=="}),
 		http.StatusForbidden, "consent_required")
 	e.expect(send(ungated, &cliA, "PUT", "/api/v1/profiles/ab", "x"), http.StatusForbidden, "consent_required")

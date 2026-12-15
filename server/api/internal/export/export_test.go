@@ -17,6 +17,7 @@ import (
 	"github.com/conghai20/haryx/server/api/internal/consent"
 	"github.com/conghai20/haryx/server/api/internal/db"
 	"github.com/conghai20/haryx/server/api/internal/machines"
+	"github.com/conghai20/haryx/server/api/internal/objstore"
 	syncapi "github.com/conghai20/haryx/server/api/internal/sync"
 	"github.com/conghai20/haryx/server/api/internal/teams"
 )
@@ -59,7 +60,7 @@ func newEnv(t *testing.T) (*pgxpool.Pool, http.Handler) {
 	mux := http.NewServeMux()
 	mux.Handle("/api/v1/consents/", consent.Routes(pool))
 	mux.Handle("/api/v1/machines/", machines.Routes(pool))
-	data := consent.Require(pool, consent.Sync, syncapi.Routes(pool))
+	data := consent.Require(pool, consent.Sync, syncapi.Routes(pool, objstore.NewMemory()))
 	mux.Handle("/api/v1/sync/", data)
 	mux.Handle("/api/v1/profiles/", data)
 	team := consent.Require(pool, consent.Sync, teams.Routes(pool, nil))

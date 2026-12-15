@@ -301,6 +301,27 @@ pub(crate) fn put(
     collect(req.send(body).map_err(map_transport)?)
 }
 
+/// `GET url` streamed into the file at `dest` (created or truncated), bounded by `timeout`.
+pub(crate) fn download_to(
+    url: &str,
+    dest: &std::path::Path,
+    timeout: Duration,
+) -> Result<u64, FetchError> {
+    let mut resp = agent(timeout).get(url).call().map_err(map_transport)?;
+    let status = resp.status().as_u16();
+    if !(200..300).contains(&status) {
+        return collect(resp).map(|_| 0);
+    }
+    let mut file = std::fs::File::create(dest).map_err(|e| FetchError::Network(e.to_string()))?;
+    std::io::copy(&mut resp.body_mut().as_reader(), &mut file).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::TimedOut {
+            FetchError::Timeout
+        } else {
+            FetchError::Network(e.to_string())
+        }
+    })
+}
+
 pub(crate) fn patch(
     url: &str,
     headers: &[(&str, &str)],

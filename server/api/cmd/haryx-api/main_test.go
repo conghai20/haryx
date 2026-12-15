@@ -12,11 +12,25 @@ import (
 
 	"github.com/conghai20/haryx/server/api/internal/auth"
 	"github.com/conghai20/haryx/server/api/internal/db"
+	"github.com/conghai20/haryx/server/api/internal/objstore"
 	"github.com/conghai20/haryx/server/api/internal/releases"
 )
 
+// fakeStore points the profile store at a stand-in that answers 200 to everything (the bucket
+// check is all run does with it).
+func fakeStore(t *testing.T) {
+	t.Helper()
+	s3 := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(s3.Close)
+	t.Setenv("HARYX_S3_ENDPOINT", s3.URL)
+	t.Setenv("HARYX_S3_PUBLIC_URL", "https://files.example.com")
+	t.Setenv("HARYX_S3_ACCESS_KEY", "a")
+	t.Setenv("HARYX_S3_SECRET_KEY", "s")
+}
+
 func TestRunRefusesBadMailConfig(t *testing.T) {
 	t.Setenv("HARYX_SSO_ISSUER", "http://127.0.0.1:1/realms/wecoap")
+	fakeStore(t)
 	for name, value := range map[string]string{
 		"HARYX_API_URL":        "ftp://haryx.example/api/v1/",
 		"HARYX_POLICY_VERSION": "not a version",
@@ -131,7 +145,7 @@ func TestRoutes(t *testing.T) {
 	store := db.NewStore(pool)
 	// Nothing listens on the issuer: no request below gets as far as a key lookup.
 	latest := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
-	h := routes(pool, store, auth.NewRemote("http://127.0.0.1:1/realms/wecoap", store.IsRevoked), latest, nil)
+	h := routes(pool, objstore.NewMemory(), store, auth.NewRemote("http://127.0.0.1:1/realms/wecoap", store.IsRevoked), latest, nil)
 
 	get := func(path, authz string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -227,6 +241,7 @@ func TestRunServesAndShutsDown(t *testing.T) {
 		t.Skip("PGHOST not set: run server/api/test.sh")
 	}
 	t.Setenv("HARYX_SSO_ISSUER", "http://127.0.0.1:1/realms/wecoap")
+	fakeStore(t)
 	done := make(chan error, 1)
 	go func() { done <- run() }()
 

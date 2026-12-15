@@ -28,6 +28,7 @@ import (
 	"github.com/conghai20/haryx/server/api/internal/export"
 	"github.com/conghai20/haryx/server/api/internal/machines"
 	"github.com/conghai20/haryx/server/api/internal/mail"
+	"github.com/conghai20/haryx/server/api/internal/objstore"
 	"github.com/conghai20/haryx/server/api/internal/releases"
 	syncapi "github.com/conghai20/haryx/server/api/internal/sync"
 	"github.com/conghai20/haryx/server/api/internal/teams"
@@ -83,6 +84,17 @@ func run() error {
 	if policy != "" && !consent.ValidVersion(policy) {
 		return fmt.Errorf("HARYX_POLICY_VERSION %q is not a policy version", policy)
 	}
+	files, err := objstore.New(objstore.Config{
+		Internal:  os.Getenv("HARYX_S3_ENDPOINT"),
+		Public:    os.Getenv("HARYX_S3_PUBLIC_URL"),
+		Bucket:    env("HARYX_S3_BUCKET", "haryx-profiles"),
+		Region:    env("HARYX_S3_REGION", "us-east-1"),
+		AccessKey: os.Getenv("HARYX_S3_ACCESS_KEY"),
+		SecretKey: os.Getenv("HARYX_S3_SECRET_KEY"),
+	})
+	if err != nil {
+		return fmt.Errorf("profile store (HARYX_S3_*): %w", err)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -94,6 +106,10 @@ func run() error {
 	if err := db.Migrate(ctx, pool); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
+	if err := files.EnsureBucket(ctx); err != nil {
+		return fmt.Errorf("profile store: %w", err)
+	}
+	go syncapi.Sweep(ctx, pool, files, time.Minute)
 	store := db.NewStore(pool)
 	latest := releases.New(releases.GitHubLatest)
 	go sweep(ctx, store, announce{policy: policy, latest: latest.Get})
@@ -110,7 +126,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           routes(pool, store, auth.NewRemote(issuer, store.IsRevoked), latest, sender),
+		Handler:           routes(pool, files, store, auth.NewRemote(issuer, store.IsRevoked), latest, sender),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // profile uploads are up to 10 MB
 		WriteTimeout:      time.Minute,
@@ -133,7 +149,7 @@ func run() error {
 // routes: /api/v1/health, /api/v1/releases/latest and /api/v1/mail/unsubscribe (its token is the
 // credential) are open; everything else under /api/v1/ needs a valid token, and touches the
 // caller's users row.
-func routes(pool *pgxpool.Pool, store *db.Store, verifier *auth.Verifier, latest http.Handler, sender mail.Sender) http.Handler {
+func routes(pool *pgxpool.Pool, files objstore.Store, store *db.Store, verifier *auth.Verifier, latest http.Handler, sender mail.Sender) http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		web.Error(w, http.StatusNotFound, "not_found")
@@ -142,7 +158,7 @@ func routes(pool *pgxpool.Pool, store *db.Store, verifier *auth.Verifier, latest
 	api.Handle("/api/v1/consents", consents)
 	api.Handle("/api/v1/consents/", consents)
 	// Sync rows and profiles answer 403 consent_required without the sync consent.
-	data := consent.Require(pool, consent.Sync, syncapi.Routes(pool))
+	data := consent.Require(pool, consent.Sync, syncapi.Routes(pool, files))
 	api.Handle("/api/v1/sync/", data)
 	api.Handle("/api/v1/profiles", data)
 	api.Handle("/api/v1/profiles/", data)

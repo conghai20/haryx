@@ -414,11 +414,11 @@ fn profile_push(ctx: &Context<'_>, name: &str, debug: bool) -> Result<(), SyncEr
         PluginsChoice::Ref,
         debug,
     );
-    let bytes = exported
+    let pushed = exported
         .map_err(|e| SyncError::Invalid(e.message))
-        .and_then(|()| std::fs::read(&file).map_err(local));
+        .and_then(|()| profiles::push(ctx, name, &file));
     let _ = std::fs::remove_file(&file);
-    let entry = profiles::push(ctx, name, &bytes?)?;
+    let entry = pushed?;
     println!(
         "Uploaded profile '{}' ({} KB, encrypted; secrets redacted, no history).",
         entry.name,
@@ -428,12 +428,24 @@ fn profile_push(ctx: &Context<'_>, name: &str, debug: bool) -> Result<(), SyncEr
 }
 
 fn profile_pull(ctx: &Context<'_>, name: &str, force: bool, debug: bool) -> Result<(), SyncError> {
-    let bytes = profiles::pull(ctx, name)?
-        .ok_or_else(|| SyncError::Invalid(format!("No profile '{name}' on the server")))?;
     let env = ProfileEnv::from_process().map_err(local)?;
     let (dir, file_name) = work_file(name)?;
-    haryx_core::account::vault::write_private(&dir, &file_name, &bytes)?;
+    // An empty private file first, so the download lands in a folder only this user can read.
+    haryx_core::account::vault::write_private(&dir, &file_name, "")?;
     let file = dir.join(file_name);
+    match profiles::pull(ctx, name, &file) {
+        Ok(true) => {}
+        Ok(false) => {
+            let _ = std::fs::remove_file(&file);
+            return Err(SyncError::Invalid(format!(
+                "No profile '{name}' on the server"
+            )));
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&file);
+            return Err(e);
+        }
+    }
     let imported = profile::import(
         &env,
         name,

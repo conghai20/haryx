@@ -6,7 +6,7 @@
   import * as act from "../lib/accountActions";
   import { feedAtLimit, feedLimitNote } from "../lib/limit";
   import { api } from "../lib/api";
-  import { providerName, tightestWindow, type FeedAccount } from "../lib/feed";
+  import { hasUsage, providerName, tightestWindow, type FeedAccount } from "../lib/feed";
   import { SIGN_IN_NEEDED, feedStatus } from "../lib/feedCard";
   import { feed } from "../lib/feed.svelte";
   import { resetLabel } from "../lib/antigravity";
@@ -62,8 +62,8 @@
           <button class="mini primary" disabled={!!store.busy} onclick={() => run(act.switchTo(lead!))}>{leadSwitch}</button>
         {/if}
       </div>
-      {#if lead.windows.length === 0}
-        <p class="note" class:warn-text={!lead.signedIn}>{feedStatus(lead, null)?.text ?? "No reading yet"}</p>
+      {#if lead.windows.length === 0 && feedStatus(lead, null)}
+        <p class="note" class:warn-text={!lead.signedIn}>{feedStatus(lead, null)?.text}</p>
       {/if}
       {#each lead.windows.slice(0, LEAD_WINDOWS) as w (w.label)}<UsageBar window={w} off={lead.disabled} />{/each}
     </div>
@@ -92,7 +92,7 @@
             <span class="num caption warn-text">{SIGN_IN_NEEDED}</span>
           {:else}
             <span class="num" class:warn-text={(tight?.pct ?? 0) >= HIGH_PCT} title={tight ? `${tight.label}: ${pctLabel(tight.pct)} used` : undefined}
-              >{tight ? pctLabel(tight.pct) : a.credential === "api_key" ? "Key" : "–"}</span
+              >{tight ? pctLabel(tight.pct) : a.credential === "api_key" ? "Key" : hasUsage(a.provider) ? "–" : ""}</span
             >
           {/if}
           <span class="num secondary">{resetLabel(tight?.resetsAt ?? null) ?? ""}</span>

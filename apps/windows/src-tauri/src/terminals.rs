@@ -78,6 +78,32 @@ pub enum Job {
     },
     /// `haryx ai --provider codex handoff <session> N`: switch, then `codex resume <session>`.
     CodexHandoff { session: String, slot: u32 },
+    /// `haryx ai --provider grok|copilot|zed add` (or `login N` for `again`): Grok and Copilot run
+    /// their own sign-in in this console; Zed opens (quitting and reopening it when open) and HaryX
+    /// waits for the sign-in, so its add carries `--reopen`.
+    SwapAdd {
+        provider: SwapProvider,
+        again: Option<u32>,
+    },
+}
+
+/// The providers HaryX switches through `provider/swap` (the only words a `swap-add` job takes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SwapProvider {
+    Grok,
+    Copilot,
+    Zed,
+}
+
+impl SwapProvider {
+    fn name(self) -> &'static str {
+        match self {
+            SwapProvider::Grok => "grok",
+            SwapProvider::Copilot => "copilot",
+            SwapProvider::Zed => "zed",
+        }
+    }
 }
 
 /// A Codex session id or name as `codex resume` takes it: a letter or digit first (never a `-`,
@@ -250,6 +276,23 @@ fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
         }
         Job::CodexHandoff { session, slot } => {
             Some(codex(exe, &["handoff", session, &slot.to_string()]))
+        }
+        Job::SwapAdd { provider, again } => {
+            let again = again.map(|n| n.to_string());
+            let mut words = vec!["ai", "--provider", provider.name()];
+            match again.as_deref() {
+                Some(n) => words.extend(["login", n]),
+                None => words.push("add"),
+            }
+            if *provider == SwapProvider::Zed {
+                words.push("--reopen");
+            }
+            Some(
+                [exe]
+                    .into_iter()
+                    .chain(words.into_iter().map(String::from))
+                    .collect(),
+            )
         }
         Job::Continue { pid, to } => Some(vec![
             exe,
@@ -593,6 +636,34 @@ mod tests {
         assert_eq!(
             argv(Terminal::Cmd, job).last().unwrap(),
             r#""C:\Users\o'neil\bin\haryx.exe" "ai" "--provider" "codex" "run" "2""#
+        );
+        let grok: Job =
+            serde_json::from_str(r#"{"kind":"swap-add","provider":"grok","again":null}"#).unwrap();
+        assert!(
+            argv(Terminal::Powershell, grok)
+                .last()
+                .unwrap()
+                .ends_with("'ai' '--provider' 'grok' 'add'")
+        );
+        let copilot: Job =
+            serde_json::from_str(r#"{"kind":"swap-add","provider":"copilot","again":2}"#).unwrap();
+        assert!(
+            argv(Terminal::Powershell, copilot)
+                .last()
+                .unwrap()
+                .ends_with("'copilot' 'login' '2'")
+        );
+        let zed: Job =
+            serde_json::from_str(r#"{"kind":"swap-add","provider":"zed","again":null}"#).unwrap();
+        assert!(
+            argv(Terminal::Powershell, zed)
+                .last()
+                .unwrap()
+                .ends_with("'zed' 'add' '--reopen'")
+        );
+        assert!(
+            serde_json::from_str::<Job>(r#"{"kind":"swap-add","provider":"cursor","again":null}"#)
+                .is_err()
         );
         let add: Job = serde_json::from_str(r#"{"kind":"codex-add","again":null}"#).unwrap();
         assert!(

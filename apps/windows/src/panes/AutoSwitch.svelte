@@ -5,6 +5,7 @@
   import ClaudeAutoSwitch from "./ClaudeAutoSwitch.svelte";
   import AntigravityAutoSwitch from "./AntigravityAutoSwitch.svelte";
   import CodexAutoSwitch from "./CodexAutoSwitch.svelte";
+  import SwapAutoSwitch from "./SwapAutoSwitch.svelte";
 </script>
 
-<ProviderPage bodies={{ claude: ClaudeAutoSwitch, antigravity: AntigravityAutoSwitch, codex: CodexAutoSwitch }} />
+<ProviderPage bodies={{ claude: ClaudeAutoSwitch, antigravity: AntigravityAutoSwitch, codex: CodexAutoSwitch, grok: SwapAutoSwitch, copilot: SwapAutoSwitch }} />

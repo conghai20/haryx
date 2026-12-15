@@ -92,7 +92,7 @@ struct ProfilesPane: View {
         .inspector(isPresented: Binding(get: { agents.selection != nil }, set: { if !$0 { agents.selection = nil } })) {
             Group {
                 if let inventory = agents.inventory, let item = agents.selection {
-                    AgentItemInspector(inventory: inventory, item: item) { agents.share = $0 }
+                    AgentItemInspector(inventory: inventory, item: item, model: agents) { agents.share = $0 }
                 } else {
                     ContentUnavailableView("Select a row", systemImage: "tablecells")
                 }

@@ -67,7 +67,7 @@ export const SETTING_TEXT: Record<string, SettingText> = {
     caption: "Through HaryX sync, so each account spends one usage budget.",
   },
   "run.shareHistory": { label: "Share one chat history across accounts", caption: "For haryx ai run." },
-  "updates.check": { label: "Check for updates daily" },
+  "updates.check": { label: "Check for updates hourly" },
   "ui.theme": {
     label: "Terminal colour theme",
     caption: "Auto follows the terminal background.",

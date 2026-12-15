@@ -120,6 +120,7 @@ export interface Prefs {
   notifySession: boolean;
   notifyAutoSwitch: boolean;
   notifyBrain: boolean;
+  notifyUpdate: boolean;
   trayMascot: boolean;
   /** Claude Desktop per account: card buttons, each account's Desktop with its own taskbar button. */
   desktopPerAccount: boolean;

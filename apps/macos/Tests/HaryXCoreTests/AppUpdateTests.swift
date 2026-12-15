@@ -185,3 +185,17 @@ private func makeApp(at dir: URL, version: String) throws {
     let system = AppUpdater(appURL: URL(fileURLWithPath: "/System/Applications/HaryX.app"))
     #expect(!system.canReplaceInPlace)
 }
+
+@Test func updateNoticeAnnouncesAReadyUpdateBeforeAnAvailableOne() throws {
+    let ready = try #require(UpdateNotice.make(available: "0.6.0", ready: "0.6.0"))
+    #expect(ready.key == "update:ready:0.6.0")
+    #expect(ready.category == .update)
+    #expect(ready.title == "HaryX 0.6.0 is ready to install")
+
+    let available = try #require(UpdateNotice.make(available: "0.6.0", ready: nil))
+    #expect(available.key == "update:available:0.6.0")
+    #expect(available.title == "HaryX 0.6.0 is available")
+    #expect(available.body.contains("Install"))
+
+    #expect(UpdateNotice.make(available: nil, ready: nil) == nil)
+}

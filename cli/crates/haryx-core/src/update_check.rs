@@ -2,8 +2,9 @@
 //! check half) and `claude_swap/cache.py`.
 //!
 //! The lookup result is cached in `<store root>/cache/update_check.json` (`{"timestamp", "data"}`):
-//! a successful lookup for a day ([`CACHE_TTL_S`]), a failed one (cached as `null`) for an hour
-//! ([`FAILURE_TTL_S`]), so a dead network costs one attempt per hour rather than one per command.
+//! a successful lookup for an hour ([`CACHE_TTL_S`]), and a failed one (cached as `null`) for an
+//! hour too ([`FAILURE_TTL_S`]), so a new release is noticed within the hour and a dead network costs
+//! one attempt per hour rather than one per command.
 //! `updates.check = false` in settings turns the check off entirely: no request at all.
 //!
 //! The lookup asks the HaryX API's latest release ([`releases_url`]), which answers GitHub's
@@ -36,8 +37,8 @@ pub fn releases_url() -> String {
     )
 }
 pub const CACHE_FILENAME: &str = "update_check.json";
-/// A successful lookup is kept for a day.
-pub const CACHE_TTL_S: f64 = 24.0 * 3600.0;
+/// A successful lookup is kept for an hour, so a new release is noticed within the hour.
+pub const CACHE_TTL_S: f64 = 3600.0;
 /// A failed one is retried after an hour.
 pub const FAILURE_TTL_S: f64 = 3600.0;
 /// Bound on the lookup request.
@@ -238,7 +239,7 @@ pub fn cached_lookup(
         read_cache(cache_path, CACHE_TTL_S, now)
     };
     if cached == Cached::Hit(Value::Null) {
-        // A cached failure. Keep it for an hour, not a day.
+        // A cached failure. Keep it for its own (failure) time.
         cached = read_cache(cache_path, FAILURE_TTL_S, now);
     }
     match cached {
@@ -411,10 +412,10 @@ mod tests {
     }
 
     #[test]
-    fn successful_lookup_outlives_the_failure_backoff() {
+    fn successful_lookup_is_reused_within_the_hour() {
         let tmp = TempDir::new().unwrap();
         let path = cache(&tmp);
-        write_raw(&path, json!("0.4.0"), NOW - FAILURE_TTL_S - 1.0);
+        write_raw(&path, json!("0.4.0"), NOW - CACHE_TTL_S + 1.0);
         let (msg, calls) = run(&path, "0.3.2", None);
         assert_eq!(calls, 0);
         assert!(msg.unwrap().contains("0.4.0"));

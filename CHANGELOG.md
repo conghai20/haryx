@@ -11,6 +11,23 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- **A notification when a HaryX update comes out.** After the hourly check, both apps post "HaryX X
+  is available" (Notify me) or, once Install automatically has downloaded it, "HaryX X is ready to
+  install"; the menu bar panel and tray flyout already offer Install and Restart. Each version is
+  announced once per run, and Only when I check stays silent. A new switch in the notification
+  settings, "A HaryX update is available or ready to install", turns it off, and it syncs between
+  machines as `notifications.update`. On macOS, clicking it opens About & Updates.
+
+### Fixed
+
+- **A new release reaches the apps within the hour.** Both apps checked once a day, and that check
+  read an answer the `haryx` CLI had kept for up to a day, so a release could take up to two days to
+  show up. The apps now ask the HaryX API every hour, and the CLI keeps its answer for an hour
+  instead of a day (`updates.check` hints and `haryx upgrade --check` see a release within the
+  hour). The HaryX API already refreshes from GitHub every 10 minutes.
+
 ## [0.5.1] - 2026-12-15
 
 ### Changed

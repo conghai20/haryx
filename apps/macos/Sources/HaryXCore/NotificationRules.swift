@@ -2,7 +2,7 @@ import Foundation
 
 public struct Notice: Sendable, Hashable {
     public enum Category: String, Sendable, CaseIterable {
-        case switched, usage, login, reset, session, autoSwitch, brain
+        case switched, usage, login, reset, session, autoSwitch, brain, update
     }
 
     /// Dedupe key: the same condition in the same reset window fires once.

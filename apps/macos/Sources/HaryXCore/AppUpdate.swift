@@ -53,7 +53,7 @@ public struct UpgradeCheck: Decodable, Equatable, Sendable {
 public enum UpdateMode: String, CaseIterable, Sendable, Identifiable {
     /// Download in the background; install on the next quit or on "Restart Now".
     case automatic
-    /// Check daily and show "Update to vX"; install only when asked.
+    /// Check hourly and show "Update to vX"; install only when asked.
     case notify
     /// Check only on "Check Now".
     case manual
@@ -69,6 +69,24 @@ public enum UpdateMode: String, CaseIterable, Sendable, Identifiable {
     }
 
     public var checksInBackground: Bool { self != .manual }
+}
+
+/// The notice a background update check leaves: a downloaded update waiting to go in, else a newer
+/// release to install. Keyed by version, so each one is announced once.
+public enum UpdateNotice {
+    public static func make(available: String?, ready: String?) -> Notice? {
+        if let ready {
+            return Notice(key: "update:ready:\(ready)", category: .update,
+                          title: "HaryX \(ready) is ready to install",
+                          body: "It goes in when you quit HaryX. To install it now, choose Restart in the menu bar panel.")
+        }
+        if let available {
+            return Notice(key: "update:available:\(available)", category: .update,
+                          title: "HaryX \(available) is available",
+                          body: "Choose Install in the menu bar panel.")
+        }
+        return nil
+    }
 }
 
 public enum AppVersion {

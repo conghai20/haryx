@@ -127,7 +127,7 @@ impl Default for RunSettings {
     }
 }
 
-/// Update notification (`updates`). `check` turns the daily "newer version available" lookup on or off;
+/// Update notification (`updates`). `check` turns the hourly "newer version available" lookup on or off;
 /// `haryx upgrade` works either way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UpdateSettings {

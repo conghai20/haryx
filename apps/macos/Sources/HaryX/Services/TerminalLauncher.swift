@@ -31,7 +31,6 @@ enum TerminalApp: String, CaseIterable, Identifiable {
     }
 
     var appURL: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) }
-    var icon: NSImage? { appURL.map { NSWorkspace.shared.icon(forFile: $0.path) } }
 
     static var installed: [TerminalApp] { allCases.filter { $0.appURL != nil } }
 

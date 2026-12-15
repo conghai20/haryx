@@ -136,16 +136,22 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
     func show() {
         guard let store else { return }
         if window == nil {
-            let host = NSHostingController(rootView: DashboardView().environment(store))
-            host.sceneBridgingOptions = [.toolbars, .title]
-            let w = NSWindow(contentViewController: host)
-            w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            // Restore the final geometry before SwiftUI measures the account cards.
+            let w = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1080, height: 700),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                backing: .buffered, defer: true
+            )
             w.title = "HaryX"
-            w.setContentSize(NSSize(width: 1080, height: 700))
             w.isReleasedWhenClosed = false
             w.delegate = self
             w.setFrameAutosaveName("haryx.dashboard")
             if w.frame.origin == .zero { w.center() }
+
+            let host = NSHostingController(rootView: DashboardView().environment(store).environment(\.terminalIcons, TerminalIcons()))
+            host.sceneBridgingOptions = [.toolbars, .title]
+            host.view.frame = NSRect(origin: .zero, size: w.contentRect(forFrameRect: w.frame).size)
+            w.contentViewController = host
             window = w
         }
         NSApp.setActivationPolicy(.regular)

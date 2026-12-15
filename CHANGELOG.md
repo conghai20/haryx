@@ -11,6 +11,14 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Changed
+
+- **The macOS dashboard opens about 30% faster** (1.0 s to 0.75 s after launch settles, 0.83 s to
+  0.54 s on reopen, with about 20% less app CPU). The window takes its saved size before SwiftUI lays
+  out the account cards, rather than first at a default size, and the terminal icons in each
+  card's "Run in" menu are looked up once per open dashboard. macOS only: both changes are to the
+  AppKit window and SwiftUI views, which the Windows app (Tauri) does not have.
+
 ### Fixed
 
 - Codex: the background job that restarts Codex's background server after a switch now finds a

@@ -33,6 +33,7 @@ final class ProfilesModel {
 
 struct ProfilesPane: View {
     @Environment(AppStore.self) private var store
+    @State private var showingProfiles = false
     @State private var model = ProfilesModel()
     @State private var sheet: ProfileSheet?
     @State private var confirmDelete = false
@@ -52,7 +53,10 @@ struct ProfilesPane: View {
         }
         .task { await model.reload(store.cli) }
         .task { await agents.load(store.cli) }
-        .onChange(of: model.selected) { Task { await model.reload(store.cli) } }
+        .onChange(of: model.selected) {
+            toggled.removeAll()
+            Task { await model.reload(store.cli) }
+        }
         .onChange(of: agents.against) { Task { await agents.load(store.cli) } }
         // The side panel follows the table: a row of another kind is no longer on screen.
         .onChange(of: agents.kind) { if agents.selection?.kind != agents.kind { agents.selection = nil } }
@@ -73,16 +77,28 @@ struct ProfilesPane: View {
 
     private var content: some View {
         Form {
-            AgentInventorySection(model: agents, profiles: model.profiles.map(\.name))
-            if showsIntro { intro }
-            header
-            inventorySections
-            ServerProfilesSection(model: server, saved: model.profiles.map(\.name)) { name in
-                await model.reload(store.cli)
-                if model.profiles.contains(where: { $0.name == name }) { model.selected = name }
+            Section {
+                Picker("Setup view", selection: $showingProfiles) {
+                    Text("This machine").tag(false)
+                    Text("Saved profiles (\(model.profiles.count))").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+            if showingProfiles {
+                if showsIntro { intro }
+                header
+                inventorySections
+                ServerProfilesSection(model: server, saved: model.profiles.map(\.name)) { name in
+                    await model.reload(store.cli)
+                    if model.profiles.contains(where: { $0.name == name }) { model.selected = name }
+                }
+            } else {
+                AgentInventorySection(model: agents, profiles: model.profiles.map(\.name))
             }
         }
         .paneFrame()
+        .onChange(of: showingProfiles) { if showingProfiles { agents.selection = nil } }
         .sheet(item: $agents.skillSheet) { mode in
             SkillSheet(mode: mode, model: agents)
         }
@@ -92,7 +108,7 @@ struct ProfilesPane: View {
         .inspector(isPresented: Binding(get: { agents.selection != nil }, set: { if !$0 { agents.selection = nil } })) {
             Group {
                 if let inventory = agents.inventory, let item = agents.selection {
-                    AgentItemInspector(inventory: inventory, item: item) { agents.share = $0 }
+                    AgentItemInspector(inventory: inventory, item: item, model: agents) { agents.share = $0 }
                 } else {
                     ContentUnavailableView("Select a row", systemImage: "tablecells")
                 }
@@ -101,12 +117,6 @@ struct ProfilesPane: View {
         }
         .toolbar {
             ToolbarItemGroup {
-                Button("Save Snapshot…") { sheet = .save }
-                    .help("Save the live ~/.claude as a named profile")
-                Button("Export…") { sheet = .export }
-                    .help("Write a .haryx-profile file for another machine")
-                Button("Import…") { importFile() }
-                    .help("Store a .haryx-profile file from another machine")
                 // The page's one Refresh: this Mac's agents and the saved profiles together.
                 Button {
                     Task {
@@ -130,7 +140,7 @@ struct ProfilesPane: View {
     private var savedHeading: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Saved profiles")
-            Text("Copies of your Claude Code setup, to restore later or take to another machine")
+            Text("Save your Claude Code setup to restore it later or move it to another machine.")
                 .font(.caption).fontWeight(.regular).foregroundStyle(.secondary)
         }
     }
@@ -138,27 +148,26 @@ struct ProfilesPane: View {
     /// Shown until the first profile is saved or imported: what a profile is, and the two ways to get one.
     private var intro: some View {
         Section {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("A profile is a saved copy of your Claude Code setup: settings, hooks, MCP servers and plugins. Save one to restore it later, or export it to set up another machine.")
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Button("Save Snapshot…") { sheet = .save }.buttonStyle(.glassProminent)
-                    Button("Import…") { importFile() }.buttonStyle(.glass)
-                }
-            }
-            .padding(.vertical, 4)
+            Text("Save a snapshot of your settings, hooks, MCP servers and plugins, or import a profile from another machine.")
+                .fixedSize(horizontal: false, vertical: true)
         } header: { savedHeading }
     }
 
     private var header: some View {
         Section {
-            Picker("Profile", selection: $model.selected) {
-                Text("default (live ~/.claude)").tag(ProfileJSON.defaultName)
+            HStack {
+                Button("Save Snapshot…") { sheet = .save }.buttonStyle(.glassProminent)
+                Button("Import…") { importFile() }.buttonStyle(.glass)
+                Button("Export…") { sheet = .export }.buttonStyle(.glass)
+            }
+            Picker("Viewing", selection: $model.selected) {
+                Text("Live setup (~/.claude)").tag(ProfileJSON.defaultName)
                 if !model.profiles.isEmpty { Divider() }
                 ForEach(model.profiles) { p in
                     Text(p.lastApplied ? "\(p.name) (last applied)" : p.name).tag(p.name)
                 }
             }
+            .disabled(model.loading)
             if let s = model.selectedSummary {
                 LabeledContent("Contains", value: "\(profileByteString(s.totalBytes)) · from \(s.sourceOs) · secrets \(s.secrets)\(s.hasCredentials ? " · credentials" : "")")
             }
@@ -166,7 +175,7 @@ struct ProfilesPane: View {
                 HStack {
                     if model.selected != ProfileJSON.defaultName {
                         Button("Apply…") { sheet = .apply(model.selected) }.buttonStyle(.glassProminent)
-                        Button("Diff") { sheet = .diff(model.selected) }
+                        Button("Compare…") { sheet = .diff(model.selected) }
                             .buttonStyle(.glass)
                             .help("Compare this profile with the live ~/.claude")
                         // Only when it can work: signed in and unlocked (On the server says how otherwise).
@@ -197,11 +206,16 @@ struct ProfilesPane: View {
     private var hasAppliedProfile: Bool { model.profiles.contains(where: \.lastApplied) }
 
     @ViewBuilder private var inventorySections: some View {
-        if let error = model.error {
+        if model.loading {
+            Section { ProgressView("Reading profile…") }
+        } else if let error = model.error {
             Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
         } else if let inventory = model.inventory {
             // One section, so the categories are hairline rows rather than sections 28pt apart.
             Section {
+                if inventory.items.isEmpty {
+                    Text("No items in this setup.").foregroundStyle(.secondary)
+                }
                 ForEach(inventory.grouped, id: \.category) { group in
                     Fold(isExpanded: expansion(group.category, startsOpen: group.items.contains(where: \.isProblem))) {
                         LabeledContent(categoryTitle(group.category), value: ProfileInventory.summary(group.items))

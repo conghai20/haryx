@@ -49,6 +49,7 @@
   };
 
   let profiles = $state<Summary[]>([]);
+  let showingProfiles = $state(false);
   let selected = $state(DEFAULT);
   let items = $state<Item[] | null>(null);
   let loadError = $state<string | null>(null);
@@ -263,7 +264,6 @@
     {
       heading: null,
       items: [
-        { label: "Compare with live .claude", onpick: () => start("diff") },
         ...(acct.unlocked
           ? [{ label: "Upload to sync", detail: blocked ?? undefined, disabled: blocked != null || !!store.busy, onpick: upload }]
           : []),
@@ -295,45 +295,52 @@
   });
 </script>
 
-<AgentInventory profiles={profiles.map((p) => p.name)} />
-
-<div class="saved-head">
-  <h2>Saved profiles</h2>
-  <p class="caption secondary">Copies of the Claude Code setup (settings, hooks, MCP servers, plugins) to restore or move to another PC.</p>
+<div class="views" role="group" aria-label="Setup view">
+  <button aria-pressed={!showingProfiles} onclick={() => showingProfiles = false}>This machine</button>
+  <button aria-pressed={showingProfiles} onclick={() => showingProfiles = true}>Saved profiles ({profiles.length})</button>
 </div>
 
+<div hidden={showingProfiles}>
+  <AgentInventory profiles={profiles.map((p) => p.name)} />
+</div>
+
+<div hidden={!showingProfiles}>
+<div class="saved-head">
+  <h2>Saved profiles</h2>
+  <p class="caption secondary">Save your Claude Code setup to restore it later or move it to another PC.</p>
+</div>
+
+{#if !profiles.length && !loading && !loadError && mode === "view"}
+  <p class="intro">Save a snapshot of your settings, hooks, MCP servers and plugins, or import a profile from another PC.</p>
+{/if}
+
 <div class="bar">
-  <label class="sr" for="profile-pick">Profile</label>
-  <select id="profile-pick" value={selected} onchange={(e) => select(e.currentTarget.value)}>
-    <option value={DEFAULT}>default (live .claude)</option>
-    {#each profiles as p (p.name)}<option value={p.name}>{p.name}{p.last_applied ? " (last applied)" : ""}</option>{/each}
-  </select>
-  {#if summary}<span class="caption truncate">{bytes(summary.total_bytes)} · from {summary.source_os} · secrets {summary.secrets}{summary.has_credentials ? " · credentials" : ""}</span>{/if}
+  <button class:primary={mode === "view" && selected === DEFAULT} onclick={() => start("save")}>Save snapshot…</button>
+  <button onclick={pickImport}>Import…</button>
+  <button onclick={() => start("export")}>Export…</button>
   <span class="spacer"></span>
   <button class="plain icon-btn" aria-label="Refresh profiles" title="Refresh" disabled={loading || serverLoading} onclick={() => { void reload(); void loadServer(); }}>
     <Icon name="refresh" spinning={loading || serverLoading} />
   </button>
-  <button onclick={() => start("save")}>Save snapshot…</button>
-  <button onclick={() => start("export")}>Export…</button>
-  <button onclick={pickImport}>Import…</button>
+</div>
+
+<div class="bar">
+  <label for="profile-pick">Viewing</label>
+  <select id="profile-pick" disabled={loading} value={selected} onchange={(e) => select(e.currentTarget.value)}>
+    <option value={DEFAULT}>Live setup (.claude)</option>
+    {#each profiles as p (p.name)}<option value={p.name}>{p.name}{p.last_applied ? " (last applied)" : ""}</option>{/each}
+  </select>
+  <span class="spacer"></span>
   {#if canUndo}<button onclick={rollback}>Undo last apply</button>{/if}
   {#if selected !== DEFAULT}
+    <button onclick={() => start("diff")}>Compare…</button>
     <button class:primary={mode === "view"} onclick={() => start("apply")}>Apply…</button>
     <MenuButton sections={moreMenu} plain ariaLabel="More profile actions" title="More"><Icon name="more" /></MenuButton>
   {/if}
 </div>
 
-{#if profiles.length === 0 && mode === "view"}
-  <section class="settings-section intro" aria-label="About profiles">
-    <p>
-      A profile is a saved copy of your Claude Code setup: settings, hooks, MCP servers and plugins. Save one to restore
-      it later, or export it to set up another machine.
-    </p>
-    <div class="setting-actions">
-      <button class="primary" onclick={() => start("save")}>Save snapshot…</button>
-      <button onclick={pickImport}>Import…</button>
-    </div>
-  </section>
+{#if summary}
+  <p class="caption secondary">{bytes(summary.total_bytes)} · from {summary.source_os} · secrets {summary.secrets}{summary.has_credentials ? " · credentials" : ""}</p>
 {/if}
 
 {#if mode !== "view"}
@@ -454,12 +461,14 @@
   </div>
 {/if}
 
-{#if loadError}
+{#if loading}
+  <p class="secondary" role="status">Reading profile…</p>
+{:else if loadError}
   <div class="banner error" role="alert">Could not read the profile: {loadError}</div>
 {:else if !items}
   <p class="secondary" role="status">Loading…</p>
 {:else if groups.length === 0}
-  <p class="secondary">This profile is empty.</p>
+  <p class="secondary">No items in this setup.</p>
 {:else}
   {#each groups as g (g.c)}
     <details class="group" open={g.problems > 0}>
@@ -513,23 +522,28 @@
   {/if}
 </section>
 
+</div>
+
 <style>
+  .views { display: flex; gap: 2px; padding: 2px; margin-bottom: 20px; background: var(--fill); border-radius: 7px; }
+  .views button { flex: 1; background: transparent; color: var(--label-2); border-radius: 5px; }
+  .views button:hover { color: var(--label); }
+  .views button[aria-pressed="true"] { color: var(--label); background: var(--fill-strong); font-weight: 600; }
+  #profile-pick { max-width: 100%; min-width: 0; }
   .bar, .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .bar { flex-wrap: wrap; margin-bottom: 10px; }
   .saved-head h2 { margin: 0 0 2px; font: 600 14px/1.3 var(--font-body); }
   .saved-head p { margin: 0 0 10px; }
   .spacer, .grow { flex: 1; min-width: 0; }
   .end { justify-content: flex-end; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* The open form sits between the picker and the inventory, as settings sections (no card). */
   .action { margin: 18px 0 28px; }
   .action > .setting-actions { justify-content: flex-end; margin-top: 16px; }
-  .action p, .intro p { margin: 0; }
+  .action p { margin: 0; }
   .action .settings-section > p:not(.settings-note) { margin: 4px 0 8px; }
-  .intro { margin: 8px 0 28px; }
+  .intro { margin: 8px 0 14px; max-width: 72ch; }
   .server { margin-top: 28px; }
   .server > p { margin: 0 0 8px; }
-  .intro p { padding-bottom: 10px; }
   code { font-family: var(--font-mono); }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   td { padding: 4px 6px 4px 0; border-top: 1px solid var(--separator); }
@@ -537,7 +551,6 @@
   .icon-btn { display: inline-flex; }
   .act.remove { color: var(--red); }
   .warn { color: var(--amber-text); }
-  .intro p { max-width: 72ch; }
   .setting code.setting-words { display: block; }
   .group { border-top: 1px solid var(--separator); }
   .group summary { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-weight: 600; cursor: pointer; }

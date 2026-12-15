@@ -47,9 +47,17 @@ impl Way {
             Way::Token => "token",
         }
     }
+
+    /// `wecoap`, `gh` or `token`; anything else is no way.
+    pub fn parse(word: &str) -> Option<Way> {
+        Way::ALL.into_iter().find(|w| w.as_str() == word)
+    }
+
+    /// In the order they are tried when none is chosen.
+    pub const ALL: [Way; 3] = [Way::Wecoap, Way::Gh, Way::Token];
 }
 
-/// The ways in, each asked only when the ones before it gave nothing.
+/// The ways in, each asked only when needed.
 pub struct Sources<'a> {
     pub wecoap: Box<dyn Fn() -> Option<String> + 'a>,
     pub gh: Box<dyn Fn() -> Option<String> + 'a>,
@@ -57,14 +65,25 @@ pub struct Sources<'a> {
 }
 
 impl Sources<'_> {
-    pub fn first(&self) -> Option<(Way, String)> {
-        [
-            (Way::Wecoap, &self.wecoap),
-            (Way::Gh, &self.gh),
-            (Way::Token, &self.token),
-        ]
-        .into_iter()
-        .find_map(|(way, source)| source().filter(|t| !t.is_empty()).map(|t| (way, t)))
+    /// The token one way gives, `None` when it gives nothing.
+    pub fn token(&self, way: Way) -> Option<String> {
+        let source = match way {
+            Way::Wecoap => &self.wecoap,
+            Way::Gh => &self.gh,
+            Way::Token => &self.token,
+        };
+        source().filter(|t| !t.is_empty())
+    }
+
+    /// The chosen way only (a choice never falls back to another GitHub account), else the first
+    /// way that answers.
+    pub fn pick(&self, chosen: Option<Way>) -> Option<(Way, String)> {
+        match chosen {
+            Some(way) => self.token(way).map(|t| (way, t)),
+            None => Way::ALL
+                .into_iter()
+                .find_map(|way| self.token(way).map(|t| (way, t))),
+        }
     }
 }
 
@@ -83,13 +102,14 @@ pub fn parse_request(input: &str) -> HashMap<String, String> {
 pub fn answer_get(
     request: &HashMap<String, String>,
     sources: &Sources<'_>,
+    chosen: Option<Way>,
 ) -> Option<(Way, String)> {
     let host = request.get("host").map(String::as_str).unwrap_or_default();
     let https = request.get("protocol").map(String::as_str) == Some("https");
     if !https || !host.eq_ignore_ascii_case(HOST) {
         return None;
     }
-    let (way, token) = sources.first()?;
+    let (way, token) = sources.pick(chosen)?;
     Some((way, format!("username={USERNAME}\npassword={token}\n")))
 }
 
@@ -163,13 +183,26 @@ pub fn validate_token(token: &str) -> Result<String, String> {
     Ok(token.to_owned())
 }
 
-/// The pasted token, kept like other HaryX secrets.
+/// A pasted token, kept like other HaryX secrets: the GitHub token, or a connection's (Notion's
+/// integration token), each under its own label.
 pub struct TokenStore {
     secrets: CredentialStore,
+    label: &'static str,
 }
 
 impl TokenStore {
+    /// The GitHub token.
     pub fn at(store_root: &Path, env: &PathEnv, keychain: Arc<dyn KeychainBackend>) -> Self {
+        TokenStore::labelled(store_root, env, keychain, SECRET_LABEL)
+    }
+
+    /// A connection's token, `<service>-token`.
+    pub fn labelled(
+        store_root: &Path,
+        env: &PathEnv,
+        keychain: Arc<dyn KeychainBackend>,
+        label: &'static str,
+    ) -> Self {
         let root = store_root.join("brain");
         let host = StoreHost {
             platform: env.os,
@@ -181,6 +214,7 @@ impl TokenStore {
         };
         TokenStore {
             secrets: CredentialStore::with_keychain(host, keychain, Tunables::default()),
+            label,
         }
     }
 
@@ -188,18 +222,18 @@ impl TokenStore {
     pub fn get(&self) -> Option<String> {
         let (token, unreadable) =
             self.secrets
-                .read_account_credentials_ex(SECRET_SLOT, SECRET_LABEL, false);
+                .read_account_credentials_ex(SECRET_SLOT, self.label, false);
         (!unreadable && !token.is_empty()).then_some(token)
     }
 
     pub fn set(&self, token: &str) -> crate::Result<()> {
         self.secrets
-            .write_account_credentials(SECRET_SLOT, SECRET_LABEL, token)
+            .write_account_credentials(SECRET_SLOT, self.label, token)
     }
 
     pub fn clear(&self) {
         self.secrets
-            .delete_account_credentials(SECRET_SLOT, SECRET_LABEL);
+            .delete_account_credentials(SECRET_SLOT, self.label);
     }
 }
 
@@ -227,25 +261,46 @@ mod tests {
     #[test]
     fn the_first_way_that_answers_wins() {
         let req = request("protocol=https\nhost=github.com\npath=a/b.git\n\n");
-        let (way, reply) = answer_get(&req, &sources(None, Some("gho_1"), Some("pat"))).unwrap();
+        let (way, reply) =
+            answer_get(&req, &sources(None, Some("gho_1"), Some("pat")), None).unwrap();
         assert_eq!(way, Way::Gh);
         assert_eq!(reply, "username=x-access-token\npassword=gho_1\n");
-        let (way, _) = answer_get(&req, &sources(Some("w"), Some("g"), None)).unwrap();
+        let (way, _) = answer_get(&req, &sources(Some("w"), Some("g"), None), None).unwrap();
         assert_eq!(way, Way::Wecoap);
-        let (way, _) = answer_get(&req, &sources(Some(""), None, Some("pat"))).unwrap();
+        let (way, _) = answer_get(&req, &sources(Some(""), None, Some("pat")), None).unwrap();
         assert_eq!(way, Way::Token);
-        assert_eq!(answer_get(&req, &sources(None, None, None)), None);
+        assert_eq!(answer_get(&req, &sources(None, None, None), None), None);
+    }
+
+    #[test]
+    fn a_chosen_way_is_the_only_one_asked() {
+        let req = request("protocol=https\nhost=github.com\n\n");
+        let all = sources(Some("w"), Some("g"), Some("t"));
+        let (way, reply) = answer_get(&req, &all, Some(Way::Token)).unwrap();
+        assert_eq!(way, Way::Token);
+        assert!(reply.contains("password=t\n"));
+        let no_gh = sources(Some("w"), None, Some("t"));
+        assert_eq!(answer_get(&req, &no_gh, Some(Way::Gh)), None);
+    }
+
+    #[test]
+    fn ways_parse_from_their_words() {
+        for way in Way::ALL {
+            assert_eq!(Way::parse(way.as_str()), Some(way));
+        }
+        assert_eq!(Way::parse("auto"), None);
+        assert_eq!(Way::parse(""), None);
     }
 
     #[test]
     fn other_hosts_and_plain_http_get_nothing() {
         let all = sources(Some("w"), Some("g"), Some("t"));
         assert_eq!(
-            answer_get(&request("protocol=https\nhost=gitlab.com\n"), &all),
+            answer_get(&request("protocol=https\nhost=gitlab.com\n"), &all, None),
             None
         );
         assert_eq!(
-            answer_get(&request("protocol=http\nhost=github.com\n"), &all),
+            answer_get(&request("protocol=http\nhost=github.com\n"), &all, None),
             None
         );
     }

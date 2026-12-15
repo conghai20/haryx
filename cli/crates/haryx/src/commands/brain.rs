@@ -9,10 +9,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use haryx_core::account::{self, Backend, SessionStore, browser};
 use haryx_core::agents::env::AgentEnv;
-use haryx_core::brain::auth::{self, Sources, TokenStore, Way};
-use haryx_core::brain::config::BrainConfig;
+use haryx_core::brain::auth::{self, TokenStore, Way};
+use haryx_core::brain::config::{BrainConfig, SkippedAgent};
 use haryx_core::brain::obsidian::{self, ObsidianEnv, ObsidianState, Opened};
 use haryx_core::brain::scaffold::{self, InitError};
 use haryx_core::brain::status::{self, BrainStatus, Inputs, State};
@@ -29,6 +28,11 @@ use serde_json::{Value, json};
 
 use super::{CommandError, guard};
 use crate::cli::{BrainAction, BrainVerb};
+
+mod connections;
+mod sign_in;
+
+use sign_in::{auth_verb, choose_way, list_repos, list_ways, sources};
 
 const LINK_TIMEOUT: Duration = Duration::from_secs(300);
 /// A failure whose output was already printed.
@@ -135,10 +139,18 @@ fn dispatch(ctx: &Ctx, verb: &BrainVerb) -> Result<(), Failure> {
         BrainVerb::Pause => set_paused(ctx, true),
         BrainVerb::Resume => set_paused(ctx, false),
         BrainVerb::Auth {
+            use_way: Some(choice),
+            ..
+        } => choose_way(ctx, *choice),
+        BrainVerb::Auth { list: true, .. } => list_ways(ctx),
+        BrainVerb::Auth {
             token_stdin,
             wecoap,
             clear,
+            ..
         } => auth_verb(ctx, *token_stdin, *wecoap, *clear),
+        BrainVerb::Repos => list_repos(ctx),
+        BrainVerb::Connection(name, verb) => connections::run(ctx, *name, verb),
         BrainVerb::Agents(state) => set_agents(ctx, state.is_on()),
         BrainVerb::Doctor => doctor(ctx),
         BrainVerb::GitCredential { .. } => Ok(()),
@@ -197,6 +209,9 @@ fn schedule_installed(ctx: &Ctx, config: &BrainConfig) -> bool {
 
 /// The way in git last used, else a cheap local guess (the WeCoAp link needs the network).
 fn auth_guess(ctx: &Ctx, recorded: Option<&str>) -> String {
+    if let Some(way) = ctx.store.config().chosen_way() {
+        return way.as_str().into();
+    }
     if let Some(way) = recorded {
         return way.to_owned();
     }
@@ -213,14 +228,17 @@ fn current_status(ctx: &Ctx) -> BrainStatus {
     let config = ctx.store.config();
     let state = ctx.store.state();
     let obsidian = obsidian::state(&obsidian_env(ctx), config.path.as_deref());
-    status::status(Inputs {
+    let mut s = status::status(Inputs {
         config: &config,
         state: &state,
         repo: load_brain_settings(&ctx.root).repo,
         auth: auth_guess(ctx, state.auth.as_deref()),
         schedule_installed: schedule_installed(ctx, &config),
         obsidian,
-    })
+    });
+    let vault = config.path.as_deref().filter(|p| p.join(".git").is_dir());
+    s.connections = connections::statuses(ctx, vault, &state);
+    s
 }
 
 fn print_status(ctx: &Ctx) -> Result<(), Failure> {
@@ -377,15 +395,17 @@ fn init(ctx: &Ctx, path: &Path, repo: Option<&str>) -> Result<(), Failure> {
             done.repo
         );
     }
-    // The silent halves: `--json` answers with the status below and nothing before it.
+    // Done quietly: with --json the status below is the only line printed.
     if let Err(f) = apply_schedule(ctx, true) {
         warning_or_quiet(
             ctx,
             &format!("Background sync not turned on: {}", f.message),
         );
     }
-    if let Err(f) = apply_agents(ctx, true) {
-        warning_or_quiet(ctx, &format!("AI agents not linked: {}", f.message));
+    match apply_agents(ctx, true) {
+        Ok(report) if !ctx.json => print_agents(ctx, true, &report.linked, &report.skipped),
+        Ok(_) => {}
+        Err(f) => warning_or_quiet(ctx, &format!("AI agents not linked: {}", f.message)),
     }
     if ctx.json {
         println!(
@@ -414,11 +434,13 @@ fn sync(ctx: &Ctx, scheduled: bool) -> Result<(), Failure> {
     let exe = exe()?;
     let machine = machine::default_name();
     let now = now_iso();
+    let step = |git: &git::Git| connections::step_all(ctx, git);
     let outcome = brain_sync::sync(&SyncContext {
         store: &ctx.store,
         exe: &exe,
         machine: &machine,
         now: &now,
+        connections: Some(&step),
     });
     if ctx.json {
         println!(
@@ -577,8 +599,8 @@ fn set_schedule(ctx: &Ctx, on: bool) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Installs or removes the background job and records the choice, printing nothing (`init` runs
-/// it too, and its `--json` answer is one document). Returns whether this OS has a job to install.
+/// Install or remove the background job and record it; prints nothing (`init` prints one status).
+/// `true` when this OS has a job to install.
 fn apply_schedule(ctx: &Ctx, on: bool) -> Result<bool, Failure> {
     let mut config = ctx.store.config();
     let home = &ctx.path_env.home;
@@ -616,108 +638,6 @@ fn set_paused(ctx: &Ctx, paused: bool) -> Result<(), Failure> {
 
 // -------------------------------------------------------------------------------------------- auth
 
-fn sources(ctx: &Ctx) -> Sources<'_> {
-    Sources {
-        wecoap: Box::new(|| wecoap_token(ctx).ok()),
-        gh: Box::new(auth::gh_token),
-        token: Box::new(|| token_store(ctx).get()),
-    }
-}
-
-fn wecoap_token(ctx: &Ctx) -> Result<String, String> {
-    let backend = Backend::from_env();
-    let session = SessionStore::for_store(&ctx.root)
-        .current(&backend, jiff::Timestamp::now().as_second())
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "this machine is not signed in to HaryX".to_owned())?;
-    auth::broker_token(backend.issuer(), &session.access_token).map_err(|e| e.to_string())
-}
-
-fn auth_verb(ctx: &Ctx, token_stdin: bool, wecoap: bool, clear: bool) -> Result<(), Failure> {
-    if clear {
-        token_store(ctx).clear();
-        if ctx.json {
-            ok_json(json!({}));
-        } else {
-            println!(
-                "Forgot the token on this machine. Revoke it on GitHub if it should stop working everywhere:\n  https://github.com/settings/personal-access-tokens"
-            );
-        }
-        return Ok(());
-    }
-    if token_stdin {
-        let mut text = String::new();
-        std::io::stdin()
-            .read_to_string(&mut text)
-            .map_err(|e| fail("io", e.to_string()))?;
-        let token = auth::validate_token(&text).map_err(|m| fail("refused", m))?;
-        token_store(ctx).set(&token)?;
-        if ctx.json {
-            ok_json(json!({"auth": "token"}));
-        } else {
-            println!(
-                "Token kept. It reaches your other machines with '{PROG} sync', end-to-end encrypted."
-            );
-            println!(
-                "{}",
-                dimmed(
-                    "Use a fine-grained token with Contents read/write on the vault repository only. A lost machine means revoking it on GitHub."
-                )
-            );
-        }
-        return Ok(());
-    }
-    if wecoap {
-        return link_wecoap(ctx);
-    }
-    let found = sources(ctx).first();
-    let way = found.as_ref().map_or("none", |(w, _)| w.as_str());
-    if ctx.json {
-        ok_json(json!({"auth": way}));
-        return Ok(());
-    }
-    match way {
-        "wecoap" => println!("git signs in with the GitHub account linked to your WeCoAp sign-in."),
-        "gh" => println!("git signs in with the gh CLI's GitHub login."),
-        "token" => println!("git signs in with the token kept by HaryX."),
-        _ => println!(
-            "No way in to GitHub yet. Any one of:\n  gh auth login\n  echo \"$TOKEN\" | {PROG} brain auth --token -\n  {PROG} brain auth --wecoap"
-        ),
-    }
-    Ok(())
-}
-
-fn link_wecoap(ctx: &Ctx) -> Result<(), Failure> {
-    let backend = Backend::from_env();
-    let store = SessionStore::for_store(&ctx.root);
-    let json = ctx.json;
-    let show = |url: &str| {
-        let opened = browser::open(url);
-        if json {
-            println!(
-                "{}",
-                json!({"event": "browser", "url": url, "opened": opened})
-            );
-        } else {
-            println!("Opening your browser to link GitHub to your WeCoAp sign-in…");
-            println!(
-                "{}",
-                dimmed(&format!("If it did not open, visit:\n  {url}"))
-            );
-        }
-    };
-    account::link_identity(&backend, &store, auth::IDP_ALIAS, LINK_TIMEOUT, show)
-        .map_err(|e| fail("auth", e.to_string()))?;
-    // Keycloak signs in even when it skipped the link: check that it is there.
-    wecoap_token(ctx).map_err(|e| fail("auth", e))?;
-    if json {
-        ok_json(json!({"auth": "wecoap"}));
-    } else {
-        println!("GitHub linked. git now signs in through your WeCoAp account on every machine.");
-    }
-    Ok(())
-}
-
 fn git_credential(ctx: &Ctx, operation: &str) {
     let mut input = String::new();
     let _ = std::io::stdin().read_to_string(&mut input);
@@ -725,7 +645,9 @@ fn git_credential(ctx: &Ctx, operation: &str) {
         return;
     }
     let request = auth::parse_request(&input);
-    if let Some((way, reply)) = auth::answer_get(&request, &sources(ctx)) {
+    if let Some((way, reply)) =
+        auth::answer_get(&request, &sources(ctx), ctx.store.config().chosen_way())
+    {
         print!("{reply}");
         let _ = ctx
             .store
@@ -734,6 +656,12 @@ fn git_credential(ctx: &Ctx, operation: &str) {
 }
 
 // ------------------------------------------------------------------------------------------ agents
+
+fn set_agents(ctx: &Ctx, on: bool) -> Result<(), Failure> {
+    let agents::LinkReport { linked, skipped } = apply_agents(ctx, on)?;
+    print_agents(ctx, on, &linked, &skipped);
+    Ok(())
+}
 
 /// Links (or unlinks) the second-brain skill and records which agents took it, printing nothing:
 /// `init` runs it too, and its `--json` answer is one document.
@@ -753,28 +681,26 @@ fn apply_agents(ctx: &Ctx, on: bool) -> Result<agents::LinkReport, Failure> {
     Ok(report)
 }
 
-fn set_agents(ctx: &Ctx, on: bool) -> Result<(), Failure> {
-    let agents::LinkReport { linked, skipped } = apply_agents(ctx, on)?;
+fn print_agents(ctx: &Ctx, on: bool, linked: &[String], skipped: &[SkippedAgent]) {
     if ctx.json {
         ok_json(json!({"agentsLinked": linked, "agentsSkipped": skipped}));
-        return Ok(());
+        return;
     }
     if !on {
         println!("The second-brain skill is removed from your AI agents.");
-        return Ok(());
+        return;
     }
     if linked.is_empty() {
         println!("No installed AI agent took the second-brain skill.");
     } else {
         println!("Linked the second-brain skill into: {}", linked.join(", "));
     }
-    for s in &skipped {
+    for s in skipped {
         println!(
             "  {}",
             dimmed(&format!("skipped {}: {}", s.agent, s.reason))
         );
     }
-    Ok(())
 }
 
 // ------------------------------------------------------------------------------------------ doctor
@@ -802,7 +728,9 @@ fn doctor(ctx: &Ctx) -> Result<(), Failure> {
             install_hint("git-lfs")
         },
     ));
-    let way = sources(ctx).first().map(|(w, _)| w.as_str());
+    let way = sources(ctx)
+        .pick(ctx.store.config().chosen_way())
+        .map(|(w, _)| w.as_str());
     checks.push((
         "sign-in",
         way.is_some(),

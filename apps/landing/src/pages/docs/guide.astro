@@ -704,7 +704,8 @@ haryx brain schedule off           # no background sync (on: every 2 minutes)
 haryx brain agents on              # tell installed AI agents where the vault is
 haryx brain doctor                 # git, git-lfs, sign-in, remote, Obsidian
 haryx brain move <folder>          # use another folder: an empty one, or a copy of the vault
-haryx brain disconnect             # stop syncing on this machine; your notes stay`} />
+haryx brain disconnect             # stop syncing on this machine; your notes stay
+haryx brain notion connect --token - --root <link>   # keep the vault and a Notion page in step`} />
   <ul>
     <li>
       <strong>The folder is always yours to choose.</strong> <code>init</code> turns a folder of notes into the
@@ -730,6 +731,12 @@ haryx brain disconnect             # stop syncing on this machine; your notes st
       <strong>AI agents.</strong> A <code>second-brain</code> skill tells every installed agent where the vault is and
       how to write to it (new notes under <code>inbox/</code>, never commit); cloud agents read the same rules from
       <code>AGENTS.md</code> in the vault.
+    </li>
+    <li>
+      <strong>Notion.</strong> The whole vault and a Notion page stay in step both ways, so you
+      can write in Obsidian or in Notion (an internal integration token you paste; folders become child pages, database
+      rows become notes with their properties). Notes already on both sides come together on the first sync.
+      One machine runs the connection. Drawings never get conflict markers.
     </li>
     <li>
       Don't run the Obsidian Git plugin in the vault. <strong>Linux</strong> has no background installer:

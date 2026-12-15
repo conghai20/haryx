@@ -7,7 +7,7 @@ import Observation
 /// notifications fire with both closed. A failed action's message is shown inline on the page.
 @MainActor @Observable
 final class BrainModel {
-    enum Action { case setUp, sync, open, pause, schedule, agents, wecoap, token, move, disconnect }
+    enum Action { case setUp, sync, open, pause, schedule, agents, wecoap, token, move, disconnect, chooseSignIn, connect, disconnectService, runHere }
 
     /// nil until first read, or on a cswap backend.
     private(set) var status: BrainStatus?
@@ -16,6 +16,10 @@ final class BrainModel {
     var actionError: String?
     /// The action running now. One at a time: every action button waits for it.
     private(set) var running: Action?
+    /// For setting up a new Mac: the GitHub sign-ins here and the private repositories the one in
+    /// use reaches. nil until read (or when GitHub could not be asked).
+    private(set) var signIns: BrainSignIns?
+    private(set) var repos: BrainRepos?
 
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
     @ObservationIgnored var notify: (Notice) -> Void = { _ in }
@@ -115,6 +119,43 @@ final class BrainModel {
         }
         await reload()
         await syncAfterSignIn()
+    }
+
+    /// Reads the sign-ins and the repositories for the setup page. Asks GitHub, so only on that page.
+    func loadChoices() async {
+        guard let cli else { return }
+        if case .success(let list) = await cli.reply(BrainSignIns.self, ["brain", "auth", "--list", "--json"]) {
+            signIns = list
+        }
+        guard status?.auth != "none" else { repos = nil; return }
+        switch await cli.reply(BrainRepos.self, ["brain", "repos", "--json"]) {
+        case .success(let r): repos = r
+        case .failure: repos = nil
+        }
+    }
+
+    /// git uses only `way` on this Mac from now on (`auto`: the first that works).
+    func chooseSignIn(_ way: String) async {
+        await perform(.chooseSignIn, OKReply.self, ["brain", "auth", "--use", way, "--json"])
+        await loadChoices()
+        await syncAfterSignIn()
+    }
+
+    /// Connects Notion with its root page's link. The token goes on stdin.
+    func connect(_ service: BrainConnection.Service, token: String, root: String?) async {
+        var args = ["brain", service.rawValue, "connect", "--token", "-"]
+        if let root, !root.isEmpty { args += ["--root", root] }
+        await perform(.connect, OKReply.self, args + ["--json"], stdin: token)
+        if actionError == nil { await syncNow() }
+    }
+
+    func disconnect(_ service: BrainConnection.Service) async {
+        await perform(.disconnectService, OKReply.self, ["brain", service.rawValue, "disconnect", "--json"])
+    }
+
+    func runHere(_ service: BrainConnection.Service) async {
+        await perform(.runHere, OKReply.self, ["brain", service.rawValue, "run-here", "--json"])
+        if actionError == nil { await syncNow() }
     }
 
     private func start(_ action: Action) {

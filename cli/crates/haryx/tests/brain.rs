@@ -22,9 +22,12 @@ fn init_json_prints_only_the_status() {
         .unwrap();
     assert!(made.success());
 
+    let vault = home.join("Vault");
+    std::fs::create_dir_all(&vault).unwrap();
+    std::fs::write(vault.join("Ideas.md"), "# Ideas\n").unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_haryx"))
         .args(["brain", "init"])
-        .arg(home.join("Vault"))
+        .arg(&vault)
         .arg("--repo")
         .arg(&repo)
         .arg("--json")
@@ -38,6 +41,7 @@ fn init_json_prints_only_the_status() {
         .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
         .env_remove("XDG_DATA_HOME")
         .env_remove("XDG_CONFIG_HOME")
+        .env_remove("CLAUDE_CONFIG_DIR")
         .env_remove("CODEX_HOME")
         .env_remove("GEMINI_CLI_HOME")
         .env_remove("COPILOT_HOME")
@@ -48,6 +52,7 @@ fn init_json_prints_only_the_status() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "stdout: {stdout}\nstderr: {stderr}");
+    assert_eq!(stdout.lines().count(), 1, "{stdout}");
     let status: Value = serde_json::from_str(stdout.trim())
         .unwrap_or_else(|e| panic!("stdout is not one JSON document ({e}): {stdout}"));
     assert_eq!(status["configured"], true, "{status}");

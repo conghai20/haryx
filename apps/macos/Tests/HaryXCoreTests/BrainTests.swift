@@ -231,3 +231,58 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     let paused = try configured(state: "paused", lastSyncAt: "\"\(last)\"", schedule: "on")
     #expect(Brain.readingCaption(paused, now: t0) == "Nothing syncs while paused")
 }
+
+private func fixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
+    let data = try Data(contentsOf: contractsDir.deletingLastPathComponent().appendingPathComponent("haryx/\(name)"))
+    return try HaryXFailure.decode(T.self, stdout: data, status: 0, stderr: "").get()
+}
+
+@Test func decodesSignInListFixture() throws {
+    let list = try fixture(BrainSignIns.self, "brain-auth-list.json")
+    #expect(list.chosen == "auto")
+    #expect(list.ways.map(\.way) == ["wecoap", "gh", "token"])
+    #expect(list.available.map(\.way) == ["gh", "token"])
+    #expect(Brain.signInLabel(list.ways[1]) == "GitHub CLI (gh) · octocat")
+    #expect(Brain.signInLabel(list.ways[2]) == "Token kept by HaryX")
+    #expect(Brain.signInProblem(list, current: "token") == "GitHub refused this sign-in")
+    #expect(Brain.signInProblem(list, current: "gh") == nil)
+}
+
+@Test func decodesReposFixture() throws {
+    let r = try fixture(BrainRepos.self, "brain-repos.json")
+    #expect(r.auth == "gh")
+    #expect(r.repos.map(\.name) == ["octocat/second-brain", "octo-org/team-notes"])
+    #expect(r.repos.allSatisfy { Brain.repoShapeOK($0.name) })
+}
+
+@Test func decodesConnectionsFromTheFixture() throws {
+    let s = try fixtureStatus()
+    let notion = try #require(BrainConnection.connection(s, .notion))
+    #expect(notion.connected && notion.runsHere && notion.hasToken)
+    #expect(notion.pages == 412)
+    #expect(notion.pullOnly == ["Meetings/2026-12-01 Sprint.md"])
+    let now = CSwapJSON.parseDate("2026-12-14T09:14:03Z")!
+    #expect(BrainConnection.line(notion, service: .notion, now: now) == "Synced 2 min ago · 412 notes")
+    #expect(BrainConnection.pullOnlyLine(notion) == "1 note is only copied from Notion (it holds content Markdown cannot).")
+}
+
+@Test func anOlderCLIWithoutConnectionsStillDecodes() throws {
+    let s = try status(#"{"configured":false,"path":null,"repo":null,"branch":null,"state":"not-configured","lastSyncAt":null,"ahead":0,"behind":0,"conflicts":[],"auth":"none","schedule":"off","agentsLinked":[],"agentsSkipped":[],"lfsBytes":0,"obsidian":"not-installed","failedSyncs":0,"error":null}"#)
+    #expect(s.connections == nil)
+    #expect(BrainConnection.connection(s, .notion) == nil)
+}
+
+@Test func aRunnerElsewhereIsStaleAfterADay() throws {
+    let s = try fixtureStatus()
+    let n = try #require(s.connections?.notion)
+    let json = #"{"connected":true,"root":"R","machine":"pc","runsHere":false,"hasToken":false,"state":"waiting","lastSyncAt":"2026-12-13T08:00:00Z","pages":3,"pullOnly":[],"error":null}"#
+    let away = try CSwapJSON.decoder.decode(BrainStatus.Connection.self, from: Data(json.utf8))
+    let now = CSwapJSON.parseDate("2026-12-14T09:00:00Z")!
+    #expect(BrainConnection.runnerStale(away, now: now))
+    #expect(!BrainConnection.runnerStale(n, now: now), "runs here")
+    #expect(BrainConnection.line(away, service: .notion) == "Runs on pc · 3 notes")
+}
+
+@Test func disconnectSaysItStopsEverywhere() {
+    #expect(BrainConnection.Service.notion.disconnectMessage.contains("all your machines"))
+}

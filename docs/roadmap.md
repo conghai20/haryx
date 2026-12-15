@@ -65,6 +65,13 @@ and a `second-brain` skill that tells every installed AI agent where the vault i
 sync command without a background installer. Shipped in 0.4.0; the WeCoAp GitHub link waits on the realm. Plan:
 [second-brain-plan.md](second-brain-plan.md).
 
+Notion as a connection (the whole vault and a Notion page tree kept in step both ways, so either
+tool works on the same notes; drawings that never get conflict markers) shipped in 0.5.0, tested
+against a real Notion workspace. Excalidraw (Excalidraw+ sync, excalidraw.com links) was
+built and then dropped by the owner on 2026-12-15. Later: Notion
+sign-in through WeCoAp OAuth instead of a pasted integration token. Plan:
+[second-brain-connections-plan.md](second-brain-connections-plan.md).
+
 ## One AI dashboard for every provider
 The per-provider tabs are gone: Accounts, Usage, Sessions and Auto-switch show every provider
 (Claude, Gemini, Antigravity, Codex) on one page, a section per provider, with a provider filter

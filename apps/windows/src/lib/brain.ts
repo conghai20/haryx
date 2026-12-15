@@ -29,7 +29,27 @@ export interface BrainStatus {
   obsidian: BrainObsidian;
   failedSyncs: number;
   error: { kind: BrainErrorKind; message: string } | null;
+  /** Notion kept in step with the vault (src/lib/brainConnections.ts). */
+  connections: BrainConnections;
 }
+
+export type BrainService = "notion";
+
+/** `connections.<service>` in the contract. */
+export interface BrainConnection {
+  connected: boolean;
+  root: string | null;
+  machine: string | null;
+  runsHere: boolean;
+  hasToken: boolean;
+  /** `synced`, `importing`, `error`, `waiting` (runs on another machine) or `off`. */
+  state: string;
+  lastSyncAt: string | null;
+  pages: number;
+  pullOnly: string[];
+  error: string | null;
+}
+export type BrainConnections = Record<BrainService, BrainConnection>;
 
 /** The commands the backend runs (`src-tauri/src/brain.rs` `BrainAction`); nothing else reaches the CLI. */
 export type BrainAction =
@@ -38,7 +58,31 @@ export type BrainAction =
   | { action: "move"; path: string }
   | { action: "disconnect" }
   | { action: "schedule" | "agents"; on: boolean }
-  | { action: "authToken"; token: string };
+  | { action: "authToken"; token: string }
+  | { action: "authList" | "repos" }
+  | { action: "authUse"; way: SignInWay }
+  | { action: "connect"; service: BrainService; token: string; root: string | null }
+  | { action: "disconnectService" | "runHere"; service: BrainService };
+
+export type SignInWay = "auto" | "wecoap" | "gh" | "token";
+
+/** `haryx brain auth --list --json` (contract brain-auth-list.json). */
+export interface BrainSignIn {
+  way: Exclude<SignInWay, "auto">;
+  available: boolean;
+  login: string | null;
+  error: string | null;
+}
+export interface BrainSignIns {
+  chosen: SignInWay;
+  ways: BrainSignIn[];
+}
+
+/** `haryx brain repos --json` (contract brain-repos.json). */
+export interface BrainRepo {
+  name: string;
+  url: string;
+}
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj => (v && typeof v === "object" ? (v as Obj) : {});
@@ -76,7 +120,60 @@ export function parseBrainStatus(v: unknown): BrainStatus {
     obsidian: oneOf(o.obsidian, OBSIDIAN, "not-registered"),
     failedSyncs: num(o.failedSyncs),
     error: e ? { kind: oneOf(e.kind, KINDS, "other"), message: str(e.message) ?? "" } : null,
+    connections: {
+      notion: parseConnection(obj(o.connections).notion),
+    },
   };
+}
+
+/** A missing entry (a CLI older than connections) reads as not connected. */
+function parseConnection(v: unknown): BrainConnection {
+  const c = obj(v);
+  return {
+    connected: c.connected === true,
+    root: str(c.root),
+    machine: str(c.machine),
+    runsHere: c.runsHere === true,
+    hasToken: c.hasToken === true,
+    state: str(c.state) ?? "off",
+    lastSyncAt: str(c.lastSyncAt),
+    pages: num(c.pages),
+    pullOnly: strs(c.pullOnly),
+    error: str(c.error),
+  };
+}
+
+const WAYS = ["wecoap", "gh", "token"] as const;
+
+export function parseSignIns(v: unknown): BrainSignIns {
+  const o = obj(v);
+  return {
+    chosen: oneOf(o.chosen, [...WAYS, "auto"] as const, "auto"),
+    ways: (Array.isArray(o.ways) ? o.ways : [])
+      .map(obj)
+      .flatMap((w) =>
+        WAYS.includes(w.way as (typeof WAYS)[number])
+          ? [{ way: w.way as BrainSignIn["way"], available: w.available === true, login: str(w.login), error: str(w.error) }]
+          : [],
+      ),
+  };
+}
+
+export function parseRepos(v: unknown): BrainRepo[] {
+  const repos = obj(v).repos;
+  return (Array.isArray(repos) ? repos : [])
+    .map(obj)
+    .flatMap((r) => (str(r.name) && str(r.url) ? [{ name: str(r.name)!, url: str(r.url)! }] : []));
+}
+
+/** One sign-in in the picker: "GitHub CLI (gh) · octocat". Same words as macOS. */
+export function signInLabel(w: BrainSignIn): string {
+  return w.login ? `${authLabel(w.way)} · ${w.login}` : authLabel(w.way);
+}
+
+/** Why GitHub turned the sign-in in use down, or null. */
+export function signInProblem(list: BrainSignIns, current: BrainAuth): string | null {
+  return list.ways.find((w) => w.way === current)?.error ?? null;
 }
 
 export const BRAIN_TAGLINE = "Keep an Obsidian vault in a private GitHub repository, synced on every machine.";

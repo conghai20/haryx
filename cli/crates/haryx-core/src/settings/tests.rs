@@ -356,7 +356,7 @@ fn brain_repo_is_set_read_and_unset() {
 #[test]
 fn registry_defaults_match_the_structs() {
     let keys: Vec<String> = SETTING_SPECS.iter().map(SettingSpec::dotted).collect();
-    assert_eq!(keys.len(), 20);
+    assert_eq!(keys.len(), 21);
     let defaults: Vec<(String, SettingValue)> = SETTING_SPECS
         .iter()
         .map(|spec| (spec.dotted(), spec.default()))
@@ -385,6 +385,7 @@ fn registry_defaults_match_the_structs() {
         ("history.import", SettingValue::Str("ask".into())),
         ("history.keepDays", SettingValue::Int(90)),
         ("brain.repo", SettingValue::None),
+        ("brain.notionMachine", SettingValue::None),
     ];
     let expected: Vec<(String, SettingValue)> = expected
         .into_iter()
@@ -400,6 +401,7 @@ fn every_spec_maps_to_a_field() {
     loaded.autoswitch.weekly_threshold = Some(95.0);
     loaded.autoswitch.model = Some("x".into());
     loaded.brain.repo = Some("https://github.com/a/b.git".into());
+    loaded.brain.notion_machine = Some("mac".into());
     for spec in &SETTING_SPECS {
         assert_ne!(loaded.value(spec), SettingValue::None, "{}", spec.dotted());
     }

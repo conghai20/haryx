@@ -198,7 +198,7 @@ fn app_preferences_are_passed_along_untouched() {
     ]
     .into_iter()
     .collect();
-    sources::write_app_prefs(a.sw.backup_dir(), &prefs).unwrap();
+    sources::write_app_prefs(a.sw.backup_dir(), &merge::Values::new(), &prefs).unwrap();
     w.sync(&a);
     let report = w.sync(&b);
     assert!(report.changed.contains(&"app-prefs".to_owned()));
@@ -754,4 +754,48 @@ fn usage_rows_older_than_a_year_are_dropped_and_a_moved_row_is_not_read() {
         "a row past 13 months goes"
     );
     assert!(usage::read_all(&key, &left).is_empty());
+}
+
+#[test]
+fn a_setting_saved_while_the_sync_runs_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    crate::settings::set_setting(root, "autoswitch.threshold", "90").unwrap();
+    let (read, _) = sources::read_settings(root).unwrap();
+    // While the sync talks to the server, `brain notion connect` saves the runner here.
+    crate::settings::set_setting(root, "brain.notionMachine", "mac").unwrap();
+    let mut wanted = read.clone();
+    wanted.insert("autoswitch.threshold".into(), json!(80.0));
+    sources::write_settings(root, &read, &wanted).unwrap();
+    let (now, _) = sources::read_settings(root).unwrap();
+    assert_eq!(now.get("brain.notionMachine"), Some(&json!("mac")));
+    assert_eq!(now.get("autoswitch.threshold"), Some(&json!(80.0)));
+
+    // App preferences likewise.
+    let prefs = |pairs: &[(&str, serde_json::Value)]| -> merge::Values {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), v.clone()))
+            .collect()
+    };
+    sources::write_app_prefs(
+        root,
+        &merge::Values::new(),
+        &prefs(&[("theme", json!("dark"))]),
+    )
+    .unwrap();
+    let (read, _) = sources::read_app_prefs(root).unwrap();
+    sources::write_app_prefs(
+        root,
+        &read,
+        &prefs(&[("theme", json!("dark")), ("mascot", json!(true))]),
+    )
+    .unwrap();
+    let wanted = prefs(&[("theme", json!("light"))]);
+    sources::write_app_prefs(root, &prefs(&[("theme", json!("dark"))]), &wanted).unwrap();
+    let (now, _) = sources::read_app_prefs(root).unwrap();
+    assert_eq!(
+        now,
+        prefs(&[("theme", json!("light")), ("mascot", json!(true))])
+    );
 }

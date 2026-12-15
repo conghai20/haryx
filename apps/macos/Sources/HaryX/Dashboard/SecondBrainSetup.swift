@@ -3,7 +3,8 @@ import HaryXCore
 import SwiftUI
 
 /// Not set up on this Mac: three steps in the order they are needed (GitHub sign-in, the
-/// repository, the folder), then Set up. The folder is always the user's choice: never suggested
+/// repository, the folder), then Set up. The sign-in is picked from the ones this Mac has, and the
+/// repository from the private ones that sign-in reaches (or typed). The folder is always the user's choice: never suggested
 /// or pre-filled. Same steps and words as the Windows page.
 struct SecondBrainSetup: View {
     let brain: BrainModel
@@ -29,11 +30,13 @@ struct SecondBrainSetup: View {
         }
         Section {
             if signedIn {
-                LabeledContent("Signed in through") { Text(Brain.authLabel(status.auth)).foregroundStyle(.secondary) }
+                signInPicker
+                DisclosureGroup("Use another GitHub account") { BrainSignInOptions(brain: brain) }
             } else {
                 BrainSignInOptions(brain: brain)
             }
         } header: { StepHeader(title: "GitHub sign-in", done: signedIn) }
+        .task(id: status.auth) { await brain.loadChoices() }
         Section {
             if let syncedRepo {
                 LabeledContent {
@@ -48,6 +51,13 @@ struct SecondBrainSetup: View {
                            width: 380) {
                     HStack(spacing: 8) {
                         TextField("Repository", text: $repo, prompt: Text("owner/name")).labelsHidden()
+                        if let found = brain.repos?.repos, !found.isEmpty {
+                            Menu("Your repositories") {
+                                ForEach(found) { r in Button(r.name) { repo = r.name } }
+                            }
+                            .fixedSize()
+                            .help("Private repositories this GitHub sign-in can reach")
+                        }
                         Button("Create on GitHub") { NSWorkspace.shared.open(Brain.newRepoURL) }
                             .buttonStyle(.glass)
                     }
@@ -89,6 +99,29 @@ struct SecondBrainSetup: View {
             if let error = brain.actionError {
                 Text(error).font(.callout).foregroundStyle(Brand.limit).textSelection(.enabled)
             }
+        }
+    }
+
+    /// The sign-in git uses, as a picker when this Mac has more than one.
+    @ViewBuilder private var signInPicker: some View {
+        let ways = brain.signIns?.available ?? []
+        let current = ways.first { $0.way == status.auth }
+        LabeledContent("Signed in through") {
+            if ways.count > 1 {
+                Picker("Signed in through", selection: Binding(
+                    get: { status.auth },
+                    set: { way in Task { await brain.chooseSignIn(way) } }
+                )) {
+                    ForEach(ways) { Text(Brain.signInLabel($0)).tag($0.way) }
+                }
+                .labelsHidden().fixedSize()
+                .disabled(brain.running != nil)
+            } else {
+                Text(current.map(Brain.signInLabel) ?? Brain.authLabel(status.auth)).foregroundStyle(.secondary)
+            }
+        }
+        if let list = brain.signIns, let problem = Brain.signInProblem(list, current: status.auth) {
+            Text(problem).font(.caption).foregroundStyle(Brand.limit)
         }
     }
 

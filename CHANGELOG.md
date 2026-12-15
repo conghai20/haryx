@@ -11,8 +11,29 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
 ### Added
 
+- **Second brain: choose the GitHub sign-in and the repository** when setting up a new machine.
+  `haryx brain auth --list` shows each GitHub sign-in this machine has (WeCoAp link, gh, kept
+  token) with the account it signs in as; `haryx brain auth --use <wecoap|gh|token|auto>` makes git
+  use only that one here (kept per machine, never synced; `auto` is the old first-that-works order).
+  Linking WeCoAp or pasting a token now also chooses it. `haryx brain repos` lists the private
+  repositories the chosen sign-in reaches. In the macOS and Windows apps, the setup page's sign-in
+  step becomes a picker when there is more than one, "Use another GitHub account" adds one, and the
+  repository step offers "Your repositories" next to the field.
+- **Second brain: Notion.** `haryx brain notion connect` keeps the whole vault and a
+  Notion page (with everything under it) in step, both ways, on each sync, so you can write in
+  Obsidian or Notion: pages as notes, child pages as folders, database rows as notes with their properties, files copied into
+  `attachments/notion/`, renames, moves and deletions (to Notion's trash). A note edited on both
+  sides is three-way merged; overlapping lines get markers in the vault and Notion keeps its text
+  until they are fixed. Notes already on both sides come together on the first connect; the same
+  name on both sides keeps both. `AGENTS.md`, `attachments/`, `drawings/` and drawings stay in
+  the vault only. One machine runs the connection (`run-here` moves it). The token syncs end-to-end
+  encrypted. The macOS and Windows apps gain a Connections section with Connect, Run on this
+  machine and Disconnect (asks first: it stops Notion on every machine). `brain-status.json` gains
+  `connections`; new setting `brain.notionMachine`.
 - **Grok Build, GitHub Copilot CLI and Zed accounts** on the CLI, macOS and Windows:
   `haryx ai --provider grok|copilot|zed` with `add`, `list`, `switch`, `login`, `alias` and
   `remove`, and `add-key` for a Grok API key (from its prompt or stdin only). HaryX saves each
@@ -34,6 +55,12 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Fixed
 
+- **Second brain: drawings.** An Excalidraw drawing changed on two machines no longer gets conflict
+  markers that break it: both copies are kept, as for images (`*.excalidraw.md` and `*.excalidraw`
+  are `merge=binary`, added to existing vaults on their next sync).
+- **Sync: settings saved during a sync are kept.** A setting changed while HaryX sync talked to the
+  server (such as the Notion runner saved by `brain notion connect`) was removed when the sync
+  wrote back; sync now changes only the keys the merge changed, for settings and app preferences.
 - Second brain: setting it up from the macOS app no longer shows the new vault's status as an
   error. `haryx brain init --json` printed the background-sync and AI-agent answers before the
   status, so the app could not read its reply; it now prints the status alone, as every other
@@ -1480,7 +1507,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/conghai20/haryx/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/conghai20/haryx/compare/v0.3.17...v0.4.0
 [0.3.17]: https://github.com/conghai20/haryx/compare/v0.3.16...v0.3.17
 [0.3.16]: https://github.com/conghai20/haryx/compare/v0.3.15...v0.3.16

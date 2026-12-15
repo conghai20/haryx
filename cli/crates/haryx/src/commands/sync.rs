@@ -361,8 +361,10 @@ fn prefs_set() -> Result<(), SyncError> {
     let values: Values = serde_json::from_str(&text)
         .map_err(|e| SyncError::Invalid(format!("prefs set expects one JSON object: {e}")))?;
     let root = store_root()?;
-    if sources::read_app_prefs(&root)?.0 != values {
-        sources::write_app_prefs(&root, &values)?;
+    let (current, _) = sources::read_app_prefs(&root)?;
+    if current != values {
+        // From the file as it is to `values`: the whole file becomes `values`.
+        sources::write_app_prefs(&root, &current, &values)?;
     }
     println!("{}", json!({"ok": true}));
     Ok(())

@@ -324,6 +324,36 @@ pub(crate) fn delete(
     collect(req.call().map_err(map_transport)?)
 }
 
+/// Any `method` with an optional body, never following a redirect (the requests carry a bearer
+/// token). Used by the second brain's Notion connection.
+pub(crate) fn send(
+    method: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: Option<&[u8]>,
+    timeout: Duration,
+) -> Result<HttpResponse, FetchError> {
+    let agent = agent_with(timeout, 0);
+    let fold = |req: ureq::RequestBuilder<ureq::typestate::WithBody>| {
+        headers.iter().fold(req, |r, (k, v)| r.header(*k, *v))
+    };
+    let resp = match method {
+        "GET" => headers
+            .iter()
+            .fold(agent.get(url), |r, (k, v)| r.header(*k, *v))
+            .call(),
+        "DELETE" => headers
+            .iter()
+            .fold(agent.delete(url), |r, (k, v)| r.header(*k, *v))
+            .call(),
+        "POST" => fold(agent.post(url)).send(body.unwrap_or_default()),
+        "PATCH" => fold(agent.patch(url)).send(body.unwrap_or_default()),
+        "PUT" => fold(agent.put(url)).send(body.unwrap_or_default()),
+        other => return Err(FetchError::Network(format!("unsupported method {other}"))),
+    };
+    collect(resp.map_err(map_transport)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

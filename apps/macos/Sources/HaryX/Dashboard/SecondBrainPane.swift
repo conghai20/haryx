@@ -49,6 +49,7 @@ private struct SecondBrainConfigured: View {
             Section { BrainErrorBlock(brain: brain, error: error, failedSyncs: status.failedSyncs) }
         }
         Section("Sync") { sync }
+        Section("Connections") { SecondBrainConnections(brain: brain, status: status) }
         Section("Vault") { vault }
         Section("AI agents") { agents }
     }

@@ -16,5 +16,19 @@
   "lfsBytes": 52428800,
   "obsidian": "registered",
   "failedSyncs": 0,
-  "error": null
+  "error": null,
+  "connections": {
+    "notion": {
+      "connected": true,
+      "root": "HaryX second brain",
+      "machine": "mac-mini",
+      "runsHere": true,
+      "hasToken": true,
+      "state": "synced",
+      "lastSyncAt": "2026-12-14T09:12:03Z",
+      "pages": 412,
+      "pullOnly": ["Meetings/2026-12-01 Sprint.md"],
+      "error": null
+    }
+  }
 }

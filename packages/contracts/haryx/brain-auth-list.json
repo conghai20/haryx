@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "chosen": "auto",
+  "ways": [
+    { "way": "wecoap", "available": false, "login": null, "error": null },
+    { "way": "gh", "available": true, "login": "octocat", "error": null },
+    { "way": "token", "available": true, "login": null, "error": "GitHub refused this sign-in" }
+  ]
+}

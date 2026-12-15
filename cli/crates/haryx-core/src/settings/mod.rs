@@ -211,24 +211,30 @@ pub fn load_history_settings(root: &Path) -> HistorySettings {
     }
 }
 
-/// The second brain's synced setting (`docs/second-brain-plan.md`). Only the repository syncs; the
-/// vault folder and the rest stay on each machine (`crate::brain::config`).
+/// The second brain's synced settings (`docs/second-brain-plan.md`): the repository, and the
+/// machine that runs each connection (one at a time, so two never create the same page). The vault
+/// folder and the rest stay on each machine (`crate::brain::config`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BrainSettings {
     pub repo: Option<String>,
+    pub notion_machine: Option<String>,
 }
 
-/// Load the brain section; a missing or non-string value is unset.
+/// Load the brain section; a missing, blank or non-string value is unset.
 pub fn load_brain_settings(root: &Path) -> BrainSettings {
-    let repo = read_section(root, "brain")
-        .and_then(|section| {
-            section
-                .get("repo")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        })
-        .filter(|r| !r.trim().is_empty());
-    BrainSettings { repo }
+    let section = read_section(root, "brain");
+    let text = |key: &str| {
+        section
+            .as_ref()
+            .and_then(|s| s.get(key))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .filter(|r| !r.trim().is_empty())
+    };
+    BrainSettings {
+        repo: text("repo"),
+        notion_machine: text("notionMachine"),
+    }
 }
 
 /// Every section's effective settings, as the loaders return them.

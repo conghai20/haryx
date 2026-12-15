@@ -31,14 +31,20 @@ pub enum Outcome {
     NotConfigured,
 }
 
+/// The connections' step, run after the merge and before the push with the lock held: it pulls the
+/// services' edits into the vault and sends the vault's out, committing what it wrote. The CLI
+/// builds it (tokens, runner machine); `None` in tests and when nothing is connected.
+pub type Connections<'a> = &'a dyn Fn(&Git) -> Result<bool, GitError>;
+
 /// What one sync needs to know about this machine.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SyncContext<'a> {
     pub store: &'a BrainStore,
     pub exe: &'a Path,
     pub machine: &'a str,
     /// Now, as `YYYY-MM-DDTHH:MM:SSZ`.
     pub now: &'a str,
+    pub connections: Option<Connections<'a>>,
 }
 
 /// The lock a sync holds; [`is_syncing`] tries it.
@@ -122,6 +128,8 @@ pub fn sync(ctx: &SyncContext<'_>) -> crate::Result<Outcome> {
     }
     let git = Git::at(&vault);
     let previous = ctx.store.state();
+    // A vault set up by an older HaryX gains new attribute lines; the commit below carries them.
+    let _ = scaffold::ensure_attributes(&vault);
     let result = scaffold::ensure_helper(&git, ctx.exe)
         .and_then(|_| run(&git, &config.branch, ctx, &previous));
     ctx.store.update_state(|s| record(s, &result, ctx.now))?;
@@ -175,6 +183,7 @@ fn run(
     }
     commit_local(git, ctx)?;
     let remote = format!("origin/{branch}");
+    let mut connections = ctx.connections;
     for _ in 0..PUSH_ATTEMPTS {
         git.ok(&["fetch", "-q", "origin"])?;
         let remote_exists = has_ref(git, &remote);
@@ -183,6 +192,11 @@ fn run(
             && let Some(marked) = merge(git, &remote, ctx)?
         {
             return Ok(Outcome::Conflict(marked));
+        }
+        // Once a tick, after every machine's edits are in: the connections' writes go out with
+        // this push. A connection's own conflict markers are reported by the next tick's check.
+        if let Some(step) = connections.take() {
+            step(git)?;
         }
         if !has_ref(git, "HEAD") || (remote_exists && count(git, &format!("{remote}..HEAD")) == 0) {
             return Ok(Outcome::Synced);
@@ -268,26 +282,42 @@ fn merge(git: &Git, remote: &str, ctx: &SyncContext<'_>) -> Result<Option<Vec<St
     Ok(None)
 }
 
+/// Stored in LFS, marked `merge=binary` (or `-merge`, as drawings are), or holding a NUL byte.
 fn is_binary(git: &Git, path: &str, full: &Path) -> bool {
-    let lfs = git
-        .ok(&["check-attr", "filter", "--", path])
-        .is_ok_and(|out| out.trim_end().ends_with(": lfs"));
-    lfs || std::fs::read(full).is_ok_and(|bytes| bytes.iter().take(BINARY_SNIFF).any(|b| *b == 0))
+    let attr = |name: &str| {
+        git.ok(&["check-attr", name, "--", path])
+            .ok()
+            .and_then(|out| out.trim_end().rsplit(": ").next().map(str::to_owned))
+            .unwrap_or_default()
+    };
+    attr("filter") == "lfs"
+        || matches!(attr("merge").as_str(), "binary" | "unset")
+        || std::fs::read(full).is_ok_and(|bytes| bytes.iter().take(BINARY_SNIFF).any(|b| *b == 0))
 }
 
-/// `photo.png` → `photo (conflict mac-mini 2026-12-14).png`, beside it.
+/// Extensions of two parts, kept whole in a conflict copy's name so the copy opens the same way.
+const DOUBLE_EXTENSIONS: &[&str] = &[".excalidraw.md"];
+
+/// `photo.png` → `photo (conflict mac-mini 2026-12-14).png`, beside it;
+/// `Plan.excalidraw.md` → `Plan (conflict mac-mini 2026-12-14).excalidraw.md`.
 pub fn conflict_copy_name(path: &str, machine: &str, date: &str) -> String {
     let p = Path::new(path);
-    let stem = p
-        .file_stem()
+    let file = p
+        .file_name()
         .map(|s| s.to_string_lossy())
         .unwrap_or_default();
-    let name = match p.extension() {
-        Some(ext) => format!(
-            "{stem} (conflict {machine} {date}).{}",
-            ext.to_string_lossy()
-        ),
-        None => format!("{stem} (conflict {machine} {date})"),
+    let tag = format!("(conflict {machine} {date})");
+    let name = match DOUBLE_EXTENSIONS
+        .iter()
+        .find(|ext| file.len() > ext.len() && file.ends_with(*ext))
+    {
+        Some(ext) => format!("{} {tag}{ext}", &file[..file.len() - ext.len()]),
+        None => match (p.file_stem(), p.extension()) {
+            (Some(stem), Some(ext)) => {
+                format!("{} {tag}.{}", stem.to_string_lossy(), ext.to_string_lossy())
+            }
+            _ => format!("{file} {tag}"),
+        },
     };
     match p.parent().filter(|d| !d.as_os_str().is_empty()) {
         Some(dir) => format!("{}/{name}", dir.to_string_lossy().replace('\\', "/")),

@@ -78,10 +78,10 @@ const GROUPS: { title: string; lines: Line[] }[] = [
         cmd: ["haryx ai profile agents --gaps", "haryx ai profile agents share --to codex"],
       },
       {
-        say: "Keep a second brain in sync on every machine.",
+        say: "Keep a second brain in sync on every machine, and in Notion.",
         caption:
-          "An Obsidian vault in a private GitHub repository, synced every two minutes, with conflicts held back until you fix them and a skill that tells your AI agents where your notes are.",
-        cmd: ["haryx brain init \"~/Documents/Notes\" --repo you/second-brain"],
+          "An Obsidian vault in a private GitHub repository, synced every two minutes, with conflicts held back until you fix them and a skill that tells your AI agents where your notes are. Connect Notion and the same notes are there too, both ways, so write in whichever you like.",
+        cmd: ["haryx brain init \"~/Documents/Notes\" --repo you/second-brain", "haryx brain notion connect --token - --root <page link>"],
       },
       {
         say: "Sync your machines, and see them all from a browser.",

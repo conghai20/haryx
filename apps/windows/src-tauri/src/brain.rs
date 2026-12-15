@@ -58,10 +58,71 @@ pub enum BrainAction {
         on: bool,
     },
     AuthWecoap,
+    /// The GitHub sign-ins this PC has, with their accounts (`brain-auth-list.json`).
+    AuthList,
+    /// git uses only this sign-in here.
+    AuthUse {
+        way: SignInWay,
+    },
+    /// The private repositories the sign-in in use reaches (`brain-repos.json`).
+    Repos,
     /// The token reaches the CLI on stdin only.
     AuthToken {
         token: String,
     },
+    /// Notion, kept in step with the whole vault; the token on stdin only.
+    Connect {
+        service: Service,
+        token: String,
+        root: Option<String>,
+    },
+    DisconnectService {
+        service: Service,
+    },
+    RunHere {
+        service: Service,
+    },
+}
+
+/// A connection the UI may name; anything else never reaches the CLI.
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Service {
+    Notion,
+}
+
+impl Service {
+    fn word(self) -> &'static str {
+        match self {
+            Service::Notion => "notion",
+        }
+    }
+}
+
+fn token_ok(token: &str) -> bool {
+    let t = token.trim();
+    !t.is_empty() && t.len() <= MAX_TOKEN && !t.chars().any(char::is_whitespace)
+}
+
+/// A way `brain auth --use` takes; anything else never reaches the CLI.
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SignInWay {
+    Auto,
+    Wecoap,
+    Gh,
+    Token,
+}
+
+impl SignInWay {
+    fn word(self) -> &'static str {
+        match self {
+            SignInWay::Auto => "auto",
+            SignInWay::Wecoap => "wecoap",
+            SignInWay::Gh => "gh",
+            SignInWay::Token => "token",
+        }
+    }
 }
 
 impl BrainAction {
@@ -85,13 +146,34 @@ impl BrainAction {
             BrainAction::Schedule { on } => vec!["schedule", on_off(*on)],
             BrainAction::Agents { on } => vec!["agents", on_off(*on)],
             BrainAction::AuthWecoap => vec!["auth", "--wecoap"],
+            BrainAction::AuthList => vec!["auth", "--list"],
+            BrainAction::AuthUse { way } => vec!["auth", "--use", way.word()],
+            BrainAction::Repos => vec!["repos"],
             BrainAction::AuthToken { token } => {
-                let t = token.trim();
-                if t.is_empty() || t.len() > MAX_TOKEN || t.chars().any(char::is_whitespace) {
+                if !token_ok(token) {
                     return Err("Paste the token.".into());
                 }
                 vec!["auth", "--token", "-"]
             }
+            BrainAction::Connect {
+                service,
+                token,
+                root,
+            } => {
+                if !token_ok(token) {
+                    return Err("Paste the token.".into());
+                }
+                vec![
+                    service.word(),
+                    "connect",
+                    "--token",
+                    "-",
+                    "--root",
+                    text(root.as_deref().unwrap_or(""), "Paste the root page's link.")?,
+                ]
+            }
+            BrainAction::DisconnectService { service } => vec![service.word(), "disconnect"],
+            BrainAction::RunHere { service } => vec![service.word(), "run-here"],
         };
         Ok(std::iter::once("brain")
             .chain(words)
@@ -102,14 +184,19 @@ impl BrainAction {
 
     fn stdin(&self) -> Option<String> {
         match self {
-            BrainAction::AuthToken { token } => Some(token.trim().to_owned()),
+            BrainAction::AuthToken { token } | BrainAction::Connect { token, .. } => {
+                Some(token.trim().to_owned())
+            }
             _ => None,
         }
     }
 
     fn timeout(&self) -> Duration {
         match self {
-            BrainAction::Init { .. } | BrainAction::Move { .. } | BrainAction::Sync => WORK_TIMEOUT,
+            BrainAction::Init { .. }
+            | BrainAction::Move { .. }
+            | BrainAction::Sync
+            | BrainAction::RunHere { .. } => WORK_TIMEOUT,
             BrainAction::AuthWecoap => LINK_TIMEOUT,
             _ => DEFAULT_TIMEOUT,
         }
@@ -478,6 +565,67 @@ mod tests {
         assert_eq!(
             action(json!({"action": "authWecoap"})).argv().unwrap(),
             ["brain", "auth", "--wecoap", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "authList"})).argv().unwrap(),
+            ["brain", "auth", "--list", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "authUse", "way": "gh"}))
+                .argv()
+                .unwrap(),
+            ["brain", "auth", "--use", "gh", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "repos"})).argv().unwrap(),
+            ["brain", "repos", "--json"]
+        );
+        assert!(
+            serde_json::from_value::<BrainAction>(json!({"action": "authUse", "way": "--clear"}))
+                .is_err()
+        );
+        let connect = action(
+            json!({"action": "connect", "service": "notion", "token": " ntn_x ", "root": "https://www.notion.so/a-1429989fe8ac4effbc8f57f56486db54"}),
+        );
+        assert_eq!(
+            connect.argv().unwrap(),
+            [
+                "brain",
+                "notion",
+                "connect",
+                "--token",
+                "-",
+                "--root",
+                "https://www.notion.so/a-1429989fe8ac4effbc8f57f56486db54",
+                "--json"
+            ]
+        );
+        assert_eq!(
+            connect.stdin().as_deref(),
+            Some("ntn_x"),
+            "the token on stdin, never argv"
+        );
+        assert!(
+            serde_json::from_value::<BrainAction>(
+                json!({"action": "connect", "service": "excalidraw", "token": "sk-1"})
+            )
+            .is_err(),
+            "Excalidraw was removed"
+        );
+        assert!(
+            action(json!({"action": "connect", "service": "notion", "token": "a b", "root": "x"}))
+                .argv()
+                .is_err()
+        );
+        assert!(
+            serde_json::from_value::<BrainAction>(
+                json!({"action": "runHere", "service": "github"})
+            )
+            .is_err()
+        );
+        assert!(
+            serde_json::from_value::<BrainAction>(json!({"action": "import", "link": "x"}))
+                .is_err()
         );
         assert_eq!(BrainAction::Sync.timeout(), WORK_TIMEOUT);
         assert_eq!(BrainAction::AuthWecoap.timeout(), LINK_TIMEOUT);

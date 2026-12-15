@@ -1,6 +1,7 @@
 //! What this machine keeps about its second brain, under `<store>/brain/`:
 //!
-//! - `config.json`: the user's choices here (the vault folder, the branch, paused, background sync).
+//! - `config.json`: the user's choices here (the vault folder, the branch, paused, background sync,
+//!   the GitHub sign-in git uses).
 //!   None of it syncs: folders differ per machine. The repository is the synced `brain.repo` setting.
 //! - `state.json`: what the last sync left (time, error, failures in a row, conflicted notes, the way
 //!   in git last used, the agents the skill was linked into).
@@ -24,6 +25,15 @@ pub struct BrainConfig {
     pub paused: bool,
     /// The background sync is installed (the user's wish; the scheduler holds the truth).
     pub schedule: bool,
+    /// The way in git uses here (`wecoap`, `gh` or `token`); `None` tries each in turn. Kept as the
+    /// word so a newer CLI's way never fails the whole read.
+    pub auth: Option<String>,
+}
+
+impl BrainConfig {
+    pub fn chosen_way(&self) -> Option<super::auth::Way> {
+        self.auth.as_deref().and_then(super::auth::Way::parse)
+    }
 }
 
 impl Default for BrainConfig {
@@ -33,6 +43,7 @@ impl Default for BrainConfig {
             branch: DEFAULT_BRANCH.into(),
             paused: false,
             schedule: false,
+            auth: None,
         }
     }
 }
@@ -75,6 +86,17 @@ pub struct BrainState {
     pub auth: Option<String>,
     pub agents_linked: Vec<String>,
     pub agents_skipped: Vec<SkippedAgent>,
+    /// What each connection's last step on this machine left, by service (`notion`).
+    pub connections: std::collections::BTreeMap<String, ConnectionState>,
+}
+
+/// One connection's last step here.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConnectionState {
+    pub last_sync_at: Option<String>,
+    /// Why the last step stopped or skipped items; cleared by a step without one.
+    pub error: Option<String>,
 }
 
 /// `<store>/brain`.
@@ -122,11 +144,14 @@ impl BrainStore {
         write_json(&self.state_path(), state)
     }
 
-    /// Forget this machine's vault: no folder, no schedule, nothing recorded. The branch is kept,
-    /// and the synced `brain.repo` setting is not touched, so the setup is offered again.
+    /// Forget this machine's vault: no folder, no schedule, nothing recorded. The branch and the
+    /// chosen sign-in are kept, and the synced `brain.repo` setting is not touched, so the setup is
+    /// offered again.
     pub fn forget(&self) -> Result<()> {
+        let kept = self.config();
         let config = BrainConfig {
-            branch: self.config().branch,
+            branch: kept.branch,
+            auth: kept.auth,
             ..BrainConfig::default()
         };
         self.save_config(&config)?;
@@ -197,6 +222,28 @@ mod tests {
             text.contains("\"lfs-quota\"") && text.contains("failedSyncs"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn the_chosen_sign_in_survives_forgetting_the_vault() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = BrainStore::at(dir.path());
+        store
+            .save_config(&BrainConfig {
+                path: Some(dir.path().join("Vault")),
+                auth: Some("gh".into()),
+                ..BrainConfig::default()
+            })
+            .unwrap();
+        store.forget().unwrap();
+        let config = store.config();
+        assert_eq!(config.path, None);
+        assert_eq!(config.chosen_way(), Some(super::super::auth::Way::Gh));
+        let unknown = BrainConfig {
+            auth: Some("sso".into()),
+            ..BrainConfig::default()
+        };
+        assert_eq!(unknown.chosen_way(), None);
     }
 
     #[test]

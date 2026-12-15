@@ -23,6 +23,7 @@ impl Machine {
             exe: Path::new("/usr/local/bin/haryx"),
             machine: self.name,
             now,
+            connections: None,
         };
         sync(&ctx).unwrap()
     }
@@ -145,6 +146,77 @@ fn init_turns_a_folder_of_notes_into_the_vault_and_pushes() {
 }
 
 #[test]
+fn init_from_notes_into_a_vault_an_older_haryx_made_merges_its_own_files() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    // An older HaryX: .gitattributes without the drawing lines, and the user's own ignore line.
+    let a = machine(root.path(), "mac", &repo);
+    let attrs = a.vault.join(".gitattributes");
+    let old: String = std::fs::read_to_string(&attrs)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.contains("excalidraw"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    std::fs::write(&attrs, old).unwrap();
+    a.write(".gitignore", &format!("{}mine/\n", a.read(".gitignore")));
+    a.write("AGENTS.md", "# Second brain\n\nmy own rules\n");
+    a.write("From mac.md", "mac\n");
+    a.write(".obsidian/app.json", "{\"theme\":\"mac\"}");
+    let git = Git::at(&a.vault);
+    git.ok(&["add", "-A"]).unwrap();
+    git.ok(&["commit", "-q", "-m", "old"]).unwrap();
+    git.ok(&["push", "-q", "origin", "main"]).unwrap();
+
+    let notes = root.path().join("New Mac Notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    std::fs::write(notes.join("Ideas.md"), "# Ideas\n").unwrap();
+    std::fs::create_dir_all(notes.join(".obsidian")).unwrap();
+    std::fs::write(notes.join(".obsidian/app.json"), "{\"theme\":\"new\"}").unwrap();
+    scaffold::init(&notes, &repo, "main", Path::new("/opt/haryx"), "mac2").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(notes.join(".obsidian/app.json")).unwrap(),
+        "{\"theme\":\"mac\"}",
+        "the vault's settings win"
+    );
+    assert_eq!(
+        std::fs::read_to_string(notes.join(".git/haryx-init-backup/.obsidian/app.json")).unwrap(),
+        "{\"theme\":\"new\"}",
+        "this folder's are kept aside"
+    );
+
+    let attrs = remote_file(&repo, ".gitattributes").unwrap();
+    assert!(attrs.contains("*.excalidraw.md merge=binary") && attrs.contains("*.png filter=lfs"));
+    assert!(remote_file(&repo, ".gitignore").unwrap().contains("mine/"));
+    assert_eq!(
+        remote_file(&repo, "AGENTS.md").as_deref(),
+        Some("# Second brain\n\nmy own rules")
+    );
+    assert_eq!(remote_file(&repo, "Ideas.md").as_deref(), Some("# Ideas"));
+    assert_eq!(remote_file(&repo, "From mac.md").as_deref(), Some("mac"));
+}
+
+#[test]
+fn init_still_refuses_a_note_that_differs_on_both_sides() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    a.write("Ideas.md", "remote\n");
+    a.sync();
+    let notes = root.path().join("Other");
+    std::fs::create_dir_all(&notes).unwrap();
+    std::fs::write(notes.join("Ideas.md"), "here\n").unwrap();
+    std::fs::write(notes.join(".gitattributes"), "*.x binary\n").unwrap();
+    let err = scaffold::init(&notes, &repo, "main", Path::new("/x"), "pc").unwrap_err();
+    let err = err.to_string();
+    assert!(err.contains("Ideas.md"), "{err}");
+    assert!(
+        !err.contains(".gitattributes"),
+        "HaryX's own files are not the user's to move: {err}"
+    );
+}
+
+#[test]
 fn edits_travel_both_ways() {
     let root = tempfile::tempdir().unwrap();
     let repo = bare(root.path());
@@ -243,6 +315,78 @@ fn a_binary_conflict_keeps_the_remote_copy_and_saves_this_one_beside_it() {
 }
 
 #[test]
+fn a_drawing_changed_on_both_machines_keeps_both_copies_intact() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    let b = machine(root.path(), "pc", &repo);
+    let drawing = |who: &str| {
+        format!(
+            "---\nexcalidraw-plugin: parsed\n---\n# Drawing\n```compressed-json\nN4Ig{who}lAJYOmwA\n```\n"
+        )
+    };
+    a.write("Plan.excalidraw.md", &drawing("base"));
+    a.write(
+        "drawings/Flow.excalidraw",
+        "{\"type\":\"excalidraw\",\"elements\":[]}\n",
+    );
+    a.sync();
+    b.sync();
+    a.write("Plan.excalidraw.md", &drawing("fromA"));
+    a.write(
+        "drawings/Flow.excalidraw",
+        "{\"type\":\"excalidraw\",\"elements\":[1]}\n",
+    );
+    assert_eq!(a.sync(), Outcome::Synced);
+    b.write("Plan.excalidraw.md", &drawing("fromB"));
+    b.write(
+        "drawings/Flow.excalidraw",
+        "{\"type\":\"excalidraw\",\"elements\":[2]}\n",
+    );
+    assert_eq!(
+        b.sync_at("2026-12-15T08:00:00Z"),
+        Outcome::Synced,
+        "no markers, no held push"
+    );
+    assert_eq!(b.read("Plan.excalidraw.md"), drawing("fromA"));
+    assert_eq!(
+        b.read("Plan (conflict pc 2026-12-15).excalidraw.md"),
+        drawing("fromB")
+    );
+    assert!(
+        b.read("drawings/Flow (conflict pc 2026-12-15).excalidraw")
+            .contains("[2]")
+    );
+    assert!(b.read("drawings/Flow.excalidraw").contains("[1]"));
+    assert_eq!(a.sync(), Outcome::Synced);
+    assert_eq!(
+        a.read("Plan (conflict pc 2026-12-15).excalidraw.md"),
+        drawing("fromB")
+    );
+}
+
+#[test]
+fn a_vault_from_an_older_haryx_gains_the_drawing_attributes_on_sync() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    let attrs = a.vault.join(".gitattributes");
+    let old: String = std::fs::read_to_string(&attrs)
+        .unwrap()
+        .lines()
+        .filter(|l| !l.contains("excalidraw"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    std::fs::write(&attrs, old).unwrap();
+    a.sync();
+    assert!(
+        remote_file(&repo, ".gitattributes")
+            .unwrap()
+            .contains("*.excalidraw.md merge=binary")
+    );
+}
+
+#[test]
 fn a_move_clones_or_adopts_a_copy_but_refuses_a_folder_of_other_files() {
     let root = tempfile::tempdir().unwrap();
     let repo = bare(root.path());
@@ -287,6 +431,7 @@ fn paused_and_unconfigured_do_nothing() {
         exe: Path::new("/x"),
         machine: "m",
         now: "t",
+        connections: None,
     };
     assert_eq!(sync(&ctx).unwrap(), Outcome::NotConfigured);
     let repo = bare(root.path());
@@ -310,6 +455,7 @@ fn a_failed_sync_is_recorded_and_counted() {
         exe: Path::new("/x"),
         machine: "mac",
         now: "t",
+        connections: None,
     };
     assert!(sync(&ctx).is_err());
     assert!(sync(&ctx).is_err());
@@ -358,6 +504,14 @@ fn conflict_copies_are_named_beside_the_original() {
         "attachments/a b (conflict mac 2026-12-14).pdf"
     );
     assert_eq!(conflict_copy_name("x", "pc", "d"), "x (conflict pc d)");
+    assert_eq!(
+        conflict_copy_name("maps/Plan.excalidraw.md", "pc", "d"),
+        "maps/Plan (conflict pc d).excalidraw.md"
+    );
+    assert_eq!(
+        conflict_copy_name(".excalidraw.md", "pc", "d"),
+        ".excalidraw (conflict pc d).md"
+    );
 }
 
 #[test]
@@ -368,4 +522,37 @@ fn markers_need_all_three_lines() {
     assert!(!has_markers(&p), "a setext heading is not a conflict");
     std::fs::write(&p, "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> origin/main\n").unwrap();
     assert!(has_markers(&p));
+}
+
+#[test]
+fn the_connections_step_runs_after_the_merge_and_its_commit_is_pushed() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    let b = machine(root.path(), "pc", &repo);
+    b.write("from-pc.md", "pc\n");
+    b.sync();
+    let seen = std::cell::Cell::new(false);
+    let step = |git: &Git| -> Result<bool, crate::brain::git::GitError> {
+        // The other machine's note is already merged in when the step runs.
+        seen.set(git.dir.join("from-pc.md").exists());
+        std::fs::create_dir_all(git.dir.join("notion")).unwrap();
+        std::fs::write(git.dir.join("notion/From Notion.md"), "hi\n").unwrap();
+        git.ok(&["add", "-A", "--", "notion"])?;
+        git.ok(&["commit", "-q", "-m", "mac: notion t"])?;
+        Ok(true)
+    };
+    let ctx = SyncContext {
+        store: &a.store,
+        exe: Path::new("/usr/local/bin/haryx"),
+        machine: "mac",
+        now: "2026-12-15T08:00:00Z",
+        connections: Some(&step),
+    };
+    assert_eq!(sync(&ctx).unwrap(), Outcome::Synced);
+    assert!(seen.get());
+    assert_eq!(
+        remote_file(&repo, "notion/From Notion.md").as_deref(),
+        Some("hi")
+    );
 }

@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::config::{BrainConfig, BrainState, SkippedAgent, SyncFailure};
+use super::connection;
 use super::git::Git;
 use super::obsidian::ObsidianState;
 use super::sync::{count, is_syncing, with_markers};
@@ -47,6 +48,95 @@ pub struct BrainStatus {
     pub obsidian: ObsidianState,
     pub failed_syncs: u32,
     pub error: Option<SyncFailure>,
+    /// Notion, mirroring the vault itself.
+    pub connections: Connections,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Connections {
+    pub notion: ConnectionStatus,
+}
+
+/// One connection, as `connections.<service>` in the contract.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionStatus {
+    /// The vault holds the connection's map.
+    pub connected: bool,
+    /// The Notion root page's name.
+    pub root: Option<String>,
+    /// The machine that runs it (synced `brain.<service>Machine`).
+    pub machine: Option<String>,
+    pub runs_here: bool,
+    /// This machine holds the token (only needed where it runs).
+    pub has_token: bool,
+    /// `synced`, `importing`, `error`, `waiting` (runs elsewhere) or `off` (not connected).
+    pub state: String,
+    /// This machine's last step, or the map's (any runner's) when it runs elsewhere.
+    pub last_sync_at: Option<String>,
+    /// Notes mirrored.
+    pub pages: usize,
+    /// Notes HaryX writes to the vault but never sends back.
+    pub pull_only: Vec<String>,
+    pub error: Option<String>,
+}
+
+/// What a connection's status reads besides the map: the runner and this machine's last step.
+pub struct ConnectionInputs<'a> {
+    pub service: connection::Service,
+    pub machine: Option<String>,
+    pub this_machine: &'a str,
+    pub has_token: bool,
+}
+
+/// `connections.<service>`: read from the vault's map and this machine's `state.json`.
+pub fn connection_status(
+    vault: Option<&Path>,
+    state: &BrainState,
+    inputs: ConnectionInputs<'_>,
+) -> ConnectionStatus {
+    let off = || ConnectionStatus {
+        state: "off".into(),
+        ..ConnectionStatus::default()
+    };
+    let Some(map) = vault.and_then(|v| connection::Map::load(&inputs.service.map_path(v))) else {
+        return off();
+    };
+    let runs_here = inputs.machine.as_deref() == Some(inputs.this_machine);
+    let here = state.connections.get(inputs.service.as_str());
+    let error = if runs_here {
+        here.and_then(|h| h.error.clone())
+    } else {
+        None
+    };
+    let state_word = if !runs_here {
+        "waiting"
+    } else if error.is_some() || !inputs.has_token {
+        "error"
+    } else if map.importing {
+        "importing"
+    } else {
+        "synced"
+    };
+    ConnectionStatus {
+        connected: true,
+        root: Some(map.root_title.clone()).filter(|t| !t.is_empty()),
+        machine: inputs.machine,
+        runs_here,
+        has_token: inputs.has_token,
+        state: state_word.into(),
+        last_sync_at: if runs_here {
+            here.and_then(|h| h.last_sync_at.clone())
+        } else {
+            map.checked_at.clone()
+        },
+        pages: map.notes(),
+        pull_only: map.pull_only(),
+        error: error.or_else(|| {
+            (runs_here && !inputs.has_token)
+                .then(|| format!("{} has no token on this machine", inputs.service.label()))
+        }),
+    }
 }
 
 /// What status reads besides the store: the synced repository, the auth guess, the scheduler and
@@ -89,6 +179,7 @@ pub fn status(inputs: Inputs<'_>) -> BrainStatus {
         obsidian,
         failed_syncs: state.failed_syncs,
         error: state.error.clone(),
+        connections: Connections::default(),
     };
     let Some(vault) = vault else {
         return status;

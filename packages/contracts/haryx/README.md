@@ -79,3 +79,10 @@ keeps decoding haryx output as well as cswap's (`../cswap`).
 - `team-list.json`, `team-show.json` — `haryx team list --json` and `haryx team show --json`; the
   contract is in `docs/team-share-plan.md` (Contract). `invites` in `team-show.json` and `shares` are
   present for admins only (empty for members).
+- `brain-status.json` — `haryx brain status --json`; the contract is in `docs/second-brain-plan.md`.
+- `brain-auth-list.json` — `haryx brain auth --list --json`: each GitHub sign-in (`way`: `wecoap`,
+  `gh`, `token`, always in that order), whether it gives a token on this machine (`available`), the
+  GitHub account it signs in as (`login`, `null` when not available or GitHub turned it down) and why
+  not (`error`). `chosen` is the way picked with `haryx brain auth --use`, or `auto`.
+- `brain-repos.json` — `haryx brain repos --json`: the private repositories (`name` is `owner/name`,
+  `url` the https clone URL) the sign-in git uses (`auth`) can reach, most recently updated first.

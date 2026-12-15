@@ -50,7 +50,9 @@ mod wake_parser;
 
 pub use account_parser::AccountAction;
 pub use antigravity_parser::AntigravityAction;
-pub use brain_parser::{BrainAction, BrainVerb, Switch};
+pub use brain_parser::{
+    AuthChoice, BrainAction, BrainVerb, ConnectionName, ConnectionVerb, Switch,
+};
 pub use clap::Error;
 pub use codex_parser::CodexAction;
 pub use desktop_parser::DesktopAction;

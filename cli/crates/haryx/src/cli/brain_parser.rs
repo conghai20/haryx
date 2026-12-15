@@ -14,6 +14,38 @@ pub enum Switch {
     Off,
 }
 
+/// Which GitHub sign-in git uses on this machine (`haryx brain auth --use`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum AuthChoice {
+    /// The first way that works: WeCoAp link, then gh, then the kept token
+    Auto,
+    /// The GitHub account linked to your WeCoAp sign-in
+    Wecoap,
+    /// The gh CLI's GitHub login
+    Gh,
+    /// The token kept by HaryX
+    Token,
+}
+
+/// A connection: the service mirrored into a vault folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectionName {
+    Notion,
+}
+
+/// What to do with a connection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConnectionVerb {
+    /// Token on stdin (`--token -`) or already kept; `root`: Notion's root page link.
+    Connect {
+        token_stdin: bool,
+        root: Option<String>,
+    },
+    Disconnect,
+    RunHere,
+    Status,
+}
+
 impl Switch {
     pub fn is_on(self) -> bool {
         self == Switch::On
@@ -42,7 +74,11 @@ pub enum BrainVerb {
         token_stdin: bool,
         wecoap: bool,
         clear: bool,
+        use_way: Option<AuthChoice>,
+        list: bool,
     },
+    Repos,
+    Connection(ConnectionName, ConnectionVerb),
     Agents(Switch),
     Doctor,
     GitCredential {
@@ -65,7 +101,7 @@ pub struct BrainAction {
     after_help = brain_epilog(),
     help_template = HELP_TEMPLATE,
     disable_help_subcommand = true,
-    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,agents,doctor}",
+    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,repos,notion,agents,doctor}",
     subcommand_help_heading = "Actions",
 )]
 struct BrainArgs {
@@ -127,6 +163,19 @@ enum Verb {
         /// Forget the kept token on this machine
         #[arg(long, conflicts_with_all = ["token", "wecoap"])]
         clear: bool,
+        /// Use only this GitHub sign-in here ('auto': the first that works)
+        #[arg(long = "use", value_enum, value_name = "WAY", conflicts_with_all = ["token", "wecoap", "clear"])]
+        use_way: Option<AuthChoice>,
+        /// List the GitHub sign-ins this machine has, with their accounts
+        #[arg(long, conflicts_with_all = ["token", "wecoap", "clear", "use_way"])]
+        list: bool,
+    },
+    /// List the private repositories the GitHub sign-in can reach
+    Repos,
+    /// Keep the vault and a Notion page (with everything under it) in step, both ways
+    Notion {
+        #[command(subcommand)]
+        action: Option<NotionVerb>,
     },
     /// Tell your installed AI agents about the vault (a second-brain skill), or stop
     Agents {
@@ -143,6 +192,37 @@ enum Verb {
     },
 }
 
+#[derive(Subcommand, Debug)]
+enum NotionVerb {
+    /// Connect a Notion page: an internal integration token (stdin) and the page's link
+    Connect {
+        /// Read the integration token from stdin ('-'); kept like other HaryX secrets
+        #[arg(long, value_name = "-", value_parser = ["-"])]
+        token: Option<String>,
+        /// The root page's link (shared with the integration: ••• → Connections)
+        #[arg(long, value_name = "LINK")]
+        root: Option<String>,
+    },
+    /// Stop syncing Notion; the notes and the pages stay
+    Disconnect,
+    /// Sync Notion from this machine from now on
+    RunHere,
+    /// The connection's state (the default)
+    Status,
+}
+
+fn notion_verb(v: Option<NotionVerb>) -> ConnectionVerb {
+    match v {
+        None | Some(NotionVerb::Status) => ConnectionVerb::Status,
+        Some(NotionVerb::Connect { token, root }) => ConnectionVerb::Connect {
+            token_stdin: token.is_some(),
+            root,
+        },
+        Some(NotionVerb::Disconnect) => ConnectionVerb::Disconnect,
+        Some(NotionVerb::RunHere) => ConnectionVerb::RunHere,
+    }
+}
+
 fn brain_epilog() -> String {
     p("Notes, attachments (in Git LFS) and Obsidian settings sync; a note changed on two machines \
 at once gets Git's conflict markers on the second, and that machine holds its pushes until they \
@@ -152,6 +232,10 @@ Examples:
   {prog} brain init \"~/Documents/Personal Vault\" --repo you/second-brain
   {prog} brain status
   {prog} brain open
+  {prog} brain auth --list
+  {prog} brain auth --use gh
+  {prog} brain repos
+  echo \"$NOTION_TOKEN\" | {prog} brain notion connect --token - --root https://www.notion.so/Brain-1429989fe8ac4effbc8f57f56486db54
   echo \"$TOKEN\" | {prog} brain auth --token -")
 }
 
@@ -172,11 +256,19 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             token,
             wecoap,
             clear,
+            use_way,
+            list,
         }) => BrainVerb::Auth {
             token_stdin: token.is_some(),
             wecoap,
             clear,
+            use_way,
+            list,
         },
+        Some(Verb::Repos) => BrainVerb::Repos,
+        Some(Verb::Notion { action }) => {
+            BrainVerb::Connection(ConnectionName::Notion, notion_verb(action))
+        }
         Some(Verb::Agents { state }) => BrainVerb::Agents(state),
         Some(Verb::Doctor) => BrainVerb::Doctor,
         Some(Verb::GitCredential { operation }) => BrainVerb::GitCredential { operation },
@@ -260,8 +352,64 @@ mod tests {
             BrainVerb::Auth {
                 token_stdin: true,
                 wecoap: false,
-                clear: false
+                clear: false,
+                use_way: None,
+                list: false,
             }
+        );
+        assert!(matches!(
+            action(&["auth", "--use", "gh"]).verb,
+            BrainVerb::Auth {
+                use_way: Some(AuthChoice::Gh),
+                ..
+            }
+        ));
+        assert!(matches!(
+            action(&["auth", "--list", "--json"]).verb,
+            BrainVerb::Auth { list: true, .. }
+        ));
+        assert!(parse(&["auth".into(), "--use".into(), "github".into()]).is_err());
+        assert!(
+            parse(&[
+                "auth".into(),
+                "--use".into(),
+                "gh".into(),
+                "--wecoap".into()
+            ])
+            .is_err()
+        );
+        assert_eq!(action(&["repos", "--json"]).verb, BrainVerb::Repos);
+        assert_eq!(
+            action(&["notion", "connect", "--token", "-", "--root", "https://x"]).verb,
+            BrainVerb::Connection(
+                ConnectionName::Notion,
+                ConnectionVerb::Connect {
+                    token_stdin: true,
+                    root: Some("https://x".into()),
+                }
+            )
+        );
+        assert_eq!(
+            action(&["notion"]).verb,
+            BrainVerb::Connection(ConnectionName::Notion, ConnectionVerb::Status)
+        );
+        assert_eq!(
+            action(&["notion", "run-here", "--json"]).verb,
+            BrainVerb::Connection(ConnectionName::Notion, ConnectionVerb::RunHere)
+        );
+        assert!(
+            parse(&["excalidraw".into()]).is_err(),
+            "Excalidraw was removed"
+        );
+        assert!(
+            parse(&[
+                "notion".into(),
+                "connect".into(),
+                "--token".into(),
+                "ntn_x".into()
+            ])
+            .is_err(),
+            "never on argv"
         );
         assert!(
             parse(&["auth".into(), "--token".into(), "ghp_x".into()]).is_err(),

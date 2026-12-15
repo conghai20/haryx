@@ -3,7 +3,7 @@
 
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
-import { parseBrainStatus, type BrainAction, type BrainStatus } from "./brain";
+import { parseBrainStatus, parseRepos, parseSignIns, type BrainAction, type BrainRepo, type BrainSignIns, type BrainStatus, type SignInWay } from "./brain";
 
 /** How often the page or the flyout reads the status while it is visible. */
 const POLL_MS = 30_000;
@@ -65,6 +65,35 @@ class BrainStore {
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
+  }
+
+  /** For setting up a new PC: the GitHub sign-ins here, and the private repositories the one in use
+   *  reaches. null until read, or when GitHub could not be asked. */
+  signIns = $state<BrainSignIns | null>(null);
+  repos = $state<BrainRepo[] | null>(null);
+
+  /** Asks GitHub, so only from the setup page. */
+  async loadChoices(): Promise<void> {
+    try {
+      this.signIns = parseSignIns(await api.brain({ action: "authList" }));
+    } catch {
+      this.signIns = null;
+    }
+    if (!this.status || this.status.auth === "none") {
+      this.repos = null;
+      return;
+    }
+    try {
+      this.repos = parseRepos(await api.brain({ action: "repos" }));
+    } catch {
+      this.repos = null;
+    }
+  }
+
+  /** git uses only `way` on this PC from now on. */
+  async chooseSignIn(way: SignInWay): Promise<void> {
+    await this.signIn("Switching sign-in", { action: "authUse", way });
+    await this.loadChoices();
   }
 
   sync = () => this.run("Syncing", { action: "sync" });

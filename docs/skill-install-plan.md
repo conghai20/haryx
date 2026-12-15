@@ -1,6 +1,11 @@
 # Plan: install, update, remove and adopt skills from HaryX
 
-Status: **planned** (2026-12-15). Nothing built yet.
+Status: **implemented** (2026-12-15) on the CLI, macOS and Windows. Manual Windows dialog testing remains open.
+
+Install stages the requested skills in a temporary home before passing checked names to the
+real install. Existing names direct the user to Update or Set source. The optional `sourceHint`
+comes from a link and never establishes ownership. The live test uses a temporary home because
+the upstream repository currently publishes only a skill already present on this Mac.
 
 Part 3 of [agent-inventory-plan.md](agent-inventory-plan.md) and
 [agent-share-plan.md](agent-share-plan.md). Part 1 shows what every agent can use, part 2 shares it

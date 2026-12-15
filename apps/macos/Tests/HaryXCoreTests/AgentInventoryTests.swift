@@ -15,6 +15,7 @@ private typealias Entry = AgentInventory.Entry
     @Test func decodesTheContract() throws {
         let inv = try fixture()
         #expect(inv.schemaVersion == 1)
+        #expect(inv.items.first { $0.name == "archify" }?.install == "npx skills add tt-a1i/archify --skill archify -g -y")
         #expect(inv.agents.map(\.id) == ["claude-code", "codex", "antigravity"])
         #expect(inv.agents[2].error?.contains("mcp_config.json") == true)
         #expect(inv.agents[0].error == nil)

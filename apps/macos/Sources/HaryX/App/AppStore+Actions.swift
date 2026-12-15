@@ -356,15 +356,17 @@ extension AppStore {
 
     /// Installs a tool in the app's own install window (live output, an answer field, Cancel), then
     /// re-reads that tool's setup so its banner clears without Check Again. One run per tool.
-    func install(_ tool: ToolInstall) {
+    func install(_ tool: ToolInstall, ended: (@MainActor () async -> Void)? = nil) {
         guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
         guard let run = tool.invocation(haryx: cli.executable, claudeInstallCommand: claudeSetup?.installCommand) else {
             return flash("HaryX could not find the \(tool.tool) installer. Check Again, then retry.", error: true)
         }
         let session = LoginSession(title: tool.title, identityKey: nil, kind: .install(tool))
         startInWindow(session, run.executable, run.arguments) { [weak self] finished in
+            await ended?()
             guard let self, case .succeeded = finished.state else { return }
             switch tool {
+            case .skill: break
             case .claude: await self.checkClaudeSetup()
             case .gemini: await self.gemini.checkInstall()
             case .antigravity: await self.antigravity.checkInstall()

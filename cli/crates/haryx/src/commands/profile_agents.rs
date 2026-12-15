@@ -44,7 +44,13 @@ pub fn run(env: &ProfileEnv, query: &AgentsQuery) -> Result<(), CommandError> {
         });
     let inventory = narrow(full, query);
     if query.json {
-        print_json(&to_json(&inventory, against.as_ref()));
+        let mut result = to_json(&inventory, against.as_ref());
+        for (index, item) in inventory.items.iter().enumerate() {
+            if let Some(hint) = super::profile_skill::hint(&agent_env, item) {
+                result["items"][index]["sourceHint"] = json!(hint);
+            }
+        }
+        print_json(&result);
     } else {
         print_text(&inventory, against.as_ref());
     }
@@ -102,7 +108,7 @@ pub fn to_json(inv: &Inventory, against: Option<&Against>) -> Value {
 }
 
 fn item_json(item: &Item) -> Value {
-    json!({
+    let mut value = json!({
         "kind": item.kind.as_str(),
         "name": item.name,
         "origin": item.origin,
@@ -111,7 +117,11 @@ fn item_json(item: &Item) -> Value {
             "agent": s.agent.as_str(),
             "source": s.source,
         })).collect::<Vec<_>>(),
-    })
+    });
+    if let Some(line) = super::profile_skill::line(item) {
+        value["install"] = json!(line);
+    }
+    value
 }
 
 fn entry_json(e: &Entry) -> Value {
@@ -211,7 +221,7 @@ fn cells(item: &Item, installed: &[AgentId]) -> String {
 fn describe(item: &Item) -> String {
     let mut notes = Vec::new();
     if let Some(origin) = &item.origin {
-        notes.push(origin.clone());
+        notes.push(super::profile_skill::line(item).unwrap_or_else(|| origin.clone()));
     }
     if let Some(m) = item.agents.iter().find_map(|e| e.mcp.as_ref()) {
         notes.push(match (&m.command, &m.host) {
@@ -294,7 +304,7 @@ mod tests {
                 Item {
                     kind: Kind::Skill,
                     name: "both".into(),
-                    origin: None,
+                    origin: Some("owner/repo".into()),
                     agents: vec![
                         Entry {
                             stats: Some(FolderStats {
@@ -398,7 +408,16 @@ mod tests {
         };
         assert_eq!(keys(&fixture), keys(&ours));
         assert_eq!(keys(&fixture["agents"][0]), keys(&ours["agents"][0]));
-        assert_eq!(keys(&fixture["items"][0]), keys(&ours["items"][0]));
+        let mut expected = keys(&fixture["items"][0]);
+        let mut actual = keys(&ours["items"][0]);
+        expected.sort();
+        actual.sort();
+        assert_eq!(expected, actual);
+        assert_eq!(
+            ours["items"][0]["install"],
+            "npx skills add owner/repo --skill both -g -y"
+        );
+        assert!(ours["items"][1].get("install").is_none());
         assert_eq!(
             keys(&fixture["items"][3]["agents"][0]),
             keys(&ours["items"][1]["agents"][0])

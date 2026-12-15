@@ -83,6 +83,9 @@ struct ProfilesPane: View {
             }
         }
         .paneFrame()
+        .sheet(item: $agents.skillSheet) { mode in
+            SkillSheet(mode: mode, model: agents)
+        }
         .sheet(item: $agents.share) { request in
             AgentShareSheet(request: request, model: agents) { agents.share = nil }
         }

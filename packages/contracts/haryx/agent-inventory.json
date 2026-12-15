@@ -32,6 +32,7 @@
       "kind": "skill",
       "name": "archify",
       "origin": "tt-a1i/archify",
+      "install": "npx skills add tt-a1i/archify --skill archify -g -y",
       "agents": [
         {
           "agent": "claude-code",

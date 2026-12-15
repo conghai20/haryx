@@ -101,6 +101,9 @@ private struct LoginView: View {
         guard let tool = session.install else {
             return "Claude Code is signing you in. Your browser should open; sign in there with your own account."
         }
+        if case .skill = tool {
+            return session.state.isRunning ? tool.title + "…" : "The skill command has finished."
+        }
         return session.state.isRunning ? "Installing \(tool.tool)…" : "The installer has finished."
     }
 

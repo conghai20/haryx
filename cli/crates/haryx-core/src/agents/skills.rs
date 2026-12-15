@@ -142,7 +142,7 @@ fn skill(
 /// each real folder once (so a link back to a parent cannot loop); `.git` and `node_modules` are left
 /// out; files are read in chunks, never whole. Also sums the hashed files' sizes and finds the
 /// newest of them.
-fn folder_hash(root: &Path) -> std::io::Result<(String, FolderStats)> {
+pub fn folder_hash(root: &Path) -> std::io::Result<(String, FolderStats)> {
     let mut parts = Vec::new();
     let mut visited = BTreeSet::new();
     let mut stats = FolderStats::default();

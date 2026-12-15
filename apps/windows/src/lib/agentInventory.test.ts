@@ -18,6 +18,10 @@ import {
 } from "./agentInventory";
 
 const inv = parseAgentInventory(fixture);
+
+it("reads the CLI install command", () => {
+  expect(inv.items.find((item) => item.name === "archify")?.install).toBe("npx skills add tt-a1i/archify --skill archify -g -y");
+});
 const ids = inv.agents.map((a) => a.id);
 const item = (name: string) => inv.items.find((i) => i.name === name)!;
 

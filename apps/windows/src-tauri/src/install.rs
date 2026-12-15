@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 const INSTALL_CLAUDE: &str = "irm https://claude.ai/install.ps1 | iex";
 
 /// A tool the install window can install.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Tool {
     /// Anthropic's Claude Code installer for Windows (what `haryx ai doctor` reports).
@@ -22,25 +22,77 @@ pub enum Tool {
     Gemini,
     /// `haryx ai --provider antigravity install`: Antigravity CLI, the way the CLI picks.
     Antigravity,
+    Skill(Skill),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Skill {
+    Install {
+        source: String,
+        names: Vec<String>,
+        agents: Vec<String>,
+    },
+    Update(String),
+    Remove(String),
+    Adopt {
+        name: String,
+        source: String,
+    },
+}
+
+impl Skill {
+    fn args(&self) -> Vec<String> {
+        match self {
+            Self::Install {
+                source,
+                names,
+                agents,
+            } => {
+                let mut args = vec!["install".into(), source.clone()];
+                for name in names {
+                    args.extend(["--skill".into(), name.clone()]);
+                }
+                for agent in agents {
+                    args.extend(["--to".into(), agent.clone()]);
+                }
+                args
+            }
+            Self::Update(name) => vec!["update".into(), name.clone()],
+            Self::Remove(name) => vec!["remove".into(), name.clone(), "--yes".into()],
+            Self::Adopt { name, source } => {
+                vec!["adopt".into(), name.clone(), source.clone(), "--yes".into()]
+            }
+        }
+    }
 }
 
 impl Tool {
     /// The name the window and its messages use.
-    pub fn name(self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         match self {
             Tool::Claude => "Claude Code",
+            Tool::Skill(_) => "skills",
             Tool::Gemini => "Gemini CLI",
             Tool::Antigravity => "Antigravity CLI",
         }
     }
 
     /// The install window's title.
-    pub fn title(self) -> String {
+    pub fn title(&self) -> String {
+        if let Tool::Skill(action) = self {
+            return match action {
+                Skill::Install { .. } => "Install skills".into(),
+                Skill::Update(n) => format!("Update {n}"),
+                Skill::Remove(n) => format!("Remove {n}"),
+                Skill::Adopt { name, .. } => format!("Adopt {name}"),
+            };
+        }
         format!("Install {}", self.name())
     }
 
     /// The installer's argv, program first. `haryx` is the bundled CLI.
-    pub fn argv(self, haryx: &Path) -> Vec<String> {
+    pub fn argv(&self, haryx: &Path) -> Vec<String> {
         let provider = |name: &str| {
             vec![
                 haryx.to_string_lossy().into_owned(),
@@ -51,6 +103,16 @@ impl Tool {
             ]
         };
         match self {
+            Tool::Skill(action) => {
+                let mut args = vec![
+                    haryx.to_string_lossy().into_owned(),
+                    "ai".into(),
+                    "profile".into(),
+                    "agents".into(),
+                ];
+                args.extend(action.args());
+                args
+            }
             Tool::Claude => vec![
                 "powershell.exe".into(),
                 "-NoProfile".into(),
@@ -63,7 +125,10 @@ impl Tool {
     }
 
     /// The line shown once the installer exited 0.
-    pub fn succeeded_message(self) -> String {
+    pub fn succeeded_message(&self) -> String {
+        if matches!(self, Self::Skill(_)) {
+            return "Skill operation completed.".into();
+        }
         format!("{} is installed.", self.name())
     }
 }
@@ -88,6 +153,34 @@ mod tests {
     use super::*;
 
     const HARYX: &str = r"C:\Users\o'neil\bin\haryx.exe";
+
+    #[test]
+    fn skill_commands() {
+        let tool: Tool = serde_json::from_str(
+            r#"{"skill":{"install":{"source":"a/b","names":["demo"],"agents":["copilot"]}}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            tool.argv(Path::new(HARYX)),
+            [
+                HARYX, "ai", "profile", "agents", "install", "a/b", "--skill", "demo", "--to",
+                "copilot"
+            ]
+        );
+        assert_eq!(
+            Skill::Remove("demo".into()).args(),
+            ["remove", "demo", "--yes"]
+        );
+        assert_eq!(Skill::Update("demo".into()).args(), ["update", "demo"]);
+        assert_eq!(
+            Skill::Adopt {
+                name: "demo".into(),
+                source: "a/b".into()
+            }
+            .args(),
+            ["adopt", "demo", "a/b", "--yes"]
+        );
+    }
 
     #[test]
     fn claude_runs_anthropics_powershell_installer() {

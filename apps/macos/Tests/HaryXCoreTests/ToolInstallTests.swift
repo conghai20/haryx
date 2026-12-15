@@ -26,3 +26,18 @@ private let haryx = URL(fileURLWithPath: "/Applications/HaryX.app/Contents/Resou
     #expect(ToolInstall.antigravity.succeeded == "Antigravity CLI is installed.")
     #expect(ToolInstall.claude.failed(exitCode: 2) == "The installer stopped (exit code 2). Its output below says why.")
 }
+
+@Test func skillCommands() throws {
+    let cases: [(SkillAction, [String])] = [
+        (.install("a/b", ["one", "two"], ["codex"]), ["install", "a/b", "--skill", "one", "--skill", "two", "--to", "codex"]),
+        (.update("one"), ["update", "one"]),
+        (.remove("one"), ["remove", "one", "--yes"]),
+        (.adopt("one", "a/b", preview: true), ["adopt", "one", "a/b", "--dry-run", "--json"]),
+        (.adopt("one", "a/b", preview: false), ["adopt", "one", "a/b", "--yes"])
+    ]
+    for (action, suffix) in cases {
+        let run = try #require(ToolInstall.skill(action).invocation(haryx: haryx, claudeInstallCommand: nil))
+        #expect(run.executable == haryx)
+        #expect(run.arguments == ["ai", "profile", "agents"] + suffix)
+    }
+}

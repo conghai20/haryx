@@ -22,6 +22,8 @@ public struct AgentInventory: Decodable, Sendable {
         public let kind: String
         public let name: String
         public let origin: String?
+        public let install: String?
+        public let sourceHint: String?
         public let agents: [Entry]
         public let shadowed: [Shadowed]
         public var id: String { "\(kind)/\(name)" }
@@ -30,6 +32,8 @@ public struct AgentInventory: Decodable, Sendable {
             self.kind = kind
             self.name = name
             self.origin = origin
+            self.install = nil
+            self.sourceHint = nil
             self.agents = agents
             self.shadowed = shadowed
         }

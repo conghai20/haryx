@@ -7,6 +7,8 @@ import SwiftUI
 struct AgentItemInspector: View {
     let inventory: AgentInventory
     let item: AgentInventory.Item
+    let model: AgentInventoryModel
+    @Environment(AppStore.self) private var store
     let share: (AgentShareRequest) -> Void
 
     var body: some View {
@@ -18,6 +20,26 @@ struct AgentItemInspector: View {
                     Text(AgentInventory.kindName(item.kind)).foregroundStyle(.secondary)
                 }
                 if let origin = item.origin { LabeledContent("From", value: origin) }
+                if item.kind == "skill", !item.agents.isEmpty,
+                   item.agents.allSatisfy({ ["own", "shared"].contains($0.via) }) {
+                    if let line = item.install {
+                        Text("Install command").foregroundStyle(.secondary)
+                        Text(line).font(.body.monospaced()).textSelection(.enabled)
+                        HStack {
+                            Button("Copy") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(line, forType: .string)
+                            }
+                            Button("Update") {
+                                store.install(.skill(.update(item.name))) { await model.load(store.cli) }
+                            }
+                            Button("Remove…", role: .destructive) { model.skillSheet = .remove(item) }
+                        }
+                    } else if item.origin == nil {
+                        Text("No recorded source")
+                        Button("Set source…") { model.skillSheet = .adopt(item) }
+                    }
+                }
                 if let against = inventory.against, let summary = inventory.compareSummary(kind: item.kind, name: item.name) {
                     LabeledContent("Against \(against.profile)", value: summary)
                 }

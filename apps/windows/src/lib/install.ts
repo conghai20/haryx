@@ -15,6 +15,10 @@ export function isInstallTool(value: unknown): value is InstallTool {
 }
 
 /** The running line: "Installing Gemini CLI…". */
-export function installingText(tool: InstallTool): string {
+export function installingText(tool: InstallTool | import("./types").SkillTool): string {
+  if (typeof tool === "object") return "Working on skills…";
   return `Installing ${TOOL_NAMES[tool]}…`;
 }
+
+export const adoptionPreview = (name: string, source: string) =>
+  ["ai", "profile", "agents", "adopt", name, source, "--dry-run", "--json"];

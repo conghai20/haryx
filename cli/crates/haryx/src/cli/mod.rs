@@ -57,7 +57,7 @@ pub use clap::Error;
 pub use codex_parser::CodexAction;
 pub use desktop_parser::DesktopAction;
 pub use gemini_parser::GeminiAction;
-pub use profile_parser::{PartFlags, PluginsChoice, ProfileAction, SecretsChoice};
+pub use profile_parser::{PartFlags, PluginsChoice, ProfileAction, SecretsChoice, SkillVerb};
 pub use statusline_parser::StatuslineAction;
 pub use swap_parser::SwapAction;
 pub use sync_parser::SyncAction;

@@ -264,7 +264,7 @@ impl Session {
     /// An install run of `tool`.
     pub fn installing(tool: Tool) -> Self {
         Session {
-            install: Some(tool),
+            install: Some(tool.clone()),
             ..Session::new(tool.title(), None)
         }
     }
@@ -316,7 +316,7 @@ impl Session {
     }
 
     pub fn view(&self, id: u64) -> View {
-        if let Some(tool) = self.install {
+        if let Some(tool) = self.install.clone() {
             return self.install_view(id, tool);
         }
         let t = &self.transcript;
@@ -592,7 +592,9 @@ pub fn start_install(app: &AppHandle, tool: Tool) -> Result<u64, String> {
     let existing = logins
         .runs()
         .iter()
-        .find(|(_, r)| r.session.install == Some(tool) && r.session.phase == Phase::Running)
+        .find(|(_, r)| {
+            r.session.install.as_ref() == Some(&tool) && r.session.phase == Phase::Running
+        })
         .map(|(id, _)| *id);
     if let Some(id) = existing {
         bring_forward(app, id);
@@ -748,7 +750,11 @@ fn spawn(
                 run.session
                     .exited_with(success, status.as_ref().map(|s| s.exit_code()));
                 let succeeded = run.session.phase == Phase::Succeeded;
-                let installed = run.session.install.filter(|_| succeeded);
+                let installed = run
+                    .session
+                    .install
+                    .clone()
+                    .filter(|t| succeeded || matches!(t, Tool::Skill(_)));
                 let signed_in = succeeded.then(|| run.session.view(id).message).flatten();
                 (run.master.take(), installed, signed_in)
             })
@@ -759,7 +765,11 @@ fn spawn(
             Kind::SetupToken => return, // nothing in the store changed
             Kind::Install => {
                 if let Some(tool) = installed {
-                    let _ = handle.emit(INSTALLED_EVENT, tool);
+                    if matches!(tool, Tool::Skill(_)) {
+                        let _ = handle.emit("skills-finished", ());
+                    } else {
+                        let _ = handle.emit(INSTALLED_EVENT, tool);
+                    }
                 }
                 return;
             }

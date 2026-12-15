@@ -45,7 +45,7 @@ export const api = {
   /** Sign Antigravity account `num` in with Google in HaryX's sign-in window. */
   antigravityLoginStart: (num: number, title: string) => invoke<number>("antigravity_login_start", { num, title }),
   /** Install a tool in HaryX's install window; a success arrives everywhere as `installed`. */
-  installStart: (tool: InstallTool) => invoke<number>("install_start", { tool }),
+  installStart: (tool: InstallTool | import("./types").SkillTool) => invoke<number>("install_start", { tool }),
   loginGet: (id: number) => invoke<LoginView | null>("login_get", { id }),
   loginSend: (id: number, line: string) => invoke<void>("login_send", { id, line }),
   loginCancel: (id: number) => invoke<void>("login_cancel", { id }),

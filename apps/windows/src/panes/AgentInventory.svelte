@@ -171,11 +171,26 @@
   let newest = $derived(selected ? newestAgent(selected) : null);
   const enabledWords = (on: boolean | null) => (on === null ? null : on ? "On" : "Off");
 
-  onMount(load);
+  import SkillDialog from "../components/SkillDialog.svelte";
+  import { listen } from "@tauri-apps/api/event";
+  let skillDialog = $state<"install" | "remove" | "adopt" | null>(null);
+
+  onMount(() => {
+    const off = listen("skills-finished", () => void load());
+    void load();
+    return () => { void off.then((stop) => stop()); };
+  });
 </script>
 
 <section class="settings-section machine-section" aria-labelledby="machine-title">
-  <div class="settings-head"><h2 id="machine-title">This machine</h2></div>
+  <div class="settings-head"><h2 id="machine-title">This machine</h2>
+    {#if kind === "skill" && agentIds.length}
+      <button onclick={() => skillDialog = "install"}>Install skill…</button>
+    {/if}
+  </div>
+  {#if skillDialog}
+    <SkillDialog mode={skillDialog} item={selected} agents={agentIds} onclose={() => skillDialog = null} />
+  {/if}
   <p class="caption secondary lede">What each coding agent on this PC can use: skills, MCP servers and plugins.</p>
   {#if notice}
     <div class="banner notice" class:error={notice.failed} role="status">
@@ -278,6 +293,23 @@
             </div>
             <button class="plain icon-btn" aria-label="Close details" title="Close" onclick={() => (selectedKey = null)}><Icon name="close" size={12} /></button>
           </header>
+          {#if selected.kind === "skill" && selected.agents.length && selected.agents.every((a) => ["own", "shared"].includes(a.via))}
+            {@const item = selected}
+            <section>
+              {#if item.install}
+                <h3>Install command</h3>
+                <code style="overflow-wrap:anywhere;user-select:text">{item.install}</code>
+                <div class="row">
+                  <button onclick={() => navigator.clipboard.writeText(item.install!).catch((e) => store.fail(e, "Couldn't copy command"))}>Copy</button>
+                  <button onclick={() => api.installStart({ skill: { update: item.name } }).catch((e) => store.fail(e, "Couldn't update skill"))}>Update</button>
+                  <button onclick={() => skillDialog = "remove"}>Remove…</button>
+                </div>
+              {:else if !item.origin}
+                <p>No recorded source</p>
+                <button onclick={() => skillDialog = "adopt"}>Set source…</button>
+              {/if}
+            </section>
+          {/if}
           {#if selected.agents.length === 0 && inv.against}
             <p class="caption secondary">Only in profile {inv.against.profile}, not on this PC.</p>
           {/if}

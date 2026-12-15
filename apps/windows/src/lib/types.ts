@@ -262,12 +262,16 @@ export interface LoginView {
   /** The setup token a `claude setup-token` run printed, read from its raw output. */
   token: string | null;
   /** The tool an install run installs (the install window); null for a sign-in. */
-  install: InstallTool | null;
+  install: InstallTool | SkillTool | null;
   /** An Antigravity sign-in: the window speaks of Antigravity CLI and its authorization code. */
   antigravity: boolean;
 }
 
 /** A tool the install window installs (`install::Tool` in the backend). */
+export type SkillTool = { skill:
+  | { install: { source: string; names: string[]; agents: string[] } }
+  | { update: string } | { remove: string } | { adopt: { name: string; source: string } }
+};
 export type InstallTool = "claude" | "gemini" | "antigravity";
 
 export interface RunResult {

@@ -1,0 +1,36 @@
+/* Albula Pro (Serpentype), licensed for web use by the owner. WOFF2 only; the source OTFs stay out of the repo. */
+@font-face {
+  font-family: "Albula Pro";
+  src: url("./fonts/AlbulaPro-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Albula Pro";
+  src: url("./fonts/AlbulaPro-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Albula Pro";
+  src: url("./fonts/AlbulaPro-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Albula Pro";
+  src: url("./fonts/AlbulaPro-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Albula Pro";
+  src: url("./fonts/AlbulaPro-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

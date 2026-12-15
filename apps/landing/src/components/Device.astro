@@ -1,0 +1,124 @@
+---
+// Where each HaryX surface lives, as a shape: the menu bar, the tray, a terminal, a browser tab.
+interface Props {
+  name: "macOS" | "Windows" | "Terminal" | "Web";
+}
+const { name } = Astro.props;
+---
+
+<svg class="device" viewBox="0 0 200 120" aria-hidden="true">
+  {
+    name === "macOS" && (
+      <g>
+        <rect class="frame-l" x="4" y="8" width="192" height="108" rx="8" />
+        <path class="rule-l" d="M4 24 h192" />
+        <rect class="live" x="150" y="13" width="26" height="6" rx="3" />
+        <rect class="sheet" x="104" y="32" width="84" height="64" rx="6" />
+        <rect class="track" x="114" y="44" width="64" height="5" rx="2.5" />
+        <rect class="live" x="114" y="44" width="40" height="5" rx="2.5" />
+        <rect class="track" x="114" y="58" width="64" height="5" rx="2.5" />
+        <rect class="ink" x="114" y="58" width="22" height="5" rx="2.5" />
+        <rect class="track" x="114" y="72" width="64" height="5" rx="2.5" />
+        <rect class="ink" x="114" y="72" width="52" height="5" rx="2.5" />
+      </g>
+    )
+  }
+  {
+    name === "Windows" && (
+      <g>
+        <rect class="frame-l" x="4" y="8" width="192" height="108" rx="8" />
+        <path class="rule-l" d="M4 100 h192" />
+        <circle class="live-dot" cx="176" cy="108" r="4" />
+        <rect class="sheet" x="104" y="20" width="84" height="72" rx="6" />
+        <rect class="track" x="114" y="34" width="64" height="5" rx="2.5" />
+        <rect class="live" x="114" y="34" width="46" height="5" rx="2.5" />
+        <rect class="track" x="114" y="48" width="64" height="5" rx="2.5" />
+        <rect class="ink" x="114" y="48" width="18" height="5" rx="2.5" />
+        <rect class="track" x="114" y="62" width="64" height="5" rx="2.5" />
+        <rect class="ink" x="114" y="62" width="34" height="5" rx="2.5" />
+      </g>
+    )
+  }
+  {
+    name === "Terminal" && (
+      <g>
+        <rect class="frame-l" x="4" y="8" width="192" height="108" rx="8" />
+        <path class="stroke-live" d="M20 34 l8 6 -8 6" />
+        <rect class="ink" x="36" y="38" width="58" height="5" rx="2.5" />
+        <rect class="track" x="20" y="58" width="120" height="5" rx="2.5" />
+        <rect class="live" x="20" y="58" width="70" height="5" rx="2.5" />
+        <rect class="track" x="20" y="72" width="120" height="5" rx="2.5" />
+        <rect class="ink" x="20" y="72" width="40" height="5" rx="2.5" />
+        <rect class="live" x="20" y="92" width="8" height="12" rx="1" />
+      </g>
+    )
+  }
+  {
+    name === "Web" && (
+      <g>
+        <rect class="frame-l" x="4" y="8" width="192" height="108" rx="8" />
+        <path class="rule-l" d="M4 26 h192" />
+        <circle class="dim" cx="16" cy="17" r="3" />
+        <circle class="dim" cx="26" cy="17" r="3" />
+        <circle class="dim" cx="36" cy="17" r="3" />
+        <path class="rule-l" d="M54 26 v90" />
+        <rect class="ink" x="14" y="38" width="30" height="5" rx="2.5" />
+        <rect class="dimr" x="14" y="50" width="26" height="5" rx="2.5" />
+        <rect class="dimr" x="14" y="62" width="30" height="5" rx="2.5" />
+        <path class="stroke-live" d="M66 96 C 96 90, 110 66, 130 64 S 170 46, 186 40" />
+        <path class="stroke-dim" d="M66 104 C 100 100, 130 88, 186 80" />
+      </g>
+    )
+  }
+</svg>
+
+<style>
+  .device {
+    display: block;
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+  }
+  .frame-l,
+  .sheet {
+    fill: none;
+    stroke: var(--rule-strong);
+    stroke-width: 1.5;
+  }
+  .sheet {
+    fill: var(--ground);
+    stroke: var(--ink-3);
+  }
+  .rule-l {
+    stroke: var(--rule-strong);
+    stroke-width: 1.5;
+  }
+  .track {
+    fill: var(--track);
+  }
+  .live,
+  .live-dot {
+    fill: var(--live-fill);
+  }
+  .ink {
+    fill: var(--ink-3);
+  }
+  .dim,
+  .dimr {
+    fill: var(--rule-strong);
+  }
+  .stroke-live,
+  .stroke-dim {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .stroke-live {
+    stroke: var(--live-fill);
+  }
+  .stroke-dim {
+    stroke: var(--ink-3);
+    opacity: 0.5;
+  }
+</style>

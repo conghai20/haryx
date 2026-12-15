@@ -18,7 +18,7 @@
 </script>
 
 <div class="flex max-w-xl items-stretch gap-2">
-  <div class="border-rule-strong flex min-w-0 flex-1 items-center overflow-x-auto rounded-[2px] border px-3 py-2.5 font-mono text-[13px]" aria-label={label}>
+  <div class="border-rule-strong flex min-w-0 flex-1 items-center overflow-x-auto rounded-xl border px-3 py-2.5 font-mono text-[13px]" aria-label={label}>
     <code bind:this={field} class="whitespace-nowrap">{value}</code>
   </div>
   <Button variant={copyState === "copied" ? "outline" : "default"} onclick={copy} aria-live="polite">{copyState === "copied" ? "Copied" : copyState === "selected" ? "Selected" : "Copy link"}</Button>

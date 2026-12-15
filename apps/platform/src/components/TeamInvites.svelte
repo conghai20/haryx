@@ -81,7 +81,7 @@
   }
 </script>
 
-<section aria-labelledby="team-inv-h" class="grid gap-3">
+<section aria-labelledby="team-inv-h" class="panel grid gap-3 px-6 pt-6 pb-4 sm:px-8">
   <div class="flex flex-wrap items-center justify-between gap-4">
     <h3 id="team-inv-h" class="text-lg font-semibold">Invites {#if invites.length > 0}<span class="text-ink-3 ml-1 font-normal">{invites.length}</span>{/if}</h3>
     {#if !open}<Button variant="outline" onclick={() => { open = true; error = ""; }} aria-expanded="false" aria-controls="team-invite-form">Invite people</Button>{/if}

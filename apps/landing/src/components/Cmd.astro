@@ -27,8 +27,9 @@ const lines = code.trim().split("\n");
   .cmd {
     margin: 0;
     position: relative;
-    border: 1px solid var(--rule-strong);
-    border-radius: 2px;
+    background: var(--track);
+    border-radius: var(--r-panel);
+    overflow: hidden;
   }
   .cmd-label {
     padding: 8px 16px;
@@ -58,7 +59,7 @@ const lines = code.trim().split("\n");
     bottom: 8px;
     appearance: none;
     border: 1px solid var(--rule-strong);
-    border-radius: 2px;
+    border-radius: var(--r-control);
     background: var(--ground);
     color: var(--ink);
     font: inherit;

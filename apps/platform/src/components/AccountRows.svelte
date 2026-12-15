@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Every synced account as one hairline row: name, newest 5-hour reading, the week's tide, the
-  // machines that use it. A row opens the account's sheet.
+  // Every synced account as one row inside its panel: name, newest 5-hour reading, the week's tide,
+  // the machines that use it. A row opens the account's sheet. `filter` off hides the filter field
+  // (the Overview's list; Accounts keeps it).
   import { Input } from "$lib/components/ui/input/index.js";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Mascot from "./Mascot.svelte";
@@ -10,7 +11,7 @@
   import { ago, fillOf, isStale, type Overview } from "../lib/overview";
   import { machineName, vault } from "../lib/vault.svelte";
 
-  let { view, onOpen }: { view: Overview; onOpen: (id: string) => void } = $props();
+  let { view, onOpen, filter = true }: { view: Overview; onOpen: (id: string) => void; filter?: boolean } = $props();
 
   /** A filter appears once the list no longer fits a glance. */
   const FILTER_FROM = 7;
@@ -27,27 +28,27 @@
     ids.length === 0 ? "No synced usage" : ids.length <= 2 ? ids.map((id) => machineName(id, vault.machines)).join(", ") : `${ids.length} machines`;
 </script>
 
-{#if view.accounts.length >= FILTER_FROM}
-  <div class="mb-4 max-w-sm sm:mb-6">
+{#if filter && view.accounts.length >= FILTER_FROM}
+  <div class="mb-3 max-w-sm px-2 sm:px-3">
     <label for="account-filter" class="sr-only">Filter accounts</label>
     <Input id="account-filter" type="search" placeholder="Filter by name, email or organization" bind:value={query} />
   </div>
 {/if}
 
 {#if shown.length === 0}
-  <p class="text-ink-2 border-rule border-t py-10">No account matches “{query}”.</p>
+  <p class="text-ink-2 px-4 py-10 sm:px-5">No account matches “{query}”.</p>
 {:else}
-  <div class="text-ink-3 hidden grid-cols-[minmax(0,1.4fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_minmax(0,0.9fr)_1rem] gap-6 pb-3 text-xs font-medium xl:grid" aria-hidden="true">
+  <div class="text-ink-3 hidden grid-cols-[minmax(0,1.4fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_minmax(0,0.9fr)_1rem] gap-6 px-4 pt-1 pb-2.5 text-xs font-medium sm:px-5 xl:grid" aria-hidden="true">
     <span>Account</span><span>5-hour</span><span>Last 7 days</span><span>Machines</span><span></span>
   </div>
-  <ul class="border-rule border-b">
+  <ul class="divide-rule grid divide-y">
     {#each shown as a (a.id)}
       {@const r = a.reading}
       {@const isLast = view.lastUsed?.id === a.id}
       {@const stale = r ? isStale(r.at, clock.now) : false}
-      <li class="border-rule border-t">
+      <li class="py-1">
         <button
-          class="group hover:bg-muted grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 gap-y-1.5 py-4 text-left transition-colors sm:py-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_minmax(0,0.9fr)_1rem] xl:gap-6"
+          class="group hover:bg-secondary focus-visible:bg-secondary grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 gap-y-1.5 rounded-xl px-4 py-3.5 text-left transition-colors sm:px-5 sm:py-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_minmax(0,0.9fr)_1rem] xl:gap-6"
           onclick={() => onOpen(a.id)}
           aria-label={a.title}
           aria-describedby="acct-{a.id}"
@@ -55,9 +56,9 @@
           <span class="flex min-w-0 items-start gap-3">
             <Mascot style={a.mascot} class="mt-0.5 size-9" />
             <span class="min-w-0">
-            <span class="flex items-center gap-2 text-[17px] font-semibold">
+            <span class="flex items-center gap-2 text-[15px] font-semibold">
               {#if isLast}<span class="bg-live size-2 shrink-0 rounded-full" aria-hidden="true"></span>{/if}
-              <span class="truncate">{a.title}</span>
+              <span class="max-sm:[overflow-wrap:anywhere] sm:truncate">{a.title}</span>
             </span>
             <span class="text-ink-3 mt-0.5 block truncate text-sm">{a.account.alias ? a.account.email : a.account.organizationName}</span>
             {#if a.account.disabled}<span class="text-ink-2 mt-1 block text-sm">Held out of rotation</span>{/if}
@@ -66,7 +67,7 @@
 
           <span class="col-start-2 row-start-1 grid min-w-[6.5rem] gap-2 xl:col-start-auto xl:row-start-auto">
             <span class="flex items-baseline justify-end gap-2 xl:justify-start">
-              <span class="figure text-[28px] {tone(r?.fiveHourPct ?? null, stale)}">{pct(r?.fiveHourPct ?? null)}</span>
+              <span class="figure text-[24px] {tone(r?.fiveHourPct ?? null, stale)}">{pct(r?.fiveHourPct ?? null)}</span>
               <span class="text-ink-3 text-xs xl:hidden">5h</span>
             </span>
             <TideStaff pct={r?.fiveHourPct ?? null} live={isLast && !stale} label="5-hour window, {pct(r?.fiveHourPct ?? null)}" />

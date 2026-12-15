@@ -3,7 +3,7 @@
   import UsageReport from "../components/UsageReport.svelte";
 </script>
 
-<SyncGate what="your usage">
+<SyncGate>
   {#snippet children(synced)}
     <UsageReport {synced} />
   {/snippet}

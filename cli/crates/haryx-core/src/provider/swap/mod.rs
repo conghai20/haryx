@@ -43,6 +43,7 @@ pub mod copilot;
 pub mod grok;
 pub mod listing;
 pub mod live;
+pub mod refresh;
 pub mod store;
 pub mod switch;
 pub mod tool;

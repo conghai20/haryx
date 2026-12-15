@@ -13,7 +13,8 @@ DMG="$BUILD/HaryX-$VERSION.dmg"
 
 # 1. The CLI, built for this Mac's architecture like the app.
 (cd "$REPO/cli" && cargo build --release -p haryx)
-CLI="$REPO/cli/target/release/haryx"
+# cargo puts it under CARGO_TARGET_DIR when that is set (one build folder shared by checkouts).
+CLI="${CARGO_TARGET_DIR:-$REPO/cli/target}/release/haryx"
 
 # 2. The app, then the CLI inside it (Contents/Resources/bin/haryx, the app's last-resort lookup).
 "$ROOT/scripts/build.sh"

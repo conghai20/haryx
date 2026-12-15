@@ -117,6 +117,7 @@ final class AppStore {
         wireCodex()
         wireFeed()
         updates.onError = { [weak self] message in self?.flash(message, error: true) }
+        updates.notify = { [weak self] in self?.notifier.post($0) }
         wireAccountSync()
     }
 

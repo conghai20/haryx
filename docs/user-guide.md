@@ -103,7 +103,8 @@ cargo install --locked haryx
 
 ### Updates
 
-Both apps check for a new version once a day and say "HaryX X is available" in the menu bar or tray.
+Both apps check for a new version every hour, post a notification, and show "HaryX X is available"
+with an Install button in the menu bar or tray.
 In **About & updates**, choose: install automatically (download in the background, install on quit),
 notify only (the default), or only when you check. A separately installed CLI updates with
 `haryx upgrade`.

@@ -239,7 +239,7 @@ pub static SETTING_SPECS: [SettingSpec; 21] = [
         "check",
         "check",
         Bool,
-        "Check for a newer release once a day and print a hint when one exists",
+        "Check for a newer release once an hour and print a hint when one exists",
     ),
     SettingSpec::new(
         "usage",

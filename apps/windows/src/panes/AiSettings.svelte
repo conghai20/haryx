@@ -28,6 +28,7 @@
     { key: "notifySession", label: "Claude session finished (ran 1 min or longer) or needs you" },
     { key: "notifyAutoSwitch", label: "Auto-switch problems (quarantine, all exhausted, errors)" },
     { key: "notifyBrain", label: "Second brain conflict, sync keeps failing, sign-in needed" },
+    { key: "notifyUpdate", label: "A HaryX update is available or ready to install" },
   ];
 
   let sections = $derived(otherSections(config.entries ?? []));

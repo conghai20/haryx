@@ -32,6 +32,7 @@ const NOTIFICATIONS: &[(&str, Toggle)] = &[
     ("notifications.session", |p| &mut p.notify_session),
     ("notifications.autoSwitch", |p| &mut p.notify_auto_switch),
     ("notifications.brain", |p| &mut p.notify_brain),
+    ("notifications.update", |p| &mut p.notify_update),
 ];
 
 /// This PC's synced keys and values.

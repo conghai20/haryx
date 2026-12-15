@@ -43,7 +43,7 @@ struct ConfigRow: View {
         "usage.fableProbe": Copy(label: "Also read Fable's weekly limit", caption: "Needs the setting above. Uses a little Fable quota."),
         "usage.shareBetweenMachines": Copy(label: "Share usage readings with your other machines", caption: "Through HaryX sync, so each account spends one usage budget."),
         "run.shareHistory": Copy(label: "Share one chat history across accounts", caption: "For haryx ai run."),
-        "updates.check": Copy(label: "Check for updates daily"),
+        "updates.check": Copy(label: "Check for updates hourly"),
         "ui.theme": Copy(label: "Terminal colour theme", caption: "Auto follows the terminal background."),
         "ui.orgTag": Copy(label: "Show organisation tag", caption: "Auto shows it only where accounts share an email."),
         "history.enabled": Copy(label: "Keep a usage history", caption: "From Claude Code's transcripts on this Mac. No conversation text is stored."),

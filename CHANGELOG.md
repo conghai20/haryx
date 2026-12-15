@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-15
+
 ### Added
 
 - **A notification when a HaryX update comes out.** After the hourly check, both apps post "HaryX X
@@ -1555,7 +1557,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/conghai20/haryx/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/conghai20/haryx/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/conghai20/haryx/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/conghai20/haryx/compare/v0.3.17...v0.4.0

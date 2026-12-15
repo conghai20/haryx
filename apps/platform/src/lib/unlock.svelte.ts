@@ -79,6 +79,14 @@ export class SyncLock {
     }
   }
 
+  /** Fetches the rows again after this tab wrote one (a profile upload), keeping the key. */
+  async refresh(): Promise<void> {
+    if (this.status !== "unlocked") return;
+    const generation = this.#generation;
+    const rows = await this.deps.fetchRows();
+    if (generation === this.#generation && this.status === "unlocked") this.rows = rows;
+  }
+
   lock = (): void => {
     this.#generation++;
     this.#key = null;

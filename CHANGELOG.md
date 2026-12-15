@@ -11,6 +11,25 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Changed
+
+- **Synced profiles can be up to 1 GB, and live in SeaweedFS.** Profile files moved out of the
+  HaryX Postgres into a SeaweedFS object store on the HaryX server. `haryx sync profile push` (and
+  "Upload to Sync" in both apps, which run it) encrypts the export to a file beside it while
+  streaming, then uploads it in 64 MB parts straight to the store with URLs the API signs, each for
+  its exact size; `pull` and HaryX web download the same way. The limit rose from 10 MB to 1 GB
+  encrypted. Profiles stored before were dropped: push them again. Clients before this release can
+  still push and pull profiles up to 10 MB through the old endpoint.
+- **`haryx ai profile export` is about 2 to 5 times faster.** The export's working copy is no
+  longer flushed to disk file by file (only the finished `.haryx-profile` is); a 465 MB export went
+  from 65 to 29 seconds, one without history from 38 to 7.5.
+
+### Added
+
+- **Upload a profile from HaryX web.** Profiles has an "Upload a profile" panel: pick a file made
+  with `haryx ai profile export`, name it, and it is encrypted in the tab with your sync key and
+  uploaded in parts. Up to 3 profiles, 1 GB each.
+
 ## [0.5.2] - 2026-12-15
 
 ### Added

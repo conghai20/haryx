@@ -337,7 +337,7 @@ fn build_export(
         if let Some(value) = super::items::read_json(&path)?
             && let Some(kept) = filter_doc(doc, &value, selection)
         {
-            walk::write_file(
+            walk::write_scratch(
                 &super::items::stored_json_path(work, doc),
                 serde_json::to_string_pretty(&kept)?.as_bytes(),
             )?;
@@ -364,7 +364,7 @@ fn build_export(
             credentials: credentials.clone(),
         };
         let sealed = crypt::encrypt(&doc.to_bytes()?, pass)?;
-        walk::write_file(&work.join(SECRETS_AGE_FILE), &sealed)?;
+        walk::write_scratch(&work.join(SECRETS_AGE_FILE), &sealed)?;
     }
     let exported = Manifest {
         options: Options {
@@ -408,7 +408,7 @@ fn copy_with(src: &Path, dst: &Path, rel: &str, redact_history: bool) -> Result<
         }
         _ => data,
     };
-    walk::write_file(&to, &out)?;
+    walk::write_scratch(&to, &out)?;
     walk::copy_mode(&from, &to);
     Ok(())
 }

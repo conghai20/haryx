@@ -15,15 +15,17 @@ import (
 
 	"github.com/conghai20/haryx/server/api/internal/auth"
 	"github.com/conghai20/haryx/server/api/internal/db"
+	"github.com/conghai20/haryx/server/api/internal/objstore"
 )
 
 const userA, userB = "3f0c6a52-6a3e-4d2b-9a57-0b7d1d6f9e21", "0d5e8f8e-1111-4c2b-8a57-0b7d1d6f9e22"
 
 // env is a fresh schema with users A and B, both with the sync consent, and the routes as the API mounts them.
 type env struct {
-	t    *testing.T
-	pool *pgxpool.Pool
-	h    http.Handler
+	t     *testing.T
+	pool  *pgxpool.Pool
+	h     http.Handler
+	store *objstore.Memory
 }
 
 func newEnv(t *testing.T) *env {
@@ -53,7 +55,8 @@ func newEnv(t *testing.T) *env {
 			t.Fatal(err)
 		}
 	}
-	return &env{t: t, pool: pool, h: Routes(pool)}
+	mem := objstore.NewMemory()
+	return &env{t: t, pool: pool, h: Routes(pool, mem), store: mem}
 }
 
 // do sends a request as user ("" for none). body is a string, []byte, or anything to JSON-encode.

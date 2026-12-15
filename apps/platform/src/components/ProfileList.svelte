@@ -2,14 +2,15 @@
   // Profiles over unlocked data: names from the encrypted `profiles` index, files from
   // `GET /api/v1/profiles`. A download is opened here and saved as the file `haryx sync profile
   // pull` would import (`<name>.haryx-profile`).
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import ProfileUpload from "./ProfileUpload.svelte";
   import State from "./State.svelte";
   import CommandField from "./CommandField.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { api } from "../lib/auth.svelte";
   import { ApiError } from "../lib/api";
   import { syncLock } from "../lib/synclock";
-  import { fileName, joinProfiles, openDownloaded, ProfileError, size, type ProfileItem, type ServerProfile } from "../lib/profiles";
+  import { downloadProfile, fileName, joinProfiles, ProfileError, size, type ProfileItem, type ServerProfile } from "../lib/profiles";
   import { exactTime } from "../lib/machines";
   import type { Synced } from "../lib/synced";
 
@@ -39,6 +40,15 @@
     }
   }
   onMount(load);
+  // An upload refreshes the rows, and so the decoded index: read the list again.
+  let first = true;
+  $effect(() => {
+    void synced.profiles;
+    if (first) first = false;
+    else untrack(load);
+  });
+  let uploaded = $state("");
+  const taken = $derived((items ?? []).map((p) => p.name));
 
   async function download(p: ProfileItem) {
     const key = syncLock.key;
@@ -46,9 +56,8 @@
     busy = p.objectKey;
     errors = { ...errors, [p.objectKey]: "" };
     try {
-      const cipher = await api<Uint8Array>(`/profiles/${p.objectKey}`, {}, "bytes");
-      const plain = await openDownloaded(key, p.name, cipher);
-      const url = URL.createObjectURL(new Blob([plain as BlobPart], { type: "application/octet-stream" }));
+      const { url: signed } = await api<{ url: string }>(`/profiles/${p.objectKey}/url`);
+      const url = URL.createObjectURL(await downloadProfile(key, p.name, signed));
       const a = Object.assign(document.createElement("a"), { href: url, download: fileName(p.name) });
       a.click();
       URL.revokeObjectURL(url);
@@ -71,9 +80,10 @@
 {:else if failed}
   <State kind="error" title="Could not load your profiles" onAction={load} />
 {:else if items!.length === 0}
-  <State kind="empty" title="No synced profiles" detail="Upload a profile from a Mac or PC. Up to 3 are kept.">
+  <State kind="empty" title="No synced profiles" detail="Upload one below, from the HaryX app, or from a terminal. Up to 3 are kept.">
     <CommandField command="haryx sync profile push NAME" />
   </State>
+  <ProfileUpload {taken} onUploaded={(n) => (uploaded = n)} />
 {:else}
   <ul class="panel divide-rule grid max-w-5xl divide-y px-6 sm:px-8">
     {#each items! as p (p.objectKey)}
@@ -92,6 +102,10 @@
     <p class="text-ink-2">Import a download on a Mac or PC. Secrets were redacted and history left out when it was uploaded.</p>
     <CommandField command="haryx ai profile import ACCOUNT FILE.haryx-profile" />
   </div>
+  <ProfileUpload {taken} onUploaded={(n) => (uploaded = n)} />
+{/if}
+{#if uploaded}
+  <p class="text-ink-2 mt-4 text-sm" role="status">Uploaded '{uploaded}'. Your other machines see it on their next sync.</p>
 {/if}
 {#if items && unnamed > 0}
   <p class="text-ink-3 mt-6 max-w-2xl text-sm">{unnamed} stored {unnamed === 1 ? "file is" : "files are"} not named in your encrypted profile list, so {unnamed === 1 ? "it" : "they"} cannot be opened here.</p>

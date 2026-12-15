@@ -127,6 +127,19 @@ pub fn write_file(path: &Path, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// Write a file in a throwaway staging folder (an export's work tree): no fsync, since the folder
+/// is deleted after the archive (which is synced) is written. Mode 0600.
+pub fn write_scratch(path: &Path, data: &[u8]) -> Result<()> {
+    ensure_parent(path)?;
+    std::fs::write(path, data)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    Ok(())
+}
+
 /// The permission bits of an existing file, so an update keeps a script executable.
 fn existing_mode(path: &Path) -> Option<u32> {
     #[cfg(unix)]

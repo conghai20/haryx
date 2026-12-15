@@ -369,6 +369,21 @@ fn a_write_that_loses_a_race_starts_over_and_succeeds() {
     assert!(contended.raced.load(Ordering::SeqCst));
 }
 
+/// `profiles::push` of `bytes`, through a temporary file as the command uses.
+fn push_bytes(ctx: &Context<'_>, name: &str, bytes: &[u8]) -> Result<profiles::Entry, SyncError> {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("p.haryx-profile");
+    std::fs::write(&file, bytes).unwrap();
+    profiles::push(ctx, name, &file)
+}
+
+/// `profiles::pull` into a temporary file, read back.
+fn pull_bytes(ctx: &Context<'_>, name: &str) -> Result<Option<Vec<u8>>, SyncError> {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("p.haryx-profile");
+    Ok(profiles::pull(ctx, name, &file)?.then(|| std::fs::read(&file).unwrap()))
+}
+
 #[test]
 fn profiles_round_trip_encrypted_and_are_capped() {
     let w = World::new();
@@ -376,7 +391,7 @@ fn profiles_round_trip_encrypted_and_are_capped() {
     w.unlock(&a);
     w.unlock(&b);
     let ctx_a = a.ctx(&w.server, &w.objects);
-    profiles::push(&ctx_a, "work", b"profile bytes").unwrap();
+    push_bytes(&ctx_a, "work", b"profile bytes").unwrap();
     let stored = w.objects.files.lock().unwrap().clone();
     let (name, bytes) = stored.iter().next().unwrap();
     assert!(name.len() == 64 && name.bytes().all(|b| b.is_ascii_hexdigit()));
@@ -385,15 +400,15 @@ fn profiles_round_trip_encrypted_and_are_capped() {
     let ctx_b = b.ctx(&w.server, &w.objects);
     assert_eq!(profiles::list(&ctx_b).unwrap()[0].name, "work");
     assert_eq!(
-        profiles::pull(&ctx_b, "work").unwrap().as_deref(),
+        pull_bytes(&ctx_b, "work").unwrap().as_deref(),
         Some(&b"profile bytes"[..])
     );
-    assert_eq!(profiles::pull(&ctx_b, "nope").unwrap(), None);
-    profiles::push(&ctx_a, "two", b"2").unwrap();
-    profiles::push(&ctx_a, "three", b"3").unwrap();
-    profiles::push(&ctx_a, "work", b"replaced").unwrap();
+    assert_eq!(pull_bytes(&ctx_b, "nope").unwrap(), None);
+    push_bytes(&ctx_a, "two", b"2").unwrap();
+    push_bytes(&ctx_a, "three", b"3").unwrap();
+    push_bytes(&ctx_a, "work", b"replaced").unwrap();
     assert!(matches!(
-        profiles::push(&ctx_a, "four", b"4"),
+        push_bytes(&ctx_a, "four", b"4"),
         Err(SyncError::Invalid(_))
     ));
     assert!(profiles::remove(&ctx_b, "two").unwrap());
@@ -409,7 +424,7 @@ fn profiles_round_trip_encrypted_and_are_capped() {
     }
     let pulled: Vec<_> = ["work", "three"]
         .iter()
-        .map(|n| profiles::pull(&ctx_b, n))
+        .map(|n| pull_bytes(&ctx_b, n))
         .collect();
     assert!(pulled.iter().any(Result::is_err), "{pulled:?}");
 

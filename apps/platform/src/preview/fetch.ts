@@ -7,6 +7,7 @@ const routes: [RegExp, () => unknown][] = [
   [/^\/consents/, () => ({ consents: fx.consents(now) })],
   [/^\/machines$/, () => ({ machines: fx.machines(now) })],
   [/^\/profiles$/, () => fx.serverProfiles(now)],
+  [/^\/sync\/rows/, () => []],
   [/^\/teams$/, () => fx.teams],
   [/^\/teams\/[^/]+$/, () => fx.team(now)],
   [/^\/teams\/[^/]+\/(shares|share-labels)$/, () => []],

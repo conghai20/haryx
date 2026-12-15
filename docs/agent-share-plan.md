@@ -143,7 +143,7 @@ Tasks 6 and 7 run in parallel. Each task is one commit.
   lock and merge `ai profile apply` uses.
 - **Secrets copied into more files.** This is the owner's choice. The preview flags every one, and
   the JSON output never contains a value.
-- **Sync size.** A synced profile is capped at 10 MB (`sync/profiles.rs` `MAX_BYTES`). Skill folders
+- **Sync size.** A synced profile is capped at 1 GB encrypted (`sync/profiles.rs` `MAX_BYTES`; 10 MB before 0.5.3). Skill folders
   on the owner's machine total about 200 MB (`~/.claude/skills` alone is 77 MB), so a push with
   skills can already exceed the cap. Exported files have no cap. The plan does not change the cap.
   A push that would exceed it fails with the size and says to save the profile again with

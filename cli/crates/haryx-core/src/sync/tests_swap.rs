@@ -232,3 +232,42 @@ fn a_removed_account_stays_removed_here_and_its_row_stays_on_the_server() {
     let rows = w.server.list().unwrap();
     assert!(rows.iter().any(|r| r.kind == KIND_PROVIDER_CREDENTIAL));
 }
+
+#[test]
+fn the_server_sees_no_field_of_a_swap_row_in_the_clear() {
+    let (w, a, _b) = two_machines();
+    let ca = side(&w, &a, Provider::Copilot);
+    let id = Identity {
+        key: "github.com:octo-secret-login".into(),
+        email: Some("octo-secret@example.com".into()),
+        plan: Some("copilot-plan-secret".into()),
+        credential: Credential::ApiKey,
+        key_hint: Some("hint-secret".into()),
+    };
+    ca.store
+        .save(
+            &Secret::new("gho-secret-token"),
+            &id,
+            Some("alias-secret"),
+            None,
+            1,
+        )
+        .unwrap();
+    w.sync(&a);
+    let rows = w.server.list().unwrap();
+    assert!(rows.iter().any(|r| r.kind == KIND_PROVIDER_CREDENTIAL));
+    for row in rows {
+        let seen = format!("{} {} {}", row.kind, row.key, row.body);
+        for clear in [
+            "octo-secret",
+            "copilot-plan-secret",
+            "hint-secret",
+            "alias-secret",
+            "gho-secret-token",
+            "copilot",
+            "github.com",
+        ] {
+            assert!(!seen.contains(clear), "{} carries {clear}", row.kind);
+        }
+    }
+}

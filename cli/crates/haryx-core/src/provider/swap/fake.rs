@@ -26,7 +26,13 @@ pub(crate) struct FakeTool {
     pub has_app: bool,
     /// The next write lands as unreadable text, as a store that silently kept another value.
     pub garble_next_write: AtomicBool,
+    /// Runs once, after the next write lands (a store or registry failing mid-switch).
+    pub after_next_write: Mutex<Option<AfterWrite>>,
+    /// How many times [`Tool::identity`] ran (a network call for some tools).
+    pub identity_calls: std::sync::atomic::AtomicUsize,
 }
+
+pub(crate) type AfterWrite = Box<dyn FnOnce(&MemoryLive) + Send>;
 
 impl FakeTool {
     pub fn new(live: Option<&str>) -> Self {
@@ -34,6 +40,8 @@ impl FakeTool {
             live: MemoryLive::default(),
             has_app: false,
             garble_next_write: AtomicBool::new(false),
+            after_next_write: Mutex::new(None),
+            identity_calls: std::sync::atomic::AtomicUsize::new(0),
         };
         if let Some(v) = live {
             tool.live.write(v).unwrap();
@@ -45,6 +53,10 @@ impl FakeTool {
     pub fn with_app(mut self) -> Self {
         self.has_app = true;
         self
+    }
+
+    pub fn after_next_write(&self, hook: impl FnOnce(&MemoryLive) + Send + 'static) {
+        *self.after_next_write.lock().unwrap() = Some(Box::new(hook));
     }
 
     pub fn live_text(&self) -> Option<String> {
@@ -62,10 +74,16 @@ impl Tool for FakeTool {
     }
 
     fn write_live(&self, secret: &Secret) -> Result<()> {
-        if self.garble_next_write.swap(false, Ordering::SeqCst) {
-            return self.live.write("garbled");
+        let text = if self.garble_next_write.swap(false, Ordering::SeqCst) {
+            "garbled"
+        } else {
+            secret.expose()
+        };
+        self.live.write(text)?;
+        if let Some(hook) = self.after_next_write.lock().unwrap().take() {
+            hook(&self.live);
         }
-        self.live.write(secret.expose())
+        Ok(())
     }
 
     fn clear_live(&self) -> Result<()> {
@@ -77,6 +95,7 @@ impl Tool for FakeTool {
     }
 
     fn identity(&self, secret: &Secret) -> Result<Identity> {
+        self.identity_calls.fetch_add(1, Ordering::SeqCst);
         let (who, _) = secret
             .expose()
             .split_once(':')

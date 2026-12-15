@@ -17,9 +17,10 @@ pub enum SwapAction {
         alias: Option<String>,
         reopen: bool,
     },
-    /// Grok only: save an API key. `None` prompts; `-` reads stdin.
+    /// Grok only: save an API key, read from stdin (`-`, `--stdin`) or a prompt; never from the
+    /// command line, where it would land in shell history and the process list.
     AddKey {
-        key: Option<String>,
+        stdin: bool,
         alias: Option<String>,
     },
     Switch {
@@ -79,10 +80,14 @@ enum Action {
         #[arg(long)]
         reopen: bool,
     },
-    /// Save an API key as an account (Grok only)
+    /// Save an API key as an account (Grok only). The key is asked for, or read from stdin
     AddKey {
-        /// The key, or - to read it from stdin; prompts when left out
-        key: Option<String>,
+        /// - to read the key from stdin (the key itself is never taken here)
+        #[arg(value_name = "-", hide_possible_values = true)]
+        dash: Option<String>,
+        /// Read the key from stdin
+        #[arg(long)]
+        stdin: bool,
         #[arg(long)]
         alias: Option<String>,
     },
@@ -183,7 +188,21 @@ pub(super) fn parse(provider: Provider, rest: &[String]) -> Result<Invocation, E
     let action = match args.action {
         Action::List => SwapAction::List,
         Action::Add { alias, reopen } => SwapAction::Add { alias, reopen },
-        Action::AddKey { key, alias } => SwapAction::AddKey { key, alias },
+        Action::AddKey { dash, stdin, alias } => {
+            // Checked here, not by clap: clap's own error would repeat the value, a key.
+            if dash.as_deref().is_some_and(|d| d != "-") {
+                return Err(command(provider).error(
+                    ErrorKind::InvalidValue,
+                    "add-key does not take the key on the command line, where shell history \
+                     keeps it: pipe it with `add-key --stdin` (or `-`), or leave it out to be \
+                     asked",
+                ));
+            }
+            SwapAction::AddKey {
+                stdin: stdin || dash.is_some(),
+                alias,
+            }
+        }
         Action::Switch { account, reopen } => SwapAction::Switch { account, reopen },
         Action::Login { account, reopen } => SwapAction::Login { account, reopen },
         Action::Remove { account } => SwapAction::Remove { account },
@@ -259,8 +278,22 @@ mod tests {
         assert_eq!(
             parsed(g, &["add-key", "-", "--alias", "api"]).unwrap().0,
             SwapAction::AddKey {
-                key: Some("-".into()),
+                stdin: true,
                 alias: Some("api".into())
+            }
+        );
+        assert_eq!(
+            parsed(g, &["add-key", "--stdin"]).unwrap().0,
+            SwapAction::AddKey {
+                stdin: true,
+                alias: None
+            }
+        );
+        assert_eq!(
+            parsed(g, &["add-key"]).unwrap().0,
+            SwapAction::AddKey {
+                stdin: false,
+                alias: None
             }
         );
         assert_eq!(
@@ -300,6 +333,16 @@ mod tests {
         );
         assert!(parsed(g, &["alias", "1"]).is_err());
         assert!(parsed(g, &["switch"]).is_err());
+    }
+
+    #[test]
+    fn add_key_never_takes_the_key_on_the_command_line() {
+        let key = "xai-0123456789abcdef";
+        let err = parsed(Provider::Grok, &["add-key", key])
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("stdin"), "{err}");
+        assert!(!err.contains(key), "{err}");
     }
 
     #[test]

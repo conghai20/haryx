@@ -361,3 +361,69 @@ fn only_oauth_sign_ins_rotate_and_their_expiry_orders_two_copies() {
     assert_eq!(tool.expires_at(&key), None);
     assert!(!tool.rotates(&Secret::new("not json")));
 }
+
+#[test]
+fn a_proxy_override_must_be_https_or_loopback_http() {
+    for ok in [
+        "https://proxy.example.com/v1",
+        "https://proxy.example.com:8443/v1/",
+        "http://127.0.0.1:8080/v1",
+        "http://localhost/v1",
+        "http://[::1]:9000/v1",
+        "HTTPS://Proxy.Example.com/v1",
+    ] {
+        assert!(proxy::check(ok).is_ok(), "{ok} should be accepted");
+    }
+    for bad in [
+        "http://proxy.example.com/v1",
+        "http://127.0.0.1.evil.com/v1",
+        "http://localhost.evil.com/v1",
+        "https://user:pw@proxy.example.com/v1",
+        "https://proxy.example.com@evil.com/v1",
+        "ftp://proxy.example.com/v1",
+        "proxy.example.com/v1",
+        "https:///v1",
+        "https://",
+        "https://exa mple.com/v1",
+        "https://example.com\\@evil.com/v1",
+    ] {
+        assert!(proxy::check(bad).is_err(), "{bad} should be refused");
+    }
+}
+
+#[test]
+fn an_unsafe_proxy_override_falls_back_to_grok_with_a_warning() {
+    let (url, warning) = proxy::pick(&[
+        (
+            "GROK_CLI_CHAT_PROXY_BASE_URL",
+            Some("http://evil.example.com/v1"),
+        ),
+        ("GROK_PROXY_URL", Some("https://fine.example.com/v1")),
+    ]);
+    assert_eq!(url, billing::PROXY_BASE);
+    let warning = warning.expect("a warning");
+    assert!(
+        warning.contains("GROK_CLI_CHAT_PROXY_BASE_URL"),
+        "{warning}"
+    );
+    assert!(!warning.contains("evil"), "{warning}");
+
+    let (url, warning) = proxy::pick(&[
+        ("GROK_CLI_CHAT_PROXY_BASE_URL", Some("  ")),
+        ("GROK_PROXY_URL", Some("https://fine.example.com/v1/")),
+    ]);
+    assert_eq!(url, "https://fine.example.com/v1");
+    assert!(warning.is_none());
+
+    let (url, warning) = proxy::pick(&[("GROK_PROXY_URL", None)]);
+    assert_eq!(url, billing::PROXY_BASE);
+    assert!(warning.is_none());
+}
+
+#[test]
+fn the_proxy_warning_shows_in_the_tools_warnings() {
+    let dir = TempDir::new().unwrap();
+    let tool = grok(&dir, "http://127.0.0.1:1").with_warnings(Some("look out".into()));
+    assert_eq!(tool.warnings(), vec!["look out".to_owned()]);
+    assert!(grok(&dir, "http://127.0.0.1:1").warnings().is_empty());
+}

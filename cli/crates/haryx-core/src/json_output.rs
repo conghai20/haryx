@@ -519,7 +519,7 @@ pub fn exception_name(err: &Error) -> &'static str {
         Error::CredentialRead(_) => "CredentialReadError",
         Error::CredentialWrite(_) => "CredentialWriteError",
         Error::Config(_) => "ConfigError",
-        Error::Switch(_) => "SwitchError",
+        Error::Switch(_) | Error::LiveMixed(_) => "SwitchError",
         Error::Session(_) => "SessionError",
         Error::Lock(_) => "LockError",
         Error::ClaudeCodeLockTimeout(_) => "ClaudeCodeLockTimeout",
@@ -532,13 +532,17 @@ pub fn exception_name(err: &Error) -> &'static str {
 }
 
 /// The structured error payload emitted on a handled error.
-/// `appRunning` also carries `code`, `app` and `pids`, so an app can offer to quit and reopen.
+/// `appRunning` also carries `code`, `app` and `pids`, so an app can offer to quit and reopen;
+/// `liveMixed` carries `code` only.
 pub fn error_envelope(err: &Error) -> Value {
     let mut error = json!({"type": exception_name(err), "message": err.to_string()});
     if let Error::AppRunning { app, pids } = err {
         error["code"] = json!("appRunning");
         error["app"] = json!(app);
         error["pids"] = json!(pids);
+    }
+    if let Error::LiveMixed(_) = err {
+        error["code"] = json!("liveMixed");
     }
     json!({ "schemaVersion": SCHEMA_VERSION, "error": error })
 }

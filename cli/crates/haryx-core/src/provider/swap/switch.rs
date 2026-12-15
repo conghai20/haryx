@@ -117,12 +117,15 @@ fn swap_in(swap: Swap<'_>, account: &Account, now: i64) -> Result<(Capture, Opti
         _ => capture(swap, live.as_ref(), now)?,
     };
     let secret = store.sealed(account)?;
-    if let Err(e) = install(tool, &secret, &account.identity) {
-        restore(tool, live.as_ref());
-        return Err(e);
+    let installed = install(tool, &secret, &account.identity)
+        .and_then(|()| store.set_active(Some(account.num)));
+    if let Err(e) = installed {
+        return Err(undo(tool, live.as_ref(), e));
     }
-    store.set_active(Some(account.num))?;
-    store.log_switch(now, account.num)?;
+    // The switch has happened; a history line that could not be written does not undo it.
+    if let Err(e) = store.log_switch(now, account.num) {
+        log::warn!("could not record the switch in the history: {e}");
+    }
     Ok((capture, previous))
 }
 
@@ -144,18 +147,34 @@ fn install(tool: &dyn Tool, secret: &Secret, identity_key: &str) -> Result<()> {
     }
 }
 
-/// Put the old live value back after a failed swap. Best effort: the failure is the error shown.
-pub(crate) fn restore(tool: &dyn Tool, live: Option<&Secret>) {
-    let put_back = match live {
+/// Put the old live value back after a failed swap.
+pub(crate) fn restore(tool: &dyn Tool, live: Option<&Secret>) -> Result<()> {
+    match live {
         Some(secret) => tool.write_live(secret),
         None => tool.clear_live(),
-    };
-    if let Err(e) = put_back {
-        log::warn!(
-            "could not put back the previous {} sign-in: {e}",
-            tool.provider().label()
-        );
     }
+}
+
+/// Put the old live value back after `failure`, and return the error to show: `failure` itself,
+/// or [`Error::LiveMixed`] when the old value could not be put back either.
+pub(crate) fn undo(tool: &dyn Tool, live: Option<&Secret>, failure: Error) -> Error {
+    match restore(tool, live) {
+        Ok(()) => failure,
+        Err(put_back) => mixed(tool, &failure, &put_back),
+    }
+}
+
+/// The live sign-in may hold part of each account. Neither error carries a token (adapters'
+/// errors name files and stores, never values).
+pub(crate) fn mixed(tool: &dyn Tool, failure: &Error, put_back: &Error) -> Error {
+    let label = tool.provider().label();
+    let id = tool.provider().name();
+    Error::LiveMixed(format!(
+        "{failure}. HaryX could not put the previous {label} sign-in back either ({put_back}), \
+         so the live {label} sign-in may be mixed: quit {label}, then run \
+         `haryx ai --provider {id} switch NUM|ALIAS` to install a saved account, or sign in \
+         again in {label}."
+    ))
 }
 
 /// Keep the live sign-in in its slot before it is replaced (see the module docs).
@@ -203,10 +222,22 @@ pub fn settle(swap: Swap<'_>) -> Result<()> {
     let Some(live) = swap.tool.read_live()? else {
         return Ok(());
     };
+    let (accounts, active) = swap.store.list()?;
+    // A sign-in a slot already holds needs no identity (a network call for some tools, run on
+    // every background refresh): the slot's registry entry already says whose it is.
+    let holder = accounts
+        .iter()
+        .filter(|a| a.signed_in)
+        .find(|a| swap.store.sealed(a).is_ok_and(|sealed| sealed == live));
+    if let Some(slot) = holder {
+        if active == Some(slot.num) {
+            swap.tool.forget_previous()?;
+        }
+        return Ok(());
+    }
     let Ok(identity) = swap.tool.identity(&live) else {
         return Ok(());
     };
-    let active = swap.store.list()?.1;
     let Some(slot) = swap.store.find_identity(&identity.key)? else {
         return Ok(());
     };

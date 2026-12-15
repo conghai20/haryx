@@ -42,7 +42,9 @@
   import { codex } from "../lib/codex.svelte";
   import { gemini } from "../lib/gemini.svelte";
   import { feed } from "../lib/feed.svelte";
-  import { providerName, tightestWindow } from "../lib/feed";
+  import { hasUsage, providerName, tightestWindow } from "../lib/feed";
+  import { AUTO_SWAP_PROVIDERS, isSwapProvider } from "../lib/swap";
+  import { swap } from "../lib/swap.svelte";
   import { resetLabel } from "../lib/antigravity";
   import { moodOf, seedOf } from "../lib/accountActions";
 
@@ -157,7 +159,7 @@
     {:else}<span class="no-mascot"></span>{/if}
     <span class="provider-name">{providerName(id, feed.feed)}</span>
     <span class="truncate secondary account" title={name}>{middleEllipsis(name, ROW_NAME_CHARS)}</span>
-    <span class="num" class:warn-text={(w?.pct ?? 0) >= HIGH_PCT}>{pctLabel(w?.pct)}</span>
+    <span class="num" class:warn-text={(w?.pct ?? 0) >= HIGH_PCT}>{hasUsage(id) ? pctLabel(w?.pct) : ""}</span>
     <span class="num tertiary clock-col">{clock ?? ""}</span>
   </button>
 {/snippet}
@@ -413,6 +415,18 @@
       title="Switch Codex to the account with the most left when the active one runs low"
       disabled={!!store.busy}
       onclick={() => codex.setAutoSwitch(!codex.autoSwitch)}
+    ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
+    {:else if isSwapProvider(open) && AUTO_SWAP_PROVIDERS.includes(open)}
+    {@const on = feed.provider(open)?.autoSwitch?.on ?? false}
+    {@const p = open}
+    <button
+      class="plain caption auto"
+      class:on
+      role="switch"
+      aria-checked={on}
+      title="Switch {providerName(open, feed.feed)} to the account with the most left when the active one runs low"
+      disabled={!!store.busy}
+      onclick={() => swap.setAuto(p, { on: !on })}
     ><span class="track" aria-hidden="true"><span class="knob"></span></span>Auto-switch</button>
     {:else}
     <!-- No auto-switch: the switch keeps its room, so the header doesn't shift as rows open. -->

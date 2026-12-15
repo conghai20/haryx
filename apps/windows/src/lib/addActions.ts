@@ -9,6 +9,7 @@ import { codex } from "./codex.svelte";
 import { feed } from "./feed.svelte";
 import { providerName } from "./feed";
 import { store } from "./store.svelte";
+import { swap } from "./swap.svelte";
 
 /** Opens an add's dialog on this page (Accounts). */
 function openHere(request: AddRequest): void {
@@ -28,6 +29,12 @@ function run(action: AddAction, open: (request: AddRequest) => unknown): unknown
       return codex.signIn(null, true);
     case "codex-import":
       return codex.importCurrent();
+    case "grok-sign-in":
+      return swap.signIn("grok");
+    case "copilot-sign-in":
+      return swap.signIn("copilot");
+    case "zed-sign-in":
+      return swap.signIn("zed");
     default:
       return open(action);
   }

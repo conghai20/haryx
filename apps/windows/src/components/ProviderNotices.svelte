@@ -11,6 +11,8 @@
   import { doctorProblem } from "../lib/gemini";
   import { gemini } from "../lib/gemini.svelte";
   import { store } from "../lib/store.svelte";
+  import { isSwapProvider, warningsFor } from "../lib/swap";
+  import { swap } from "../lib/swap.svelte";
   import Icon from "./Icon.svelte";
 
   let { id, compact = false }: { id: string; compact?: boolean } = $props();
@@ -39,6 +41,12 @@
       if (antigravity.problem) out.push({ text: `${antigravity.problem} ${antigravity.doctor?.install ?? ""}`, install: "antigravity", recheck: () => antigravity.checkDoctor() });
       const error = shown(antigravity.error);
       if (error) out.push({ text: error.text, detail: antigravity.error?.detail, error: true, dismiss: () => (antigravity.error = null) });
+    } else if (isSwapProvider(id)) {
+      for (const w of warningsFor(store.claudeSetup?.warnings, id)) out.push({ text: w });
+      const error = shown(swap.error[id] ?? null);
+      if (error) out.push({ text: error.text, detail: swap.error[id]?.detail, error: true, dismiss: () => swap.dismissError(id) });
+      const warning = swap.warning[id];
+      if (warning) out.push({ text: warning, dismiss: () => swap.dismissWarning(id) });
     }
     return out;
   });

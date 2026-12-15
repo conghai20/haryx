@@ -57,6 +57,11 @@
     gemini: { d: "M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z", stroke: 0 },
     antigravity: { d: "M5 20V12A7 7 0 0 1 19 12V20", stroke: 2.4 },
     codex: { d: "M6 3H18A3 3 0 0 1 21 6V18A3 3 0 0 1 18 21H6A3 3 0 0 1 3 18V6A3 3 0 0 1 6 3ZM7.5 9L10.5 12L7.5 15M12.5 15H16.5", stroke: 2 },
+    // Grok: an open eye. GitHub Copilot: a paper plane. Zed: a plain Z. HaryX's own neutral marks,
+    // not the tools' logos.
+    grok: { d: "M2 12C5 6.5 8.5 4.5 12 4.5C15.5 4.5 19 6.5 22 12C19 17.5 15.5 19.5 12 19.5C8.5 19.5 5 17.5 2 12ZM12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9Z", stroke: 2 },
+    copilot: { d: "M3 11L21 3L14 21L11 13ZM11 13L21 3", stroke: 2 },
+    zed: { d: "M6 5.5H18L6 18.5H18", stroke: 2.4 },
     // A provider the app does not know yet: a plain ring.
     provider: { d: "M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z", stroke: 2 },
   } as const;

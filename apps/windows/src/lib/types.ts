@@ -226,7 +226,9 @@ export type Job =
   /** `haryx ai --provider codex add [--device] [--again <slot>]`: the ChatGPT sign-in. */
   | { kind: "codex-add"; again: number | null; device?: boolean }
   /** `haryx ai --provider codex handoff <session> <slot>`: switch, then `codex resume`. */
-  | { kind: "codex-handoff"; session: string; slot: number };
+  | { kind: "codex-handoff"; session: string; slot: number }
+  /** `haryx ai --provider grok|copilot|zed add` (Zed with `--reopen`), or `login <again>`. */
+  | { kind: "swap-add"; provider: "grok" | "copilot" | "zed"; again: number | null };
 
 /** `haryx ai doctor --json`: whether Claude Code is installed and signed in, and how to fix it. */
 export interface ClaudeSetup {
@@ -242,6 +244,8 @@ export interface ClaudeSetup {
   desktopDownload?: string;
   /** First is the one to fix first (signing in needs Claude Code installed). */
   problems: { code: "claude_missing" | "not_signed_in" | string; message: string; fix: string }[];
+  /** Other tools' warnings (Copilot: GH_TOKEN and the like win over the saved sign-in); absent from older CLIs. */
+  warnings?: { provider: string; message: string }[];
 }
 
 /** One in-app sign-in run (`login::View` in the backend). */

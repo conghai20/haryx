@@ -14,7 +14,8 @@ pub const RECOVERED_PCT: f64 = 50.0;
 pub const EXPIRY_WARNING_S: i64 = 3 * 86_400;
 /// Notices whose keys carry no time; the notifier re-arms them once the condition clears.
 pub const REARMING_PREFIXES: [&str; 2] = ["relogin:", "plan:"];
-/// Codex notices are keyed `codex:<identity>:…`; these endings re-arm as [`REARMING_PREFIXES`] do.
+/// Codex notices are keyed `codex:<identity>:…` (Grok's and Copilot's `swap:<provider>:<identity>:…`);
+/// these endings re-arm as [`REARMING_PREFIXES`] do.
 pub const CODEX_REARMING_SUFFIXES: [&str; 1] = [":signed-out"];
 /// A session that ends is announced only if it ran this long (macOS `Prefs.sessionMinSeconds`).
 pub const SESSION_MIN_S: i64 = 60;
@@ -38,7 +39,7 @@ pub struct Notice {
 }
 
 /// Minute precision: reset times jitter by sub-seconds between polls.
-fn window_key(at: Option<Timestamp>) -> String {
+pub(crate) fn window_key(at: Option<Timestamp>) -> String {
     at.map_or_else(
         || "-".to_string(),
         |t| ((t.as_second() as f64) / 60.0).round().to_string(),
@@ -229,7 +230,7 @@ pub fn waiting_sessions(
 }
 
 /// "1 hr, 5 min" / "12 min", as macOS's abbreviated hours-and-minutes duration.
-fn hours_minutes(seconds: i64) -> String {
+pub(crate) fn hours_minutes(seconds: i64) -> String {
     match (seconds / 3_600, (seconds % 3_600) / 60) {
         (0, m) => format!("{m} min"),
         (h, 0) => format!("{h} hr"),
@@ -331,7 +332,8 @@ fn days_hours(seconds: i64) -> String {
 
 fn rearms(key: &str) -> bool {
     REARMING_PREFIXES.iter().any(|p| key.starts_with(p))
-        || (key.starts_with("codex:") && CODEX_REARMING_SUFFIXES.iter().any(|s| key.ends_with(s)))
+        || ((key.starts_with("codex:") || key.starts_with("swap:"))
+            && CODEX_REARMING_SUFFIXES.iter().any(|s| key.ends_with(s)))
 }
 
 /// Codex accounts' notices, as Claude's in [`evaluate`]: a switch (auto-switch, or one made in a

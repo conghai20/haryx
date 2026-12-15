@@ -38,8 +38,8 @@ use crate::provider::codex::{Account, AuthJson, CodexStore, Kind, Synced, switch
 const PROVIDER: &str = "codex";
 /// The fields of one sign-in, which travel together (the newest `rev` wins).
 const SIGN_IN: [&str; 6] = ["token", "rev", "lastRefresh", "signedIn", "email", "plan"];
-const LEASE_BY: &str = "leaseBy";
-const LEASE_UNTIL: &str = "leaseUntil";
+pub(super) const LEASE_BY: &str = "leaseBy";
+pub(super) const LEASE_UNTIL: &str = "leaseUntil";
 
 /// The Codex store beside the Claude accounts this sync works on.
 pub(super) fn codex_store(ctx: &Context<'_>) -> CodexStore {
@@ -299,7 +299,7 @@ fn copy_sign_in(from: &Values, to: &mut Values) {
 
 /// The lease the row should carry, given the server's: kept while another machine holds it and it
 /// has not lapsed; otherwise this machine's, renewed once half of it is used up.
-fn pick_lease(theirs: &Values, me: &str, now: i64) -> (String, i64) {
+pub(super) fn pick_lease(theirs: &Values, me: &str, now: i64) -> (String, i64) {
     let by = theirs.get(LEASE_BY).and_then(Value::as_str);
     let until = theirs.get(LEASE_UNTIL).and_then(Value::as_i64).unwrap_or(0);
     match by {

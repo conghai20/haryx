@@ -403,7 +403,7 @@ fn init(ctx: &Ctx, path: &Path, repo: Option<&str>) -> Result<(), Failure> {
         );
     }
     match apply_agents(ctx, true) {
-        Ok((linked, skipped)) if !ctx.json => print_agents(ctx, true, &linked, &skipped),
+        Ok(report) if !ctx.json => print_agents(ctx, true, &report.linked, &report.skipped),
         Ok(_) => {}
         Err(f) => warning_or_quiet(ctx, &format!("AI agents not linked: {}", f.message)),
     }
@@ -658,27 +658,27 @@ fn git_credential(ctx: &Ctx, operation: &str) {
 // ------------------------------------------------------------------------------------------ agents
 
 fn set_agents(ctx: &Ctx, on: bool) -> Result<(), Failure> {
-    let (linked, skipped) = apply_agents(ctx, on)?;
+    let agents::LinkReport { linked, skipped } = apply_agents(ctx, on)?;
     print_agents(ctx, on, &linked, &skipped);
     Ok(())
 }
 
-/// Link or unlink the skill and record it; prints nothing.
-fn apply_agents(ctx: &Ctx, on: bool) -> Result<(Vec<String>, Vec<SkippedAgent>), Failure> {
+/// Links (or unlinks) the second-brain skill and records which agents took it, printing nothing:
+/// `init` runs it too, and its `--json` answer is one document.
+fn apply_agents(ctx: &Ctx, on: bool) -> Result<agents::LinkReport, Failure> {
     let env = AgentEnv::from_process()?;
     let real = agents::write_skill(&ctx.store)?;
-    let (linked, skipped) = if on {
-        let report = agents::link(&env, &real);
-        (report.linked, report.skipped)
+    let report = if on {
+        agents::link(&env, &real)
     } else {
         agents::unlink(&env, &real);
-        (Vec::new(), Vec::new())
+        agents::LinkReport::default()
     };
     ctx.store.update_state(|s| {
-        s.agents_linked = linked.clone();
-        s.agents_skipped = skipped.clone();
+        s.agents_linked = report.linked.clone();
+        s.agents_skipped = report.skipped.clone();
     })?;
-    Ok((linked, skipped))
+    Ok(report)
 }
 
 fn print_agents(ctx: &Ctx, on: bool, linked: &[String], skipped: &[SkippedAgent]) {

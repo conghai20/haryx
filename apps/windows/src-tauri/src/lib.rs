@@ -20,6 +20,7 @@ mod rules;
 mod screen;
 mod settings;
 mod state;
+mod swap;
 mod sync;
 mod team;
 mod terminal_path;
@@ -62,6 +63,7 @@ pub fn run() {
             app.manage(sync::Syncer::default());
             app.manage(desktop::Desktops::default());
             app.manage(codex::CodexWatch::default());
+            app.manage(swap::SwapWatch::default());
             app.manage(brain::Brain::default());
             tray::build(&handle)?;
             state::start_loops(&handle, tray::update);
@@ -73,6 +75,7 @@ pub fn run() {
             updater::start_loop(&handle);
             weekly::start_loop(&handle);
             codex::start(&handle);
+            swap::start(&handle);
             sync::start_loop(&handle);
             brain::start_loop(&handle);
             if !prefs.live_usage_defaulted {

@@ -16,7 +16,8 @@ pub mod autoswitch;
 pub mod helper;
 pub mod history;
 pub mod keyring;
-pub mod lease;
+/// The shared refresh lease, kept at its old path for Codex's callers.
+pub use super::lease;
 pub mod limits;
 pub mod live;
 pub mod login;

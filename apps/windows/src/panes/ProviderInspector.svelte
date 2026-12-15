@@ -8,7 +8,7 @@
   import { feedLimitNote } from "../lib/limit";
   import * as act from "../lib/accountActions";
   import { API_KEY_NOTE, SIGN_IN_NEEDED } from "../lib/feedCard";
-  import type { FeedAccount } from "../lib/feed";
+  import { hasUsage, type FeedAccount } from "../lib/feed";
   import { feed } from "../lib/feed.svelte";
   import { store } from "../lib/store.svelte";
   import { codex } from "../lib/codex.svelte";
@@ -107,6 +107,8 @@
     {#if act.canRename(a)}<button disabled={!!store.busy} onclick={startRename}>Rename…</button>{/if}
   </div>
 
+  <!-- Zed has no usage readings: no Usage section, rather than an empty one. -->
+  {#if hasUsage(a.provider)}
   <section aria-labelledby="insp-usage">
     <h3 id="insp-usage">Usage</h3>
     {#if a.usageError}<p class="note">{a.usageError}</p>{/if}
@@ -117,6 +119,7 @@
     {/if}
     {#each a.windows as w (w.label)}<UsageBar window={w} off={a.disabled} />{/each}
   </section>
+  {/if}
 
   {#if a.keyHint || vertex}
     <section aria-labelledby="insp-key">

@@ -34,6 +34,24 @@ cannot be released without one. Sections, in this order, only when they have ent
   encrypted. The macOS and Windows apps gain a Connections section with Connect, Run on this
   machine and Disconnect (asks first: it stops Notion on every machine). `brain-status.json` gains
   `connections`; new setting `brain.notionMachine`.
+- **Grok Build, GitHub Copilot CLI and Zed accounts** on the CLI, macOS and Windows:
+  `haryx ai --provider grok|copilot|zed` with `add`, `list`, `switch`, `login`, `alias` and
+  `remove`, and `add-key` for a Grok API key (from its prompt or stdin only). HaryX saves each
+  account's sign-in and swaps the one the tool uses. Grok signs in with `grok login` and Copilot
+  with `copilot login` in the terminal; for Zed, HaryX opens Zed and waits while you sign in
+  there. Zed reads its sign-in only at start, so a switch needs Zed closed or `--reopen`; the
+  apps ask "Quit Zed to switch?". Usage: Grok's credits for the month (or week), Copilot's
+  premium requests for the month, nothing for Zed (HaryX never contacts Zed's servers).
+  Auto-switch for Grok and Copilot (`auto on|off --threshold 50–100`, 95 by default, off until
+  turned on, checked every 5 minutes in the background). Accounts sync end-to-end encrypted;
+  `remove` forgets an account on this machine only. Copilot: `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`
+  and `GITHUB_TOKEN` win over the saved sign-in (`haryx ai doctor` warns), and `add` and `switch`
+  refuse while Copilot keeps several signed-in users. Known limit: the same Grok account used on
+  two machines at once can sign one of them out.
+  - Windows: Copilot switches only the sign-in in its plaintext `config.json`; a sign-in kept in
+    Credential Manager is not switched yet.
+  - macOS only: Grok and Copilot rows in the desktop widget, because Windows 11 widgets need a
+    packaged app.
 
 ### Fixed
 
@@ -43,6 +61,34 @@ cannot be released without one. Sections, in this order, only when they have ent
 - **Sync: settings saved during a sync are kept.** A setting changed while HaryX sync talked to the
   server (such as the Notion runner saved by `brain notion connect`) was removed when the sync
   wrote back; sync now changes only the keys the merge changed, for settings and app preferences.
+- Second brain: setting it up from the macOS app no longer shows the new vault's status as an
+  error. `haryx brain init --json` printed the background-sync and AI-agent answers before the
+  status, so the app could not read its reply; it now prints the status alone, as every other
+  `--json` answer does. The setup itself always went through.
+- Codex: switching accounts while Codex runs no longer loses the tokens Codex was just refreshing.
+  HaryX now holds Codex's own `auth.lock` from reading the live sign-in to writing it, as Codex
+  does, so a parked account no longer comes back signed out with `refresh_token_reused`.
+- Codex: when Codex keeps a second sign-in beside the active one (`other_sessions`), HaryX's
+  accounts no longer save a copy of it, and a switch keeps the live file's own. A switch used to
+  put back that sign-in's old, already-rotated tokens.
+- Codex: the active account's limits come only from sessions that account started. A session
+  begun before a switch keeps its account and its limits, and used to show as the new account's.
+  Limits Codex keeps for one model alone no longer stand in for the account's limits.
+- Codex: an account signed in through another OpenAI sign-in server refreshes there, with the
+  client Codex recorded, as Codex does. HaryX follows only an `https` address on an `openai.com`
+  host, and refreshes anything else at `auth.openai.com`.
+- Gemini: a switch now says when it does not reach a plain `gemini`. Gemini CLI reads the key
+  HaryX writes in `~/.gemini/.env` only in folders it trusts, and a project's own `.env` in the
+  current folder or above is read instead of it. Both are listed with the switch (and in
+  `haryx ai --provider gemini doctor`), with `haryx ai --provider gemini run`, which works in any
+  folder. Both apps show these lines under the switch, as they show its other warnings. HaryX
+  still never writes your `~/.env`.
+- Antigravity: an account no longer looks spent to auto-switch because of a quota bucket agy
+  marks disabled, or a remaining share outside 0 to 100%. The quota check and the sign-in window
+  no longer pick up an API key, Application Default Credentials or another server from your
+  shell (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `AGY_ADC_AUTH`, `GOOGLE_GEMINI_BASE_URL`,
+  `CLOUD_CODE_URL`), and the quota check no longer lets agy update itself. `haryx ai --provider
+  antigravity run` keeps your shell as it is.
 
 ## [0.4.0] - 2026-12-14
 

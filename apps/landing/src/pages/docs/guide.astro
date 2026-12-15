@@ -4,7 +4,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 import Cmd from "../../components/Cmd.astro";
 import { MAC_INSTALL, WIN_INSTALL } from "../../lib/install";
 import { RELEASES_URL } from "../../lib/release";
-import { CODEX_RELEASED } from "../../lib/providers";
+import { CODEX_RELEASED, SWAP_RELEASED } from "../../lib/providers";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const doc = (path: string) => `${base}docs/${path}`;
@@ -38,7 +38,9 @@ const TOC = [
     or per terminal window, and carries your Claude Code setup from one machine to another. It also keeps accounts
     for <a href="#google">Gemini CLI and Antigravity CLI</a>{
       CODEX_RELEASED ? ", and for " : ", and, from the next release, for "
-    }<a href="#codex">Codex CLI</a>.
+    }<a href="#codex">Codex CLI</a>{
+      SWAP_RELEASED ? ", and for " : ", and, from the next release, for "
+    }<a href="#swap-providers">Grok Build, GitHub Copilot CLI and Zed</a>.
   </p>
 
   <div class="table-wrap">
@@ -609,6 +611,39 @@ haryx ai --provider codex auto on                   # auto-switch, off until you
       <strong>Sign-in store:</strong> HaryX follows Codex's <code>cli_auth_credentials_store</code>: <code>file</code>,
       <code>keyring</code> (Keychain on macOS, Credential Manager on Windows, or Codex's encrypted secrets file) and
       <code>auto</code>. <code>ephemeral</code> keeps no sign-in to switch, so it is not supported.
+    </li>
+  </ul>
+
+  <h3 id="swap-providers">Grok, GitHub Copilot and Zed{!SWAP_RELEASED && <span class="badge">In the next release</span>}</h3>
+  <p>
+    Each of these tools keeps one sign-in. HaryX saves each account's sign-in and puts the one you pick in its place,
+    so a plain <code>grok</code>, <code>copilot</code> or Zed uses it.
+  </p>
+  <Cmd code={`haryx ai --provider grok add --alias home        # runs \`grok login\` here
+haryx ai --provider grok add-key --alias api     # an xAI API key (asks for it, or '-' reads stdin)
+haryx ai --provider copilot add --alias work     # runs \`copilot login\` here
+haryx ai --provider zed add --alias me           # opens Zed: sign in in Zed, then come back
+haryx ai --provider zed switch me --reopen       # quit Zed, switch, open it again
+haryx ai --provider copilot auto on              # auto-switch (Grok and Copilot), off until you turn it on`} />
+  <ul>
+    <li>
+      <strong>Switching:</strong> Zed reads its sign-in only at start, so it must quit first (<code>--reopen</code>; the
+      apps ask <strong>Quit Zed to switch?</strong>). Grok picks up the change itself; running Copilot sessions keep the
+      old account until you restart them.
+    </li>
+    <li>
+      <strong>Usage:</strong> Grok's credits and Copilot's premium requests for the month. Zed shows none: HaryX never
+      contacts Zed's servers. Auto-switch moves at 95% by default (50–100), checked every 5 minutes.
+    </li>
+    <li>
+      <strong>Copilot:</strong> <code>COPILOT_GITHUB_TOKEN</code>, <code>GH_TOKEN</code> and <code>GITHUB_TOKEN</code> win
+      over the saved sign-in. HaryX refuses while Copilot has several signed-in users. On Windows only the plaintext
+      <code>config.json</code> sign-in is switched for now.
+    </li>
+    <li>
+      <strong>Remove</strong> forgets an account on this machine only; synced copies elsewhere stay. Copilot tokens do
+      not expire, so sign out in Copilot or GitHub to revoke one. The same Grok account used on two machines at once can
+      sign one of them out.
     </li>
   </ul>
 

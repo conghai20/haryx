@@ -6,7 +6,7 @@ import Foundation
 /// own model from it (`Feed.Account.decodeExtras`).
 public enum Feed {
     /// Provider order everywhere a provider is listed; one the app does not know comes after these.
-    public static let order = ["claude", "gemini", "antigravity", "codex"]
+    public static let order = ["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"]
 
     public struct Payload: Decodable, Sendable {
         public let providers: [Provider]
@@ -40,6 +40,8 @@ public enum Feed {
     public struct AutoSwitch: Decodable, Equatable, Sendable {
         public let on: Bool
         public let threshold: Double?
+
+        public init(on: Bool, threshold: Double?) { self.on = on; self.threshold = threshold }
     }
 
     public struct Provider: Decodable, Equatable, Sendable, Identifiable {
@@ -198,8 +200,12 @@ public enum Feed {
                                                "unknown command"]
 
     /// An older `haryx` without `ai accounts`.
+    /// Also clap's "invalid value 'grok' for '--only <ONLY>'": an older `haryx` without that provider.
+    /// Any other invalid value is a real error and is shown.
     public static func isUnknownCommand(status: Int32, stderr: String) -> Bool {
-        status != 0 && unknownCommandPhrases.contains { stderr.localizedCaseInsensitiveContains($0) }
+        guard status != 0 else { return false }
+        if unknownCommandPhrases.contains(where: { stderr.localizedCaseInsensitiveContains($0) }) { return true }
+        return stderr.range(of: #"invalid value '[^']*' for '--only\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The signed-in account with the most left by its tightest window, the first of a tie: the one

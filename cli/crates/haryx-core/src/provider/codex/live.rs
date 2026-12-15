@@ -165,6 +165,12 @@ pub fn home_hash(home: &Path) -> String {
     format!("{digest:x}")[..16].to_owned()
 }
 
+/// Codex's `auth.lock`, held while it lives ([`Live::lock`]).
+#[must_use = "the lock is released when this is dropped"]
+pub struct LiveLock {
+    _file: Option<FileLock>,
+}
+
 /// The live sign-in of one `CODEX_HOME`.
 pub struct Live {
     home: PathBuf,
@@ -242,10 +248,41 @@ impl Live {
         Ok(text)
     }
 
-    /// Make `auth` the live sign-in. Keyring stores delete `auth.json` afterwards, as Codex does;
-    /// `auto` writes the file when the keyring refuses.
+    /// Hold Codex's `auth.lock`, as Codex does around each read-modify-write of its sign-in
+    /// (`CommittedStorage::lock_for_write`, `login/src/auth/storage_commit.rs`). Hold it from the
+    /// read to the write: a running Codex that refreshes in between would otherwise have its rotated
+    /// refresh token overwritten, and the slot that kept the old one would be refused
+    /// (`refresh_token_reused`). Codex takes no lock for an ephemeral store, nor does this.
+    pub fn lock(&self) -> Result<LiveLock> {
+        if self.config.mode == StoreMode::Ephemeral {
+            return Ok(LiveLock { _file: None });
+        }
+        let file = FileLock::lock(self.home.join(AUTH_LOCK), LOCK_TIMEOUT)?;
+        Ok(LiveLock { _file: Some(file) })
+    }
+
+    /// Make `auth` the live sign-in, taking `auth.lock` for the write alone. A caller that read the
+    /// live sign-in first holds [`Live::lock`] and calls [`Live::write_locked`] instead.
     pub fn write(&self, auth: &AuthJson) -> Result<()> {
         self.refuse_ephemeral()?;
+        let held = self.lock()?;
+        self.write_locked(&held, auth)
+    }
+
+    /// Make `auth` the live sign-in under a held [`Live::lock`]. Codex's other saved sign-ins
+    /// (`other_sessions`) stay as the live sign-in has them: a slot's copy of them would be stale.
+    /// Keyring stores delete `auth.json` afterwards, as Codex does; `auto` writes the file when the
+    /// keyring refuses.
+    pub fn write_locked(&self, _held: &LiveLock, auth: &AuthJson) -> Result<()> {
+        self.refuse_ephemeral()?;
+        let others = self
+            .read_raw()
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|doc| doc.get("other_sessions").cloned())
+            .filter(|v| v.as_array().is_some_and(|a| !a.is_empty()));
+        let auth = &auth.with_other_sessions(others.as_ref());
         match self.config.mode {
             StoreMode::File => self.write_file(auth),
             StoreMode::Keyring => {
@@ -263,10 +300,6 @@ impl Live {
         }
     }
 
-    fn lock(&self) -> Result<FileLock> {
-        FileLock::lock(self.home.join(AUTH_LOCK), LOCK_TIMEOUT)
-    }
-
     fn read_file(&self) -> Result<Option<String>> {
         match std::fs::read_to_string(self.auth_file()) {
             Ok(text) if text.trim().is_empty() => Ok(None),
@@ -278,7 +311,6 @@ impl Live {
 
     fn write_file(&self, auth: &AuthJson) -> Result<()> {
         std::fs::create_dir_all(&self.home)?;
-        let _lock = self.lock()?;
         let opts = WriteOptions {
             mode: 0o600,
             follow_symlinks: true,
@@ -372,7 +404,6 @@ impl Live {
     /// Replace the sign-in in the secrets file, keeping every other secret and the passphrase.
     fn write_secret(&self, auth: &AuthJson) -> Result<()> {
         std::fs::create_dir_all(self.home.join("secrets"))?;
-        let _lock = self.lock()?;
         let mut file = self
             .read_secrets()?
             .unwrap_or_else(|| json!({"version": SECRETS_VERSION, "secrets": {}}));

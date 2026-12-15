@@ -44,7 +44,7 @@ struct AutoSwitchRule<Status: View, Extra: View, Advanced: View>: View {
             status
             if let threshold {
                 ThresholdRow(title: "Switch away at",
-                             caption: "When the account in use reaches this much of its 5-hour or weekly window. \(rule.rangeText).",
+                             caption: "When the account in use reaches this much of \(rule.windows). \(rule.rangeText).",
                              value: threshold, rule: rule)
                 ThresholdPreview(provider: provider, line: threshold.wrappedValue, verb: "switches")
             }

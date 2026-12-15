@@ -97,6 +97,7 @@ private struct LoginView: View {
         if session.kind == .antigravitySignIn {
             return "Antigravity CLI is signing you in with Google. Your browser should open; sign in there with the Google account for this profile."
         }
+        if case .swapSignIn(let id) = session.kind { return SwapProviders.signInSubtitle(id) }
         guard let tool = session.install else {
             return "Claude Code is signing you in. Your browser should open; sign in there with your own account."
         }

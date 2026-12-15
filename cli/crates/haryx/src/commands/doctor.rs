@@ -1,6 +1,7 @@
 //! `haryx ai doctor`: the command side of [`haryx_core::claude_setup`].
 
 use haryx_core::claude_setup::{self, Readiness};
+use haryx_core::provider::Provider;
 use haryx_core::switcher::Switcher;
 use serde_json::{Value, json};
 
@@ -24,6 +25,7 @@ pub fn run(json: bool, fix: bool, debug: bool) -> Result<(), CommandError> {
         readiness: &readiness,
         config_path: switcher.claude_config_path().display().to_string(),
         desktop: desktop_app(),
+        warnings: super::swap::tool_warnings(),
     };
     if json {
         print_json(&report_json(&report));
@@ -57,6 +59,8 @@ struct Report<'a> {
     readiness: &'a Readiness,
     config_path: String,
     desktop: Option<String>,
+    /// Why a switched account may not take effect (Copilot: a token in the environment).
+    warnings: Vec<(Provider, String)>,
 }
 
 fn report_json(report: &Report) -> Value {
@@ -74,6 +78,10 @@ fn report_json(report: &Report) -> Value {
             "code": p.code(),
             "message": p.message(),
             "fix": p.fix(),
+        })).collect::<Vec<_>>(),
+        "warnings": report.warnings.iter().map(|(p, w)| json!({
+            "provider": p.name(),
+            "message": w,
         })).collect::<Vec<_>>(),
     })
 }
@@ -97,6 +105,9 @@ fn print_text(report: &Report) {
         });
         println!("Claude Desktop  {desktop}");
     }
+    for (p, w) in &report.warnings {
+        println!("\n{}: {w}", p.label());
+    }
     let problems = r.problems();
     if problems.is_empty() {
         println!("\nReady.");
@@ -116,6 +127,7 @@ mod tests {
             readiness: r,
             config_path: "/h/.claude.json".into(),
             desktop: desktop.map(str::to_owned),
+            warnings: vec![(Provider::Copilot, "GH_TOKEN is set".into())],
         }
     }
 
@@ -151,5 +163,7 @@ mod tests {
         assert_eq!(v["desktop"], "/Applications/Claude.app");
         assert_eq!(v["email"], "a@x.com");
         assert_eq!(v["problems"].as_array().unwrap().len(), 0);
+        assert_eq!(v["warnings"][0]["provider"], "copilot");
+        assert_eq!(v["warnings"][0]["message"], "GH_TOKEN is set");
     }
 }

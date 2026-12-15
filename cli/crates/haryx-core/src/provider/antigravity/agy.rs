@@ -83,12 +83,41 @@ pub fn is_supported(version: &str) -> bool {
     crate::provider::gemini::home::at_least(version, super::MIN_VERSION)
 }
 
+/// Variables that make agy sign in some other way than the profile's Google sign-in (an API key,
+/// Application Default Credentials) or talk to another server. Taken out of the quota and sign-in
+/// runs, whose answers must be the profile's account; a `run` keeps them, as the user set them.
+/// Each is read by agy 1.5.24 (its own messages name them).
+const SIGN_IN_VARS: &[&str] = &[
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "AGY_ADC_AUTH",
+    "GOOGLE_GEMINI_BASE_URL",
+    "CLOUD_CODE_URL",
+];
+
+/// Set for quota runs: a background check must not update agy (the Homebrew cask sets the same).
+const QUOTA_SET: &[(&str, &str)] = &[("NO_COLOR", "1"), ("AGY_CLI_DISABLE_AUTO_UPDATE", "true")];
+
 /// The arguments and variable that run agy in `account`'s profile.
 fn profile_args(account: &Account) -> (String, (&'static str, OsString)) {
     (
         format!("--app_data_dir={}", account.profile),
         (FILE_TOKENS, OsString::from("1")),
     )
+}
+
+/// How a quota run starts: in the profile, without [`SIGN_IN_VARS`], with [`QUOTA_SET`].
+fn quota_options(account: &Account) -> crate::spawn::RunOptions {
+    let (_, (name, value)) = profile_args(account);
+    let set = QUOTA_SET
+        .iter()
+        .map(|(k, v)| (OsString::from(k), OsString::from(v)));
+    crate::spawn::RunOptions {
+        env: std::iter::once((name.into(), value)).chain(set).collect(),
+        env_remove: SIGN_IN_VARS.iter().map(OsString::from).collect(),
+        timeout: Some(QUOTA_TIMEOUT),
+        ..Default::default()
+    }
 }
 
 /// How often a sign-in run looks for the saved sign-in, and how long agy then has to finish writing
@@ -106,9 +135,12 @@ pub fn sign_in(store: &AntigravityStore, account: &Account) -> Result<()> {
         std::fs::rename(&token, store.previous_token_path(account))?;
     }
     let (flag, (name, value)) = profile_args(account);
-    let mut child = std::process::Command::new(bin()?)
-        .arg(flag)
-        .env(name, value)
+    let mut command = std::process::Command::new(bin()?);
+    command.arg(flag).env(name, value);
+    for var in SIGN_IN_VARS {
+        command.env_remove(var);
+    }
+    let mut child = command
         .spawn()
         .map_err(|e| Error::Session(format!("Could not start Antigravity CLI: {e}")))?;
     let signed_in = loop {
@@ -146,13 +178,9 @@ pub fn quota(store: &AntigravityStore, account: &Account) -> Result<Vec<Quota>> 
     if !store.signed_in(account) {
         return Err(Error::Session("not signed in".into()));
     }
-    let (flag, (name, value)) = profile_args(account);
+    let (flag, _) = profile_args(account);
     let bin = bin()?;
-    let opts = crate::spawn::RunOptions {
-        env: vec![(name.into(), value), ("NO_COLOR".into(), "1".into())],
-        timeout: Some(QUOTA_TIMEOUT),
-        ..Default::default()
-    };
+    let opts = quota_options(account);
     let argv: [&OsStr; 4] = [
         bin.as_os_str(),
         flag.as_ref(),
@@ -185,11 +213,16 @@ fn parse_quota(stdout: &str) -> Option<Vec<Quota>> {
                     .as_array()
                     .into_iter()
                     .flatten()
+                    // A disabled bucket does not limit the account, and a fraction outside 0..=1 is
+                    // not one agy means: either would make the account look spent.
+                    .filter(|b| b["disabled"].as_bool() != Some(true))
                     .filter_map(move |b| {
                         Some(Quota {
                             group: group.clone(),
                             window: b["window"].as_str()?.to_owned(),
-                            remaining_fraction: b["remaining_fraction"].as_f64()?,
+                            remaining_fraction: b["remaining_fraction"]
+                                .as_f64()
+                                .filter(|f| (0.0..=1.0).contains(f))?,
                             reset_time: b["reset_time"]
                                 .as_str()
                                 .filter(|t| !t.starts_with("1970-"))
@@ -302,6 +335,51 @@ mod tests {
         assert_eq!(q[0].reset_time.as_deref(), Some("2026-12-08T06:15:37Z"));
         assert_eq!(q[1].reset_time, None);
         assert_eq!(parse_quota("Error: Please sign in"), None);
+    }
+
+    #[test]
+    fn skips_disabled_buckets_and_fractions_outside_0_to_1() {
+        let usage = r#"{"command":{"data":{"groups":[{"name":"G","buckets":[
+          {"window":"weekly","remaining_fraction":0.4},
+          {"window":"5h","remaining_fraction":0,"disabled":true},
+          {"window":"daily","remaining_fraction":1.5},
+          {"window":"hourly","remaining_fraction":-0.2},
+          {"window":"monthly","remaining_fraction":1,"disabled":false}]}]}}}"#;
+        let q = parse_quota(usage).unwrap();
+        let windows: Vec<&str> = q.iter().map(|b| b.window.as_str()).collect();
+        assert_eq!(windows, ["weekly", "monthly"]);
+    }
+
+    #[test]
+    fn quota_and_sign_in_runs_drop_variables_that_change_agys_sign_in() {
+        for name in [
+            "GEMINI_API_KEY",
+            "GOOGLE_API_KEY",
+            "AGY_ADC_AUTH",
+            "GOOGLE_GEMINI_BASE_URL",
+            "CLOUD_CODE_URL",
+        ] {
+            assert!(SIGN_IN_VARS.contains(&name), "{name}");
+        }
+        let account = Account {
+            num: 1,
+            alias: None,
+            profile: "haryx-agy-1".into(),
+            added_at: 0,
+        };
+        let opts = quota_options(&account);
+        for name in SIGN_IN_VARS {
+            assert!(opts.env_remove.iter().any(|v| v == *name), "{name}");
+        }
+        let set = |k: &str| {
+            opts.env
+                .iter()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v.clone())
+        };
+        assert_eq!(set("AGY_CLI_DISABLE_AUTO_UPDATE"), Some("true".into()));
+        assert_eq!(set(FILE_TOKENS), Some("1".into()));
+        assert_eq!(set("NO_COLOR"), Some("1".into()));
     }
 
     #[test]

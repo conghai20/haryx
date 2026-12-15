@@ -4,11 +4,11 @@
 import { PROVIDERS } from "./feed";
 
 /** An add that opens a dialog on Accounts (`feed.addRequest`). */
-export type DialogRequest = "codex-key" | "gemini-key" | "gemini-vertex" | "antigravity";
+export type DialogRequest = "codex-key" | "gemini-key" | "gemini-vertex" | "antigravity" | "grok-key";
 /** Anything Accounts opens for an add: a provider dialog or Claude's setup-token dialog. */
 export type AddRequest = DialogRequest | "claude-token";
 /** One add action: what Accounts opens, or what runs on the spot (a sign-in, an import). */
-export type AddAction = AddRequest | "claude-sign-in" | "claude-current" | "codex-chatgpt" | "codex-device" | "codex-import";
+export type AddAction = AddRequest | "claude-sign-in" | "claude-current" | "codex-chatgpt" | "codex-device" | "codex-import" | "grok-sign-in" | "copilot-sign-in" | "zed-sign-in";
 
 export interface AddEntry {
   action: AddAction;
@@ -33,6 +33,12 @@ export const ADD_ACTIONS: Readonly<Record<string, readonly AddEntry[]>> = {
     { action: "codex-key", label: "Add OpenAI API Key…" },
     { action: "codex-import", label: "Save Codex's Current Sign-In" },
   ],
+  grok: [
+    { action: "grok-sign-in", label: "Sign In to Grok…" },
+    { action: "grok-key", label: "Add xAI API Key…" },
+  ],
+  copilot: [{ action: "copilot-sign-in", label: "Sign In to GitHub Copilot…" }],
+  zed: [{ action: "zed-sign-in", label: "Sign In to Zed…" }],
 };
 
 /** The providers the page's Add Account menu lists, in provider order: every one not hidden in Preferences. */
@@ -40,7 +46,7 @@ export function addProviders(hidden: readonly string[]): string[] {
   return PROVIDERS.map((p) => p.id).filter((id) => !hidden.includes(id) && (ADD_ACTIONS[id]?.length ?? 0) > 0);
 }
 
-const ADD_REQUESTS: readonly AddRequest[] = ["claude-token", "codex-key", "gemini-key", "gemini-vertex", "antigravity"];
+const ADD_REQUESTS: readonly AddRequest[] = ["claude-token", "codex-key", "gemini-key", "gemini-vertex", "antigravity", "grok-key"];
 const ROUTE_PREFIX = "add-";
 
 /** The dashboard route that opens `request` on Accounts (the flyout's ＋ opens dialogs there). */

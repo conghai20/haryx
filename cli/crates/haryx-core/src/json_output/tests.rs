@@ -135,6 +135,14 @@ fn error_envelope_shape() {
         error_envelope(&Error::Switch("boom".into())),
         json!({"schemaVersion": 1, "error": {"type": "SwitchError", "message": "boom"}})
     );
+    let open = error_envelope(&Error::AppRunning {
+        app: "Zed".into(),
+        pids: vec![42, 43],
+    });
+    assert_eq!(open["error"]["code"], "appRunning");
+    assert_eq!(open["error"]["app"], "Zed");
+    assert_eq!(open["error"]["pids"], json!([42, 43]));
+    assert_eq!(open["error"]["type"], "AppRunningError");
 }
 
 #[test]

@@ -67,7 +67,8 @@ struct FeedAccountCard: View {
 
     /// The email when the name is an alias, then the kind ("ChatGPT", "API key …abcd").
     private var meta: String {
-        [account.email == account.label ? nil : account.email, store.kind(account)].compactMap { $0 }.joined(separator: " · ")
+        if let zed = SwapProviders.detail(account) { return zed }
+        return [account.email == account.label ? nil : account.email, store.kind(account)].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -95,7 +96,12 @@ struct FeedReading: View {
     let account: Feed.Account
     var figureSize: CGFloat = 28
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        // Zed has no reading: no empty figure and bars, its status line says so instead.
+        if account.windows.isEmpty, !SwapProviders.readsUsage(account.provider) { EmptyView() } else { reading }
+    }
+
+    @ViewBuilder private var reading: some View {
         let lead = account.tightest
         let other = Feed.tightest(account.windows.filter { $0 != lead })
         let week = other?.kind == "sevenDay" ? other : lead?.kind == "sevenDay" ? lead : nil
@@ -127,6 +133,7 @@ struct FeedStatusLine: View {
         if a.disabled { return ("Off: out of rotation", false) }
         if let error = a.usageError { return (error, true) }
         if a.isAtLimit { return (LimitCopy.atLimitUntil(a.limitResetsAt), false) }
+        if a.windows.isEmpty, !SwapProviders.readsUsage(a.provider) { return (SwapProviders.noUsageNote(a.provider), false) }
         if a.windows.isEmpty { return (a.isAPIKey ? "API key: billed per token, no 5-hour or weekly limit" : "No reading yet", false) }
         if let stale = a.windows.first(where: \.stale) { return ("\(stale.label): last reading shown", false) }
         if let group = a.tightest?.group { return ("Closest to its limit: \(group)", false) }

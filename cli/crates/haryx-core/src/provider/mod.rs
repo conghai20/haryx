@@ -8,6 +8,8 @@ pub mod antigravity;
 pub mod codex;
 pub mod feed;
 pub mod gemini;
+pub mod lease;
+pub mod swap;
 
 /// A tool HaryX keeps accounts for. Claude is the default everywhere.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,15 +18,21 @@ pub enum Provider {
     Gemini,
     Antigravity,
     Codex,
+    Grok,
+    Copilot,
+    Zed,
 }
 
 impl Provider {
     /// Every provider, in the order the apps list them.
-    pub const ALL: [Provider; 4] = [
+    pub const ALL: [Provider; 7] = [
         Provider::Claude,
         Provider::Gemini,
         Provider::Antigravity,
         Provider::Codex,
+        Provider::Grok,
+        Provider::Copilot,
+        Provider::Zed,
     ];
 
     /// The name used on the command line and in JSON (`--provider gemini`, `"provider": "gemini"`).
@@ -34,6 +42,9 @@ impl Provider {
             "gemini" => Some(Provider::Gemini),
             "antigravity" | "agy" => Some(Provider::Antigravity),
             "codex" => Some(Provider::Codex),
+            "grok" => Some(Provider::Grok),
+            "copilot" => Some(Provider::Copilot),
+            "zed" => Some(Provider::Zed),
             _ => None,
         }
     }
@@ -44,6 +55,9 @@ impl Provider {
             Provider::Gemini => "gemini",
             Provider::Antigravity => "antigravity",
             Provider::Codex => "codex",
+            Provider::Grok => "grok",
+            Provider::Copilot => "copilot",
+            Provider::Zed => "zed",
         }
     }
 
@@ -54,6 +68,9 @@ impl Provider {
             Provider::Gemini => "Gemini",
             Provider::Antigravity => "Antigravity",
             Provider::Codex => "Codex",
+            Provider::Grok => "Grok",
+            Provider::Copilot => "GitHub Copilot",
+            Provider::Zed => "Zed",
         }
     }
 }
@@ -64,17 +81,13 @@ mod tests {
 
     #[test]
     fn names_round_trip_and_ignore_case() {
-        for p in [
-            Provider::Claude,
-            Provider::Gemini,
-            Provider::Antigravity,
-            Provider::Codex,
-        ] {
+        for p in Provider::ALL {
             assert_eq!(Provider::parse(p.name()), Some(p));
         }
         assert_eq!(Provider::parse(" Gemini "), Some(Provider::Gemini));
         assert_eq!(Provider::parse("agy"), Some(Provider::Antigravity));
         assert_eq!(Provider::parse("CODEX"), Some(Provider::Codex));
+        assert_eq!(Provider::parse("Copilot"), Some(Provider::Copilot));
         assert_eq!(Provider::parse("openai"), None);
     }
 }

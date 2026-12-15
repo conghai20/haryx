@@ -3,9 +3,9 @@ import { ADD_ACTIONS, addProviders, addRoute, parseAddRoute } from "./addMenu";
 
 describe("add menu", () => {
   it("lists every provider in order, skipping the ones hidden in Preferences", () => {
-    expect(addProviders([])).toEqual(["claude", "gemini", "antigravity", "codex"]);
-    expect(addProviders(["gemini", "claude"])).toEqual(["antigravity", "codex"]);
-    expect(addProviders(["claude", "gemini", "antigravity", "codex"])).toEqual([]);
+    expect(addProviders([])).toEqual(["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"]);
+    expect(addProviders(["gemini", "claude", "zed"])).toEqual(["antigravity", "codex", "grok", "copilot"]);
+    expect(addProviders(["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"])).toEqual([]);
   });
 
   it("uses the labels both apps share", () => {

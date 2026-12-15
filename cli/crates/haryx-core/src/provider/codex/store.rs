@@ -305,6 +305,8 @@ impl CodexStore {
         into: Option<i64>,
         now: i64,
     ) -> Result<(Account, Saved)> {
+        // A slot keeps its own sign-in only, never Codex's other ones (see `seal`).
+        let auth = &auth.without_other_sessions();
         let identity = auth.identity()?;
         let alias = alias.map(validate_alias).transpose()?;
         let _lock = self.lock()?;
@@ -372,6 +374,7 @@ impl CodexStore {
     /// Keep newer tokens for an existing slot (captured from the live sign-in, or refreshed). The
     /// identity must be the slot's.
     pub fn store_rotation(&self, num: i64, auth: &AuthJson) -> Result<Account> {
+        let auth = &auth.without_other_sessions();
         let key = auth.identity()?.key();
         let _lock = self.lock()?;
         let mut reg = self.read()?;
@@ -466,7 +469,10 @@ impl CodexStore {
         AuthJson::parse(&text)
     }
 
+    /// Without Codex's `other_sessions`: their refresh tokens rotate in the live sign-in, so a
+    /// slot's copy would go stale and, written back, undo Codex's newer ones.
     fn seal(&self, num: i64, auth: &AuthJson) -> Result<()> {
+        let auth = auth.without_other_sessions();
         self.secrets
             .write_account_credentials(&num.to_string(), SECRET_LABEL, &auth.to_compact())
     }

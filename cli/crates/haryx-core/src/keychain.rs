@@ -33,7 +33,10 @@ use std::time::Duration;
 use crate::error::Error;
 use crate::spawn::{self, RunOptions, RunOutput, SpawnError};
 
+mod items;
 mod parts;
+
+pub use items::ItemClass;
 
 /// `security -i` reads stdin with a 4096-byte `fgets()` buffer (BUFSIZ on Darwin). A longer command line is
 /// truncated mid-argument: it fails to write while leaving any previous entry intact (Claude Code #30337).

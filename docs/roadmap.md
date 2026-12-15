@@ -47,8 +47,13 @@ a hand test on Windows. Plan: [codex-plan.md](codex-plan.md).
 ## Six more providers
 Accounts, switching, usage bars, alerts, auto-switch and sync for six more coding tools, in two
 waves: Grok Build, GitHub Copilot CLI and Zed first, then Cursor, Windsurf (Devin Desktop) and Kiro.
-Editor apps are quit, switched and reopened. Zed shows its plan only, with no usage polling.
-Planned, awaiting approval. Plan: [new-providers-plan.md](new-providers-plan.md).
+Editor apps are quit, switched and reopened. Wave 1 is built on the CLI, macOS and Windows
+(`haryx ai --provider grok|copilot|zed`): add, switch, alias, remove, sync, Grok's and Copilot's
+monthly usage and opt-in auto-switch; Zed shows no plan or usage, because HaryX never contacts
+Zed's servers. Still to do: a hand test with real accounts; Copilot's sign-in in Windows
+Credential Manager (only the plaintext `config.json` sign-in is switched there). Wave 2 (Cursor,
+Kiro) is pending. Windsurf is blocked: its sign-in is encrypted with a key bound to the machine.
+Plan: [new-providers-plan.md](new-providers-plan.md).
 
 ## Second brain
 An Obsidian vault in a private GitHub repository, synced both ways on every machine running HaryX:

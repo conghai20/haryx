@@ -8,7 +8,7 @@
 
 pub mod compare;
 pub mod env;
-mod jsonc;
+pub(crate) mod jsonc;
 mod mcp;
 mod plugins;
 pub mod share;

@@ -34,7 +34,7 @@ const feed = parseFeed(feedJson);
 
 describe("parseFeed", () => {
   it("reads the contract fixture", () => {
-    expect(feed.providers.map((p) => p.id)).toEqual(["claude", "gemini", "antigravity", "codex"]);
+    expect(feed.providers.map((p) => p.id)).toEqual(["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"]);
     const gemini = feed.providers.find((p) => p.id === "gemini");
     expect(gemini?.error).toBe("Gemini CLI is not installed");
     expect(feed.providers.find((p) => p.id === "antigravity")?.autoSwitch).toEqual({ on: true, threshold: null });
@@ -113,7 +113,7 @@ describe("mergeFeed", () => {
       accounts: [],
     };
     const merged = mergeFeed(feed, fresh, ["codex"]);
-    expect(merged.providers.map((p) => p.id)).toEqual(["claude", "gemini", "antigravity", "codex"]);
+    expect(merged.providers.map((p) => p.id)).toEqual(["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"]);
     expect(merged.providers[3]?.active).toBe(2);
     expect(merged.accounts.some((a) => a.provider === "codex")).toBe(false);
     expect(merged.accounts.some((a) => a.provider === "antigravity")).toBe(true);
@@ -131,8 +131,9 @@ describe("mergeFeed", () => {
 
 describe("providers", () => {
   it("shows providers with accounts or an error, in order, minus the hidden", () => {
-    expect(shownProviders(feed, [])).toEqual(["claude", "gemini", "antigravity", "codex"]);
-    expect(shownProviders(feed, ["gemini"])).toEqual(["claude", "antigravity", "codex"]);
+    const wave1 = ["grok", "copilot", "zed"];
+    expect(shownProviders(feed, [])).toEqual(["claude", "gemini", "antigravity", "codex", ...wave1]);
+    expect(shownProviders(feed, ["gemini"])).toEqual(["claude", "antigravity", "codex", ...wave1]);
   });
 
   it("always shows Claude unless hidden, and Claude when nothing else is left", () => {

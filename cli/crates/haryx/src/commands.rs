@@ -22,6 +22,7 @@ mod profile_share;
 mod profile_view;
 mod sessions;
 mod statusline;
+mod swap;
 mod sync;
 mod team;
 mod upgrade;
@@ -134,6 +135,11 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         Command::Gemini { action, json } => gemini::run(&action, json),
         Command::Antigravity { action, json } => antigravity::run(&action, json),
         Command::Codex { action, json } => codex::run(&action, json),
+        Command::SwapProvider {
+            provider,
+            action,
+            json,
+        } => swap::run(provider, &action, json),
         Command::Accounts { only, json } => feed::run(&only, json, debug),
         Command::Tui => tui(false, debug),
         Command::Watch => tui(true, debug),

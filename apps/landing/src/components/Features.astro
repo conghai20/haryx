@@ -1,6 +1,6 @@
 ---
 // What HaryX does, in three groups of captioned lines with the real command beside each.
-import { CODEX_RELEASED } from "../lib/providers";
+import { CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
 
 interface Line {
   say: string;
@@ -52,6 +52,13 @@ const GROUPS: { title: string; lines: Line[] }[] = [
           "ChatGPT sign-ins and OpenAI API keys with 5-hour and weekly limits. A switch moves plain codex, the IDE extension and the Codex app; a session that hits its limit continues on another account.",
         cmd: ["haryx ai --provider codex switch work", "haryx ai --provider codex handoff <session> home"],
         coming: !CODEX_RELEASED,
+      },
+      {
+        say: "Keep your Grok, GitHub Copilot and Zed accounts.",
+        caption:
+          "HaryX swaps the one sign-in each tool keeps. Grok's credits and Copilot's premium requests per month, with opt-in auto-switch; Zed is quit, switched and reopened.",
+        cmd: ["haryx ai --provider copilot switch work", "haryx ai --provider zed switch me --reopen"],
+        coming: !SWAP_RELEASED,
       },
     ],
   },

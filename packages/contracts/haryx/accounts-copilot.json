@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "provider": "copilot",
+  "active": 1,
+  "accounts": [
+    {
+      "num": 1,
+      "alias": null,
+      "active": true,
+      "provider": "copilot",
+      "credential": "oauth",
+      "email": "octocat",
+      "plan": "Copilot Pro",
+      "keyHint": null,
+      "signedIn": true,
+      "follows": [
+        "cli"
+      ],
+      "usage": {
+        "windows": [
+          {
+            "kind": "month",
+            "utilization": 12.5,
+            "resetsAt": "2027-01-01T00:00:00Z",
+            "source": "api",
+            "readAt": "2026-11-29T22:06:40Z",
+            "expectedPct": 96.5,
+            "projectedExhaustionAt": "2027-06-27T08:53:20Z",
+            "willLastToReset": true
+          }
+        ]
+      },
+      "usageError": null
+    },
+    {
+      "num": 2,
+      "alias": null,
+      "active": false,
+      "provider": "copilot",
+      "credential": "oauth",
+      "email": "hubot",
+      "plan": null,
+      "keyHint": null,
+      "signedIn": false,
+      "follows": [],
+      "usage": null,
+      "usageError": "GitHub refused the sign-in (401)"
+    }
+  ],
+  "autoSwitch": false,
+  "threshold": 95.0
+}

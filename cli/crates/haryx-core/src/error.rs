@@ -21,6 +21,10 @@ pub enum Error {
     Config(String),
     #[error("{0}")]
     Switch(String),
+    /// A failed switch whose old live sign-in could not be put back (`liveMixed`): the tool may
+    /// hold part of each. The message says how to recover; it never carries a token.
+    #[error("{0}")]
+    LiveMixed(String),
     #[error("{0}")]
     Session(String),
     #[error("{0}")]
@@ -39,6 +43,9 @@ pub enum Error {
     /// A slot that came from a team share: its token, email and org are the sharer's.
     #[error("{0}")]
     SharedReadOnly(String),
+    /// A switch needs an editor app closed (`appRunning`, exit code 3); `--reopen` quits it.
+    #[error("{app} is open: quit it first, or switch with --reopen to quit and reopen it")]
+    AppRunning { app: String, pids: Vec<u32> },
     #[error("{0}")]
     Io(#[from] std::io::Error),
     #[error("{0}")]

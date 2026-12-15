@@ -6,6 +6,7 @@
   import ClaudeUsage from "./ClaudeUsage.svelte";
   import CodexUsage from "./CodexUsage.svelte";
   import GeminiUsage from "./GeminiUsage.svelte";
+  import SwapUsage from "./SwapUsage.svelte";
 </script>
 
-<ProviderPage filtered collapsible bodies={{ claude: ClaudeUsage, gemini: GeminiUsage, antigravity: AntigravityUsage, codex: CodexUsage }} />
+<ProviderPage filtered collapsible bodies={{ claude: ClaudeUsage, gemini: GeminiUsage, antigravity: AntigravityUsage, codex: CodexUsage, grok: SwapUsage, copilot: SwapUsage }} />

@@ -9,7 +9,7 @@ private func contract(_ name: String) throws -> Data {
 
 @Test func decodesTheFeed() throws {
     let feed = try Feed.decode(contract("accounts-all.json"))
-    #expect(feed.providers.map(\.id) == ["claude", "gemini", "antigravity", "codex"])
+    #expect(feed.providers.map(\.id) == ["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"])
     let gemini = try #require(feed.providers.first { $0.id == "gemini" })
     #expect(gemini.error == "Gemini CLI is not installed")
     #expect(!gemini.supports.autoSwitch && gemini.supports.switch)
@@ -75,6 +75,8 @@ private func contract(_ name: String) throws -> Data {
     #expect(Feed.isUnknownCommand(status: 2, stderr: "error: unrecognized subcommand 'accounts'\n\nUsage: haryx ai"))
     #expect(!Feed.isUnknownCommand(status: 0, stderr: "unrecognized subcommand"))
     #expect(!Feed.isUnknownCommand(status: 1, stderr: "Error: no accounts"))
+    #expect(Feed.isUnknownCommand(status: 2, stderr: "error: invalid value 'grok' for '--only <ONLY>'"))
+    #expect(!Feed.isUnknownCommand(status: 2, stderr: "error: invalid value '200' for '--threshold <N>'"))
 }
 
 @Test func savedProviderTabMapsToTheOpenRow() {

@@ -6,7 +6,8 @@ as a given account per folder or per terminal window, and carries your Claude Co
 hooks, MCP servers, plugins, history) from one machine to another.
 
 It also keeps accounts for other coding agents: [Gemini CLI](#gemini-cli-accounts),
-[Antigravity CLI](#antigravity-cli-accounts) and [Codex CLI](#codex-cli-accounts).
+[Antigravity CLI](#antigravity-cli-accounts), [Codex CLI](#codex-cli-accounts), and
+[Grok Build, GitHub Copilot CLI and Zed](#grok-github-copilot-and-zed-accounts).
 
 HaryX comes in four parts that share the same data:
 
@@ -689,6 +690,66 @@ haryx ai --provider codex remove work               # HaryX's copy only; the liv
   **Sign In with a Device Code…**, **Add OpenAI API Key…** and **Save Codex's Current Sign-In**.
   Codex's rules are on **Auto-switch**. The menu bar panel (tray flyout on Windows) has a Codex row
   with the active account's limits.
+
+### Grok, GitHub Copilot and Zed accounts
+
+HaryX keeps accounts for xAI's Grok Build (`grok`), GitHub Copilot CLI (`copilot`) and the Zed
+editor. Each of these tools has one sign-in at a time; HaryX saves each account's sign-in and
+puts the one you pick in its place, so a plain `grok`, `copilot` or Zed uses it. The commands are
+the same for all three (`<id>` is `grok`, `copilot` or `zed`):
+
+```sh
+haryx ai --provider grok add --alias home         # runs `grok login` here; sign in in the browser
+haryx ai --provider grok add-key --alias api      # an xAI API key (asks for it, or '-' reads stdin)
+haryx ai --provider copilot add --alias work      # runs `copilot login` here; GitHub opens in the browser
+haryx ai --provider zed add --alias me            # opens Zed: sign in in Zed, then come back
+haryx ai --provider <id> list                     # accounts, with usage for Grok and Copilot
+haryx ai --provider <id> switch work              # the account the tool uses from now on
+haryx ai --provider zed switch me --reopen        # quit Zed, switch, open it again
+haryx ai --provider <id> login 2                  # sign account 2 in again (the same account)
+haryx ai --provider <id> alias 2 work             # rename (--unset clears the name)
+haryx ai --provider <id> remove work              # forget the account on this machine
+haryx ai --provider grok auto on --threshold 90   # auto-switch at 50–100% used (Grok and Copilot)
+```
+
+- **Adding.** HaryX saves the sign-in in use first, then lets the tool sign in as it always does:
+  `grok login` and `copilot login` run in your terminal; for Zed, HaryX opens Zed and waits up to
+  10 minutes while you sign in there. Cancel, or let it time out, and the account you had is put
+  back. HaryX never runs a tool's sign-out. `add-key` takes a Grok API key only from its prompt or
+  from stdin (`-`), never on the command line, so it stays out of your shell history.
+- **Switching.** Zed reads its sign-in only when it starts, so a switch with Zed open stops with
+  "Zed is running"; add `--reopen` to quit it and open it again on the new account. In the apps,
+  Switch asks **Quit Zed to switch?** first. Grok notices the new sign-in by itself. Copilot
+  sessions already running keep the old account until you restart them; HaryX warns when one runs.
+- **Removing** forgets the account on this machine only. With sync on, the copies on your other
+  machines stay until you remove them there. Copilot's GitHub tokens do not expire: to revoke one,
+  sign out in Copilot or revoke it in your GitHub settings.
+- **Usage.** Grok: the credits used this month (or week, for a weekly plan). Copilot: premium
+  requests used this month. Zed: none. HaryX never contacts Zed's servers, so Zed accounts show
+  their user id and no plan. A Grok API key bills per token and has no reading.
+- **Auto-switch** (Grok and Copilot) is off until you turn it on (`auto on`, or the provider's
+  switch on the **Auto-switch** page). When the active account reaches the threshold (95% by
+  default, 50–100), HaryX switches to the account with the most left. A background check runs
+  every 5 minutes. `auto off` turns it off.
+- **Copilot and the environment.** `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` win over
+  the saved sign-in, so with one of them set, a switch does not change the account Copilot uses.
+  `haryx ai doctor` warns when one is set.
+- **Copilot with several users.** Copilot can keep more than one signed-in user (`/user`). HaryX
+  keeps one, so `add` and `switch` refuse while Copilot lists several; sign the others out in
+  Copilot first.
+- **Copilot on Windows** switches only the sign-in kept in Copilot's `config.json` (plain text,
+  used when Copilot has no credential store or `storeTokenPlaintext` is set). A sign-in in Windows
+  Credential Manager is not switched yet.
+- **Sync.** With sync on, these accounts travel between your machines end-to-end encrypted. A
+  sign-in that arrives for the active account goes live once the tool is closed. **Known limit:**
+  using the same Grok account on two machines at once can sign one of them out, as with Codex. Use
+  one account per machine at a time, or `login` it again when it happens.
+- Only Zed's default server (`https://zed.dev`) is supported. `GROK_HOME`, `GROK_AUTH_PATH` and
+  `COPILOT_HOME` are honoured.
+- In the apps, each is a section of **Accounts**, **Usage** and (Grok, Copilot) **Auto-switch**,
+  with **Add Account** items for the tool's sign-in (and a Grok API key). The menu bar panel (tray
+  flyout on Windows) has a row for each; on macOS the desktop widget also shows Grok's and Copilot's
+  monthly usage.
 
 ### Teams: share token accounts
 

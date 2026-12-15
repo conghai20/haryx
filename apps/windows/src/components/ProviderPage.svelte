@@ -11,7 +11,8 @@
     bodies,
     filtered = false,
     collapsible = false,
-  }: { bodies: Record<string, Component>; filtered?: boolean; collapsible?: boolean } = $props();
+  // Each body gets its provider `id`; the older bodies take no props and ignore it.
+  }: { bodies: Record<string, Component<any>>; filtered?: boolean; collapsible?: boolean } = $props();
 
   /** Claude always has a section unless hidden (`feed.shown`): its pages work before any account. */
   let ids = $derived(feed.shown.filter((id) => bodies[id] && (!filtered || feed.passes(id))));
@@ -22,7 +23,7 @@
   {@const Body = bodies[id]!}
   <section class="provider" aria-labelledby="provider-{id}">
     {#if ids.length > 1 || id !== "claude"}<ProviderHeader {id} {collapsible} />{/if}
-    {#if !(collapsible && feed.collapsed.includes(id))}<Body />{/if}
+    {#if !(collapsible && feed.collapsed.includes(id))}<Body {id} />{/if}
   </section>
 {/each}
 

@@ -9,6 +9,7 @@
   import { actions } from "../lib/actions";
   import { api } from "../lib/api";
   import { describeError } from "../lib/errors";
+  import { providerName } from "../lib/feed";
   import { store } from "../lib/store.svelte";
   import { middleTruncate } from "../lib/text";
   import { displayName } from "../lib/tide";
@@ -192,6 +193,11 @@
         <strong class="warn-line"><Icon name="warning" size={14} />{p.message}</strong>
         <!-- The fix carries commands in backticks: odd segments are code. -->
         <p class="caption">{#each p.fix.split("`") as part, i}{#if i % 2}<code>{part}</code>{:else}{part}{/if}{/each}</p>
+      </div>
+    {/each}
+    {#each setup.warnings ?? [] as w (w.provider + w.message)}
+      <div class="problem">
+        <strong class="warn-line"><Icon name="warning" size={14} />{providerName(w.provider)}: {w.message}</strong>
       </div>
     {/each}
   {:else}

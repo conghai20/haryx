@@ -8,7 +8,7 @@
   // `.hit` button under the content is the card's one control: it opens the details panel.
   import * as act from "../lib/accountActions";
   import { resetLabel } from "../lib/antigravity";
-  import { providerName, secondWindow, tideWindow, tightestWindow, windowSeconds, type FeedAccount } from "../lib/feed";
+  import { hasUsage, providerName, secondWindow, tideWindow, tightestWindow, windowSeconds, type FeedAccount } from "../lib/feed";
   import { AT_LIMIT_HELP, atLimit, feedStatus, readingLabel, shortLabel } from "../lib/feedCard";
   import { antigravity } from "../lib/antigravity.svelte";
   import { codex } from "../lib/codex.svelte";
@@ -81,6 +81,7 @@
   </div>
 
   <div class="reading">
+    {#if hasUsage(a.provider)}
     <div class="figure-row">
       <span class="display figure" class:warn={leadTier === "warn"} class:limit={leadTier === "limit"}>{pctLabel(lead?.pct)}</span>
       <span class="caption secondary span" title={lead?.label}>{leadSpan}{#if readingCue(lead?.pct, false)}<span class:warn-text={leadTier === "warn"} class:limit-text={leadTier === "limit"}>{" · "}{readingCue(lead?.pct, false)}</span>{/if}</span>
@@ -97,6 +98,7 @@
       {:else}&nbsp;{/if}
     </div>
     <TideStaff window={otherW} windowS={windowSeconds(other?.kind ?? "") ?? SEVEN_DAY_S} now={store.now} height={3} label="{other?.label ?? 'Week'} usage" off={a.disabled} />
+    {/if}
     <div class="caption line truncate" class:warn-text={weekPace?.warn} class:secondary={!weekPace?.warn}>{weekPace?.text ?? ""}&nbsp;</div>
     <div class="caption note truncate" class:secondary={!note?.warn} title={note?.text}>{note?.text ?? ""}&nbsp;</div>
   </div>

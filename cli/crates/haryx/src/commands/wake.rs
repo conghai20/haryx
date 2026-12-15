@@ -323,6 +323,7 @@ fn run_ticks(
         if !dry_run {
             outcomes.iter().for_each(notify);
             codex_pass();
+            swap_pass();
         }
         if once || dry_run {
             print_outcomes(&outcomes, json);
@@ -353,6 +354,15 @@ fn codex_pass() {
             notify_text(note);
         }),
         Err(e) => eprintln!("Codex background check: {e}"),
+    }
+}
+
+/// Grok's and Copilot's minute: auto-switch while it is on (`provider/swap/autoswitch.rs`).
+fn swap_pass() {
+    let now = Timestamp::now().as_second();
+    for note in super::swap::background_notes(now) {
+        println!("{note}");
+        notify_text(&note);
     }
 }
 

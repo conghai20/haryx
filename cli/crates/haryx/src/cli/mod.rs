@@ -39,6 +39,7 @@ mod main_parser;
 mod profile_parser;
 mod sessions_parser;
 mod subparsers;
+mod swap_parser;
 mod sync_parser;
 mod team_parser;
 mod usage_parser;
@@ -56,6 +57,7 @@ pub use desktop_parser::DesktopAction;
 pub use gemini_parser::GeminiAction;
 pub use profile_parser::{PartFlags, PluginsChoice, ProfileAction, SecretsChoice};
 pub use statusline_parser::StatuslineAction;
+pub use swap_parser::SwapAction;
 pub use sync_parser::SyncAction;
 pub use team_parser::{TeamAction, TeamVerb};
 pub use wake_parser::WakeAction;
@@ -194,6 +196,12 @@ pub enum Command {
     },
     /// `ai --provider codex …`: Codex CLI accounts.
     Codex { action: CodexAction, json: bool },
+    /// `ai --provider grok|copilot|zed …`: tools whose one live sign-in HaryX swaps.
+    SwapProvider {
+        provider: Provider,
+        action: SwapAction,
+        json: bool,
+    },
     /// `ai accounts [--only …] [--json]`: every provider's accounts in one list.
     Accounts { only: Vec<Provider>, json: bool },
     /// `ai sessions continue SESSION [--to NUM|EMAIL|best] [--no-launch] [--json]`.
@@ -359,6 +367,7 @@ impl Command {
             Self::Gemini { .. } => "gemini",
             Self::Antigravity { .. } => "antigravity",
             Self::Codex { .. } => "codex",
+            Self::SwapProvider { provider, .. } => provider.name(),
         }
     }
 }
@@ -462,6 +471,9 @@ fn parse_ai(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
         Some((Provider::Gemini, rest)) => gemini_parser::parse(rest),
         Some((Provider::Antigravity, rest)) => antigravity_parser::parse(rest),
         Some((Provider::Codex, rest)) => codex_parser::parse(rest),
+        Some((p @ (Provider::Grok | Provider::Copilot | Provider::Zed), rest)) => {
+            swap_parser::parse(p, rest)
+        }
         Some((Provider::Claude, rest)) => parse_claude(rest, interactive),
         None => parse_claude(argv, interactive),
     }
@@ -481,7 +493,7 @@ fn provider_flag(argv: &[String]) -> Result<Option<(Provider, &[String])>, Error
     match Provider::parse(name) {
         Some(provider) => Ok(Some((provider, rest))),
         None => Err(top::usage_error(&format!(
-            "--provider takes claude, gemini, antigravity or codex, not '{name}'"
+            "--provider takes claude, gemini, antigravity, codex, grok, copilot or zed, not '{name}'"
         ))),
     }
 }
@@ -576,6 +588,14 @@ mod provider_tests {
             Ok(Command::Codex {
                 action: CodexAction::List,
                 json: true
+            })
+        ));
+        assert!(matches!(
+            parsed(&["ai", "--provider", "zed", "switch", "2", "--reopen"]),
+            Ok(Command::SwapProvider {
+                provider: Provider::Zed,
+                action: SwapAction::Switch { reopen: true, .. },
+                json: false
             })
         ));
         assert!(parsed(&["ai", "--provider"]).is_err());

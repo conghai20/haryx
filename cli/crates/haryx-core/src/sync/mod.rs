@@ -21,6 +21,8 @@ mod providers;
 pub mod remote;
 pub mod sources;
 pub mod state;
+mod swap;
+mod swap_rows;
 pub mod usage;
 
 use std::collections::BTreeMap;
@@ -521,6 +523,16 @@ fn pass(
         }
     }
 
+    let swap_sides = swap::swap_sides(ctx, &mut report.skipped);
+    for side in &swap_sides {
+        let items = swap::swap_items(ctx, side, key, state, &remote.docs, &mut report.skipped);
+        for item in items {
+            if !sync_item(ctx, key, state, &remote, item, &mut report)? {
+                return Ok(None);
+            }
+        }
+    }
+
     let brain_tokens = brain::token_store(ctx);
     for item in brain::brain_items(&brain_tokens, key, state, &remote.docs) {
         if !sync_item(ctx, key, state, &remote, item, &mut report)? {
@@ -899,3 +911,5 @@ mod tests_brain;
 mod tests_codex;
 #[cfg(test)]
 mod tests_providers;
+#[cfg(test)]
+mod tests_swap;

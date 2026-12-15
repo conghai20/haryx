@@ -5,6 +5,7 @@
   // rows, and the less-used options behind "Advanced" (closed by default, remembered per provider).
   import type { Snippet } from "svelte";
   import { feed } from "../lib/feed.svelte";
+  import { tightestWindow } from "../lib/feed";
   import { rangeText, type ThresholdRule } from "../lib/threshold";
   import Disclosure from "./Disclosure.svelte";
   import SettingSwitch from "./SettingSwitch.svelte";
@@ -22,6 +23,7 @@
     rule = undefined,
     onthreshold = undefined,
     footer,
+    windowCaption = "its 5-hour or weekly window",
     status = undefined,
     extra = undefined,
     advanced = undefined,
@@ -36,13 +38,15 @@
     rule?: ThresholdRule;
     onthreshold?: (pct: number) => void;
     footer: string;
+    /** What the line is a share of, in the threshold's caption. */
+    windowCaption?: string;
     status?: Snippet;
     extra?: Snippet;
     advanced?: Snippet;
   } = $props();
 
   let inUse = $derived(feed.inUse(provider));
-  let reading = $derived(inUse?.windows.find((w) => w.kind === "fiveHour")?.pct ?? null);
+  let reading = $derived(inUse?.windows.find((w) => w.kind === "fiveHour")?.pct ?? tightestWindow(inUse?.windows ?? [])?.pct ?? null);
 </script>
 
 <div class="rule">
@@ -51,7 +55,7 @@
   {#if rule && onthreshold && threshold !== undefined}
     <Setting
       label="Switch away at"
-      caption="When the account in use reaches this much of its 5-hour or weekly window. {rangeText(rule)}."
+      caption="When the account in use reaches this much of {windowCaption}. {rangeText(rule)}."
       for="{provider}-threshold"
     >
       <ThresholdStepper id="{provider}-threshold" value={threshold} {rule} label="Switch away at" {disabled} onchange={onthreshold} />

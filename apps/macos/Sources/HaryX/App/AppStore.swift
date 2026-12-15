@@ -83,6 +83,8 @@ final class AppStore {
     let styles = MascotStyles()
     let notifier = Notifier()
     @ObservationIgnored private let widget = WidgetPublisher()
+    /// Grok's, Copilot's and Zed's last accounts, for their notices' before and after.
+    @ObservationIgnored var swapSeen: [String: [Feed.Account]] = [:]
     let accountSync = AccountSync()
     /// Teams and shared accounts (`haryx team …`).
     let teams = TeamModel()
@@ -289,6 +291,12 @@ final class AppStore {
         } catch {
             refreshError = error.localizedDescription
         }
+    }
+
+    /// Grok's and Copilot's account in use gets a widget row.
+    func publishFeedWidget(_ provider: String, _ accounts: [Feed.Account]) {
+        guard WidgetSnapshot.otherProviders.contains(provider) else { return }
+        widget.publish(provider: provider, accounts: accounts)
     }
 
     /// The widget falls back to the active Codex account when no Claude account is active.

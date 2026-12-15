@@ -15,6 +15,8 @@ import { gemini } from "./gemini.svelte";
 import { aliasArgs, geminiKind } from "./gemini";
 import { quotaMood, type Mood } from "./mascot";
 import { store } from "./store.svelte";
+import { isSwapProvider, swapDetail, swapOffersSignIn } from "./swap";
+import { swap } from "./swap.svelte";
 
 
 const base = (provider: string) => ["ai", "--provider", provider];
@@ -43,6 +45,8 @@ export function detailOf(a: FeedAccount): string {
   if (c) return a.email && a.email !== a.label ? `${a.email} · ${codexKind(c)}` : codexKind(c);
   const g = a.provider === "gemini" ? geminiOf(a) : null;
   if (g) return geminiKind(g);
+  const z = swapDetail(a);
+  if (z != null) return z;
   if (a.email && a.email !== a.label) return a.email;
   return a.keyHint ? `Key …${a.keyHint}` : a.signedIn ? (a.email ?? "") : "Not signed in";
 }
@@ -56,7 +60,7 @@ export function switchLabel(a: FeedAccount): string | null {
 /** Whether the account signs in again (macOS `offersSignIn`): Codex's ChatGPT sign-ins and
  *  Antigravity's Google ones, signed in or not; keys never do. */
 export function offersSignIn(a: FeedAccount): boolean {
-  return (a.provider === "codex" && a.credential !== "api_key") || a.provider === "antigravity";
+  return (a.provider === "codex" && a.credential !== "api_key") || a.provider === "antigravity" || swapOffersSignIn(a);
 }
 
 /** The card's and side panel's sign-in button; null when nothing signs it in again. */
@@ -67,7 +71,7 @@ export function signInLabel(a: FeedAccount): string | null {
 
 /** Providers with their own store rename (macOS `renameSheet`); others offer no Rename. */
 export function canRename(a: FeedAccount): boolean {
-  return ["codex", "gemini", "antigravity"].includes(a.provider);
+  return ["codex", "gemini", "antigravity"].includes(a.provider) || isSwapProvider(a.provider);
 }
 
 export interface CardMenuHandlers {
@@ -121,6 +125,7 @@ export async function switchTo(a: FeedAccount): Promise<void> {
   if (c) return codex.switchTo(c);
   const g = a.provider === "gemini" ? geminiOf(a) : null;
   if (g) return gemini.makeDefault(g);
+  if (isSwapProvider(a.provider)) return swap.switchTo(a.provider, a);
   if (await runGeneric(`Switching to ${a.label}`, [...base(a.provider), "switch", String(a.num), "--json"], a.provider)) {
     store.flash(`${feed.provider(a.provider)?.name ?? a.provider} now uses ${a.label}`);
   }
@@ -131,6 +136,7 @@ export async function signIn(a: FeedAccount): Promise<void> {
   if (c) return codex.signIn(c);
   const g = a.provider === "antigravity" ? agyOf(a) : null;
   if (g) return antigravity.signIn(g);
+  if (isSwapProvider(a.provider)) return swap.signIn(a.provider, a);
 }
 
 export async function runInFolder(a: FeedAccount): Promise<void> {
@@ -149,6 +155,7 @@ export function rename(a: FeedAccount, alias: string): Promise<boolean> {
   if (g) return gemini.rename(g, alias);
   const x = a.provider === "antigravity" ? agyOf(a) : null;
   if (x) return antigravity.rename(x, alias);
+  if (isSwapProvider(a.provider)) return swap.rename(a.provider, a, alias);
   return runGeneric("Renaming", aliasArgs(a.num, alias, base(a.provider)), a.provider);
 }
 
@@ -159,6 +166,7 @@ export async function remove(a: FeedAccount): Promise<void> {
   if (g) return gemini.remove(g);
   const x = a.provider === "antigravity" ? agyOf(a) : null;
   if (x) return antigravity.remove(x);
+  if (isSwapProvider(a.provider)) return swap.remove(a.provider, a);
   const ok = await ask("HaryX forgets this account.", { title: `Remove ${a.label}?`, kind: "warning", okLabel: "Remove", cancelLabel: "Cancel" });
   if (ok && (await runGeneric("Removing", [...base(a.provider), "remove", String(a.num), "--json"], a.provider))) {
     store.flash(`Removed ${a.label}`);

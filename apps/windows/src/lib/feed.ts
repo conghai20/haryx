@@ -220,6 +220,9 @@ export const PROVIDERS = [
   { id: "gemini", name: "Gemini" },
   { id: "antigravity", name: "Antigravity" },
   { id: "codex", name: "Codex" },
+  { id: "grok", name: "Grok" },
+  { id: "copilot", name: "GitHub Copilot" },
+  { id: "zed", name: "Zed" },
 ] as const;
 
 export type KnownProvider = (typeof PROVIDERS)[number]["id"];
@@ -237,6 +240,11 @@ export function isKnown(id: string): id is KnownProvider {
 }
 
 /** The logo `Icon` draws for `id`: its own, or the plain one for a provider the app does not know. */
+/** Providers with usage readings: Zed has none, so it shows no figure and no bar (and no "No reading yet"). */
+export function hasUsage(id: string): boolean {
+  return id !== "zed";
+}
+
 export function logoOf(id: string): KnownProvider | "provider" {
   return isKnown(id) ? id : "provider";
 }
@@ -260,7 +268,9 @@ export function feedArgs(ids: readonly string[] | null): string[] {
 
 /** A haryx older than the feed: clap's words for a subcommand it does not have. */
 export function isUnknownCommand(message: string): boolean {
-  return /unrecognized subcommand|unexpected argument|invalid subcommand|unknown command/i.test(message);
+  // "invalid value" only for `--only`: an older haryx that lacks a provider rejects its id there
+  // (clap's "invalid value 'grok' for '--only <ONLY>'"); any other invalid value is a real error.
+  return /unrecognized subcommand|unexpected argument|invalid subcommand|unknown command|invalid value '[^']*' for '--only\b/i.test(message);
 }
 
 // ---- Handing each store its accounts ----

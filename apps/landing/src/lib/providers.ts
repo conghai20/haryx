@@ -3,10 +3,19 @@
 // notes all read from here.
 export const CODEX_RELEASED = true;
 
+/** Grok Build, GitHub Copilot CLI and Zed: built on main, unreleased. Flip to true in the release that ships them. */
+export const SWAP_RELEASED = false;
+
 /** "Claude, Gemini and Antigravity" today; Codex joins the list once released. */
-export const PROVIDERS_IN_USE = CODEX_RELEASED
-  ? "Claude, Gemini, Antigravity and Codex"
-  : "Claude, Gemini and Antigravity";
+export const PROVIDERS_IN_USE = SWAP_RELEASED
+  ? "Claude, Gemini, Antigravity, Codex, Grok, GitHub Copilot and Zed"
+  : CODEX_RELEASED
+    ? "Claude, Gemini, Antigravity and Codex"
+    : "Claude, Gemini and Antigravity";
 
 /** A short note to put after a provider list while Codex is unreleased; empty once it ships. */
-export const CODEX_COMING = CODEX_RELEASED ? "" : "Codex is coming in the next release.";
+export const CODEX_COMING = !CODEX_RELEASED
+  ? "Codex is coming in the next release."
+  : SWAP_RELEASED
+    ? ""
+    : "Grok, GitHub Copilot and Zed are coming in the next release.";

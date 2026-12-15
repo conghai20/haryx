@@ -703,5 +703,125 @@
     "command": "haryx ai --provider codex doctor",
     "about": "Check Codex CLI and how it stores its sign-in",
     "help": "Check Codex CLI and how it stores its sign-in\n\nUsage: haryx ai --provider codex doctor [OPTIONS]\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider grok",
+    "about": "Grok accounts. A switch changes the sign-in Grok uses on this machine.",
+    "help": "Usage: haryx ai --provider grok [OPTIONS] <COMMAND>\n\nGrok accounts. A switch changes the sign-in Grok uses on this machine.\n\nCommands:\n  list     List the accounts, with their usage [alias: ls]\n  add      Sign in to another account with the tool's own sign-in (the current one is parked and put\n           back if you cancel)\n  add-key  Save an API key as an account (Grok only). The key is asked for, or read from stdin\n  switch   Make an account the one the tool uses\n  login    Sign an account that was signed out in again\n  remove   Remove an account and its saved sign-in (the live sign-in is left alone) [alias: rm]\n  alias    Name an account, or clear its name with --unset\n  auto     Show or set auto-switch: move to the account with the most left when one runs low (Grok\n           and Copilot)\n  help     Print this message or the help of the given subcommand(s)\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai --provider grok add --alias home\n  haryx ai --provider grok switch home\n  haryx ai --provider grok list --json"
+  },
+  {
+    "command": "haryx ai --provider grok list",
+    "about": "List the accounts, with their usage",
+    "help": "List the accounts, with their usage\n\nUsage: haryx ai --provider grok list [OPTIONS]\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider grok add",
+    "about": "Sign in to another account with the tool's own sign-in (the current one is parked and put back if you cancel)",
+    "help": "Sign in to another account with the tool's own sign-in (the current one is parked and put back if\nyou cancel)\n\nUsage: haryx ai --provider grok add [OPTIONS]\n\nOptions:\n      --alias <ALIAS>  A name to use instead of the account number\n      --reopen         Quit the app if it is open, and reopen it after\n      --json           Print JSON\n      --debug          Enable debug logging\n  -h, --help           Print help"
+  },
+  {
+    "command": "haryx ai --provider grok add-key",
+    "about": "Save an API key as an account (Grok only). The key is asked for, or read from stdin",
+    "help": "Save an API key as an account (Grok only). The key is asked for, or read from stdin\n\nUsage: haryx ai --provider grok add-key [OPTIONS] [-]\n\nArguments:\n  [-]  - to read the key from stdin (the key itself is never taken here)\n\nOptions:\n      --stdin          Read the key from stdin\n      --alias <ALIAS>  \n      --json           Print JSON\n      --debug          Enable debug logging\n  -h, --help           Print help"
+  },
+  {
+    "command": "haryx ai --provider grok switch",
+    "about": "Make an account the one the tool uses",
+    "help": "Make an account the one the tool uses\n\nUsage: haryx ai --provider grok switch [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --reopen  Quit the app if it is open, and reopen it on the new account\n      --json    Print JSON\n      --debug   Enable debug logging\n  -h, --help    Print help"
+  },
+  {
+    "command": "haryx ai --provider grok login",
+    "about": "Sign an account that was signed out in again",
+    "help": "Sign an account that was signed out in again\n\nUsage: haryx ai --provider grok login [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --reopen  \n      --json    Print JSON\n      --debug   Enable debug logging\n  -h, --help    Print help"
+  },
+  {
+    "command": "haryx ai --provider grok remove",
+    "about": "Remove an account and its saved sign-in (the live sign-in is left alone)",
+    "help": "Remove an account and its saved sign-in (the live sign-in is left alone)\n\nUsage: haryx ai --provider grok remove [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider grok alias",
+    "about": "Name an account, or clear its name with --unset",
+    "help": "Name an account, or clear its name with --unset\n\nUsage: haryx ai --provider grok alias [OPTIONS] <NUM|ALIAS> [NAME]\n\nArguments:\n  <NUM|ALIAS>  \n  [NAME]       \n\nOptions:\n      --unset  \n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider grok auto",
+    "about": "Show or set auto-switch: move to the account with the most left when one runs low (Grok and Copilot)",
+    "help": "Show or set auto-switch: move to the account with the most left when one runs low (Grok and Copilot)\n\nUsage: haryx ai --provider grok auto [OPTIONS] [STATE]\n\nArguments:\n  [STATE]  [possible values: on, off]\n\nOptions:\n      --threshold <THRESHOLD>  Switch when the active account's tightest window reaches this percent\n                               (50-100)\n      --json                   Print JSON\n      --debug                  Enable debug logging\n  -h, --help                   Print help"
+  },
+  {
+    "command": "haryx ai --provider copilot",
+    "about": "GitHub Copilot accounts. A switch changes the sign-in GitHub Copilot uses on this machine.",
+    "help": "Usage: haryx ai --provider copilot [OPTIONS] <COMMAND>\n\nGitHub Copilot accounts. A switch changes the sign-in GitHub Copilot uses on this machine.\n\nCommands:\n  list     List the accounts, with their usage [alias: ls]\n  add      Sign in to another account with the tool's own sign-in (the current one is parked and put\n           back if you cancel)\n  add-key  Save an API key as an account (Grok only). The key is asked for, or read from stdin\n  switch   Make an account the one the tool uses\n  login    Sign an account that was signed out in again\n  remove   Remove an account and its saved sign-in (the live sign-in is left alone) [alias: rm]\n  alias    Name an account, or clear its name with --unset\n  auto     Show or set auto-switch: move to the account with the most left when one runs low (Grok\n           and Copilot)\n  help     Print this message or the help of the given subcommand(s)\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai --provider copilot add --alias home\n  haryx ai --provider copilot switch home\n  haryx ai --provider copilot list --json"
+  },
+  {
+    "command": "haryx ai --provider copilot list",
+    "about": "List the accounts, with their usage",
+    "help": "List the accounts, with their usage\n\nUsage: haryx ai --provider copilot list [OPTIONS]\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider copilot add",
+    "about": "Sign in to another account with the tool's own sign-in (the current one is parked and put back if you cancel)",
+    "help": "Sign in to another account with the tool's own sign-in (the current one is parked and put back if\nyou cancel)\n\nUsage: haryx ai --provider copilot add [OPTIONS]\n\nOptions:\n      --alias <ALIAS>  A name to use instead of the account number\n      --reopen         Quit the app if it is open, and reopen it after\n      --json           Print JSON\n      --debug          Enable debug logging\n  -h, --help           Print help"
+  },
+  {
+    "command": "haryx ai --provider copilot switch",
+    "about": "Make an account the one the tool uses",
+    "help": "Make an account the one the tool uses\n\nUsage: haryx ai --provider copilot switch [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --reopen  Quit the app if it is open, and reopen it on the new account\n      --json    Print JSON\n      --debug   Enable debug logging\n  -h, --help    Print help"
+  },
+  {
+    "command": "haryx ai --provider copilot login",
+    "about": "Sign an account that was signed out in again",
+    "help": "Sign an account that was signed out in again\n\nUsage: haryx ai --provider copilot login [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --reopen  \n      --json    Print JSON\n      --debug   Enable debug logging\n  -h, --help    Print help"
+  },
+  {
+    "command": "haryx ai --provider copilot remove",
+    "about": "Remove an account and its saved sign-in (the live sign-in is left alone)",
+    "help": "Remove an account and its saved sign-in (the live sign-in is left alone)\n\nUsage: haryx ai --provider copilot remove [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider copilot alias",
+    "about": "Name an account, or clear its name with --unset",
+    "help": "Name an account, or clear its name with --unset\n\nUsage: haryx ai --provider copilot alias [OPTIONS] <NUM|ALIAS> [NAME]\n\nArguments:\n  <NUM|ALIAS>  \n  [NAME]       \n\nOptions:\n      --unset  \n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider copilot auto",
+    "about": "Show or set auto-switch: move to the account with the most left when one runs low (Grok and Copilot)",
+    "help": "Show or set auto-switch: move to the account with the most left when one runs low (Grok and Copilot)\n\nUsage: haryx ai --provider copilot auto [OPTIONS] [STATE]\n\nArguments:\n  [STATE]  [possible values: on, off]\n\nOptions:\n      --threshold <THRESHOLD>  Switch when the active account's tightest window reaches this percent\n                               (50-100)\n      --json                   Print JSON\n      --debug                  Enable debug logging\n  -h, --help                   Print help"
+  },
+  {
+    "command": "haryx ai --provider zed",
+    "about": "Zed accounts. A switch changes the sign-in Zed uses on this machine.",
+    "help": "Usage: haryx ai --provider zed [OPTIONS] <COMMAND>\n\nZed accounts. A switch changes the sign-in Zed uses on this machine.\n\nCommands:\n  list     List the accounts, with their usage [alias: ls]\n  add      Sign in to another account with the tool's own sign-in (the current one is parked and put\n           back if you cancel)\n  add-key  Save an API key as an account (Grok only). The key is asked for, or read from stdin\n  switch   Make an account the one the tool uses\n  login    Sign an account that was signed out in again\n  remove   Remove an account and its saved sign-in (the live sign-in is left alone) [alias: rm]\n  alias    Name an account, or clear its name with --unset\n  auto     Show or set auto-switch: move to the account with the most left when one runs low (Grok\n           and Copilot)\n  help     Print this message or the help of the given subcommand(s)\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help\n\nExamples:\n  haryx ai --provider zed add --alias home\n  haryx ai --provider zed switch home\n  haryx ai --provider zed list --json"
+  },
+  {
+    "command": "haryx ai --provider zed list",
+    "about": "List the accounts, with their usage",
+    "help": "List the accounts, with their usage\n\nUsage: haryx ai --provider zed list [OPTIONS]\n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider zed add",
+    "about": "Sign in to another account with the tool's own sign-in (the current one is parked and put back if you cancel)",
+    "help": "Sign in to another account with the tool's own sign-in (the current one is parked and put back if\nyou cancel)\n\nUsage: haryx ai --provider zed add [OPTIONS]\n\nOptions:\n      --alias <ALIAS>  A name to use instead of the account number\n      --reopen         Quit the app if it is open, and reopen it after\n      --json           Print JSON\n      --debug          Enable debug logging\n  -h, --help           Print help"
+  },
+  {
+    "command": "haryx ai --provider zed switch",
+    "about": "Make an account the one the tool uses",
+    "help": "Make an account the one the tool uses\n\nUsage: haryx ai --provider zed switch [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --reopen  Quit the app if it is open, and reopen it on the new account\n      --json    Print JSON\n      --debug   Enable debug logging\n  -h, --help    Print help"
+  },
+  {
+    "command": "haryx ai --provider zed login",
+    "about": "Sign an account that was signed out in again",
+    "help": "Sign an account that was signed out in again\n\nUsage: haryx ai --provider zed login [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --reopen  \n      --json    Print JSON\n      --debug   Enable debug logging\n  -h, --help    Print help"
+  },
+  {
+    "command": "haryx ai --provider zed remove",
+    "about": "Remove an account and its saved sign-in (the live sign-in is left alone)",
+    "help": "Remove an account and its saved sign-in (the live sign-in is left alone)\n\nUsage: haryx ai --provider zed remove [OPTIONS] <NUM|ALIAS>\n\nArguments:\n  <NUM|ALIAS>  \n\nOptions:\n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
+  },
+  {
+    "command": "haryx ai --provider zed alias",
+    "about": "Name an account, or clear its name with --unset",
+    "help": "Name an account, or clear its name with --unset\n\nUsage: haryx ai --provider zed alias [OPTIONS] <NUM|ALIAS> [NAME]\n\nArguments:\n  <NUM|ALIAS>  \n  [NAME]       \n\nOptions:\n      --unset  \n      --json   Print JSON\n      --debug  Enable debug logging\n  -h, --help   Print help"
   }
 ]

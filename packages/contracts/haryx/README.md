@@ -18,6 +18,15 @@ keeps decoding haryx output as well as cswap's (`../cswap`).
   `utilization`, `resetsAt`, `source` (`api` for `wham/usage`, `log` for Codex's own session logs),
   `readAt` and the forecast fields `expectedPct`, `projectedExhaustionAt`, `willLastToReset`. No token
   is ever in it.
+- `accounts-grok.json`, `accounts-copilot.json`, `accounts-zed.json` — `haryx ai --provider
+  grok|copilot|zed list --json`: `provider`, `active`, and per account `num`, `alias`, `active`,
+  `credential` (`oauth` or `api_key`), `email` (GitHub login for Copilot, user id for Zed), `plan`,
+  `keyHint`, `signedIn`, `follows`, `usage` (`{windows: [{kind: day|week|month|period,
+  utilization, resetsAt, source, readAt, expectedPct, projectedExhaustionAt, willLastToReset}]}` or
+  `null`) and `usageError`. Grok and Copilot add `autoSwitch` (bool) and `threshold` (percent) to
+  the envelope, as `haryx ai --provider grok|copilot auto [on|off] [--threshold N] --json` prints
+  them (`{schemaVersion, provider, autoSwitch, threshold}`); Zed has neither. An automatic switch
+  that `list` made is said on stderr.
 - `accounts-all.json` — `haryx ai accounts --json`: every provider's accounts in one shape, built
   from the provider fixtures here (`cswap/list.json` with an alias, `antigravity-list.json` plus
   `antigravity-usage.json`, `accounts-codex.json`, and Gemini failing to read). `providers`: `id`,

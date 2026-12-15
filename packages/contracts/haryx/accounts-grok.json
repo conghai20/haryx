@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "provider": "grok",
+  "active": 1,
+  "accounts": [
+    {
+      "num": 1,
+      "alias": "home",
+      "active": true,
+      "provider": "grok",
+      "credential": "oauth",
+      "email": "alice@example.com",
+      "plan": "SuperGrok",
+      "keyHint": null,
+      "signedIn": true,
+      "follows": [
+        "cli"
+      ],
+      "usage": {
+        "windows": [
+          {
+            "kind": "month",
+            "utilization": 42.0,
+            "resetsAt": "2027-01-01T00:00:00Z",
+            "source": "api",
+            "readAt": "2026-11-29T22:06:40Z",
+            "expectedPct": 96.5,
+            "projectedExhaustionAt": "2027-01-10T05:47:18Z",
+            "willLastToReset": true
+          }
+        ]
+      },
+      "usageError": null
+    },
+    {
+      "num": 2,
+      "alias": null,
+      "active": false,
+      "provider": "grok",
+      "credential": "api_key",
+      "email": null,
+      "plan": null,
+      "keyHint": "wxyz",
+      "signedIn": true,
+      "follows": [],
+      "usage": null,
+      "usageError": null
+    }
+  ],
+  "autoSwitch": true,
+  "threshold": 95.0
+}

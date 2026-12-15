@@ -11,6 +11,27 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- **Grok Build, GitHub Copilot CLI and Zed accounts** on the CLI, macOS and Windows:
+  `haryx ai --provider grok|copilot|zed` with `add`, `list`, `switch`, `login`, `alias` and
+  `remove`, and `add-key` for a Grok API key (from its prompt or stdin only). HaryX saves each
+  account's sign-in and swaps the one the tool uses. Grok signs in with `grok login` and Copilot
+  with `copilot login` in the terminal; for Zed, HaryX opens Zed and waits while you sign in
+  there. Zed reads its sign-in only at start, so a switch needs Zed closed or `--reopen`; the
+  apps ask "Quit Zed to switch?". Usage: Grok's credits for the month (or week), Copilot's
+  premium requests for the month, nothing for Zed (HaryX never contacts Zed's servers).
+  Auto-switch for Grok and Copilot (`auto on|off --threshold 50–100`, 95 by default, off until
+  turned on, checked every 5 minutes in the background). Accounts sync end-to-end encrypted;
+  `remove` forgets an account on this machine only. Copilot: `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`
+  and `GITHUB_TOKEN` win over the saved sign-in (`haryx ai doctor` warns), and `add` and `switch`
+  refuse while Copilot keeps several signed-in users. Known limit: the same Grok account used on
+  two machines at once can sign one of them out.
+  - Windows: Copilot switches only the sign-in in its plaintext `config.json`; a sign-in kept in
+    Credential Manager is not switched yet.
+  - macOS only: Grok and Copilot rows in the desktop widget, because Windows 11 widgets need a
+    packaged app.
+
 ### Fixed
 
 - Codex: switching accounts while Codex runs no longer loses the tokens Codex was just refreshing.

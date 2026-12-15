@@ -15,6 +15,7 @@
   import AntigravityAddDialog from "../components/AntigravityAddDialog.svelte";
   import CodexDialog from "../components/CodexDialog.svelte";
   import GeminiAddDialog from "../components/GeminiAddDialog.svelte";
+  import GrokKeyDialog from "../components/GrokKeyDialog.svelte";
   import ProviderCard from "../components/ProviderCard.svelte";
   import ProviderFilter from "../components/ProviderFilter.svelte";
   import ProviderHeader from "../components/ProviderHeader.svelte";
@@ -130,6 +131,8 @@
   <GeminiAddDialog kind={feed.addRequest === "gemini-key" ? "key" : "vertex"} onclose={() => (feed.addRequest = null)} />
 {:else if feed.addRequest === "antigravity"}
   <AntigravityAddDialog onclose={() => (feed.addRequest = null)} />
+{:else if feed.addRequest === "grok-key"}
+  <GrokKeyDialog onclose={() => (feed.addRequest = null)} />
 {/if}
 
 <style>

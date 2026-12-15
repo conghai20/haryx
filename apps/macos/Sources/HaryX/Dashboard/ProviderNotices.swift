@@ -27,6 +27,8 @@ struct ProviderNotices: View {
             case "codex": codex
             case "gemini":
                 ForEach(store.gemini.warnings, id: \.self) { line($0, "exclamationmark.circle") }
+            case let id where SwapProviders.contains(id):
+                ForEach(store.swapWarnings(id), id: \.self) { line($0, "exclamationmark.circle") }
             default: EmptyView()
             }
             if let error { line(error, "exclamationmark.circle") }

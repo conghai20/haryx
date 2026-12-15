@@ -210,7 +210,7 @@ fn shell_overrides() -> Vec<String> {
 }
 
 /// A key from the argument, stdin (`-`), or a hidden prompt.
-fn read_key(given: Option<&str>, question: &str) -> Result<String, CommandError> {
+pub(super) fn read_key(given: Option<&str>, question: &str) -> Result<String, CommandError> {
     let key = match given {
         Some("-") => {
             let mut line = String::new();

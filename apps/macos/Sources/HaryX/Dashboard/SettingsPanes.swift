@@ -220,6 +220,7 @@ struct AutoSwitchPane: View {
                     if ids.contains("claude") { ClaudeAutoSwitchSection(unsaved: $unsaved) }
                     if ids.contains("codex") { CodexAutoSwitchSection() }
                     if ids.contains("antigravity") { AntigravityAutoSwitchSection() }
+                    ForEach(SwapProviders.autoSwitchIds.filter(ids.contains), id: \.self) { SwapAutoSwitchSection(id: $0) }
                 }
                 .formStyle(.tide)
             }
@@ -412,5 +413,42 @@ private struct AntigravityAutoSwitchSection: View {
             caption: "Run picks most quota: a run without an account starts as the signed-in one with the most left.",
             footer: "A session already running keeps its account."
         )
+    }
+}
+
+/// Grok's and Copilot's rule block: on or off and the percent it moves on at (`auto`), like Codex's.
+private struct SwapAutoSwitchSection: View {
+    @Environment(AppStore.self) private var store
+    let id: String
+    @State private var threshold: Double?
+    @State private var saveTask: Task<Void, Never>?
+
+    var body: some View {
+        let auto = store.swapAuto(id)
+        AutoSwitchRule(
+            provider: id,
+            isOn: Binding(get: { auto.on }, set: { on in Task { await store.setSwapAuto(id, on: on) } }),
+            caption: SwapProviders.autoSwitchCaption(name: store.providerName(id)),
+            threshold: Binding(get: { threshold ?? auto.threshold ?? SwapProviders.defaultThreshold }, set: { save($0) }),
+            rule: .swap,
+            footer: SwapProviders.autoSwitchFooter
+        ) {
+            EmptyView()
+        } extra: {
+            EmptyView()
+        } advanced: {
+            EmptyView()
+        }
+    }
+
+    private func save(_ value: Double) {
+        threshold = value
+        saveTask?.cancel()
+        saveTask = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            await store.setSwapAuto(id, threshold: value)
+            threshold = nil
+        }
     }
 }

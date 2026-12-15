@@ -1,7 +1,9 @@
 # Six more providers — plan
 
-Status: **wave 1 spike in progress** (2026-12-14): the parts that need no account are done; the
-gate waits on two accounts per tool. Nothing built.
+Status: **wave 1 built** (2026-12-15) from the no-account spike plus clean-room facts taken from
+cockpit-tools (owner's decision, below). The hand test with two real accounts per tool is still
+owed before a release (hand test pending). Docs, changelog and landing updated. Wave 2 (Cursor,
+Kiro) not started; Windsurf meets its stop condition (see the facts).
 
 HaryX manages Claude, Gemini, Antigravity and Codex accounts. This plan adds six more coding tools,
 in two waves:
@@ -95,6 +97,70 @@ Copilot's binary is proprietary and was not read.
   still works after that account signs out elsewhere.
 - The owner reads the live xAI consumer terms in a browser.
 - Everything on the Windows PC.
+
+## Clean-room facts from cockpit-tools (2026-12-15)
+
+The owner chose, on 2026-12-15, to read cockpit-tools (commit 4f83493, CC BY-NC-SA 4.0) **for facts
+only**: where each tool keeps its sign-in, item names, endpoints and field names. None of its code,
+structure or algorithms goes into HaryX (MIT), and the people who wrote HaryX's adapters did not read
+it; they worked from this section. "Confirmed" means a second source agrees (the tool's own source or
+docs, or this Mac).
+
+**Grok**
+- Confirmed: client id `b1a00492-073a-47ea-816f-4c329264a828` (grok-build `xai-grok-login/src/config.rs`);
+  the OAuth entry key is `https://auth.x.ai::<client_id>`.
+- Entry fields: `key`, `auth_mode`, `user_id`, `email`, `first_name`, `last_name`, `team_id`,
+  `principal_id`, `principal_type`, `refresh_token`, `expires_at`, and `oidc { oidc_issuer,
+  oidc_client_id }`. A switch replaces that one entry and keeps every other entry in the file.
+- Token endpoint `https://auth.x.ai/oauth2/token`, form body `grant_type=refresh_token`, `client_id`,
+  `refresh_token`. `invalid_grant` or 401 means the refresh token was spent (rotated elsewhere).
+- Billing request headers: `Authorization: Bearer <key>`, `X-XAI-Token-Auth: xai-grok-cli`,
+  `x-grok-client-version` (HaryX sends the installed `grok --version`), `x-userid`. Unified-billing
+  accounts (`config.isUnifiedBillingUser`) report from `sharedPool` / `weeklyCredits` /
+  `subscriptionCredits` / `includedCredits` instead of the top-level fields.
+- cockpit takes its own lock, not Grok's `auth.json.lock` flock, so it can race a refreshing `grok`.
+  HaryX keeps this plan's rule: take Grok's flock.
+
+**Copilot CLI**
+- cockpit only covers Copilot inside VS Code, so it adds nothing for the CLI.
+- Confirmed (docs.github.com): token in the keychain under service `copilot-cli`, plaintext in
+  `config.json` only without a keychain; `config.json` keeps `loggedInUsers`; `COPILOT_HOME` moves
+  the whole folder.
+- `copilot_internal/user`: `Authorization: token <gh token>`, `Accept: application/json`,
+  `X-GitHub-Api-Version: 2025-04-01`; reads `copilot_plan`, `quota_snapshots.premium_interactions`
+  (`entitlement`, `remaining`, `percent_remaining`, `unlimited`), `quota_reset_date`, and the free
+  tier's `limited_user_quotas` / `limited_user_reset_date`.
+- Decision: since the keychain account name is unknown, HaryX finds the live `copilot-cli` item by
+  service and keeps whatever account name it has, rather than writing a guessed one.
+
+**Zed**
+- Confirmed (zed `crates/client/src/client.rs`): macOS internet password, server `https://zed.dev`,
+  account = numeric user id, password = access token. Windows: generic credential, target
+  `zed:url=https://zed.dev`. cockpit restarts Zed after a swap.
+
+**Cursor** (wave 2)
+- Confirmed on this Mac (Cursor 3.12.30): `ItemTable` keys `cursorAuth/accessToken`,
+  `cursorAuth/refreshToken`, `cursorAuth/cachedEmail`, `cursorAuth/cachedSignUpType`,
+  `cursorAuth/stripeMembershipType` are plain text today. A "Cursor Safe Storage" keychain item
+  exists, so a move to encrypted storage is possible.
+- Refresh: JSON POST `https://api2.cursor.sh/oauth/token`; the response may or may not carry a new
+  refresh token. Usage: `GET https://cursor.com/api/usage-summary` with the session cookie.
+  `cursor-agent` storage: still unknown.
+
+**Windsurf / Devin** (wave 2) — **stop condition met**
+- The sign-in is also kept in safeStorage-encrypted `secret://` entries (keychain "Devin Safe
+  Storage" / DPAPI), and the `apiKey` is re-issued and bound to the machine on every switch, from a
+  long-lived `auth1` token. A parked `apiKey` cannot be swapped back in. Windsurf is dropped from
+  wave 2 unless a later spike finds the plain `windsurfAuthStatus` value is enough.
+
+**Kiro** (wave 2)
+- IDE file `~/.aws/sso/cache/kiro-auth-token.json`; Builder ID / Identity Center also need
+  `~/.aws/sso/cache/<clientIdHash>.json` (`clientId`, `clientSecret`, `scopes`).
+- Refresh: social `POST https://prod.us-east-1.auth.desktop.kiro.dev/refreshToken`; Builder ID / IdC
+  `POST https://oidc.{region}.amazonaws.com/token`. Refresh tokens rotate (lease mandatory, as planned).
+- Usage: `GET https://management.{region}.kiro.dev/Get-Usage-Limits?origin=AI_EDITOR&profileArn=…`
+  (`TokenType` header for IdC), fields `usageBreakdownList[]`, `nextDateReset`,
+  `subscriptionInfo.subscriptionTitle`. kiro-cli's `auth_kv`: still unknown.
 
 ## What each tool does with its sign-in
 
@@ -353,6 +419,16 @@ surface are in the table after the list.
    - Tasks 4–6 touch only their own adapter file and tests, so they are independent of each other.
 7. `[depends: 4,5,6][opus]` Feed rows, auto-switch policies (Grok, Copilot), alerts, and sync rows
    with the shared lease for Grok OAuth. Two-machine sync tests.
+   - Done (2026-12-15). `haryx ai --provider grok|copilot auto [on|off] [--threshold N]` (50–100,
+     default 95, off), kept in `providers/<id>/accounts.json`; `list` applies it, and so does the
+     wake agent every 5 minutes. A Grok target is refreshed first under the lease; one this
+     machine may not refresh is passed over. Alerts need no CLI change: the apps feed their
+     threshold alerts from the same `windows`. Sync rows carry `identity`, so a machine takes a
+     slot without the tool's server; a newer copy for the active slot waits in its slot while the
+     tool runs and goes live on the next look after it closes.
+   - The lease adds `leaseLive`: a machine where the Grok account is live takes the lease from one
+     that only parks it, since the tool there refreshes it anyway. Two machines using one Grok
+     account live at once is still not prevented (the Codex limit); the user guide must say so.
 8. `[depends: 7][sonnet]` macOS app: provider table rows and glyphs, the Add flow (terminal sign-in
    or "Sign in in Zed, then come back"), the quit-and-reopen confirmation, Auto-switch sections,
    alerts, Remove wording, and the desktop widget (Grok and Copilot).
@@ -431,8 +507,9 @@ difference if task 0 or 12 finds it untestable.
 - **Copilot tokens in sync.** A `gho_` token never expires and may carry GitHub scopes beyond
   Copilot, so a leaked sync key would expose the GitHub account, not just Copilot. The owner chose
   to sync it like the other static tokens (2026-12-14). The rows stay end-to-end encrypted, the
-  user guide names this. *(Task 7 checks what `remove` does to a synced row; if the row stays on
-  the server, the guide says so.)*
+  user guide names this. *(Task 7, done: `remove` drops the slot here only. Its row stays on the
+  server, so the other machines keep the account and its token, and this machine does not take it
+  back. The guide says so.)*
 - **Tokens in logs.** Never printed, logged or put in JSON; `keyHint` is 4 characters. Security review
   in tasks 11 and 21.
 

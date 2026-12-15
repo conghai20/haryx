@@ -220,7 +220,7 @@ only one provider shows.
 - **Setup profiles**: **This machine** shows every coding agent installed here (Claude Code, Codex,
   Gemini CLI, Antigravity, OpenCode, GitHub Copilot, Cursor, Windsurf) and which skills, MCP servers
   and plugins each can use, which it lacks and where two hold different copies; compare it with a
-  saved profile. Below it, your current `~/.claude` and saved profiles, with warnings (broken hooks,
+  saved profile. Open **Saved profiles** to compare your current `~/.claude` with saved profiles, with warnings (broken hooks,
   exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply,
   and roll back the last apply. Saved profiles are for Claude Code. **On the server** keeps up to 3
   saved profiles on your HaryX account (encrypted; secrets redacted, no history): **Upload to sync**

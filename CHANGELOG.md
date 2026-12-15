@@ -11,15 +11,13 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
 ### Added
 
 - Install global skills from a repository in Setup profiles on macOS and Windows or with
   `haryx ai profile agents`. Copy the install command, update or remove a recorded skill, or
   compare a hand-installed copy before adopting it. HaryX backs up copies before update and adoption.
-
-## [0.5.0] - 2026-12-15
-
-### Added
 
 - **Second brain: choose the GitHub sign-in and the repository** when setting up a new machine.
   `haryx brain auth --list` shows each GitHub sign-in this machine has (WeCoAp link, gh, kept
@@ -58,6 +56,11 @@ cannot be released without one. Sections, in this order, only when they have ent
     Credential Manager is not switched yet.
   - macOS only: Grok and Copilot rows in the desktop widget, because Windows 11 widgets need a
     packaged app.
+
+### Changed
+
+- Setup profiles on macOS and Windows now separates **This machine** from **Saved profiles**.
+  See the saved profile count and compare a snapshot with your live setup before applying it.
 
 ### Fixed
 

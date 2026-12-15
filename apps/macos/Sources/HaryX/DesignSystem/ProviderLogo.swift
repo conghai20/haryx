@@ -1,8 +1,10 @@
+import HaryXCore
 import SwiftUI
 
 /// Each provider's mark, drawn in one colour like the text beside it: Claude's starburst, Gemini's
 /// four-point sparkle, Antigravity's arch (both are Google's, so they need marks of their own to read
 /// apart at badge size), Codex's prompt (a chevron and a cursor),
+/// Grok's slashed ring, Copilot's goggles, Zed's Z,
 /// and a plain ring for a provider this build does not know. Geometry in a 24-unit square, the same
 /// paths Windows draws (`Icon.svelte`). `provider` is the feed's id.
 struct ProviderLogo: View {
@@ -16,6 +18,9 @@ struct ProviderLogo: View {
             case "gemini": Sparkle().fill()
             case "antigravity": Arch().stroke(style: stroke(2.4))
             case "codex": Prompt().stroke(style: stroke(2.4))
+            case "grok": Slash().stroke(style: stroke(2.4))
+            case "copilot": Goggles().stroke(style: stroke(2.4))
+            case "zed": Zee().stroke(style: stroke(2.4))
             default: Circle().inset(by: 4 * size / 24).stroke(style: stroke(2.4))
             }
         }
@@ -138,7 +143,48 @@ enum ProviderNames {
         case "gemini": "Gemini"
         case "antigravity": "Antigravity"
         case "codex": "Codex"
-        default: id.capitalized
+        default: SwapProviders.name(id) ?? id.capitalized
         }
+    }
+}
+
+/// Grok: a ring cut by a long diagonal.
+private struct Slash: Shape {
+    func path(in rect: CGRect) -> Path {
+        let u = rect.width / 24
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * u, y: rect.minY + y * u) }
+        var path = Path()
+        path.addEllipse(in: CGRect(x: rect.minX + 5 * u, y: rect.minY + 5 * u, width: 14 * u, height: 14 * u))
+        path.move(to: p(4, 20))
+        path.addLine(to: p(20, 4))
+        return path
+    }
+}
+
+/// Copilot: two round lenses joined by a bridge.
+private struct Goggles: Shape {
+    func path(in rect: CGRect) -> Path {
+        let u = rect.width / 24
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * u, y: rect.minY + y * u) }
+        var path = Path()
+        path.addEllipse(in: CGRect(x: rect.minX + 2.5 * u, y: rect.minY + 8 * u, width: 8 * u, height: 8 * u))
+        path.addEllipse(in: CGRect(x: rect.minX + 13.5 * u, y: rect.minY + 8 * u, width: 8 * u, height: 8 * u))
+        path.move(to: p(10.5, 12))
+        path.addLine(to: p(13.5, 12))
+        return path
+    }
+}
+
+/// Zed: a plain Z.
+private struct Zee: Shape {
+    func path(in rect: CGRect) -> Path {
+        let u = rect.width / 24
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * u, y: rect.minY + y * u) }
+        var path = Path()
+        path.move(to: p(5, 5))
+        path.addLine(to: p(19, 5))
+        path.addLine(to: p(5, 19))
+        path.addLine(to: p(19, 19))
+        return path
     }
 }

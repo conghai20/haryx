@@ -6,7 +6,7 @@ import Foundation
 /// own model from it (`Feed.Account.decodeExtras`).
 public enum Feed {
     /// Provider order everywhere a provider is listed; one the app does not know comes after these.
-    public static let order = ["claude", "gemini", "antigravity", "codex"]
+    public static let order = ["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"]
 
     public struct Payload: Decodable, Sendable {
         public let providers: [Provider]
@@ -40,6 +40,8 @@ public enum Feed {
     public struct AutoSwitch: Decodable, Equatable, Sendable {
         public let on: Bool
         public let threshold: Double?
+
+        public init(on: Bool, threshold: Double?) { self.on = on; self.threshold = threshold }
     }
 
     public struct Provider: Decodable, Equatable, Sendable, Identifiable {

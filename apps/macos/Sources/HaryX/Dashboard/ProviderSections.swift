@@ -205,6 +205,13 @@ struct ProviderAddActions: View {
             Button("Sign In with a Device Code…") { store.signInCodex(deviceCode: true) }
             Button("Add OpenAI API Key…") { router.open(.codex(.addKey)) }
             Button("Save Codex's Current Sign-In") { Task { _ = await store.codex.importCurrent() } }
+        case "grok":
+            Button("Sign In to Grok…") { store.signInSwap("grok") }
+            Button("Add Grok API Key…") { router.open(.swap(.addKey("grok"))) }
+        case "copilot":
+            Button("Sign In to GitHub Copilot…") { store.signInSwap("copilot") }
+        case "zed":
+            Button("Sign In to Zed…") { store.signInSwap("zed") }
         default:
             EmptyView()
         }

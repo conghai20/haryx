@@ -31,7 +31,7 @@ struct FeedInspector: View {
                 }
             }
             Section("Usage") {
-                if account.windows.isEmpty {
+                if account.windows.isEmpty, SwapProviders.readsUsage(account.provider) || !account.signedIn {
                     Text(FeedStatusLine.status(account).0 ?? "No reading yet").foregroundStyle(.secondary)
                 }
                 ForEach(account.windows, id: \.label) { w in

@@ -31,8 +31,21 @@ extension AppStore {
             guard let accounts else { return antigravity.apply(error: error) }
             antigravity.apply(typed(Antigravity.Account.self), autoSwitch: provider.autoSwitch?.on ?? false)
             DashboardRouter.shared.resolveOpenRow(antigravityHasAccount: !accounts.isEmpty)
+        case let id where SwapProviders.contains(id):
+            guard let accounts else { return }
+            handOutSwap(provider, accounts)
         default: break
         }
+    }
+
+    /// Grok, Copilot and Zed have no store: their notices and widget rows come straight from the feed.
+    /// Zed reads no usage, so it only has the signed-out notice.
+    private func handOutSwap(_ provider: Feed.Provider, _ accounts: [Feed.Account]) {
+        let previous = swapSeen[provider.id] ?? []
+        swapSeen[provider.id] = accounts
+        notifier.handle(NotificationRules.feed(name: provider.name, previous: previous, current: accounts),
+                        scope: .feed(provider.id))
+        publishFeedWidget(provider.id, accounts)
     }
 
     /// At launch: every provider, Antigravity (whose read calls Google per account) after the others.
@@ -161,6 +174,7 @@ extension AppStore {
         switch a.provider {
         case "codex": !a.isAPIKey
         case "antigravity": true
+        case let id where SwapProviders.contains(id): !a.signedIn && !a.isAPIKey
         default: false
         }
     }
@@ -178,6 +192,7 @@ extension AppStore {
         switch a.provider {
         case "codex": if let t = codexAccount(a) { await codex.switchTo(t) }
         case "gemini": if let t = geminiAccount(a) { await gemini.makeDefault(t) }
+        case let id where SwapProviders.contains(id): await switchSwap(a)
         default: if let error = await feed.run(a.provider, ["switch", String(a.num)]) { flash(error, error: true) }
         }
     }
@@ -186,6 +201,7 @@ extension AppStore {
         switch a.provider {
         case "codex": if let t = codexAccount(a) { signInCodex(again: t) }
         case "antigravity": if let t = antigravityAccount(a) { signInAntigravity(t) }
+        case let id where SwapProviders.contains(id): signInSwap(id, again: a)
         default: break
         }
     }
@@ -206,6 +222,7 @@ extension AppStore {
         case "codex": codexAccount(a).map { .codex(.rename($0)) }
         case "gemini": geminiAccount(a).map { .gemini(.rename($0)) }
         case "antigravity": antigravityAccount(a).map { .antigravity(.rename($0)) }
+        case let id where SwapProviders.contains(id): .swap(.rename(a))
         default: nil
         }
     }
@@ -216,6 +233,7 @@ extension AppStore {
         case "codex": "HaryX deletes its saved copy of this sign-in. The sign-in Codex uses now is left alone."
         case "gemini": "HaryX forgets this account and its stored key."
         case "antigravity": "Removes the account and its Antigravity profile: its sign-in, conversations and settings on this Mac."
+        case let id where SwapProviders.contains(id): SwapProviders.removeMessage
         default: "HaryX forgets this account."
         }
     }
@@ -242,13 +260,14 @@ extension AppStore {
 
 /// A Gemini, Antigravity or Codex sheet, opened from anywhere through the router.
 enum ProviderSheet: Identifiable {
-    case codex(CodexSheet), gemini(GeminiSheet), antigravity(AntigravitySheet)
+    case codex(CodexSheet), gemini(GeminiSheet), antigravity(AntigravitySheet), swap(SwapSheet)
 
     var id: String {
         switch self {
         case .codex(let s): "codex-\(s.id)"
         case .gemini(let s): "gemini-\(s.id)"
         case .antigravity(let s): "antigravity-\(s.id)"
+        case .swap(let s): "swap-\(s.id)"
         }
     }
 }
@@ -264,6 +283,7 @@ private struct ProviderSheets: ViewModifier {
                 case .codex(let s): CodexSheetView(sheet: s)
                 case .gemini(let s): GeminiSheetView(sheet: s)
                 case .antigravity(let s): AntigravitySheetView(sheet: s) { store.signInAntigravity($0) }
+                case .swap(let s): SwapSheetView(sheet: s)
                 }
             }
             .confirmationDialog("Remove \(router.removing?.label ?? "")?",

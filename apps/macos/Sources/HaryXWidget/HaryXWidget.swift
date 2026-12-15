@@ -71,8 +71,12 @@ struct AccountUsage: View {
                 if row.isActive { Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(.green) }
                 Text(row.name).font(.caption.weight(.semibold)).lineLimit(1).truncationMode(.middle)
             }
-            UsageBar(label: "5-hour", pct: row.fivePct, resetsAt: compact ? nil : row.fiveResetsAt)
-            UsageBar(label: "Week", pct: row.weekPct, resetsAt: compact ? nil : row.weekResetsAt)
+            if row.isMonthly {
+                UsageBar(label: "Month", pct: row.monthPct, resetsAt: compact ? nil : row.monthResetsAt)
+            } else {
+                UsageBar(label: "5-hour", pct: row.fivePct, resetsAt: compact ? nil : row.fiveResetsAt)
+                UsageBar(label: "Week", pct: row.weekPct, resetsAt: compact ? nil : row.weekResetsAt)
+            }
         }
     }
 }
@@ -80,6 +84,7 @@ struct AccountUsage: View {
 struct HaryXWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: UsageEntry
+    static let largeRows = 6
 
     var body: some View {
         Group {
@@ -87,6 +92,11 @@ struct HaryXWidgetView: View {
                 switch family {
                 case .systemSmall:
                     AccountUsage(row: rows[0])
+                case .systemLarge:
+                    // Room for Grok's and Copilot's rows after the Claude ones.
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], alignment: .leading, spacing: 12) {
+                        ForEach(rows.prefix(Self.largeRows)) { AccountUsage(row: $0, compact: true) }
+                    }
                 default:
                     HStack(alignment: .top, spacing: 12) {
                         ForEach(rows.prefix(2)) { AccountUsage(row: $0, compact: true) }
@@ -106,8 +116,8 @@ struct HaryXUsageWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "dev.haryx.usage", provider: UsageProvider()) { HaryXWidgetView(entry: $0) }
             .configurationDisplayName("Claude usage")
-            .description("5-hour and weekly usage of your Claude accounts.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .description("5-hour and weekly usage of your Claude accounts, then Grok's and GitHub Copilot's monthly usage.")
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

@@ -19,8 +19,8 @@ private func contract(_ name: String) throws -> Data {
 }
 
 @Test func theAddMenuSkipsHiddenProviders() {
-    #expect(ProviderRules.addMenu(hidden: []) == ["claude", "gemini", "antigravity", "codex"])
-    #expect(ProviderRules.addMenu(hidden: ["gemini", "claude"]) == ["antigravity", "codex"])
+    #expect(ProviderRules.addMenu(hidden: []) == ["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"])
+    #expect(ProviderRules.addMenu(hidden: ["gemini", "claude"]) == ["antigravity", "codex", "grok", "copilot", "zed"])
 }
 
 @Test func aFoldedSummaryCountsAccountsAtAndNearTheirLimit() {

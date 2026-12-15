@@ -132,12 +132,16 @@ public enum NotificationRules {
 
 extension NotificationRules {
     /// Which list a notice came from, so one list's snapshot never re-arms the other's notices.
-    public enum Scope: Sendable, Hashable { case claude, codex }
+    public enum Scope: Sendable, Hashable { case claude, codex, feed(String) }
 
-    /// `<kind>:codex:<identity>…` is Codex's; every other key is Claude's.
+    /// `<kind>:codex:<identity>…` is Codex's, `<kind>:grok:<num>…` Grok's (any `SwapProviders` id);
+    /// every other key is Claude's.
     public static func scope(of key: String) -> Scope {
         let parts = key.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
-        return parts.count > 1 && parts[1] == "codex" ? .codex : .claude
+        guard parts.count > 1 else { return .claude }
+        if parts[1] == "codex" { return .codex }
+        if SwapProviders.contains(String(parts[1])) { return .feed(String(parts[1])) }
+        return .claude
     }
 
     /// Codex readings through the same rules as Claude's: the active account's 5-hour and weekly

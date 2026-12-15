@@ -143,7 +143,7 @@ private struct LeadAccount: View {
                 Spacer(minLength: 0)
                 FeedPrimaryAction(account: account, prominent: true).controlSize(.small)
             }
-            if account.windows.isEmpty {
+            if account.windows.isEmpty, SwapProviders.readsUsage(account.provider) || !account.signedIn {
                 Text(FeedStatusLine.status(account).0 ?? "No reading yet").font(.callout)
                     .foregroundStyle(account.signedIn ? .secondary : Brand.warn)
             }

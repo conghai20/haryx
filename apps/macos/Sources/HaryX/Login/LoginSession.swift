@@ -25,6 +25,8 @@ final class LoginSession: Identifiable {
         case install(ToolInstall)
         /// `haryx ai --provider antigravity login N --until-signed-in`: agy's own Google sign-in.
         case antigravitySignIn
+        /// `haryx ai --provider grok|copilot|zed add`: the tool's own sign-in (`SwapProviders`).
+        case swapSignIn(String)
     }
 
     /// The pause between a typed line and its Return. Claude Code reads a long burst of input (a
@@ -163,7 +165,7 @@ final class LoginSession: Identifiable {
         masterFD = -1
         if state.isRunning {
             switch kind {
-            case .signIn, .antigravitySignIn:
+            case .signIn, .antigravitySignIn, .swapSignIn:
                 state = status == 0
                     ? .succeeded(transcript.successMessage ?? "Nothing was changed.")
                     : .failed(transcript.failureMessage)

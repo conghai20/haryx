@@ -175,6 +175,10 @@ struct MenuBarPanel: View {
             mini("Run picks most quota", Binding(get: { store.antigravity.autoSwitch },
                                                   set: { on in Task { await store.antigravity.setAutoSwitch(on) } }),
                  help: "Run without an account starts as the one with the most quota left")
+        case let id where SwapProviders.autoSwitchIds.contains(id):
+            let auto = store.swapAuto(id)
+            mini("Auto-switch", Binding(get: { auto.on }, set: { on in Task { await store.setSwapAuto(id, on: on) } }),
+                 help: SwapProviders.autoSwitchHelp(name: store.providerName(id), threshold: auto.threshold ?? SwapProviders.defaultThreshold))
         default:
             hiddenSwitch
         }

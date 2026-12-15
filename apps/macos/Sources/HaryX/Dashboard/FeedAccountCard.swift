@@ -101,7 +101,7 @@ struct FeedReading: View {
         let week = other?.kind == "sevenDay" ? other : lead?.kind == "sevenDay" ? lead : nil
         // A model window's group goes on the status line: beside the figure only its span fits.
         let leadSpan = lead.map { $0.group == nil ? $0.label : $0.label.components(separatedBy: " · ").last ?? $0.label }
-        CardReading(lead: lead?.usage(), leadLabel: leadSpan ?? (account.windows.isEmpty ? "No limits read" : "—"),
+        CardReading(lead: lead?.usage(), leadLabel: leadSpan ?? (account.windows.isEmpty && SwapProviders.readsUsage(account.provider) ? "No limits read" : "—"),
                     // The same model group is said once, on the status line.
                     other: other?.usage(), otherTitle: (other?.group == lead?.group ? other?.shortLabel : other?.label) ?? "—",
                     otherSeconds: other?.seconds ?? UsageWindow.sevenDaySeconds,
@@ -127,6 +127,7 @@ struct FeedStatusLine: View {
         if a.disabled { return ("Off: out of rotation", false) }
         if let error = a.usageError { return (error, true) }
         if a.isAtLimit { return (LimitCopy.atLimitUntil(a.limitResetsAt), false) }
+        if a.windows.isEmpty, !SwapProviders.readsUsage(a.provider) { return (nil, false) }
         if a.windows.isEmpty { return (a.isAPIKey ? "API key: billed per token, no 5-hour or weekly limit" : "No reading yet", false) }
         if let stale = a.windows.first(where: \.stale) { return ("\(stale.label): last reading shown", false) }
         if let group = a.tightest?.group { return ("Closest to its limit: \(group)", false) }

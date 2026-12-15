@@ -13,6 +13,7 @@ mod mcp;
 mod plugins;
 pub mod share;
 mod skills;
+pub use skills::folder_hash;
 pub mod spec;
 
 use std::collections::BTreeMap;
@@ -195,19 +196,15 @@ pub fn read(env: &AgentEnv) -> Inventory {
     Inventory {
         agents,
         not_installed,
-        items: group(found, &origins, env),
+        items: group(found, &origins),
     }
 }
 
 /// Group copies by (kind, name); per agent the first copy wins.
-fn group(
-    found: Vec<(AgentId, Found)>,
-    origins: &BTreeMap<String, String>,
-    env: &AgentEnv,
-) -> Vec<Item> {
+fn group(found: Vec<(AgentId, Found)>, origins: &BTreeMap<String, String>) -> Vec<Item> {
     let mut items: BTreeMap<(Kind, String), Item> = BTreeMap::new();
     let mut seen: BTreeMap<(Kind, String, AgentId), PathBuf> = BTreeMap::new();
-    let shared = format!("{}/", env.tilde(&env.agents_skills()));
+
     for (agent, f) in found {
         let key = (f.kind, f.name.clone());
         let item = items.entry(key).or_insert_with(|| Item {
@@ -231,7 +228,7 @@ fn group(
             }
             None => {
                 seen.insert((f.kind, f.name.clone(), agent), f.real.clone());
-                if f.kind == Kind::Skill && f.source.starts_with(&shared) {
+                if f.kind == Kind::Skill && matches!(f.via.as_str(), "own" | "shared") {
                     item.origin = origins.get(&f.name).cloned();
                 }
                 item.agents.push(Entry {

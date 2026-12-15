@@ -436,6 +436,29 @@ and the plan says which file it goes into. A file with comments (Copilot's or VS
 never rewritten: the plan shows the block to paste yourself. Skills that come from a plugin or ship
 with an agent are not shared.
 
+**Install and manage global skills.** Install [Node.js](https://nodejs.org) 20 or newer first.
+In **Setup profiles → This machine**, select **Skills → Install skill…**. Enter a trusted
+`owner/repo` or HTTPS repository URL. Leave names blank for all skills or separate names with
+commas. All installed agents start selected. Agents that read the same shared folder may see
+the same skills even when unticked. HaryX checks the names in a temporary home before installing.
+If any name already exists, select that row instead or install only the new names.
+
+Select a skill to copy its install command or choose **Update**. **Remove…** lists the agents
+that will lose it. For a hand-installed skill, choose **Set source…**, verify the suggested
+repository if there is one, then choose **Compare**. **Adopt** replaces local changes and
+records the source. Update and adoption save the original copies under the HaryX store’s
+`profiles/.backups` directory. The install window prints the path. Each backup’s `paths.json`
+lists the original locations in order, starting at folder `0`. Restore a copy manually from there.
+Manage built-in and plugin skills through their original installer.
+
+```sh
+haryx ai profile agents install owner/repo --skill example --to claude-code
+haryx ai profile agents update example
+haryx ai profile agents remove example --yes
+haryx ai profile agents adopt local-skill owner/repo --dry-run
+haryx ai profile agents adopt local-skill owner/repo --yes
+```
+
 In the app, select a row in **This machine** and use **Add to …** or **Replace …'s copy** in the
 side panel, or open an agent's column heading for **Copy the skills … lacks** (MCP servers on that tab). The
 key under the table says what each mark means, and the arrow keys move through the rows. A preview comes first, and

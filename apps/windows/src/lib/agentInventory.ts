@@ -40,6 +40,8 @@ export interface InventoryItem {
   kind: ItemKind;
   name: string;
   origin: string | null;
+  install?: string;
+  sourceHint?: string;
   agents: InventoryEntry[];
   shadowed: { agent: string; source: string }[];
 }

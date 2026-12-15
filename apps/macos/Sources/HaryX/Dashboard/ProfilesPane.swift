@@ -83,13 +83,16 @@ struct ProfilesPane: View {
             }
         }
         .paneFrame()
+        .sheet(item: $agents.skillSheet) { mode in
+            SkillSheet(mode: mode, model: agents)
+        }
         .sheet(item: $agents.share) { request in
             AgentShareSheet(request: request, model: agents) { agents.share = nil }
         }
         .inspector(isPresented: Binding(get: { agents.selection != nil }, set: { if !$0 { agents.selection = nil } })) {
             Group {
                 if let inventory = agents.inventory, let item = agents.selection {
-                    AgentItemInspector(inventory: inventory, item: item) { agents.share = $0 }
+                    AgentItemInspector(inventory: inventory, item: item, model: agents) { agents.share = $0 }
                 } else {
                     ContentUnavailableView("Select a row", systemImage: "tablecells")
                 }

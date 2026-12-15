@@ -19,6 +19,10 @@ profiles carry every agent's setup (`other-agents`) so machines compare and appl
 agent. Still to do for both parts: a hand test on Windows, Windsurf on a real install. Plans:
 [agent-inventory-plan.md](agent-inventory-plan.md), [agent-share-plan.md](agent-share-plan.md).
 
+Part 3 adds global skill installation, updates, removal and adoption through `npx skills` on the
+CLI, macOS and Windows. Manual Windows dialog testing remains open. See
+[skill-install-plan.md](skill-install-plan.md).
+
 ## Continue a session on another account
 When the account of a `haryx run` session runs out, end that stuck session and resume the same
 conversation on another account in one click, in its group first. A plain `claude` session needs

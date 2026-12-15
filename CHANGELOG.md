@@ -11,6 +11,12 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- Install global skills from a repository in Setup profiles on macOS and Windows or with
+  `haryx ai profile agents`. Copy the install command, update or remove a recorded skill, or
+  compare a hand-installed copy before adopting it. HaryX backs up copies before update and adoption.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added

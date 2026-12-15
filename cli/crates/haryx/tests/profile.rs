@@ -801,3 +801,133 @@ fn other_agents_from_a_profile_are_confined_listed_and_never_written_through_lin
         "rollback puts the link back"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn skill_lifecycle() {
+    let m = Machine::new();
+    m.write("skills/demo/SKILL.md", "https://github.com/a/b");
+    m.stub(
+        "npx",
+        r#"
+set -eu
+test "$HOME" = "$USERPROFILE" || exit 12
+mkdir -p "$HOME/.claude/skills/demo"
+printf https://github.com/a/b > "$HOME/.claude/skills/demo/SKILL.md"
+"#,
+    );
+    let read = || {
+        serde_json::from_str::<Value>(&m.ok(&["agents", "--json"]).out).unwrap()["items"][0].clone()
+    };
+    assert_eq!(read()["sourceHint"], "a/b");
+    assert!(read().get("install").is_none());
+    for args in [
+        &["agents", "update", "demo"][..],
+        &["agents", "remove", "demo", "--yes"],
+        &["agents", "install", "a/b"],
+        &[
+            "agents",
+            "install",
+            "a/b",
+            "--skill",
+            "demo",
+            "--to",
+            "claude-code",
+        ],
+    ] {
+        assert_ne!(m.run_env(args, &[]).code, 0)
+    }
+    let compare = || {
+        serde_json::from_str::<Value>(
+            &m.ok(&["agents", "adopt", "demo", "a/b", "--dry-run", "--json"])
+                .out,
+        )
+        .unwrap()
+    };
+    assert_eq!(compare(), json!({"same":true,"backup":null}));
+    m.write("skills/demo/SKILL.md", "local");
+    assert_eq!(compare()["same"], false);
+    m.stub(
+        "npx",
+        r#"
+set -eu
+if [ "$HOME" != "$REAL" ]; then
+ mkdir -p "$HOME/.claude/skills/demo"
+ echo fetched > "$HOME/.claude/skills/demo/SKILL.md"
+else
+ test "$*" = "skills add a/b -g -y --skill demo --agent claude-code"
+ find "$HOME/store" -name SKILL.md | grep demo >/dev/null
+ echo replaced > "$HOME/.claude/skills/demo/SKILL.md"
+fi
+"#,
+    );
+    let result = m.ok_env(
+        &["agents", "adopt", "demo", "a/b", "--yes", "--json"],
+        &[("REAL", m.home().to_str().unwrap())],
+    );
+    let doc: Value = serde_json::from_str(&result.out).unwrap();
+    let backup = Path::new(doc["backup"].as_str().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(backup.join("0/demo/SKILL.md")).unwrap(),
+        "local"
+    );
+    std::fs::create_dir_all(m.home().join(".agents")).unwrap();
+    std::fs::write(
+        m.home().join(".agents/.skill-lock.json"),
+        r#"{"skills":{"demo":{"source":"a/b"}}}"#,
+    )
+    .unwrap();
+    assert_eq!(read()["install"], "npx skills add a/b --skill demo -g -y");
+    m.stub("npx", "exit 17");
+    let failed = m.run_env(&["agents", "update", "demo"], &[]);
+    assert_eq!(failed.code, 17);
+    assert!(failed.err.contains("Backup:"));
+    assert_ne!(m.run_env(&["agents", "remove", "demo"], &[]).code, 0);
+    m.stub("npx", r#"test "$*" = "skills remove demo -g -y""#);
+    m.ok(&["agents", "remove", "demo", "--yes"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn refuses_external_skill_managers_and_untrusted_arguments() {
+    let m = Machine::new();
+    m.stub("codex", "");
+    m.stub("npx", "exit 91");
+    let plugin = m.claude().join("plugins/cache/vendor/tools/1");
+    m.write(
+        "plugins/cache/vendor/tools/1/skills/plugin-demo/SKILL.md",
+        "external",
+    );
+    m.write(
+        "plugins/installed_plugins.json",
+        &json!({"version":2,"plugins":{"tools@vendor":[{"installPath":plugin}]}}).to_string(),
+    );
+    m.write(
+        "settings.json",
+        r#"{"enabledPlugins":{"tools@vendor":true}}"#,
+    );
+    let codex = m.home().join(".codex");
+    let builtin = codex.join("skills/.system/system-demo");
+    std::fs::create_dir_all(&builtin).unwrap();
+    std::fs::write(builtin.join("SKILL.md"), "builtin").unwrap();
+    for name in ["system-demo", "plugin-demo"] {
+        let result = m.run_env(
+            &["agents", "adopt", name, "a/b", "--yes"],
+            &[("CODEX_HOME", codex.to_str().unwrap())],
+        );
+        assert!(
+            result.err.contains("built in or managed by a plugin"),
+            "{}",
+            result.err
+        );
+    }
+    for args in [
+        &["agents", "install", "a/b&&x"][..],
+        &["agents", "install", "a/b", "--skill", "a&b"],
+        &["agents", "adopt", "demo", "a/b", "--dry-run", "--yes"],
+        &["agents", "remove", "demo"],
+    ] {
+        let result = m.run_env(args, &[]);
+        assert!(![0, 91].contains(&result.code));
+    }
+}

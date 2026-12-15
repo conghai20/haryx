@@ -15,6 +15,7 @@ final class AgentInventoryModel {
     var query = ""
     var selection: AgentInventory.Item?
     /// The share being previewed in its sheet.
+    var skillSheet: SkillSheet.Mode?
     var share: AgentShareRequest?
     /// The last share applied, until it is undone or dismissed.
     var shared: AgentSharePlan?
@@ -67,7 +68,13 @@ struct AgentInventorySection: View {
                 Text("No coding agent found on this Mac.").foregroundStyle(.secondary)
             } else {
                 if let shared = model.shared { sharedNotice(shared) }
-                controls
+                HStack {
+                    controls
+                    if model.kind == "skill" {
+                        Spacer()
+                        Button("Install skill…") { model.skillSheet = .install }
+                    }
+                }
                 Toggle(isOn: $model.onlyGaps) {
                     Text("Only gaps")
                     Text("Rows where an agent lacks the item or has a different copy")

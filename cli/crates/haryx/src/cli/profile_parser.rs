@@ -86,6 +86,7 @@ pub enum ProfileAction {
         list: bool,
     },
     Agents(AgentsQuery),
+    Skill(SkillVerb),
     Share(ShareQuery),
 }
 
@@ -276,6 +277,8 @@ enum Verb {
 
 #[derive(Subcommand, Debug)]
 enum AgentsVerb {
+    #[command(flatten)]
+    Skill(SkillVerb),
     /// Give an agent the skills and MCP servers another agent has (backup first; undo with rollback)
     Share {
         /// The agent to give them to
@@ -298,6 +301,37 @@ enum AgentsVerb {
         dry_run: bool,
         /// Do not ask for confirmation
         #[arg(long, short = 'y')]
+        yes: bool,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Subcommand, Debug, Clone, PartialEq, Eq)]
+pub enum SkillVerb {
+    /// Install global skills from owner/repo or an HTTPS repository
+    Install {
+        source: String,
+        #[arg(long)]
+        skill: Vec<String>,
+        #[arg(long,value_parser=parse_agent)]
+        to: Vec<AgentId>,
+    },
+    /// Back up and reinstall a skill from its recorded source
+    Update { name: String },
+    /// Remove a global skill from all agents
+    Remove {
+        name: String,
+        #[arg(long, required = true)]
+        yes: bool,
+    },
+    /// Compare or back up and register a hand-installed skill
+    Adopt {
+        name: String,
+        source: String,
+        #[arg(long, required_unless_present = "yes", conflicts_with = "yes")]
+        dry_run: bool,
+        #[arg(long)]
         yes: bool,
         #[arg(long)]
         json: bool,
@@ -336,6 +370,10 @@ Examples:
   {ai} profile apply work --prune            make ~/.claude match 'work' (history kept)
   {ai} profile rollback                      undo the last apply
   {ai} profile agents --gaps                 what each coding agent here lacks
+  {ai} profile agents install Leonxlnx/taste-skill --skill gpt-taste --to codex
+  {ai} profile agents update gpt-taste
+  {ai} profile agents remove gpt-taste --yes
+  {ai} profile agents adopt gpt-taste Leonxlnx/taste-skill --dry-run
   {ai} profile agents share --to antigravity --dry-run   what giving it all would write
 
 Secrets: placeholders ${HARYX_SECRET_NAME} are filled from the profile, then from the environment
@@ -494,6 +532,10 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
                 json,
             })
         }
+        Verb::Agents {
+            action: Some(AgentsVerb::Skill(skill)),
+            ..
+        } => ProfileAction::Skill(skill),
         Verb::Agents {
             agent,
             kind,

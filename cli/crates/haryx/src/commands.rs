@@ -19,6 +19,7 @@ mod privacy;
 mod profile;
 mod profile_agents;
 mod profile_share;
+mod profile_skill;
 mod profile_view;
 mod sessions;
 mod statusline;

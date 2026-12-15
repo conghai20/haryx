@@ -48,6 +48,9 @@ private struct SecondBrainConfigured: View {
         if let error = status.error {
             Section { BrainErrorBlock(brain: brain, error: error, failedSyncs: status.failedSyncs) }
         }
+        if !status.allSkippedFiles.isEmpty, let path = status.path {
+            Section { BrainSkippedBlock(vault: path, files: status.allSkippedFiles) }
+        }
         Section("Sync") { sync }
         Section("Connections") { SecondBrainConnections(brain: brain, status: status) }
         Section("Vault") { vault }

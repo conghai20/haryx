@@ -9,8 +9,23 @@ public struct BrainStatus: Decodable, Sendable, Equatable {
         public let reason: String
     }
 
+    /// A file the sync left out (`skippedFiles[]`): it stays on this machine.
+    public struct SkippedFile: Decodable, Sendable, Equatable {
+        public let path: String
+        /// 0 when not known.
+        public let bytes: Int64
+        /// `too-large`, `too-large-for-lfs`, `unreadable` or `notion-link`.
+        public let reason: String
+
+        public init(path: String, bytes: Int64, reason: String) {
+            self.path = path
+            self.bytes = bytes
+            self.reason = reason
+        }
+    }
+
     public struct Failure: Decodable, Sendable, Equatable {
-        /// `auth`, `lfs-quota`, `git-missing`, `lfs-missing`, `network` or `other`.
+        /// `auth`, `lfs-quota`, `git-missing`, `lfs-missing`, `network`, `too-large` or `other`.
         public let kind: String
         public let message: String
     }
@@ -41,6 +56,8 @@ public struct BrainStatus: Decodable, Sendable, Equatable {
     public let obsidian: String
     public let failedSyncs: Int
     public let error: Failure?
+    /// Files the last sync left out; nil from a CLI older than the field.
+    public let skippedFiles: [SkippedFile]?
     /// Notion kept in step with the vault; nil from a CLI older than connections.
     public let connections: Connections?
 
@@ -63,12 +80,18 @@ public struct BrainStatus: Decodable, Sendable, Equatable {
         public let pages: Int
         public let pullOnly: [String]
         public let error: String?
+        /// Notion files not copied into the vault; nil from a CLI older than the field.
+        public let skippedFiles: [SkippedFile]?
     }
 
     public var isSyncing: Bool { state == "syncing" }
     public var isPaused: Bool { state == "paused" }
     public var scheduleOn: Bool { schedule == "on" }
     public var agentsOn: Bool { !agentsLinked.isEmpty }
+    /// The vault's skipped files, then Notion's.
+    public var allSkippedFiles: [SkippedFile] {
+        (skippedFiles ?? []) + (connections?.notion.skippedFiles ?? [])
+    }
 }
 
 /// `brain open --json`: `{"ok":true,"opened":"vault"|"app"|"download"}`.
@@ -191,6 +214,7 @@ public enum Brain {
         case "git-missing": "Git isn't installed"
         case "lfs-missing": "Git LFS isn't installed"
         case "network": "Couldn't reach GitHub"
+        case "too-large": "GitHub refused a file over 100 MB"
         default: "The last sync failed"
         }
     }
@@ -220,6 +244,23 @@ public enum Brain {
     /// "Cursor skipped: cannot write ~/.cursor/skills".
     public static func skippedLine(_ skipped: BrainStatus.Skipped) -> String {
         "\(agentName(skipped.agent)) skipped: \(skipped.reason)"
+    }
+
+    /// "video.mov (150.0 MB)", or the bare path when the size is not known.
+    public static func skippedName(_ file: BrainStatus.SkippedFile) -> String {
+        file.bytes > 0 ? "\(file.path) (\(String(format: "%.1f MB", Double(file.bytes) / 1_000_000)))" : file.path
+    }
+
+    /// Why a file was left out, and what follows from it (the CLI's `brain status` says the same).
+    public static func skippedReason(_ reason: String) -> String {
+        switch reason {
+        case "too-large":
+            "Over GitHub's 100 MB limit for a file, so it stays on this machine. Store its type in Git LFS (.gitattributes) or move it out of the vault."
+        case "too-large-for-lfs": "Over Git LFS's 2 GB limit for a file, so it stays on this machine."
+        case "unreadable": "Git can't read it (permissions or a locked file)."
+        case "notion-link": "Not copied from Notion; the note keeps Notion's link, which expires within the hour."
+        default: "Left out of the sync."
+        }
     }
 
     /// Why Set up is still disabled: the first step not done, or nil when all three are.
@@ -309,13 +350,31 @@ public struct BrainNoticeMemory: Codable, Sendable, Equatable {
     public var failingNotified = false
     /// A notice went out for the current sign-in error.
     public var authNotified = false
+    /// Skipped files already notified (each once while it stays skipped).
+    public var skippedFiles: [String] = []
+    /// The urgent error kind (`lfs-quota`, `too-large`) already notified.
+    public var urgentKind: String?
 
     public init() {}
+
+    /// Fields added later decode as absent, so an upgrade keeps what was notified before.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        conflicts = try c.decodeIfPresent([String].self, forKey: .conflicts) ?? []
+        failingNotified = try c.decodeIfPresent(Bool.self, forKey: .failingNotified) ?? false
+        authNotified = try c.decodeIfPresent(Bool.self, forKey: .authNotified) ?? false
+        skippedFiles = try c.decodeIfPresent([String].self, forKey: .skippedFiles) ?? []
+        urgentKind = try c.decodeIfPresent(String.self, forKey: .urgentKind)
+    }
 }
 
 extension NotificationRules {
     /// Failed syncs in a row before "sync keeps failing" fires, once per streak.
     public static let brainFailingStreak = 3
+    /// Errors that will not clear by retrying: notified on the first failure.
+    public static let brainUrgentKinds: Set<String> = ["lfs-quota", "too-large"]
+    /// More newly skipped files than this notify as one notice.
+    public static let brainSkippedNoticeLimit = 3
 
     /// Diffs a status against what was last notified: a conflict in a note not seen before, the
     /// third failed sync in a row, a sign-in error that just appeared. Returns the notices and the
@@ -331,8 +390,15 @@ extension NotificationRules {
                                   body: "Remove the conflict markers; pushes are held until then."))
         }
         next.conflicts = s.conflicts
+        next.urgentKind = s.error.map(\.kind).flatMap { brainUrgentKinds.contains($0) ? $0 : nil }
+        if let kind = next.urgentKind, kind != memory.urgentKind {
+            notices.append(Notice(key: "brain:\(kind)", category: .brain,
+                                  title: "Second brain: \(Brain.errorHeadline(kind))",
+                                  body: s.error?.message ?? "Open Second brain to fix it."))
+        }
         next.failingNotified = s.failedSyncs >= brainFailingStreak
-        if next.failingNotified, !memory.failingNotified {
+        // An urgent error was notified on its first failure; the streak would say it again.
+        if next.failingNotified, !memory.failingNotified, next.urgentKind == nil {
             notices.append(Notice(key: "brain:failing", category: .brain, title: "Second brain: sync keeps failing",
                                   body: s.error?.message ?? "The last \(s.failedSyncs) syncs failed."))
         }
@@ -341,6 +407,23 @@ extension NotificationRules {
             notices.append(Notice(key: "brain:auth", category: .brain, title: "Second brain: sign in to GitHub",
                                   body: "Open Second brain to choose a way in."))
         }
+        notices += skippedNotices(s.allSkippedFiles, notified: Set(memory.skippedFiles))
+        next.skippedFiles = s.allSkippedFiles.map(\.path)
         return (notices, next)
+    }
+
+    /// One notice per newly skipped file, or one for all of them past the limit.
+    static func skippedNotices(_ files: [BrainStatus.SkippedFile], notified: Set<String>) -> [Notice] {
+        let fresh = files.filter { !notified.contains($0.path) }
+        if fresh.count > brainSkippedNoticeLimit {
+            return [Notice(key: "brain:skipped", category: .brain,
+                           title: "Second brain: \(fresh.count) files left out of the sync",
+                           body: "Everything else syncs. Open Second brain to see which.")]
+        }
+        return fresh.map { file in
+            Notice(key: "brain:skipped:\(file.path)", category: .brain,
+                   title: "Second brain: \(Brain.skippedName(file)) left out",
+                   body: Brain.skippedReason(file.reason))
+        }
     }
 }

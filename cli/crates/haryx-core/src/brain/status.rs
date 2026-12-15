@@ -5,10 +5,11 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::config::{BrainConfig, BrainState, SkippedAgent, SyncFailure};
+use super::config::{BrainConfig, BrainState, SkippedAgent, SkippedFile, SyncFailure};
 use super::connection;
 use super::git::Git;
 use super::obsidian::ObsidianState;
+use super::stage::still_skipped;
 use super::sync::{count, is_syncing, with_markers};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +49,8 @@ pub struct BrainStatus {
     pub obsidian: ObsidianState,
     pub failed_syncs: u32,
     pub error: Option<SyncFailure>,
+    /// Files the last sync left out (too large, unreadable); still in the folder.
+    pub skipped_files: Vec<SkippedFile>,
     /// Notion, mirroring the vault itself.
     pub connections: Connections,
 }
@@ -79,6 +82,8 @@ pub struct ConnectionStatus {
     /// Notes HaryX writes to the vault but never sends back.
     pub pull_only: Vec<String>,
     pub error: Option<String>,
+    /// Notion files the last step here could not copy into the vault.
+    pub skipped_files: Vec<SkippedFile>,
 }
 
 /// What a connection's status reads besides the map: the runner and this machine's last step.
@@ -136,6 +141,10 @@ pub fn connection_status(
             (runs_here && !inputs.has_token)
                 .then(|| format!("{} has no token on this machine", inputs.service.label()))
         }),
+        skipped_files: here
+            .filter(|_| runs_here)
+            .map(|h| h.skipped_files.clone())
+            .unwrap_or_default(),
     }
 }
 
@@ -179,6 +188,7 @@ pub fn status(inputs: Inputs<'_>) -> BrainStatus {
         obsidian,
         failed_syncs: state.failed_syncs,
         error: state.error.clone(),
+        skipped_files: Vec::new(),
         connections: Connections::default(),
     };
     let Some(vault) = vault else {
@@ -195,6 +205,7 @@ pub fn status(inputs: Inputs<'_>) -> BrainStatus {
     if !status.conflicts.is_empty() {
         status.conflict_since = state.conflict_since.clone();
     }
+    status.skipped_files = still_skipped(vault, &state.skipped_files);
     status.lfs_bytes = dir_size(&vault.join(".git").join("lfs").join("objects"));
     status.state = if is_syncing(vault) {
         State::Syncing

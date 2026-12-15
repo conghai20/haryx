@@ -34,6 +34,8 @@ pub struct Report {
     pub budget_spent: bool,
     /// A commit was made.
     pub committed: bool,
+    /// Files the service holds that could not be copied into the vault.
+    pub skipped_files: Vec<crate::brain::config::SkippedFile>,
 }
 
 /// Run one step of `remote`'s connection. A missing map (not connected) does nothing.
@@ -69,8 +71,10 @@ pub fn step(remote: &mut dyn Remote, ctx: &StepContext<'_>) -> Result<Report, Gi
     let Run {
         mut map,
         mut report,
+        remote,
         ..
     } = run;
+    report.skipped_files = remote.take_skipped();
     if map != loaded || stale(map.checked_at.as_deref(), ctx.now, FULL_SCAN_HOURS) {
         map.checked_at = Some(ctx.now.to_owned());
         map.save(&map_path).map_err(|e| GitError::Failed {

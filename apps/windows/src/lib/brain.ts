@@ -7,7 +7,16 @@ import { relativeTime } from "./text";
 export type BrainState = "synced" | "syncing" | "conflict" | "paused" | "error" | "not-configured";
 export type BrainAuth = "wecoap" | "gh" | "token" | "none";
 export type BrainObsidian = "registered" | "not-registered" | "not-installed";
-export type BrainErrorKind = "auth" | "lfs-quota" | "git-missing" | "lfs-missing" | "network" | "other";
+export type BrainErrorKind = "auth" | "lfs-quota" | "git-missing" | "lfs-missing" | "network" | "too-large" | "other";
+
+/** A file the sync left out (`skippedFiles[]`): it stays on this machine. */
+export interface BrainSkippedFile {
+  path: string;
+  /** 0 when not known. */
+  bytes: number;
+  /** `too-large`, `too-large-for-lfs`, `unreadable` or `notion-link`; others read as given. */
+  reason: string;
+}
 
 export interface BrainStatus {
   configured: boolean;
@@ -29,6 +38,8 @@ export interface BrainStatus {
   obsidian: BrainObsidian;
   failedSyncs: number;
   error: { kind: BrainErrorKind; message: string } | null;
+  /** Files the last sync left out; empty from a CLI older than the field. */
+  skippedFiles: BrainSkippedFile[];
   /** Notion kept in step with the vault (src/lib/brainConnections.ts). */
   connections: BrainConnections;
 }
@@ -48,6 +59,8 @@ export interface BrainConnection {
   pages: number;
   pullOnly: string[];
   error: string | null;
+  /** Notion files not copied into the vault. */
+  skippedFiles: BrainSkippedFile[];
 }
 export type BrainConnections = Record<BrainService, BrainConnection>;
 
@@ -94,7 +107,13 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T 
 const STATES = ["synced", "syncing", "conflict", "paused", "error", "not-configured"] as const;
 const AUTHS = ["wecoap", "gh", "token", "none"] as const;
 const OBSIDIAN = ["registered", "not-registered", "not-installed"] as const;
-const KINDS = ["auth", "lfs-quota", "git-missing", "lfs-missing", "network", "other"] as const;
+const KINDS = ["auth", "lfs-quota", "git-missing", "lfs-missing", "network", "too-large", "other"] as const;
+
+function parseSkipped(v: unknown): BrainSkippedFile[] {
+  return (Array.isArray(v) ? v : [])
+    .map(obj)
+    .flatMap((f) => (str(f.path) ? [{ path: str(f.path)!, bytes: num(f.bytes), reason: str(f.reason) ?? "" }] : []));
+}
 
 export function parseBrainStatus(v: unknown): BrainStatus {
   const o = obj(v);
@@ -120,6 +139,7 @@ export function parseBrainStatus(v: unknown): BrainStatus {
     obsidian: oneOf(o.obsidian, OBSIDIAN, "not-registered"),
     failedSyncs: num(o.failedSyncs),
     error: e ? { kind: oneOf(e.kind, KINDS, "other"), message: str(e.message) ?? "" } : null,
+    skippedFiles: parseSkipped(o.skippedFiles),
     connections: {
       notion: parseConnection(obj(o.connections).notion),
     },
@@ -140,6 +160,7 @@ function parseConnection(v: unknown): BrainConnection {
     pages: num(c.pages),
     pullOnly: strs(c.pullOnly),
     error: str(c.error),
+    skippedFiles: parseSkipped(c.skippedFiles),
   };
 }
 
@@ -271,6 +292,7 @@ export function errorHeadline(kind: BrainErrorKind): string {
     "git-missing": "Git isn't installed",
     "lfs-missing": "Git LFS isn't installed",
     network: "Couldn't reach GitHub",
+    "too-large": "GitHub refused a file over 100 MB",
     other: "The last sync failed",
   }[kind];
 }
@@ -376,4 +398,30 @@ export function setupMissing(steps: SetupSteps): string | null {
   if (!steps.repo) return "Enter the repository.";
   if (!steps.folder) return "Choose a folder.";
   return null;
+}
+
+/** The vault's skipped files, then Notion's. */
+export function allSkippedFiles(s: Pick<BrainStatus, "skippedFiles" | "connections">): BrainSkippedFile[] {
+  return [...s.skippedFiles, ...s.connections.notion.skippedFiles];
+}
+
+/** "video.mov (150.0 MB)", or the bare path when the size is not known (as macOS). */
+export function skippedName(f: BrainSkippedFile): string {
+  return f.bytes > 0 ? `${f.path} (${(f.bytes / 1_000_000).toFixed(1)} MB)` : f.path;
+}
+
+/** Why a file was left out, and what follows from it (as macOS and `haryx brain status`). */
+export function skippedReason(reason: string): string {
+  switch (reason) {
+    case "too-large":
+      return "Over GitHub's 100 MB limit for a file, so it stays on this machine. Store its type in Git LFS (.gitattributes) or move it out of the vault.";
+    case "too-large-for-lfs":
+      return "Over Git LFS's 2 GB limit for a file, so it stays on this machine.";
+    case "unreadable":
+      return "Git can't read it (permissions or a locked file).";
+    case "notion-link":
+      return "Not copied from Notion; the note keeps Notion's link, which expires within the hour.";
+    default:
+      return "Left out of the sync.";
+  }
 }

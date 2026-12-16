@@ -5,8 +5,11 @@
   import { api } from "../lib/api";
   import { brain } from "../lib/brain.svelte";
   import {
+    BUSY_TITLE,
     DELETE_MESSAGE,
     EMPTY_TEXT,
+    SECTION_NOTE,
+    agentsTitle,
     NO_PROVIDER_TEXT,
     STATE_LABEL,
     linkedText,
@@ -23,6 +26,9 @@
   let list = $state<WorkflowList | null>(null);
   let reviewing = $state<Workflow | null>(null);
   let creating = $state(false);
+  // The last failed action, shown under the rows; cleared by the next action.
+  let actionError = $state<string | null>(null);
+  const busyTitle = $derived(brain.busy ? BUSY_TITLE : undefined);
 
   async function load() {
     try {
@@ -39,7 +45,8 @@
   });
 
   async function act(label: string, action: Parameters<typeof brain.run>[1]) {
-    await brain.run(label, action);
+    actionError = null;
+    if (!(await brain.run(label, action))) actionError = brain.error;
     await load();
   }
 
@@ -64,8 +71,11 @@
 
   const ready = $derived((list?.providers ?? []).filter((p) => p.ready));
   const presets = $derived((list?.presets ?? []).filter((p) => !p.added));
+  const firstPreset = $derived(presets[0]);
+  // The empty row already offers the first preset; the menu is for the rest.
+  const menuPresets = $derived((list?.workflows.length ?? 0) === 0 ? presets.slice(1) : presets);
   const presetMenu = $derived<MenuSection[]>([
-    { heading: null, items: presets.map((p) => ({ label: p.title, detail: p.description, onpick: () => act("Adding the preset", { action: "workflowAdd", preset: p.name }) })) },
+    { heading: null, items: menuPresets.map((p) => ({ label: p.title, detail: p.description, onpick: () => act("Adding the preset", { action: "workflowAdd", preset: p.name }) })) },
   ]);
 </script>
 
@@ -75,25 +85,34 @@
       <span class="badge {w.state === 'applied' ? 'live' : w.state === 'changed' ? 'warn' : ''}">{STATE_LABEL[w.state]}</span>
       {#if w.state !== "invalid"}<span class="caption secondary">{linkedText(w)}</span>{/if}
       {#if w.state === "not-applied"}
-        <button disabled={!!brain.busy} onclick={() => (reviewing = w)}>Apply…</button>
+        <button disabled={!!brain.busy} title={busyTitle} onclick={() => (reviewing = w)}>Apply…</button>
       {:else if w.state === "changed"}
-        <button disabled={!!brain.busy} onclick={() => (reviewing = w)}>Review…</button>
+        <button disabled={!!brain.busy} title={busyTitle} onclick={() => (reviewing = w)}>Review…</button>
       {/if}
-      <MenuButton sections={menu(w)} label="⋯" ariaLabel={`More for ${w.name}`} disabled={!!brain.busy} />
+      <MenuButton sections={menu(w)} label="⋯" ariaLabel={`More for ${w.name}`} title={busyTitle} disabled={!!brain.busy} />
     </Setting>
   {:else}
-    <p class="caption secondary empty">{EMPTY_TEXT}</p>
-  {/each}
-  <div class="setting-actions">
-    {#if ready.length > 0}
-      <button disabled={!!brain.busy} onclick={() => (creating = true)}>Create with AI…</button>
+    {#if firstPreset}
+      <Setting label="No workflows yet" caption={`Start with ${firstPreset.title}: ${firstPreset.description}`}>
+        <button disabled={!!brain.busy} title={busyTitle} onclick={() => act("Adding the preset", { action: "workflowAdd", preset: firstPreset.name })}>Add {firstPreset.title}</button>
+      </Setting>
+    {:else}
+      <p class="caption secondary empty">{EMPTY_TEXT}</p>
     {/if}
-    {#if presets.length > 0}
-      <MenuButton sections={presetMenu} label="Add preset" disabled={!!brain.busy} />
+  {/each}
+  {#if actionError}<p class="caption error-text" role="alert">{actionError}</p>{/if}
+  <div class="setting-actions">
+    {#if menuPresets.length > 0}
+      <MenuButton sections={presetMenu} label="Add preset" title={busyTitle} disabled={!!brain.busy} />
+    {/if}
+    {#if ready.length > 0}
+      <button disabled={!!brain.busy} title={busyTitle} onclick={() => (creating = true)}>Create with AI…</button>
     {/if}
     {#if ready.length === 0}<span class="caption secondary">{NO_PROVIDER_TEXT}</span>{/if}
   </div>
 {/if}
+<!-- The section's footer note, under its last row (DESIGN.md "Settings Row"), as on macOS. -->
+<p class="settings-note caption secondary">{SECTION_NOTE}</p>
 
 {#if creating}
   <CreateWorkflowDialog providers={ready} existing={(list?.workflows ?? []).map((w) => w.name)} onclose={() => (creating = false)} ondone={load} />
@@ -110,5 +129,9 @@
   }
   .empty {
     margin: 0 0 8px;
+  }
+  .error-text {
+    margin: 6px 0 0;
+    color: var(--red-text);
   }
 </style>

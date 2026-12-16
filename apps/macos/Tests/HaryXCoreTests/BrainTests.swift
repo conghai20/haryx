@@ -334,7 +334,10 @@ private func fixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     #expect(list.providers.map(\.ready) == [true, false, false])
     #expect(BrainWorkflow.notePath("weekly") == "_workflows/weekly/SKILL.md")
     #expect(BrainWorkflow.agentsLine(list.workflows[0]) == "1 agent")
-    #expect(BrainWorkflow.agentsLine(list.workflows[1]) == "3 agents")
+    #expect(BrainWorkflow.agentsLine(list.workflows[1]) == "3 agents · 1 skipped")
+    #expect(BrainWorkflow.agentsHelp(list.workflows[1]).contains("Skipped: antigravity (it has no skill folder)"))
+    #expect(BrainWorkflow.stateWord("invalid") == "Can't apply")
+    #expect(BrainWorkflow.draftingLine("Codex", seconds: 75).hasPrefix("Codex is drafting… 1:15"))
 }
 
 @Test func decodesWorkflowReplies() throws {

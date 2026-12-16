@@ -160,6 +160,10 @@ fn apply_links_the_approved_copy_and_a_vault_change_waits() {
     assert!(std::fs::read_to_string(&linked).unwrap().contains("v1"));
     let d = diff(&f.vault, &f.store, "notes").unwrap();
     assert!(d.contains("-v1") && d.contains("+v2"), "{d}");
+    assert!(
+        !d.contains("diff --git") && !d.contains("+++") && !d.contains("@@"),
+        "git's headers and HaryX's paths are left out: {d}"
+    );
 
     // The text shown (v1's hash) is no longer the vault's: refused.
     assert!(matches!(
@@ -513,4 +517,11 @@ fn nothing_is_written_or_deleted_through_a_linked_workflows_folder() {
     std::fs::create_dir_all(f.vault.join(DIR).join("s")).unwrap();
     std::os::unix::fs::symlink(&secret, f.vault.join(DIR).join("s").join(FILE)).unwrap();
     assert!(diff(&f.vault, &f.store, "s").is_err());
+}
+
+#[test]
+fn a_diff_reads_as_its_lines_with_hunks_parted() {
+    let raw = "diff --git a/x b/y\nindex 1..2 100644\n--- a/x\n+++ b/y\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n@@ -9 +9 @@\n-d\n+e\n\\ No newline at end of file\n";
+    assert_eq!(readable_diff(raw), " a\n-b\n+c\n…\n-d\n+e\n");
+    assert_eq!(readable_diff(""), "");
 }

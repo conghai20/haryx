@@ -493,11 +493,36 @@ pub fn diff(vault: &Path, store: &BrainStore, name: &str) -> Result<String> {
         .output()
         .map_err(|e| WorkflowError::Io(format!("git: {e}")))?;
     match out.status.code() {
-        Some(0 | 1) => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
+        Some(0 | 1) => Ok(readable_diff(&String::from_utf8_lossy(&out.stdout))),
         _ => Err(WorkflowError::Io(
             String::from_utf8_lossy(&out.stderr).trim().to_owned(),
         )),
     }
+}
+
+/// `git diff` as a person reads it: the changed lines with their context, without git's headers
+/// (which name HaryX's own file paths). Hunks after the first are parted by a `…` line.
+fn readable_diff(diff: &str) -> String {
+    let mut out = String::new();
+    let mut hunks = 0;
+    let mut in_hunk = false;
+    for line in diff.lines() {
+        if line.starts_with("@@") {
+            hunks += 1;
+            in_hunk = true;
+            if hunks > 1 {
+                out.push_str("…\n");
+            }
+            continue;
+        }
+        // Everything before the first hunk is git's header (diff --git, index, ---, +++).
+        if !in_hunk || line.starts_with("\\ No newline") {
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
 }
 
 /// After a sync: every applied workflow is linked again, so an agent installed since gets it (the

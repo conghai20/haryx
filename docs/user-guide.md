@@ -224,10 +224,12 @@ only one provider shows.
   saved profile. Open **Saved profiles** to compare your current `~/.claude` with saved profiles, with warnings (broken hooks,
   exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply,
   and roll back the last apply. Saved profiles are for Claude Code. **On the server** keeps up to 3
-  saved profiles on your HaryX account (encrypted; secrets redacted, no history): **Upload to sync**
+  saved profiles on your HaryX account, up to 1 GB each (encrypted; secrets redacted, no history): **Upload to sync**
   on a saved profile (on Windows, in its More menu) puts it there, **Get** brings one back as a saved
   profile (asking before replacing one of the same name; it is not applied), **Remove** deletes the
   server's copy. It needs sign-in and unlocked sync ([section 7](#7-sync-between-machines-optional)).
+  HaryX web can upload one too: **Profiles**, then **Upload a profile** with a file from
+  `haryx ai profile export`.
 - **AI settings**: every `haryx ai config` key, **Live usage** (the Claude Code statusline),
   notifications, the terminal HaryX opens (Terminal, iTerm2, Warp, Ghostty, kitty, WezTerm,
   Alacritty) and its shell, and Claude Desktop.

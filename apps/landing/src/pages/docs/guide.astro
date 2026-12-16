@@ -274,11 +274,12 @@ haryx ai help                     # every command`} />
       each can use, which it lacks and where two hold different copies; share them from one agent to another and compare
       with a saved profile. Open <strong>Saved profiles</strong> to compare your current <code>~/.claude</code> with saved profiles, with warnings (broken hooks,
       exposed secrets, missing secrets); save a snapshot, export, import, preview the apply plan, apply, and roll back
-      the last apply. <strong>On the server</strong> keeps up to 3 saved profiles on your HaryX account (encrypted;
+      the last apply. <strong>On the server</strong> keeps up to 3 saved profiles on your HaryX account, up to 1 GB each (encrypted;
       secrets redacted, no history): <strong>Upload to sync</strong> on a saved profile (on Windows, in its More menu)
       puts it there, <strong>Get</strong> brings one back as a saved profile (asking before replacing one of the same
       name; it is not applied), <strong>Remove</strong> deletes the server's copy. It needs sign-in and unlocked
-      <a href="#sync">sync</a>.
+      <a href="#sync">sync</a>. HaryX web can upload one too: <strong>Profiles</strong>, then <strong>Upload a profile</strong>
+      with a file from <code>haryx ai profile export</code>.
     </li>
     <li>
       <strong>AI settings</strong>: every <code>haryx ai config</code> key, including <strong>Live usage</strong> (the Claude

@@ -78,8 +78,8 @@ pub enum Job {
     },
     /// `haryx ai --provider codex handoff <session> N`: switch, then `codex resume <session>`.
     CodexHandoff { session: String, slot: u32 },
-    /// `haryx ai --provider grok|copilot|zed add` (or `login N` for `again`): Grok and Copilot run
-    /// their own sign-in in this console; Zed opens (quitting and reopening it when open) and HaryX
+    /// `haryx ai --provider grok|copilot|zed|kiro add` (or `login N` for `again`): Grok and Copilot
+    /// run their own sign-in in this console; Zed and Kiro open (quitting and reopening when open) and HaryX
     /// waits for the sign-in, so its add carries `--reopen`.
     SwapAdd {
         provider: SwapProvider,
@@ -94,6 +94,7 @@ pub enum SwapProvider {
     Grok,
     Copilot,
     Zed,
+    Kiro,
 }
 
 impl SwapProvider {
@@ -102,6 +103,7 @@ impl SwapProvider {
             SwapProvider::Grok => "grok",
             SwapProvider::Copilot => "copilot",
             SwapProvider::Zed => "zed",
+            SwapProvider::Kiro => "kiro",
         }
     }
 }
@@ -284,7 +286,7 @@ fn job_words(job: &Job, haryx: &Path) -> Option<Vec<String>> {
                 Some(n) => words.extend(["login", n]),
                 None => words.push("add"),
             }
-            if *provider == SwapProvider::Zed {
+            if matches!(provider, SwapProvider::Zed | SwapProvider::Kiro) {
                 words.push("--reopen");
             }
             Some(
@@ -660,6 +662,14 @@ mod tests {
                 .last()
                 .unwrap()
                 .ends_with("'zed' 'add' '--reopen'")
+        );
+        let kiro: Job =
+            serde_json::from_str(r#"{"kind":"swap-add","provider":"kiro","again":3}"#).unwrap();
+        assert!(
+            argv(Terminal::Powershell, kiro)
+                .last()
+                .unwrap()
+                .ends_with("'kiro' 'login' '3' '--reopen'")
         );
         assert!(
             serde_json::from_str::<Job>(r#"{"kind":"swap-add","provider":"cursor","again":null}"#)

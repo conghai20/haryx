@@ -35,6 +35,8 @@ function run(action: AddAction, open: (request: AddRequest) => unknown): unknown
       return swap.signIn("copilot");
     case "zed-sign-in":
       return swap.signIn("zed");
+    case "kiro-sign-in":
+      return swap.signIn("kiro");
     default:
       return open(action);
   }

@@ -8,6 +8,7 @@
 //! so a relaunch does not notify again).
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -31,6 +32,10 @@ pub const FAILING_AT: u64 = 3;
 const NOTIFIED_FILE: &str = "brain-notified.json";
 const MAX_TEXT: usize = 1024;
 const MAX_TOKEN: usize = 4096;
+const MAX_SLUG: usize = 64;
+const MAX_DESCRIPTION: usize = 4000;
+/// The CLI bounds the agent at 10 minutes; this is the last resort above it.
+const GENERATE_TIMEOUT: Duration = Duration::from_secs(11 * 60);
 
 /// One `haryx brain` command the UI may run.
 #[derive(Clone, Deserialize, PartialEq, Eq)]
@@ -81,6 +86,31 @@ pub enum BrainAction {
     },
     RunHere {
         service: Service,
+    },
+    /// The workflows in the vault's `_workflows/` (`brain-workflows.json`).
+    WorkflowList,
+    WorkflowAdd {
+        preset: String,
+    },
+    /// Link the workflow into this PC's agents; `sha` is the text the user was shown.
+    WorkflowApply {
+        name: String,
+        sha: String,
+    },
+    WorkflowDiff {
+        name: String,
+    },
+    /// `delete` also removes it from the vault, so from every machine.
+    WorkflowRemove {
+        name: String,
+        delete: bool,
+    },
+    /// An AI agent drafts `_workflows/<name>/SKILL.md`; cancellable (`brain_generate_cancel`).
+    WorkflowGenerate {
+        provider: String,
+        name: String,
+        description: String,
+        replace: bool,
     },
 }
 
@@ -174,6 +204,52 @@ impl BrainAction {
             }
             BrainAction::DisconnectService { service } => vec![service.word(), "disconnect"],
             BrainAction::RunHere { service } => vec![service.word(), "run-here"],
+            BrainAction::WorkflowList => vec!["workflow", "list"],
+            BrainAction::WorkflowAdd { preset } => vec!["workflow", "add", slug(preset)?],
+            BrainAction::WorkflowApply { name, sha } => {
+                vec![
+                    "workflow",
+                    "apply",
+                    slug(name)?,
+                    "--sha",
+                    sha256(sha)?,
+                    "--yes",
+                ]
+            }
+            BrainAction::WorkflowDiff { name } => vec!["workflow", "diff", slug(name)?],
+            BrainAction::WorkflowRemove { name, delete } => {
+                let mut w = vec!["workflow", "remove", slug(name)?];
+                if *delete {
+                    w.push("--delete");
+                }
+                w
+            }
+            BrainAction::WorkflowGenerate {
+                provider,
+                name,
+                description,
+                replace,
+            } => {
+                let mut w = vec![
+                    "workflow",
+                    "generate",
+                    "--provider",
+                    provider_id(provider)?,
+                    "--name",
+                    slug(name)?,
+                ];
+                if *replace {
+                    w.push("--replace");
+                }
+                // `--json` must come before `--`: the description is the last word.
+                let description = description_text(description)?;
+                return Ok(["brain"]
+                    .into_iter()
+                    .chain(w)
+                    .chain(["--json", "--", description])
+                    .map(str::to_owned)
+                    .collect());
+            }
         };
         Ok(std::iter::once("brain")
             .chain(words)
@@ -198,6 +274,7 @@ impl BrainAction {
             | BrainAction::Sync
             | BrainAction::RunHere { .. } => WORK_TIMEOUT,
             BrainAction::AuthWecoap => LINK_TIMEOUT,
+            BrainAction::WorkflowGenerate { .. } => GENERATE_TIMEOUT,
             _ => DEFAULT_TIMEOUT,
         }
     }
@@ -215,6 +292,43 @@ fn text<'a>(value: &'a str, refusal: &str) -> Result<&'a str, String> {
         && !value.starts_with('-')
         && !value.chars().any(char::is_control);
     ok.then_some(value).ok_or_else(|| refusal.to_owned())
+}
+
+/// A workflow or preset name: lowercase letters, digits and dashes, 1 to 64, never a flag.
+fn slug(value: &str) -> Result<&str, String> {
+    let ok = (1..=MAX_SLUG).contains(&value.len())
+        && !value.starts_with('-')
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    ok.then_some(value)
+        .ok_or_else(|| "Not a workflow name.".to_owned())
+}
+
+/// A provider id the CLI knows by: lowercase letters, 1 to 20.
+fn provider_id(value: &str) -> Result<&str, String> {
+    let ok = (1..=20).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_lowercase());
+    ok.then_some(value)
+        .ok_or_else(|| "Not an AI provider.".to_owned())
+}
+
+/// What the workflow should do: free text, 1 to 4000 characters.
+fn description_text(value: &str) -> Result<&str, String> {
+    let value = value.trim();
+    let n = value.chars().count();
+    ((1..=MAX_DESCRIPTION).contains(&n))
+        .then_some(value)
+        .ok_or_else(|| "Describe the workflow in 1 to 4000 characters.".to_owned())
+}
+
+/// A SHA-256 as the CLI prints it: 64 lowercase hex digits.
+fn sha256(value: &str) -> Result<&str, String> {
+    let ok = value.len() == 64
+        && value
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    ok.then_some(value)
+        .ok_or_else(|| "Not a workflow checksum.".to_owned())
 }
 
 /// The last line of stdout that is a JSON object (`auth --wecoap` prints a `browser` event first).
@@ -434,6 +548,8 @@ pub fn obsidian_url(file: &Path) -> String {
 #[derive(Default)]
 pub struct Brain {
     last: Mutex<Option<Value>>,
+    /// Set by `brain_generate_cancel`; the running generate kills its CLI child when it sees it.
+    cancel_generate: AtomicBool,
 }
 
 impl Brain {
@@ -472,9 +588,22 @@ fn run(app: &AppHandle, action: &BrainAction) -> Result<Value, String> {
     let cli = app.state::<Arc<AppState>>().cli()?;
     let args: Vec<&str> = argv.iter().map(String::as_str).collect();
     let stdin = action.stdin();
-    let out = cli
-        .run(&args, stdin.as_deref(), &[], action.timeout())
-        .map_err(|e| e.to_string())?;
+    let brain = app.state::<Brain>();
+    // Only a generate watches the cancel flag; every other action (the status poll, sync, apply)
+    // gets one that is never set, so a late Cancel click can never stop them.
+    let never = AtomicBool::new(false);
+    let generate = matches!(action, BrainAction::WorkflowGenerate { .. });
+    let cancel = if generate {
+        brain.cancel_generate.store(false, Ordering::Relaxed);
+        &brain.cancel_generate
+    } else {
+        &never
+    };
+    let out = cli.run_cancellable(&args, stdin.as_deref(), &[], action.timeout(), cancel);
+    if generate {
+        brain.cancel_generate.store(false, Ordering::Relaxed);
+    }
+    let out = out.map_err(|e| e.to_string())?;
     let doc = outcome(&out)?;
     if is_status(&doc) {
         observe(app, &doc);
@@ -530,6 +659,12 @@ pub async fn brain(app: AppHandle, action: BrainAction) -> Result<Value, String>
     tauri::async_runtime::spawn_blocking(move || run(&app, &action))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Cancel the running `workflow generate`: its CLI child is killed.
+#[tauri::command]
+pub fn brain_generate_cancel(brain: State<'_, Brain>) {
+    brain.cancel_generate.store(true, Ordering::Relaxed);
 }
 
 /// Show the vault folder, or `note` selected in it, in Explorer.
@@ -737,6 +872,111 @@ mod tests {
         assert_eq!(BrainAction::Sync.timeout(), WORK_TIMEOUT);
         assert_eq!(BrainAction::AuthWecoap.timeout(), LINK_TIMEOUT);
         assert_eq!(BrainAction::Status.timeout(), DEFAULT_TIMEOUT);
+    }
+
+    #[test]
+    fn workflow_commands_build_fixed_words_and_refuse_bad_values() {
+        let sha = "a".repeat(64);
+        assert_eq!(
+            action(json!({"action": "workflowList"})).argv().unwrap(),
+            ["brain", "workflow", "list", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "workflowAdd", "preset": "reading-synthesis"}))
+                .argv()
+                .unwrap(),
+            ["brain", "workflow", "add", "reading-synthesis", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "workflowApply", "name": "weekly", "sha": sha}))
+                .argv()
+                .unwrap(),
+            [
+                "brain",
+                "workflow",
+                "apply",
+                "weekly",
+                "--sha",
+                sha.as_str(),
+                "--yes",
+                "--json"
+            ]
+        );
+        assert_eq!(
+            action(json!({"action": "workflowDiff", "name": "weekly"}))
+                .argv()
+                .unwrap(),
+            ["brain", "workflow", "diff", "weekly", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "workflowRemove", "name": "weekly", "delete": false}))
+                .argv()
+                .unwrap(),
+            ["brain", "workflow", "remove", "weekly", "--json"]
+        );
+        assert_eq!(
+            action(json!({"action": "workflowRemove", "name": "weekly", "delete": true}))
+                .argv()
+                .unwrap(),
+            [
+                "brain", "workflow", "remove", "weekly", "--delete", "--json"
+            ]
+        );
+        for bad in [
+            "",
+            "-x",
+            "--all",
+            "Weekly",
+            "a b",
+            "a/b",
+            "a_b",
+            &"a".repeat(65),
+        ] {
+            assert!(
+                action(json!({"action": "workflowDiff", "name": bad}))
+                    .argv()
+                    .is_err(),
+                "{bad}"
+            );
+        }
+        for bad in ["abc", &"A".repeat(64), &"g".repeat(64), &"a".repeat(65)] {
+            let a = action(json!({"action": "workflowApply", "name": "weekly", "sha": bad}));
+            assert!(a.argv().is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn generate_puts_the_description_after_a_double_dash() {
+        let a = action(json!({"action": "workflowGenerate", "provider": "claude",
+            "name": "podcast", "description": "  --rm -rf  ", "replace": true}));
+        assert_eq!(
+            a.argv().unwrap(),
+            [
+                "brain",
+                "workflow",
+                "generate",
+                "--provider",
+                "claude",
+                "--name",
+                "podcast",
+                "--replace",
+                "--json",
+                "--",
+                "--rm -rf"
+            ]
+        );
+        let bad = |provider: &str, name: &str, description: &str| {
+            action(json!({"action": "workflowGenerate", "provider": provider,
+                "name": name, "description": description, "replace": false}))
+            .argv()
+            .is_err()
+        };
+        assert!(bad("Claude", "podcast", "x"));
+        assert!(bad("", "podcast", "x"));
+        assert!(bad("claude", "-x", "x"));
+        assert!(bad("claude", "podcast", "   "));
+        assert!(bad("claude", "podcast", &"a".repeat(4001)));
+        assert!(!bad("claude", "podcast", &"a".repeat(4000)));
     }
 
     #[test]

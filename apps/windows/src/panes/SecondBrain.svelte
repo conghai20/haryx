@@ -28,6 +28,7 @@
   import BrainNotices from "../components/BrainNotices.svelte";
   import BrainSignIn from "../components/BrainSignIn.svelte";
   import BrainConnections from "../components/BrainConnections.svelte";
+  import SecondBrainWorkflows from "../components/SecondBrainWorkflows.svelte";
 
   /** The folder path's length before it is cut in the middle. */
   const PATH_CHARS = 48;
@@ -113,6 +114,11 @@
   <section class="settings-section" aria-labelledby="brain-connections">
     {@render head("brain-connections", "Connections")}
     <BrainConnections status={s} now={store.now} />
+  </section>
+
+  <section class="settings-section" aria-labelledby="brain-workflows">
+    {@render head("brain-workflows", "Workflows")}
+    <SecondBrainWorkflows />
   </section>
 
   <section class="settings-section" aria-labelledby="brain-vault">

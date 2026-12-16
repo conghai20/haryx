@@ -75,7 +75,13 @@ export type BrainAction =
   | { action: "authList" | "repos" }
   | { action: "authUse"; way: SignInWay }
   | { action: "connect"; service: BrainService; token: string; root: string | null }
-  | { action: "disconnectService" | "runHere"; service: BrainService };
+  | { action: "disconnectService" | "runHere"; service: BrainService }
+  | { action: "workflowList" }
+  | { action: "workflowAdd"; preset: string }
+  | { action: "workflowApply"; name: string; sha: string }
+  | { action: "workflowDiff"; name: string }
+  | { action: "workflowRemove"; name: string; delete: boolean }
+  | { action: "workflowGenerate"; provider: string; name: string; description: string; replace: boolean };
 
 export type SignInWay = "auto" | "wecoap" | "gh" | "token";
 

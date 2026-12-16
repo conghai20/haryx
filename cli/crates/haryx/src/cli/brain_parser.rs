@@ -80,9 +80,37 @@ pub enum BrainVerb {
     Repos,
     Connection(ConnectionName, ConnectionVerb),
     Agents(Switch),
+    Workflow(WorkflowVerb),
     Doctor,
     GitCredential {
         operation: String,
+    },
+}
+
+/// `haryx brain workflow …`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WorkflowVerb {
+    List,
+    Add {
+        preset: String,
+    },
+    Apply {
+        name: String,
+        sha: Option<String>,
+        yes: bool,
+    },
+    Remove {
+        name: String,
+        delete: bool,
+    },
+    Diff {
+        name: String,
+    },
+    Generate {
+        provider: String,
+        name: String,
+        description: String,
+        replace: bool,
     },
 }
 
@@ -101,7 +129,7 @@ pub struct BrainAction {
     after_help = brain_epilog(),
     help_template = HELP_TEMPLATE,
     disable_help_subcommand = true,
-    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,repos,notion,agents,doctor}",
+    subcommand_value_name = "{status,init,sync,open,move,disconnect,schedule,pause,resume,auth,repos,notion,agents,workflow,doctor}",
     subcommand_help_heading = "Actions",
 )]
 struct BrainArgs {
@@ -182,6 +210,11 @@ enum Verb {
         #[arg(value_enum)]
         state: Switch,
     },
+    /// Workflows your AI agents follow in the vault (_workflows/): add, generate with AI, apply
+    Workflow {
+        #[command(subcommand)]
+        action: Option<WorkflowCmd>,
+    },
     /// Check git, git-lfs, the GitHub sign-in, the remote and Obsidian
     Doctor,
     /// The git credential helper (git runs this; not for people)
@@ -211,6 +244,77 @@ enum NotionVerb {
     Status,
 }
 
+#[derive(Subcommand, Debug)]
+enum WorkflowCmd {
+    /// The workflows in the vault and their state on this machine, and the presets (the default)
+    List,
+    /// Write a preset into the vault's _workflows/ folder (not applied)
+    Add {
+        #[arg(value_name = "PRESET")]
+        preset: String,
+    },
+    /// Give a workflow to this machine's AI agents, after showing what they will follow
+    Apply {
+        #[arg(value_name = "NAME")]
+        name: String,
+        /// Refuse unless the workflow's text still has this hash (the one you were shown)
+        #[arg(long, value_name = "SHA256")]
+        sha: Option<String>,
+        /// Do not ask
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Take a workflow away from this machine's AI agents; the vault keeps it
+    Remove {
+        #[arg(value_name = "NAME")]
+        name: String,
+        /// Also delete it from the vault (and so from every machine)
+        #[arg(long)]
+        delete: bool,
+    },
+    /// What changed in a workflow since it was applied on this machine
+    Diff {
+        #[arg(value_name = "NAME")]
+        name: String,
+    },
+    /// Draft a workflow from a description with an AI agent you have (read-only); not applied
+    Generate {
+        /// claude or codex ('list' shows which are ready here)
+        #[arg(long, value_name = "PROVIDER")]
+        provider: String,
+        /// The workflow's name: lowercase letters, digits and dashes
+        #[arg(long, value_name = "NAME")]
+        name: String,
+        /// Replace a workflow of that name in the vault
+        #[arg(long)]
+        replace: bool,
+        /// What the workflow should do, in your words
+        #[arg(value_name = "DESCRIPTION")]
+        description: String,
+    },
+}
+
+fn workflow_verb(v: Option<WorkflowCmd>) -> WorkflowVerb {
+    match v {
+        None | Some(WorkflowCmd::List) => WorkflowVerb::List,
+        Some(WorkflowCmd::Add { preset }) => WorkflowVerb::Add { preset },
+        Some(WorkflowCmd::Apply { name, sha, yes }) => WorkflowVerb::Apply { name, sha, yes },
+        Some(WorkflowCmd::Remove { name, delete }) => WorkflowVerb::Remove { name, delete },
+        Some(WorkflowCmd::Diff { name }) => WorkflowVerb::Diff { name },
+        Some(WorkflowCmd::Generate {
+            provider,
+            name,
+            replace,
+            description,
+        }) => WorkflowVerb::Generate {
+            provider,
+            name,
+            description,
+            replace,
+        },
+    }
+}
+
 fn notion_verb(v: Option<NotionVerb>) -> ConnectionVerb {
     match v {
         None | Some(NotionVerb::Status) => ConnectionVerb::Status,
@@ -235,6 +339,9 @@ Examples:
   {prog} brain auth --list
   {prog} brain auth --use gh
   {prog} brain repos
+  {prog} brain workflow add reading-synthesis
+  {prog} brain workflow apply reading-synthesis
+  {prog} brain workflow generate --provider claude --name podcast-actions \"For each podcast I paste, list three actions\"
   echo \"$NOTION_TOKEN\" | {prog} brain notion connect --token - --root https://www.notion.so/Brain-1429989fe8ac4effbc8f57f56486db54
   echo \"$TOKEN\" | {prog} brain auth --token -")
 }
@@ -270,6 +377,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             BrainVerb::Connection(ConnectionName::Notion, notion_verb(action))
         }
         Some(Verb::Agents { state }) => BrainVerb::Agents(state),
+        Some(Verb::Workflow { action }) => BrainVerb::Workflow(workflow_verb(action)),
         Some(Verb::Doctor) => BrainVerb::Doctor,
         Some(Verb::GitCredential { operation }) => BrainVerb::GitCredential { operation },
     };
@@ -423,5 +531,54 @@ mod tests {
             }
         );
         assert!(parse(&["schedule".into(), "maybe".into()]).is_err());
+    }
+
+    #[test]
+    fn workflow_verbs_parse() {
+        assert_eq!(
+            action(&["workflow"]).verb,
+            BrainVerb::Workflow(WorkflowVerb::List)
+        );
+        assert_eq!(
+            action(&["workflow", "add", "reading-synthesis"]).verb,
+            BrainVerb::Workflow(WorkflowVerb::Add {
+                preset: "reading-synthesis".into()
+            })
+        );
+        assert_eq!(
+            action(&["workflow", "apply", "a", "--sha", "ab12", "--yes", "--json"]).verb,
+            BrainVerb::Workflow(WorkflowVerb::Apply {
+                name: "a".into(),
+                sha: Some("ab12".into()),
+                yes: true
+            })
+        );
+        assert_eq!(
+            action(&["workflow", "remove", "a", "--delete"]).verb,
+            BrainVerb::Workflow(WorkflowVerb::Remove {
+                name: "a".into(),
+                delete: true
+            })
+        );
+        assert!(parse(&["workflow".into(), "apply".into()]).is_err());
+        assert_eq!(
+            action(&[
+                "workflow",
+                "generate",
+                "--provider",
+                "codex",
+                "--name",
+                "p",
+                "--",
+                "-x said"
+            ])
+            .verb,
+            BrainVerb::Workflow(WorkflowVerb::Generate {
+                provider: "codex".into(),
+                name: "p".into(),
+                description: "-x said".into(),
+                replace: false
+            })
+        );
     }
 }

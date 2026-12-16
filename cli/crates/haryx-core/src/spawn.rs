@@ -43,6 +43,8 @@ pub struct RunOptions {
     pub timeout: Option<Duration>,
     /// Inherited variables removed from the child's environment.
     pub env_remove: Vec<OsString>,
+    /// The child's working folder; `None` inherits this process's.
+    pub cwd: Option<PathBuf>,
 }
 
 /// A finished run.
@@ -89,6 +91,9 @@ pub fn run<S: AsRef<OsStr>>(argv: &[S], opts: &RunOptions) -> Result<RunOutput, 
         .envs(opts.env.iter().map(|(k, v)| (k, v)));
     for name in &opts.env_remove {
         command.env_remove(name);
+    }
+    if let Some(cwd) = &opts.cwd {
+        command.current_dir(cwd);
     }
     command
         .stdin(if opts.input.is_some() {

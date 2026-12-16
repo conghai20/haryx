@@ -4,7 +4,7 @@
 //!   the GitHub sign-in git uses).
 //!   None of it syncs: folders differ per machine. The repository is the synced `brain.repo` setting.
 //! - `state.json`: what the last sync left (time, error, failures in a row, conflicted notes, the way
-//!   in git last used, the agents the skill was linked into).
+//!   in git last used, the agents the skill was linked into, the workflows applied here).
 
 use std::path::{Path, PathBuf};
 
@@ -117,6 +117,17 @@ pub struct BrainState {
     pub skipped_files: Vec<SkippedFile>,
     /// What each connection's last step on this machine left, by service (`notion`).
     pub connections: std::collections::BTreeMap<String, ConnectionState>,
+    /// The workflows applied on this machine, by name. Never synced: each machine approves its own.
+    pub workflows: std::collections::BTreeMap<String, AppliedWorkflow>,
+}
+
+/// A workflow applied here: the hash of the text approved, and where its skill was linked.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppliedWorkflow {
+    pub sha256: String,
+    pub agents_linked: Vec<String>,
+    pub agents_skipped: Vec<SkippedAgent>,
 }
 
 /// One connection's last step here.

@@ -31,6 +31,7 @@ use crate::cli::{BrainAction, BrainVerb};
 
 mod connections;
 mod sign_in;
+mod workflow;
 
 use sign_in::{auth_verb, choose_way, list_repos, list_ways, sources};
 
@@ -153,6 +154,7 @@ fn dispatch(ctx: &Ctx, verb: &BrainVerb) -> Result<(), Failure> {
         BrainVerb::Repos => list_repos(ctx),
         BrainVerb::Connection(name, verb) => connections::run(ctx, *name, verb),
         BrainVerb::Agents(state) => set_agents(ctx, state.is_on()),
+        BrainVerb::Workflow(verb) => workflow::run(ctx, verb),
         BrainVerb::Doctor => doctor(ctx),
         BrainVerb::GitCredential { .. } => Ok(()),
     }
@@ -329,7 +331,7 @@ fn print_status(ctx: &Ctx) -> Result<(), Failure> {
     Ok(())
 }
 
-fn warn_text(text: &str) -> String {
+pub(super) fn warn_text(text: &str) -> String {
     format!("\x1b[33m{text}\x1b[0m")
 }
 
@@ -454,6 +456,10 @@ fn sync(ctx: &Ctx, scheduled: bool) -> Result<(), Failure> {
         now: &now,
         connections: Some(&step),
     });
+    keep_skills_current(
+        ctx,
+        matches!(outcome, Ok(Outcome::Synced | Outcome::Conflict(_))),
+    );
     if ctx.json {
         println!(
             "{}",
@@ -493,6 +499,26 @@ fn sync(ctx: &Ctx, scheduled: bool) -> Result<(), Failure> {
         Outcome::NotConfigured => {}
     }
     Ok(())
+}
+
+/// After a sync: the `second-brain` skill gets this HaryX's text, and the applied workflows are
+/// linked again (an agent installed since gets them). Only after a sync that merged (`merged`) is
+/// a workflow deleted from the vault removed here.
+fn keep_skills_current(ctx: &Ctx, merged: bool) {
+    let Ok(env) = AgentEnv::from_process() else {
+        return;
+    };
+    if let Some(report) = agents::refresh(&ctx.store, &env) {
+        let _ = ctx.store.update_state(|s| {
+            s.agents_linked = report.linked;
+            s.agents_skipped = report.skipped;
+        });
+    }
+    let vault = ctx.store.config().path.filter(|_| merged);
+    let removed = haryx_core::brain::workflow::upkeep(vault.as_deref(), &ctx.store, &env);
+    if !removed.is_empty() {
+        log::info!("workflows removed from the vault, unlinked here: {removed:?}");
+    }
 }
 
 // ------------------------------------------------------------------------------ move, disconnect
@@ -545,6 +571,7 @@ fn disconnect(ctx: &Ctx) -> Result<(), Failure> {
     }
     if let Ok(env) = AgentEnv::from_process() {
         agents::unlink(&env, &agents::skill_dir(&ctx.store));
+        haryx_core::brain::workflow::remove_all(&ctx.store, &env);
     }
     let _ = scaffold::remove_helper(&git::Git::at(&vault));
     ctx.store.forget()?;

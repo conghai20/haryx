@@ -53,12 +53,26 @@ fn own_root(id: AgentId, env: &AgentEnv) -> Option<PathBuf> {
         .map(|r| r.dir)
 }
 
-/// `at` is this skill: a link to `real`, or a copy of it.
+/// In a copied (not linked) skill folder: the real folder it copies, so [`is_ours`] knows it even
+/// after its text changes.
+pub const MARKER: &str = ".haryx-skill";
+
+/// `at` is the skill whose one real copy is `real`: a link to it, or a copy carrying [`MARKER`].
+/// A copy made before the marker existed is recognised by its text.
 fn is_ours(at: &Path, real: &Path) -> bool {
     if fsutil::is_link(at) {
         return fsutil::link_points_at(at, real);
     }
-    std::fs::read_to_string(at.join("SKILL.md")).is_ok_and(|t| t == skill_text())
+    if std::fs::read_to_string(at.join(MARKER)).is_ok_and(|t| Path::new(t.trim()) == real) {
+        return true;
+    }
+    // Only `second-brain` predates the marker. Any other skill without it is the user's, even with
+    // the same text (a preset copied by hand), and is never claimed or removed.
+    if at.file_name() != Some(std::ffi::OsStr::new(SKILL_NAME)) {
+        return false;
+    }
+    let copy = std::fs::read_to_string(at.join("SKILL.md"));
+    copy.is_ok_and(|t| std::fs::read_to_string(real.join("SKILL.md")).is_ok_and(|r| r == t))
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -67,8 +81,13 @@ pub struct LinkReport {
     pub skipped: Vec<SkippedAgent>,
 }
 
-/// Link the skill into every installed agent.
+/// Link the `second-brain` skill into every installed agent.
 pub fn link(env: &AgentEnv, real: &Path) -> LinkReport {
+    link_skill(env, SKILL_NAME, real)
+}
+
+/// Link the skill `name`, whose one real copy is `real`, into every installed agent.
+pub fn link_skill(env: &AgentEnv, name: &str, real: &Path) -> LinkReport {
     let mut report = LinkReport::default();
     for id in AgentId::ALL.into_iter().filter(|id| env.is_installed(*id)) {
         let skip = |reason: String| SkippedAgent {
@@ -79,7 +98,7 @@ pub fn link(env: &AgentEnv, real: &Path) -> LinkReport {
             report.skipped.push(skip("it has no skill folder".into()));
             continue;
         };
-        match link_one(&root.join(SKILL_NAME), real) {
+        match link_one(&root.join(name), real) {
             Ok(()) => report.linked.push(id.as_str().to_owned()),
             Err(reason) => report.skipped.push(skip(reason)),
         }
@@ -105,22 +124,27 @@ fn link_one(at: &Path, real: &Path) -> std::result::Result<(), String> {
     refresh_copy(at, real)
 }
 
-/// A copy (not a link) gets the current `SKILL.md`.
+/// A copy (not a link) gets the current `SKILL.md` and the marker.
 fn refresh_copy(at: &Path, real: &Path) -> std::result::Result<(), String> {
     if fsutil::is_link(at) {
         return Ok(());
     }
-    std::fs::copy(real.join("SKILL.md"), at.join("SKILL.md"))
-        .map(|_| ())
-        .map_err(|e| format!("cannot write {}: {e}", at.display()))
+    let cannot = |e: std::io::Error| format!("cannot write {}: {e}", at.display());
+    std::fs::copy(real.join("SKILL.md"), at.join("SKILL.md")).map_err(cannot)?;
+    std::fs::write(at.join(MARKER), real.to_string_lossy().as_bytes()).map_err(cannot)
 }
 
-/// Remove the skill from every agent it reached; another skill of the same name is left alone.
-/// Returns the agents it was removed from.
+/// Remove the `second-brain` skill from every agent it reached.
 pub fn unlink(env: &AgentEnv, real: &Path) -> Vec<String> {
+    unlink_skill(env, SKILL_NAME, real)
+}
+
+/// Remove the skill `name` from every agent it reached; another skill of the same name is left
+/// alone. Returns the agents it was removed from.
+pub fn unlink_skill(env: &AgentEnv, name: &str, real: &Path) -> Vec<String> {
     let mut removed = Vec::new();
     for id in AgentId::ALL {
-        let Some(at) = own_root(id, env).map(|r| r.join(SKILL_NAME)) else {
+        let Some(at) = own_root(id, env).map(|r| r.join(name)) else {
             continue;
         };
         if at.symlink_metadata().is_err() || !is_ours(&at, real) {
@@ -137,6 +161,29 @@ pub fn unlink(env: &AgentEnv, real: &Path) -> Vec<String> {
         }
     }
     removed
+}
+
+/// Bring the `second-brain` skill up to date after an upgrade, when it is linked: copies made
+/// before the marker are claimed while their text still matches, then the text is rewritten and
+/// linked again (an agent installed since gets it too). `None` when the skill is not linked here.
+pub fn refresh(store: &BrainStore, env: &AgentEnv) -> Option<LinkReport> {
+    let real = skill_dir(store);
+    if !real.join("SKILL.md").is_file() || store.state().agents_linked.is_empty() {
+        return None;
+    }
+    let current = std::fs::read_to_string(real.join("SKILL.md")).ok();
+    if current.as_deref() != Some(skill_text().as_str()) {
+        for id in AgentId::ALL {
+            let Some(at) = own_root(id, env).map(|r| r.join(SKILL_NAME)) else {
+                continue;
+            };
+            if !fsutil::is_link(&at) && at.is_dir() && is_ours(&at, &real) {
+                let _ = std::fs::write(at.join(MARKER), real.to_string_lossy().as_bytes());
+            }
+        }
+        write_skill(store).ok()?;
+    }
+    Some(link(env, &real))
 }
 
 #[cfg(test)]
@@ -206,5 +253,33 @@ mod tests {
             std::fs::read_to_string(codex.join("SKILL.md")).unwrap(),
             "mine"
         );
+    }
+
+    #[test]
+    fn refresh_rewrites_an_old_skill_and_keeps_a_copy_made_before_the_marker() {
+        let home = tempfile::tempdir().unwrap();
+        let env = env(home.path());
+        let store = BrainStore::at(&home.path().join("store"));
+        let real = write_skill(&store).unwrap();
+        assert!(refresh(&store, &env).is_none(), "not linked: nothing to do");
+        link(&env, &real);
+        store
+            .update_state(|s| s.agents_linked = vec!["claude-code".into(), "codex".into()])
+            .unwrap();
+        // An older HaryX: older text, and Codex got a plain copy without the marker.
+        std::fs::write(real.join("SKILL.md"), "old text").unwrap();
+        let codex = home.path().join(".codex/skills").join(SKILL_NAME);
+        fsutil::remove_link(&codex).unwrap();
+        std::fs::create_dir_all(&codex).unwrap();
+        std::fs::write(codex.join("SKILL.md"), "old text").unwrap();
+
+        let report = refresh(&store, &env).unwrap();
+        assert_eq!(report.linked, vec!["claude-code", "codex"]);
+        assert_eq!(
+            std::fs::read_to_string(codex.join("SKILL.md")).unwrap(),
+            skill_text()
+        );
+        assert!(codex.join(MARKER).is_file());
+        assert!(skill_text().contains("_workflows/"));
     }
 }

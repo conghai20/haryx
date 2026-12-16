@@ -150,9 +150,10 @@ public struct HaryXFailure: Error, Sendable, Equatable {
 
 extension CSwapCLI {
     /// Runs an account or sync command and decodes its JSON reply (see `HaryXFailure.decode`).
-    public func reply<T: Decodable>(_ type: T.Type, _ args: [String], stdin: String? = nil) async -> Result<T, HaryXFailure> {
+    public func reply<T: Decodable>(_ type: T.Type, _ args: [String], stdin: String? = nil,
+                                    cancellable: Bool = false) async -> Result<T, HaryXFailure> {
         do {
-            let r = try await run(args, stdin: stdin)
+            let r = try await run(args, stdin: stdin, cancellable: cancellable)
             return HaryXFailure.decode(T.self, stdout: r.stdout, status: r.status, stderr: r.stderr)
         } catch {
             return .failure(HaryXFailure(code: "unexpected", message: error.localizedDescription))

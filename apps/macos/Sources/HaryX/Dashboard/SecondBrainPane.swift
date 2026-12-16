@@ -53,6 +53,7 @@ private struct SecondBrainConfigured: View {
         }
         Section("Sync") { sync }
         Section("Connections") { SecondBrainConnections(brain: brain, status: status) }
+        Section("Workflows") { SecondBrainWorkflows(brain: brain, status: status) }
         Section("Vault") { vault }
         Section("AI agents") { agents }
     }

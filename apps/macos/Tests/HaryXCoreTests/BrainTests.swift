@@ -322,3 +322,56 @@ private func fixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
 @Test func disconnectSaysItStopsEverywhere() {
     #expect(BrainConnection.Service.notion.disconnectMessage.contains("all your machines"))
 }
+
+@Test func decodesWorkflowsFixture() throws {
+    let list = try fixture(BrainWorkflows.self, "brain-workflows.json")
+    #expect(list.dir == "_workflows")
+    #expect(list.workflows.map(\.state) == ["changed", "applied", "invalid", "not-applied"])
+    #expect(list.workflows[1].agentsLinked.count == 3)
+    #expect(list.workflows[1].agentsSkipped == [.init(agent: "antigravity", reason: "it has no skill folder")])
+    #expect(list.workflows[2].sha256 == nil && list.workflows[2].problem != nil)
+    #expect(list.presets.map(\.added) == [true])
+    #expect(list.providers.map(\.ready) == [true, false, false])
+    #expect(BrainWorkflow.notePath("weekly") == "_workflows/weekly/SKILL.md")
+    #expect(BrainWorkflow.agentsLine(list.workflows[0]) == "1 agent")
+    #expect(BrainWorkflow.agentsLine(list.workflows[1]) == "3 agents")
+}
+
+@Test func decodesWorkflowReplies() throws {
+    let applied = try HaryXFailure.decode(BrainWorkflowApplied.self, stdout: Data(#"{"ok":true,"workflow":{"name":"a","description":null,"state":"applied","sha256":"x","agentsLinked":[],"agentsSkipped":[],"problem":null}}"#.utf8), status: 0, stderr: "").get()
+    #expect(applied.workflow.state == "applied")
+    let diff = try HaryXFailure.decode(BrainWorkflowDiff.self, stdout: Data(#"{"ok":true,"name":"a","diff":"+x\n"}"#.utf8), status: 0, stderr: "").get()
+    #expect(diff.diff == "+x\n")
+    let failure = HaryXFailure.decode(BrainWorkflowDiff.self, stdout: Data(#"{"ok":false,"code":"changed","message":"It changed."}"#.utf8), status: 1, stderr: "")
+    #expect(throws: HaryXFailure(code: "changed", message: "It changed.")) { try failure.get() }
+}
+
+@Test func decodesGeneratedWorkflowAndChecksNames() throws {
+    let json = #"{"ok":true,"name":"a-1","path":"_workflows/a-1/SKILL.md","workflow":{"name":"a-1","description":"d","state":"not-applied","sha256":"x","agentsLinked":[],"agentsSkipped":[],"problem":null}}"#
+    let g = try HaryXFailure.decode(BrainWorkflowGenerated.self, stdout: Data(json.utf8), status: 0, stderr: "").get()
+    #expect(g.path == "_workflows/a-1/SKILL.md" && g.workflow.sha256 == "x")
+    #expect(BrainWorkflow.validName("a-1") && BrainWorkflow.validName(String(repeating: "a", count: 64)))
+    #expect(!BrainWorkflow.validName("") && !BrainWorkflow.validName("-a") && !BrainWorkflow.validName("A") && !BrainWorkflow.validName("a b"))
+    #expect(!BrainWorkflow.validName(String(repeating: "a", count: 65)))
+    #expect(BrainWorkflow.validDescription("x") && !BrainWorkflow.validDescription("  \n"))
+    #expect(!BrainWorkflow.validDescription(String(repeating: "x", count: 4001)))
+}
+
+@Test func cancellingTheTaskEndsTheCLI() async throws {
+    let cli = CSwapCLI(executable: URL(fileURLWithPath: "/bin/sleep"))
+    let started = Date()
+    let task = Task { try await cli.run(["30"], cancellable: true) }
+    try await Task.sleep(for: .milliseconds(300))
+    task.cancel()
+    let r = try await task.value
+    #expect(r.status != 0 && Date().timeIntervalSince(started) < 10)
+}
+
+@Test func anOrdinaryCommandRunsToTheEndWhenItsTaskIsCancelled() async throws {
+    let cli = CSwapCLI(executable: URL(fileURLWithPath: "/bin/sleep"))
+    let task = Task { try await cli.run(["1"]) }
+    try await Task.sleep(for: .milliseconds(100))
+    task.cancel()
+    let r = try await task.value
+    #expect(r.status == 0)
+}

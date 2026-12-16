@@ -7,7 +7,7 @@ import Observation
 /// notifications fire with both closed. A failed action's message is shown inline on the page.
 @MainActor @Observable
 final class BrainModel {
-    enum Action { case setUp, sync, open, pause, schedule, agents, wecoap, token, move, disconnect, chooseSignIn, connect, disconnectService, runHere }
+    enum Action { case setUp, sync, open, pause, schedule, agents, wecoap, token, move, disconnect, chooseSignIn, connect, disconnectService, runHere, workflow }
 
     /// nil until first read, or on a cswap backend.
     private(set) var status: BrainStatus?
@@ -20,6 +20,8 @@ final class BrainModel {
     /// use reaches. nil until read (or when GitHub could not be asked).
     private(set) var signIns: BrainSignIns?
     private(set) var repos: BrainRepos?
+    /// The vault's workflows; nil until read.
+    private(set) var workflows: BrainWorkflows?
 
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
     @ObservationIgnored var notify: (Notice) -> Void = { _ in }
@@ -156,6 +158,55 @@ final class BrainModel {
     func runHere(_ service: BrainConnection.Service) async {
         await perform(.runHere, OKReply.self, ["brain", service.rawValue, "run-here", "--json"])
         if actionError == nil { await syncNow() }
+    }
+
+    // MARK: workflows
+
+    /// Reads the list; a failure here is not an action's, so it leaves the page's error alone.
+    func loadWorkflows() async {
+        guard let cli else { return }
+        if case .success(let list) = await cli.reply(BrainWorkflows.self, ["brain", "workflow", "list", "--json"]) { workflows = list }
+    }
+
+    func addPreset(_ name: String) async { await workflowAction(OKReply.self, ["add", name]) }
+
+    /// `sha` is the text the user was shown; the CLI refuses when the vault file changed since.
+    func applyWorkflow(_ name: String, sha: String) async -> Bool {
+        await workflowAction(OKReply.self, ["apply", name, "--sha", sha, "--yes"])
+    }
+
+    func removeWorkflow(_ name: String, delete: Bool) async {
+        await workflowAction(OKReply.self, ["remove", name] + (delete ? ["--delete"] : []))
+    }
+
+    /// Runs the provider in the vault; cancelling the calling task ends the CLI. Not an action
+    /// (the page stays usable), so errors come back to the sheet instead of `actionError`.
+    func generateWorkflow(provider: String, name: String, description: String, replace: Bool) async -> Result<BrainWorkflowGenerated, HaryXFailure> {
+        guard let cli else { return .failure(HaryXFailure(code: "unexpected", message: CLIError.notFound.localizedDescription)) }
+        let args = ["brain", "workflow", "generate", "--provider", provider, "--name", name]
+            + (replace ? ["--replace"] : []) + ["--json", "--", description]
+        let result = await cli.reply(BrainWorkflowGenerated.self, args, cancellable: true)
+        await loadWorkflows()
+        return result
+    }
+
+    func discardWorkflow(_ name: String) async { await workflowAction(OKReply.self, ["remove", name, "--delete"]) }
+
+    func workflowDiff(_ name: String) async -> Result<String, HaryXFailure> {
+        guard let cli else { return .failure(HaryXFailure(code: "unexpected", message: CLIError.notFound.localizedDescription)) }
+        return await cli.reply(BrainWorkflowDiff.self, ["brain", "workflow", "diff", name, "--json"]).map(\.diff)
+    }
+
+    /// True when the command succeeded. The list is read again either way.
+    @discardableResult
+    private func workflowAction<T: Decodable>(_ type: T.Type, _ args: [String]) async -> Bool {
+        guard let cli else { actionError = CLIError.notFound.localizedDescription; return false }
+        start(.workflow)
+        defer { running = nil }
+        var ok = true
+        if case .failure(let f) = await cli.reply(T.self, ["brain", "workflow"] + args + ["--json"]) { actionError = f.message; ok = false }
+        await loadWorkflows()
+        return ok
     }
 
     private func start(_ action: Action) {

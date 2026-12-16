@@ -4,7 +4,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 import Cmd from "../../components/Cmd.astro";
 import { MAC_INSTALL, WIN_INSTALL } from "../../lib/install";
 import { RELEASES_URL } from "../../lib/release";
-import { CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED } from "../../lib/providers";
+import { CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED, WORKFLOWS_RELEASED } from "../../lib/providers";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const doc = (path: string) => `${base}docs/${path}`;
@@ -734,6 +734,7 @@ haryx brain open                   # open the vault in Obsidian
 haryx brain pause                  # stop syncing (resume: haryx brain resume)
 haryx brain schedule off           # no background sync (on: every 2 minutes)
 haryx brain agents on              # tell installed AI agents where the vault is
+haryx brain workflow add reading-synthesis     # a workflow your agents follow (then: apply)
 haryx brain doctor                 # git, git-lfs, sign-in, remote, Obsidian
 haryx brain move <folder>          # use another folder: an empty one, or a copy of the vault
 haryx brain disconnect             # stop syncing on this machine; your notes stay
@@ -763,6 +764,17 @@ haryx brain notion connect --token - --root <link>   # keep the vault and a Noti
       <strong>AI agents.</strong> A <code>second-brain</code> skill tells every installed agent where the vault is and
       how to write to it (new notes under <code>inbox/</code>, never commit); cloud agents read the same rules from
       <code>AGENTS.md</code> in the vault.
+    </li>
+    <li>
+      <strong>Workflows.</strong>{!WORKFLOWS_RELEASED && <span class="badge">In the next release</span>} Steps your agents
+      follow in the vault, each a skill in <code>_workflows/&lt;name&gt;/SKILL.md</code>.
+      <code>haryx brain workflow add reading-synthesis</code> adds the built-in one: paste an article and the agent
+      decides whether it is worth keeping, what it adds and contradicts, and which notes it connects to; a synthesis
+      session merges several into knowledge notes once you agree. A workflow reaches a machine's agents only after
+      <code>haryx brain workflow apply &lt;name&gt;</code> there, and a later change waits until you apply it again.
+      <code>haryx brain workflow generate --provider claude --name &lt;name&gt; "&lt;what it should do&gt;"</code> drafts
+      one in your vault's own conventions with Claude Code or Codex, running read-only; your notes are sent to its
+      provider.
     </li>
     <li>
       <strong>Notion.</strong> The whole vault and a Notion page stay in step both ways, so you

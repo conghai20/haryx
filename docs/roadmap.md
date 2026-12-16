@@ -79,6 +79,14 @@ built and then dropped by the owner on 2026-12-15. Later: Notion
 sign-in through WeCoAp OAuth instead of a pasted integration token. Plan:
 [second-brain-connections-plan.md](second-brain-connections-plan.md).
 
+Workflows: steps your AI agents follow in the vault (`_workflows/<name>/SKILL.md`, linked as skills
+once applied on each machine), starting with **reading synthesis** (is an article worth keeping,
+what it adds, what it contradicts, which knowledge notes it connects to, and merging several into
+knowledge), and drafting one from a description with Claude Code or Codex running read-only in the
+vault. Later: Gemini CLI, Antigravity, Grok, Copilot and Kiro as drafters once each has a verified
+read-only run; HaryX running a workflow on a schedule. Plan:
+[second-brain-workflows-plan.md](second-brain-workflows-plan.md).
+
 ## One AI dashboard for every provider
 The per-provider tabs are gone: Accounts, Usage, Sessions and Auto-switch show every provider
 (Claude, Gemini, Antigravity, Codex) on one page, a section per provider, with a provider filter

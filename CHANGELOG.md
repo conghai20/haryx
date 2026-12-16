@@ -13,6 +13,25 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- **Second brain workflows** on the CLI, macOS and Windows: steps your AI agents follow in the
+  vault, kept as skills in `_workflows/<name>/SKILL.md` so each vault shapes its own.
+  `haryx brain workflow list|add|apply|remove|diff`, and a Workflows section on the Second brain
+  page. The built-in **reading synthesis** workflow: paste an article or a link and the agent decides
+  whether it is worth keeping, says what problem it addresses, what it adds to your notes and what
+  it contradicts, links the knowledge notes it touches, and writes one source note; a synthesis
+  session merges several sources into knowledge notes once you agree. A workflow reaches a
+  machine's agents only after you apply it there, and a later change waits for you to apply it
+  again on each machine. Only `SKILL.md` may be in a workflow's folder, and `_workflows/` is never
+  sent to Notion.
+  - **Create with AI**: `haryx brain workflow generate --provider claude|codex --name <name>
+    "<what it should do>"`, and **Create with AI…** in the apps, drafts a workflow in your vault's
+    own conventions. Claude Code or Codex runs read-only (no writes, shell, web or MCP servers, and
+    none of the vault's own agent settings); HaryX writes the draft, which you read before
+    applying. The agent reads your notes, so they go to its provider. Claude Code reads only the
+    vault; Codex can read other files too, and a draft that looks like it holds a credential is
+    refused. Gemini CLI, Antigravity, Grok, Copilot and Kiro are not offered
+    yet: none has a verified read-only run.
+
 - **Kiro accounts** on the CLI, macOS and Windows: `haryx ai --provider kiro` with `add`, `list`,
   `switch`, `login`, `alias`, `remove` and `auto`. One Kiro account switches the Kiro IDE and
   kiro-cli together (kiro-cli's part waits until kiro-cli is installed). Add opens Kiro and waits
@@ -25,6 +44,13 @@ cannot be released without one. Sections, in this order, only when they have ent
   - macOS only: a Kiro row in the desktop widget, because Windows 11 widgets need a packaged app.
   - Cursor is not added: it binds each session to a hardware device key and deletes the old key
     on every sign-in, so a saved account cannot be switched back in.
+
+### Changed
+
+- The `second-brain` skill tells agents to follow the vault's own conventions (its index note and
+  `_templates/`) before the `inbox/` default, and every sync brings an older machine's copy of the
+  skill up to date. A skill copied (not linked) into an agent's folder carries a `.haryx-skill`
+  marker, so a later change of text no longer leaves it looking like someone else's skill.
 
 ## [0.5.3] - 2026-12-16
 

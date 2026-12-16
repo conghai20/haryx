@@ -6,7 +6,7 @@ import Foundation
 /// own model from it (`Feed.Account.decodeExtras`).
 public enum Feed {
     /// Provider order everywhere a provider is listed; one the app does not know comes after these.
-    public static let order = ["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"]
+    public static let order = ["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed", "kiro"]
 
     public struct Payload: Decodable, Sendable {
         public let providers: [Provider]

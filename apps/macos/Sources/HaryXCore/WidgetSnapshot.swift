@@ -14,7 +14,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         /// A monthly allowance (Grok, Copilot): shown in place of the 5-hour and weekly bars.
         public let monthPct: Double?
         public let monthResetsAt: Date?
-        /// nil for a Claude account; `"codex"` for the Codex fallback row; `"grok"`, `"copilot"`.
+        /// nil for a Claude account; `"codex"` for the Codex fallback row; `"grok"`, `"copilot"`, `"kiro"`.
         public let provider: String?
         public var id: String { "\(provider ?? "claude")-\(number)" }
 
@@ -62,7 +62,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     }
 
     /// The providers with a widget row besides Claude and Codex, in this order.
-    public static let otherProviders = ["grok", "copilot"]
+    public static let otherProviders = ["grok", "copilot", "kiro"]
 
     /// One row per provider in `otherProviders`: its active, signed-in account with its month window.
     static func otherRows(_ accounts: [Feed.Account]) -> [Row] {

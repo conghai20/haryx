@@ -21,7 +21,9 @@ fn supports(p: Provider) -> Value {
         Provider::Codex => (true, true, true, false, false, false),
         // Grok and Copilot switch on their usage (`swap/autoswitch.rs`); Zed has no usage HaryX
         // may read, so nothing to switch on.
-        Provider::Grok | Provider::Copilot => (true, false, true, false, false, false),
+        Provider::Grok | Provider::Copilot | Provider::Kiro => {
+            (true, false, true, false, false, false)
+        }
         Provider::Zed => (true, false, false, false, false, false),
     };
     json!({
@@ -79,7 +81,7 @@ fn active(p: Provider, envelope: &Value) -> Value {
 fn auto_switch(p: Provider, envelope: &Value) -> Value {
     match (p, envelope["autoSwitch"].as_bool()) {
         (Provider::Antigravity, Some(on)) => json!({ "on": on, "threshold": null }),
-        (Provider::Grok | Provider::Copilot, Some(on)) => {
+        (Provider::Grok | Provider::Copilot | Provider::Kiro, Some(on)) => {
             json!({ "on": on, "threshold": envelope["threshold"].as_f64() })
         }
         _ => Value::Null,
@@ -140,7 +142,7 @@ fn account(p: Provider, a: &Value, quotas: &[(i64, Value)]) -> Value {
         Provider::Codex => (codex_windows(&a["usage"]), Value::Null),
         Provider::Antigravity => antigravity_windows(quota),
         Provider::Gemini => (Vec::new(), Value::Null),
-        Provider::Grok | Provider::Copilot | Provider::Zed => swap_windows(a),
+        Provider::Grok | Provider::Copilot | Provider::Zed | Provider::Kiro => swap_windows(a),
     };
     json!({
         "id": format!("{}:{num}", p.name()),

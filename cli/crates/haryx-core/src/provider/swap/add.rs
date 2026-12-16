@@ -83,6 +83,7 @@ pub fn add(swap: Swap<'_>, runner: &dyn SignInRunner, opts: &AddOptions) -> Resu
     // The app sign-in opens the app itself; for a command sign-in a running app would keep the
     // old account in memory.
     switch::close_app(swap, opts.reopen)?;
+    swap.tool.before_capture();
     let parked = swap.tool.read_live()?;
     let capture = switch::capture(swap, parked.as_ref(), opts.now)?;
     swap.tool.clear_live()?;

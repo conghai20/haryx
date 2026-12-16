@@ -4,7 +4,7 @@ import SwiftUI
 /// Each provider's mark, drawn in one colour like the text beside it: Claude's starburst, Gemini's
 /// four-point sparkle, Antigravity's arch (both are Google's, so they need marks of their own to read
 /// apart at badge size), Codex's prompt (a chevron and a cursor),
-/// Grok's slashed ring, Copilot's goggles, Zed's Z,
+/// Grok's slashed ring, Copilot's goggles, Zed's Z, Kiro's ghost,
 /// and a plain ring for a provider this build does not know. Geometry in a 24-unit square, the same
 /// paths Windows draws (`Icon.svelte`). `provider` is the feed's id.
 struct ProviderLogo: View {
@@ -21,6 +21,7 @@ struct ProviderLogo: View {
             case "grok": Slash().stroke(style: stroke(2.4))
             case "copilot": Goggles().stroke(style: stroke(2.4))
             case "zed": Zee().stroke(style: stroke(2.4))
+            case "kiro": Ghost().stroke(style: stroke(2.4))
             default: Circle().inset(by: 4 * size / 24).stroke(style: stroke(2.4))
             }
         }
@@ -185,6 +186,27 @@ private struct Zee: Shape {
         path.addLine(to: p(19, 5))
         path.addLine(to: p(5, 19))
         path.addLine(to: p(19, 19))
+        return path
+    }
+}
+
+/// Kiro: a ghost, a dome on a zigzag hem, with two eyes.
+private struct Ghost: Shape {
+    func path(in rect: CGRect) -> Path {
+        let u = rect.width / 24
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * u, y: rect.minY + y * u) }
+        var path = Path()
+        path.move(to: p(6, 20))
+        path.addLine(to: p(6, 11))
+        path.addArc(center: p(12, 11), radius: 6 * u, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+        path.addLine(to: p(18, 20))
+        for (i, x) in stride(from: 16.5, through: 6, by: -1.5).enumerated() {
+            path.addLine(to: p(x, i.isMultiple(of: 2) ? 18 : 20))
+        }
+        for x in [10.0, 14.0] {
+            path.move(to: p(x, 10.5))
+            path.addLine(to: p(x, 12.5))
+        }
         return path
     }
 }

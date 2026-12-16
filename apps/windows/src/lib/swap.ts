@@ -1,15 +1,18 @@
-// Grok, GitHub Copilot and Zed: the providers HaryX switches through `haryx ai --provider <id> …`
+// Grok, GitHub Copilot, Zed and Kiro: the providers HaryX switches through `haryx ai --provider <id> …`
 // (contract: packages/contracts/haryx/accounts-<id>.json). Their words and the shapes the CLI prints,
 // pure so the tests read them; swap.svelte.ts runs the commands.
 
 import type { Feed, FeedAccount } from "./feed";
 import type { ThresholdRule } from "./threshold";
 
-export const SWAP_PROVIDERS = ["grok", "copilot", "zed"] as const;
+export const SWAP_PROVIDERS = ["grok", "copilot", "zed", "kiro"] as const;
 export type SwapProvider = (typeof SWAP_PROVIDERS)[number];
 
 /** The ones with auto-switch (`auto [on|off] [--threshold N]`); Zed has no usage to switch on. */
-export const AUTO_SWAP_PROVIDERS: readonly SwapProvider[] = ["grok", "copilot"];
+export const AUTO_SWAP_PROVIDERS: readonly SwapProvider[] = ["grok", "copilot", "kiro"];
+
+/** The ones that sign in inside their own app, which HaryX quits and reopens around a change. */
+export const APP_SIGN_IN: readonly SwapProvider[] = ["zed", "kiro"];
 
 /** `auto --threshold N`: 50 to 100, the CLI's default 95; the stepper moves in 5s, as Codex's. */
 export const SWAP_RULE: ThresholdRule = { min: 50, max: 100, step: 5 };
@@ -97,13 +100,15 @@ export function withAuto(feed: Feed, id: string, auto: { on: boolean; threshold:
 export const REMOVE_MESSAGE =
   "HaryX forgets this account on this PC. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.";
 
-/** Zed signs in inside Zed: HaryX opens it and waits for the new sign-in (up to 10 minutes). */
-export const ZED_ADD = {
-  title: "Sign in in Zed, then come back",
-  message:
-    "HaryX opens Zed and waits up to 10 minutes for the new sign-in. If Zed is open, it quits and reopens first.",
-  okLabel: "Open Zed",
-};
+/** Zed and Kiro sign in inside their app: HaryX opens it and waits for the new sign-in (up to 10
+ *  minutes). `app` is the app's name (macOS `SwapProviders.appAddTitle`). */
+export function appAdd(app: string): { title: string; message: string; okLabel: string } {
+  return {
+    title: `Sign in in ${app}, then come back`,
+    message: `HaryX opens ${app} and waits up to 10 minutes for the new sign-in. If ${app} is open, it quits and reopens first.`,
+    okLabel: `Open ${app}`,
+  };
+}
 
 /** The line shown once Grok's or Copilot's own sign-in has opened (macOS `signInSubtitle`). */
 export const SIGN_IN_LINE: Record<"grok" | "copilot", string> = {
@@ -126,7 +131,7 @@ export function swapDetail(a: FeedAccount): string | null {
   return a.email && a.email !== a.label ? `User ID ${a.email}` : "User ID";
 }
 
-/** Whether a sign-in again (`login N`) applies: Grok and Copilot sign-ins and Zed's, never keys. */
+/** Whether a sign-in again (`login N`) applies: every tool's own sign-in, never keys. */
 export function swapOffersSignIn(a: FeedAccount): boolean {
   return isSwapProvider(a.provider) && a.credential !== "api_key";
 }

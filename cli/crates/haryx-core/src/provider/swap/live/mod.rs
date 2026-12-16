@@ -4,7 +4,8 @@
 //!   tool's own lock file.
 //! - [`keychain::LiveKeychain`]: an OS keychain item (Copilot, Zed): macOS generic or internet
 //!   passwords, Windows Credential Manager generic credentials, Linux Secret Service items.
-//! - wave 2 adds `vscdb.rs` (one `ItemTable` row) and `toml.rs` (one key).
+//! - [`sqlite_rows::LiveSqliteRows`]: rows of a key/value table in the tool's SQLite database
+//!   (kiro-cli's `auth_kv`), replaced in one transaction.
 //!
 //! Every store keeps the value it replaced beside it (a `.haryx-previous` file, or a HaryX-owned
 //! keychain item) until [`LiveStore::forget_previous`], so a sign-in the tool had not yet written
@@ -12,6 +13,7 @@
 
 pub mod file;
 pub mod keychain;
+pub mod sqlite_rows;
 
 use crate::error::Result;
 

@@ -1,16 +1,16 @@
 import Foundation
 
-/// Grok Build, GitHub Copilot CLI and Zed: providers with no store of their own. The feed carries
+/// Grok Build, GitHub Copilot CLI, Zed and Kiro: providers with no store of their own. The feed carries
 /// their accounts, settings and usage; every action is `haryx ai --provider <id> …` (`FeedStore.run`).
 /// The Windows app follows the same rules and words.
 public enum SwapProviders {
-    public static let ids = ["grok", "copilot", "zed"]
+    public static let ids = ["grok", "copilot", "zed", "kiro"]
     /// The ones with a background auto-switch policy (`auto [on|off] [--threshold N]`).
-    public static let autoSwitchIds = ["grok", "copilot"]
+    public static let autoSwitchIds = ["grok", "copilot", "kiro"]
     /// The ones signed in through their own command in a terminal (`grok login`, `copilot login`).
     public static let terminalSignIn = ["grok", "copilot"]
     /// The ones that sign in inside their own app, which HaryX quits and reopens around a change.
-    public static let appSignIn = ["zed"]
+    public static let appSignIn = ["zed", "kiro"]
     /// The CLI's default threshold when the feed has none yet.
     public static let defaultThreshold: Double = 95
 
@@ -23,7 +23,13 @@ public enum SwapProviders {
     public static func noUsageNote(_ id: String) -> String { "HaryX reads no usage for \(name(id) ?? id)." }
 
     /// The macOS app HaryX quits and reopens around a change (the CLI's `AppInfo.mac_bundle`).
-    public static func bundleId(_ id: String) -> String? { id == "zed" ? "dev.zed.Zed" : nil }
+    public static func bundleId(_ id: String) -> String? {
+        switch id {
+        case "zed": "dev.zed.Zed"
+        case "kiro": "dev.kiro.desktop"
+        default: nil
+        }
+    }
 
     /// The name before the feed has said it (the CLI's `Provider::label`).
     public static func name(_ id: String) -> String? {
@@ -31,6 +37,7 @@ public enum SwapProviders {
         case "grok": "Grok"
         case "copilot": "GitHub Copilot"
         case "zed": "Zed"
+        case "kiro": "Kiro"
         default: nil
         }
     }
@@ -39,11 +46,14 @@ public enum SwapProviders {
     public static let removeMessage =
         "HaryX forgets this account on this Mac. The sign-in the tool uses now is left alone, and copies synced to your other machines stay."
 
-    /// Zed signs in inside Zed: before an Add, HaryX says so, then opens Zed and waits for the sign-in.
-    public static let zedAddTitle = "Sign in in Zed, then come back"
-    public static let zedAddMessage =
-        "HaryX opens Zed and waits up to 10 minutes for the new sign-in. If Zed is open, it quits and reopens first."
-    public static let zedAddButton = "Open Zed"
+    /// Zed and Kiro sign in inside their app (`appSignIn`): before an Add, HaryX says so, then opens
+    /// the app and waits for the sign-in.
+    public static func appAddTitle(_ id: String) -> String { "Sign in in \(name(id) ?? id), then come back" }
+    public static func appAddMessage(_ id: String) -> String {
+        let app = name(id) ?? id
+        return "HaryX opens \(app) and waits up to 10 minutes for the new sign-in. If \(app) is open, it quits and reopens first."
+    }
+    public static func appAddButton(_ id: String) -> String { "Open \(name(id) ?? id)" }
 
     /// The CLI's `appRunning` refusal (exit 3): the app holds the sign-in, so it must quit first.
     public struct AppRunning: Decodable, Equatable, Sendable {
@@ -121,7 +131,7 @@ public enum SwapProviders {
         switch id {
         case "grok": "Grok Build is signing you in. Your browser should open; sign in there with the account to add."
         case "copilot": "GitHub Copilot CLI is signing you in. Follow its steps here; your browser opens GitHub."
-        case "zed": "\(zedAddTitle). HaryX waits up to 10 minutes for the new sign-in."
+        case "zed", "kiro": "\(appAddTitle(id)). HaryX waits up to 10 minutes for the new sign-in."
         default: "Signing in…"
         }
     }

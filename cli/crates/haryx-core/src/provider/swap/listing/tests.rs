@@ -67,6 +67,14 @@ pub(crate) fn sample(provider: Provider) -> Value {
                 &["app"],
             )
         }
+        Provider::Kiro => {
+            let mut a = account(1, Some("dev@example.com"), Credential::Oauth);
+            a.alias = Some("work".into());
+            usage.insert(1, Ok(month("KIRO PRO", 61.0)));
+            let b = account(2, Some("home@example.com"), Credential::Oauth);
+            usage.insert(2, Ok(month("KIRO FREE", 8.0)));
+            (vec![a, b], &["app", "cli"])
+        }
         _ => unreachable!("not a swap provider"),
     };
     let view = ListView {
@@ -92,7 +100,12 @@ fn fixture(name: &str) -> (String, Value) {
 
 #[test]
 fn list_json_matches_the_contracts() {
-    for p in [Provider::Grok, Provider::Copilot, Provider::Zed] {
+    for p in [
+        Provider::Grok,
+        Provider::Copilot,
+        Provider::Zed,
+        Provider::Kiro,
+    ] {
         let built = sample(p);
         let (path, pinned) = fixture(&format!("accounts-{}.json", p.name()));
         if std::env::var_os("UPDATE_CONTRACTS").is_some() {

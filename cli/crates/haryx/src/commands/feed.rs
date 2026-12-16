@@ -76,7 +76,9 @@ fn read(provider: Provider, now: i64, debug: bool) -> Read {
         Provider::Codex => CodexStore::from_process()
             .map_err(|e| e.to_string())
             .and_then(|store| codex::list_payload(&store, now).map_err(message)),
-        Provider::Grok | Provider::Copilot | Provider::Zed => swap::list_payload(provider),
+        Provider::Grok | Provider::Copilot | Provider::Zed | Provider::Kiro => {
+            swap::list_payload(provider)
+        }
     };
     Read {
         provider,

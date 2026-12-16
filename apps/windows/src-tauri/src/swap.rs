@@ -1,4 +1,4 @@
-//! Grok's and GitHub Copilot's accounts in the background (docs/new-providers-plan.md, task 9): on
+//! Grok's, GitHub Copilot's and Kiro's accounts in the background (docs/new-providers-plan.md, task 9): on
 //! each refresh interval, their rows of `haryx ai accounts --json` and the alerts they raise, as
 //! Codex's (`codex.rs`): a switch (auto-switch, or one made in a terminal), the active account's 80
 //! and 95% levels and run-out forecast on each window, a window that recovered, and a sign-in that
@@ -16,7 +16,7 @@ use crate::rules::{
 use crate::state::AppState;
 
 /// The providers with alerts; their feed rows are read in one call.
-pub const PROVIDERS: [&str; 2] = ["grok", "copilot"];
+pub const PROVIDERS: [&str; 3] = ["grok", "copilot", "kiro"];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -286,6 +286,7 @@ mod tests {
         assert_eq!(accounts("grok")[0].windows[0].kind, "month");
         assert!(accounts("zed").iter().all(|a| a.windows.is_empty()));
         assert!(!accounts("copilot")[1].signed_in);
+        assert_eq!(accounts("kiro")[0].windows[0].pct, Some(61.0));
     }
 
     #[test]

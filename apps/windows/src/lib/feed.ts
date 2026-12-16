@@ -223,6 +223,7 @@ export const PROVIDERS = [
   { id: "grok", name: "Grok" },
   { id: "copilot", name: "GitHub Copilot" },
   { id: "zed", name: "Zed" },
+  { id: "kiro", name: "Kiro" },
 ] as const;
 
 export type KnownProvider = (typeof PROVIDERS)[number]["id"];

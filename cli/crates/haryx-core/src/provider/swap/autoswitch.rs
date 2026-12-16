@@ -1,4 +1,4 @@
-//! The auto-switch policy of the swap CLI tools with usage readings (Grok, GitHub Copilot CLI; plan:
+//! The auto-switch policy of the swap tools with usage readings (Grok, GitHub Copilot CLI, Kiro; plan:
 //! `docs/new-providers-plan.md`, Design), the same rule as Codex's: off by default; when the active
 //! account's tightest window reaches the threshold, switch to the signed-in account with the most
 //! left. A switch changes what new sessions use; running CLI sessions keep their account until
@@ -7,6 +7,10 @@
 //! A Grok target whose access token is near expiry is refreshed first, through
 //! [`super::refresh::fresh_sign_in`] (the switch lock and the refresh lease): a target this machine
 //! may not refresh, or whose refresh token is spent, is passed over for the next best.
+//!
+//! An editor app (Kiro) is never quit by auto-switch: while it is open the switch waits, and the
+//! background pass tells the user once which account it would move to (close the app, or switch
+//! with `--reopen`). It switches on the next pass after the app is closed.
 
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +28,8 @@ pub const THRESHOLD_RANGE: std::ops::RangeInclusive<f64> = 50.0..=100.0;
 /// How often the background agent reads usage while auto-switch is on.
 pub const BACKGROUND_EVERY_S: i64 = 300;
 const BACKGROUND_MARK: &str = "autoswitch-checked-at";
+/// The switch last held back by an open app (`<from>:<to>`), so it is told only once.
+const HELD_MARK: &str = "autoswitch-held";
 
 /// One tool's policy, kept in its `accounts.json`. Off until the user turns it on.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -50,7 +56,10 @@ impl Default for Settings {
 
 /// Whether a tool has an auto-switch policy: the tools with usage readings.
 pub fn supported(provider: Provider) -> bool {
-    matches!(provider, Provider::Grok | Provider::Copilot)
+    matches!(
+        provider,
+        Provider::Grok | Provider::Copilot | Provider::Kiro
+    )
 }
 
 /// Why the policy moved, and where to.
@@ -114,6 +123,9 @@ pub fn check(
     let Some((from, used_pct, to)) = candidates(&accounts, active, usage, &settings) else {
         return Ok(None);
     };
+    if app_open(swap) {
+        return Ok(None);
+    }
     for target in to {
         match fresh_sign_in(swap.store, swap.tool, &target, now) {
             Ok(_) => {}
@@ -156,6 +168,57 @@ pub fn message(provider: Provider, d: &Decision) -> String {
     )
 }
 
+/// Whether the tool's editor app is open: auto-switch never quits it.
+fn app_open(swap: Swap<'_>) -> bool {
+    swap.tool
+        .app()
+        .is_some_and(|app| !swap.apps.pids(app.processes).is_empty())
+}
+
+/// The message for a switch an open app holds back.
+pub fn held_message(
+    provider: Provider,
+    app: &str,
+    from: &Account,
+    used_pct: f64,
+    to: &Account,
+) -> String {
+    let (label, id) = (provider.label(), provider.name());
+    let (from_name, to_name) = (name(from), name(to));
+    format!(
+        "{label} auto-switch: {from_name} is at {used_pct:.0}%. Close {app} to switch to {to_name}, \
+         or run `haryx ai --provider {id} switch {} --reopen`.",
+        to.num
+    )
+}
+
+/// While the app is open and the policy wants to move, the message to show, once per move.
+fn held_back(swap: Swap<'_>, usage: &UsageBySlot) -> Result<Option<String>> {
+    let mark = swap.store.root().join(HELD_MARK);
+    let (accounts, active) = swap.store.list()?;
+    let settings = swap.store.settings()?;
+    let wanted = candidates(&accounts, active, usage, &settings);
+    let (Some(app), Some((from, used_pct, to))) = (swap.tool.app(), wanted) else {
+        let _ = std::fs::remove_file(&mark);
+        return Ok(None);
+    };
+    let Some(target) = to.first() else {
+        return Ok(None);
+    };
+    let key = format!("{}:{}", from.num, target.num);
+    if std::fs::read_to_string(&mark).is_ok_and(|k| k.trim() == key) {
+        return Ok(None);
+    }
+    std::fs::write(&mark, &key)?;
+    Ok(Some(held_message(
+        swap.tool.provider(),
+        app.name,
+        &from,
+        used_pct,
+        target,
+    )))
+}
+
 /// Whether the background check is due, by the time the last one recorded.
 pub fn background_due(last: Option<i64>, now: i64) -> bool {
     last.is_none_or(|at| now - at >= BACKGROUND_EVERY_S || at > now)
@@ -181,6 +244,10 @@ pub fn background(swap: Swap<'_>, now: i64) -> Result<Vec<String>> {
         log::debug!("settle before the background check: {e}");
     }
     let usage = super::listing::read_usage(swap.store, swap.tool, &accounts);
+    if app_open(swap) {
+        return Ok(held_back(swap, &usage)?.into_iter().collect());
+    }
+    let _ = std::fs::remove_file(swap.store.root().join(HELD_MARK));
     Ok(check(swap, &usage, now)?
         .map(|(d, _)| message(provider, &d))
         .into_iter()

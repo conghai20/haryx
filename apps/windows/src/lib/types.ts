@@ -228,8 +228,8 @@ export type Job =
   | { kind: "codex-add"; again: number | null; device?: boolean }
   /** `haryx ai --provider codex handoff <session> <slot>`: switch, then `codex resume`. */
   | { kind: "codex-handoff"; session: string; slot: number }
-  /** `haryx ai --provider grok|copilot|zed add` (Zed with `--reopen`), or `login <again>`. */
-  | { kind: "swap-add"; provider: "grok" | "copilot" | "zed"; again: number | null };
+  /** `haryx ai --provider grok|copilot|zed|kiro add` (Zed and Kiro with `--reopen`), or `login <again>`. */
+  | { kind: "swap-add"; provider: "grok" | "copilot" | "zed" | "kiro"; again: number | null };
 
 /** `haryx ai doctor --json`: whether Claude Code is installed and signed in, and how to fix it. */
 export interface ClaudeSetup {

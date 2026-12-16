@@ -31,7 +31,7 @@ final class FeedStore {
     /// The app's own haryx, used once the located one turned out too old for the feed.
     @ObservationIgnored private var bundled: CSwapCLI?
 
-    static let outdatedNotice = "This haryx is older than the app: update it to see Gemini, Antigravity, Codex, Grok, GitHub Copilot and Zed accounts here."
+    static let outdatedNotice = "This haryx is older than the app: update it to see Gemini, Antigravity, Codex, Grok, GitHub Copilot, Zed and Kiro accounts here."
 
     func isLoading(_ id: String) -> Bool { (inFlight[id] ?? 0) > 0 }
     var isLoading: Bool { inFlight.values.contains { $0 > 0 } }

@@ -198,7 +198,7 @@ pub enum Command {
     },
     /// `ai --provider codex …`: Codex CLI accounts.
     Codex { action: CodexAction, json: bool },
-    /// `ai --provider grok|copilot|zed …`: tools whose one live sign-in HaryX swaps.
+    /// `ai --provider grok|copilot|zed|kiro …`: tools whose one live sign-in HaryX swaps.
     SwapProvider {
         provider: Provider,
         action: SwapAction,
@@ -473,7 +473,7 @@ fn parse_ai(argv: &[String], interactive: bool) -> Result<Invocation, Error> {
         Some((Provider::Gemini, rest)) => gemini_parser::parse(rest),
         Some((Provider::Antigravity, rest)) => antigravity_parser::parse(rest),
         Some((Provider::Codex, rest)) => codex_parser::parse(rest),
-        Some((p @ (Provider::Grok | Provider::Copilot | Provider::Zed), rest)) => {
+        Some((p @ (Provider::Grok | Provider::Copilot | Provider::Zed | Provider::Kiro), rest)) => {
             swap_parser::parse(p, rest)
         }
         Some((Provider::Claude, rest)) => parse_claude(rest, interactive),
@@ -495,7 +495,7 @@ fn provider_flag(argv: &[String]) -> Result<Option<(Provider, &[String])>, Error
     match Provider::parse(name) {
         Some(provider) => Ok(Some((provider, rest))),
         None => Err(top::usage_error(&format!(
-            "--provider takes claude, gemini, antigravity, codex, grok, copilot or zed, not '{name}'"
+            "--provider takes claude, gemini, antigravity, codex, grok, copilot, zed or kiro, not '{name}'"
         ))),
     }
 }

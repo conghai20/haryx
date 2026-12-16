@@ -1,4 +1,4 @@
-//! `haryx ai --provider grok|copilot|zed …`: the accounts of the tools whose one live sign-in
+//! `haryx ai --provider grok|copilot|zed|kiro …`: the accounts of the tools whose one live sign-in
 //! HaryX swaps ([`haryx_core::provider::swap`]).
 
 use clap::error::ErrorKind;
@@ -8,7 +8,7 @@ use haryx_core::provider::Provider;
 use super::help::{self, p};
 use super::{Command, Error, Invocation};
 
-/// What `haryx ai --provider <grok|copilot|zed>` can do.
+/// What `haryx ai --provider <grok|copilot|zed|kiro>` can do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SwapAction {
     List,
@@ -120,8 +120,8 @@ enum Action {
         #[arg(long, conflicts_with = "name")]
         unset: bool,
     },
-    /// Show or set auto-switch: move to the account with the most left when one runs low (Grok
-    /// and Copilot)
+    /// Show or set auto-switch: move to the account with the most left when one runs low (Grok,
+    /// Copilot and Kiro)
     Auto {
         #[arg(value_enum)]
         state: Option<OnOff>,
@@ -137,7 +137,10 @@ const SUPPORTED: &str = "list, add, switch, login, remove, alias";
 fn has_verb(provider: Provider, verb: &str) -> bool {
     match verb {
         "add-key" => provider == Provider::Grok,
-        "auto" => matches!(provider, Provider::Grok | Provider::Copilot),
+        "auto" => matches!(
+            provider,
+            Provider::Grok | Provider::Copilot | Provider::Kiro
+        ),
         _ => true,
     }
 }
@@ -161,7 +164,7 @@ fn command(provider: Provider) -> clap::Command {
 fn unsupported(provider: Provider, verb: &str) -> Error {
     let extra = match provider {
         Provider::Grok => ", auto, add-key",
-        Provider::Copilot => ", auto",
+        Provider::Copilot | Provider::Kiro => ", auto",
         _ => "",
     };
     command(provider).error(

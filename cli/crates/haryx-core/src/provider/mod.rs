@@ -21,11 +21,12 @@ pub enum Provider {
     Grok,
     Copilot,
     Zed,
+    Kiro,
 }
 
 impl Provider {
     /// Every provider, in the order the apps list them.
-    pub const ALL: [Provider; 7] = [
+    pub const ALL: [Provider; 8] = [
         Provider::Claude,
         Provider::Gemini,
         Provider::Antigravity,
@@ -33,6 +34,7 @@ impl Provider {
         Provider::Grok,
         Provider::Copilot,
         Provider::Zed,
+        Provider::Kiro,
     ];
 
     /// The name used on the command line and in JSON (`--provider gemini`, `"provider": "gemini"`).
@@ -45,6 +47,7 @@ impl Provider {
             "grok" => Some(Provider::Grok),
             "copilot" => Some(Provider::Copilot),
             "zed" => Some(Provider::Zed),
+            "kiro" => Some(Provider::Kiro),
             _ => None,
         }
     }
@@ -58,6 +61,7 @@ impl Provider {
             Provider::Grok => "grok",
             Provider::Copilot => "copilot",
             Provider::Zed => "zed",
+            Provider::Kiro => "kiro",
         }
     }
 
@@ -71,6 +75,7 @@ impl Provider {
             Provider::Grok => "Grok",
             Provider::Copilot => "GitHub Copilot",
             Provider::Zed => "Zed",
+            Provider::Kiro => "Kiro",
         }
     }
 }

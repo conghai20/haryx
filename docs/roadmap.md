@@ -55,8 +55,11 @@ Editor apps are quit, switched and reopened. Wave 1 shipped in 0.5.0 on the CLI,
 (`haryx ai --provider grok|copilot|zed`): add, switch, alias, remove, sync, Grok's and Copilot's
 monthly usage and opt-in auto-switch; Zed shows no plan or usage, because HaryX never contacts
 Zed's servers. Still to do: a hand test with real accounts; Copilot's sign-in in Windows
-Credential Manager (only the plaintext `config.json` sign-in is switched there). Wave 2 (Cursor,
-Kiro) is pending. Windsurf is blocked: its sign-in is encrypted with a key bound to the machine.
+Credential Manager (only the plaintext `config.json` sign-in is switched there). Wave 2: Kiro is
+built (`haryx ai --provider kiro`: the Kiro IDE and kiro-cli switch together, monthly credits,
+auto-switch); still to do is a hand test with two real Kiro accounts. Cursor and Windsurf are
+blocked: Cursor binds each session to a hardware device key and deletes the old key on every
+sign-in, and Windsurf's sign-in is encrypted with a key bound to the machine.
 Plan: [new-providers-plan.md](new-providers-plan.md).
 
 ## Second brain

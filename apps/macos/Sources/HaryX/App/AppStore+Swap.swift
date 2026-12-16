@@ -1,19 +1,19 @@
 import AppKit
 import HaryXCore
 
-/// Grok, GitHub Copilot and Zed: providers with no store of their own. Their accounts come from the
+/// Grok, GitHub Copilot, Zed and Kiro: providers with no store of their own. Their accounts come from the
 /// feed; every action is `haryx ai --provider <id> …` (`FeedStore.runRaw`). Same rules and words as
 /// the Windows app (`SwapProviders`).
 extension AppStore {
     /// Add an account, or sign a signed-out one in again (the CLI keeps one slot per identity): the
     /// tool's own sign-in in the sign-in window. Grok and Copilot run `grok login` / `copilot login`
-    /// there; Zed opens and HaryX waits for its sign-in, after saying so (it quits and reopens an
-    /// open Zed first). The same steps and words as the Windows app.
+    /// there; Zed and Kiro open and HaryX waits for the sign-in, after saying so (it quits and reopens
+    /// the app first if it is open). The same steps and words as the Windows app.
     func signInSwap(_ id: String, again account: Feed.Account? = nil) {
         guard let cli else { return flash(CLIError.notFound.localizedDescription, error: true) }
         var args = ["ai", "--provider", id] + (account.map { ["login", String($0.num)] } ?? ["add"])
         if SwapProviders.appSignIn.contains(id) {
-            guard Self.confirmZedAdd() else { return }
+            guard Self.confirmAppAdd(id) else { return }
             if Self.isAppRunning(id) { args.append("--reopen") }
         }
         let name = providerName(id)
@@ -87,9 +87,9 @@ extension AppStore {
         confirm(running.question, running.detail, button: SwapProviders.AppRunning.quitButton)
     }
 
-    /// "Sign in in Zed, then come back": Zed's Add says what happens before it quits or opens Zed.
-    private static func confirmZedAdd() -> Bool {
-        confirm(SwapProviders.zedAddTitle, SwapProviders.zedAddMessage, button: SwapProviders.zedAddButton)
+    /// "Sign in in Zed, then come back": an app's Add says what happens before it quits or opens it.
+    private static func confirmAppAdd(_ id: String) -> Bool {
+        confirm(SwapProviders.appAddTitle(id), SwapProviders.appAddMessage(id), button: SwapProviders.appAddButton(id))
     }
 
     private static func confirm(_ title: String, _ text: String, button: String) -> Bool {

@@ -7,7 +7,8 @@ import {
   AUTO_FOOTER,
   REMOVE_MESSAGE,
   SIGN_IN_LINE,
-  ZED_ADD,
+  APP_SIGN_IN,
+  appAdd,
   addKeyArgs,
   autoCaption,
   appRunningOf,
@@ -62,6 +63,17 @@ describe("Grok, Copilot and Zed in the feed", () => {
     expect(swapDetail(work!)).toBe("User ID 5151");
     expect(swapDetail(home!)).toBeNull();
   });
+
+  it("reads Kiro's monthly credits and offers its auto-switch", () => {
+    const kiro = feed.providers.find((x) => x.id === "kiro")!;
+    expect(kiro.autoSwitch).toEqual({ on: false, threshold: 95 });
+    const work = inUseOf(of("kiro"))!;
+    expect(work.label).toBe("work");
+    expect(tightestWindow(work.windows)?.pct).toBe(61);
+    expect(hasUsage("kiro")).toBe(true);
+    expect(swapOffersSignIn(work)).toBe(true);
+    expect(swapDetail(work)).toBeNull();
+  });
 });
 
 describe("swap commands", () => {
@@ -102,8 +114,13 @@ describe("swap commands", () => {
     expect(REMOVE_MESSAGE).toBe("HaryX forgets this account on this PC. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.");
     expect(autoCaption("Grok")).toBe("Moves Grok to the signed-in account with the most left when the one in use reaches the line.");
     expect(AUTO_FOOTER).toBe("Checks every 5 minutes, even with HaryX closed.");
-    expect(ZED_ADD.title).toBe("Sign in in Zed, then come back");
-    expect(ZED_ADD.message).toBe("HaryX opens Zed and waits up to 10 minutes for the new sign-in. If Zed is open, it quits and reopens first.");
+    expect(appAdd("Zed").title).toBe("Sign in in Zed, then come back");
+    expect(appAdd("Kiro")).toEqual({
+      title: "Sign in in Kiro, then come back",
+      message: "HaryX opens Kiro and waits up to 10 minutes for the new sign-in. If Kiro is open, it quits and reopens first.",
+      okLabel: "Open Kiro",
+    });
+    expect(APP_SIGN_IN).toEqual(["zed", "kiro"]);
     expect(SIGN_IN_LINE.copilot).toBe("GitHub Copilot CLI is signing you in. Follow its steps here; your browser opens GitHub.");
   });
 
@@ -118,6 +135,7 @@ describe("swap commands", () => {
     expect(ADD_ACTIONS.grok?.map((e) => e.label)).toEqual(["Sign In to Grok…", "Add xAI API Key…"]);
     expect(ADD_ACTIONS.copilot?.map((e) => e.label)).toEqual(["Sign In to GitHub Copilot…"]);
     expect(ADD_ACTIONS.zed?.map((e) => e.label)).toEqual(["Sign In to Zed…"]);
+    expect(ADD_ACTIONS.kiro?.map((e) => e.label)).toEqual(["Sign In to Kiro…"]);
     expect(parseAddRoute("add-grok-key")).toBe("grok-key");
   });
 

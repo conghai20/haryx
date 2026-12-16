@@ -9,7 +9,7 @@ private func contract(_ name: String) throws -> Data {
 
 @Test func decodesTheFeed() throws {
     let feed = try Feed.decode(contract("accounts-all.json"))
-    #expect(feed.providers.map(\.id) == ["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed"])
+    #expect(feed.providers.map(\.id) == ["claude", "gemini", "antigravity", "codex", "grok", "copilot", "zed", "kiro"])
     let gemini = try #require(feed.providers.first { $0.id == "gemini" })
     #expect(gemini.error == "Gemini CLI is not installed")
     #expect(!gemini.supports.autoSwitch && gemini.supports.switch)

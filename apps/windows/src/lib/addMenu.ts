@@ -8,7 +8,7 @@ export type DialogRequest = "codex-key" | "gemini-key" | "gemini-vertex" | "anti
 /** Anything Accounts opens for an add: a provider dialog or Claude's setup-token dialog. */
 export type AddRequest = DialogRequest | "claude-token";
 /** One add action: what Accounts opens, or what runs on the spot (a sign-in, an import). */
-export type AddAction = AddRequest | "claude-sign-in" | "claude-current" | "codex-chatgpt" | "codex-device" | "codex-import" | "grok-sign-in" | "copilot-sign-in" | "zed-sign-in";
+export type AddAction = AddRequest | "claude-sign-in" | "claude-current" | "codex-chatgpt" | "codex-device" | "codex-import" | "grok-sign-in" | "copilot-sign-in" | "zed-sign-in" | "kiro-sign-in";
 
 export interface AddEntry {
   action: AddAction;
@@ -39,6 +39,7 @@ export const ADD_ACTIONS: Readonly<Record<string, readonly AddEntry[]>> = {
   ],
   copilot: [{ action: "copilot-sign-in", label: "Sign In to GitHub Copilot…" }],
   zed: [{ action: "zed-sign-in", label: "Sign In to Zed…" }],
+  kiro: [{ action: "kiro-sign-in", label: "Sign In to Kiro…" }],
 };
 
 /** The providers the page's Add Account menu lists, in provider order: every one not hidden in Preferences. */

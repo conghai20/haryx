@@ -31,6 +31,8 @@ age = "0.12.1"
 toml = "0.5"
 # Format-preserving edits of other tools' TOML (Codex config.toml): `toml` would drop comments.
 toml_edit = "0.25"
+# kiro-cli keeps its sign-in in SQLite (`auth_kv`); bundled, as Windows has no sqlite3.
+rusqlite = { version = "0.37", features = ["bundled"] }
 
 # Codex sign-in staging homes (provider/codex/login.rs).
 tempfile.workspace = true

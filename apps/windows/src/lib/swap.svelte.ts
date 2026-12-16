@@ -1,4 +1,4 @@
-// Grok, GitHub Copilot and Zed accounts' actions (swap.ts has the words): each runs
+// Grok, GitHub Copilot, Zed and Kiro accounts' actions (swap.ts has the words): each runs
 // `haryx ai --provider <id> …` and reads the feed again for that provider after. A switch the CLI
 // refuses because the app is open asks to quit it and runs again with `--reopen`.
 
@@ -8,12 +8,13 @@ import { actions } from "./actions";
 import { api } from "./api";
 import { describeError, type Described } from "./errors";
 import { feed } from "./feed.svelte";
-import type { FeedAccount } from "./feed";
+import { providerName, type FeedAccount } from "./feed";
 import { aliasArgs } from "./gemini";
 import { store } from "./store.svelte";
 import {
   REMOVE_MESSAGE,
-  ZED_ADD,
+  APP_SIGN_IN,
+  appAdd,
   SIGN_IN_LINE,
   addKeyArgs,
   appRunningOf,
@@ -80,14 +81,15 @@ class SwapStore {
   }
 
   /** `add` (or `login N` for `again`) in a terminal: Grok and Copilot run their own sign-in there;
-   *  Zed opens and HaryX waits for the sign-in, after asking. */
+   *  Zed and Kiro open and HaryX waits for the sign-in, after asking. */
   async signIn(provider: SwapProvider, again: FeedAccount | null = null) {
-    if (provider === "zed") {
-      const ok = await ask(ZED_ADD.message, { title: ZED_ADD.title, okLabel: ZED_ADD.okLabel, cancelLabel: "Cancel" });
+    if (APP_SIGN_IN.includes(provider)) {
+      const words = appAdd(feed.provider(provider)?.name ?? providerName(provider));
+      const ok = await ask(words.message, { title: words.title, okLabel: words.okLabel, cancelLabel: "Cancel" });
       if (!ok) return;
     }
     await actions.terminal({ kind: "swap-add", provider, again: again?.num ?? null });
-    if (provider !== "zed") store.flash(SIGN_IN_LINE[provider]);
+    if (provider === "grok" || provider === "copilot") store.flash(SIGN_IN_LINE[provider]);
   }
 
   async addKey(alias: string, key: string): Promise<boolean> {

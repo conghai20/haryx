@@ -1,7 +1,7 @@
 import HaryXCore
 import SwiftUI
 
-/// Grok, Copilot and Zed's sheets: Grok's API key, and Rename for any of them (`alias`).
+/// Grok, Copilot, Zed and Kiro's sheets: Grok's API key, and Rename for any of them (`alias`).
 enum SwapSheet: Identifiable {
     case addKey(String), rename(Feed.Account)
 

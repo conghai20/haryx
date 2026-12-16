@@ -23,14 +23,16 @@ struct AccountsArgs {
     /// Print JSON (contract: accounts-all.json)
     #[arg(long)]
     json: bool,
-    /// Only these tools, comma-separated (claude, gemini, antigravity, codex, grok, copilot, zed)
+    /// Only these tools, comma-separated (claude, gemini, antigravity, codex, grok, copilot, zed, kiro)
     #[arg(long, value_delimiter = ',', value_parser = provider)]
     only: Vec<Provider>,
 }
 
 fn provider(name: &str) -> Result<Provider, String> {
     Provider::parse(name).ok_or_else(|| {
-        format!("'{name}' is not one of claude, gemini, antigravity, codex, grok, copilot, zed")
+        format!(
+            "'{name}' is not one of claude, gemini, antigravity, codex, grok, copilot, zed, kiro"
+        )
     })
 }
 

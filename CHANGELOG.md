@@ -11,6 +11,21 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- **Kiro accounts** on the CLI, macOS and Windows: `haryx ai --provider kiro` with `add`, `list`,
+  `switch`, `login`, `alias`, `remove` and `auto`. One Kiro account switches the Kiro IDE and
+  kiro-cli together (kiro-cli's part waits until kiro-cli is installed). Add opens Kiro and waits
+  while you sign in there; a switch needs Kiro closed or `--reopen`, and the apps ask "Quit Kiro to
+  switch?". Usage: the month's credits and the plan. Auto-switch as for Grok and Copilot, except
+  that it never quits an open Kiro: it says once which account it would move to, and switches
+  after Kiro is closed. `KIRO_API_KEY` in the environment wins over the saved sign-in (`haryx ai
+  doctor` warns). Accounts sync end-to-end encrypted.
+  - Windows: kiro-cli's sign-in is looked for in `%LOCALAPPDATA%\kiro-cli`.
+  - macOS only: a Kiro row in the desktop widget, because Windows 11 widgets need a packaged app.
+  - Cursor is not added: it binds each session to a hardware device key and deletes the old key
+    on every sign-in, so a saved account cannot be switched back in.
+
 ## [0.5.3] - 2026-12-16
 
 ### Changed

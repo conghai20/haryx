@@ -4,7 +4,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 import Cmd from "../../components/Cmd.astro";
 import { MAC_INSTALL, WIN_INSTALL } from "../../lib/install";
 import { RELEASES_URL } from "../../lib/release";
-import { CODEX_RELEASED, SWAP_RELEASED } from "../../lib/providers";
+import { CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED } from "../../lib/providers";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const doc = (path: string) => `${base}docs/${path}`;
@@ -653,6 +653,29 @@ haryx ai --provider copilot auto on              # auto-switch (Grok and Copilot
       <strong>Remove</strong> forgets an account on this machine only; synced copies elsewhere stay. Copilot tokens do
       not expire, so sign out in Copilot or GitHub to revoke one. The same Grok account used on two machines at once can
       sign one of them out.
+    </li>
+  </ul>
+
+  <h3 id="kiro">Kiro{!KIRO_RELEASED && <span class="badge">In the next release</span>}</h3>
+  <p>
+    One Kiro account is the Kiro IDE's sign-in and kiro-cli's together, so a switch moves both. The commands are the
+    ones above, with <code>kiro</code> as the provider.
+  </p>
+  <Cmd code={`haryx ai --provider kiro add --alias work       # opens Kiro: sign in in Kiro, then come back
+haryx ai --provider kiro switch work --reopen    # quit Kiro, switch, open it again
+haryx ai --provider kiro auto on                 # auto-switch, off until you turn it on`} />
+  <ul>
+    <li>
+      <strong>Switching:</strong> Kiro must be closed (<code>--reopen</code>; the apps ask <strong>Quit Kiro to
+      switch?</strong>). Auto-switch never quits it: it says once which account it would move to, and switches after
+      you close Kiro.
+    </li>
+    <li>
+      <strong>Usage:</strong> the month's credits and the plan, read from Kiro's service with the account's own sign-in.
+      <code>KIRO_API_KEY</code> wins over the saved sign-in (<code>haryx ai doctor</code> warns).
+    </li>
+    <li>
+      Cursor is not supported: it binds each session to a hardware device key and deletes the old key on every sign-in.
     </li>
   </ul>
 

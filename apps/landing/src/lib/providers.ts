@@ -19,3 +19,6 @@ export const CODEX_COMING = !CODEX_RELEASED
   : SWAP_RELEASED
     ? ""
     : "Grok, GitHub Copilot and Zed are coming in the next release.";
+
+/** Kiro (wave 2): built, unreleased. Flip to true in the release that ships it. */
+export const KIRO_RELEASED = false;

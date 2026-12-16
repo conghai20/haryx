@@ -2,8 +2,10 @@
 
 Status: **wave 1 built** (2026-12-15) from the no-account spike plus clean-room facts taken from
 cockpit-tools (owner's decision, below). The hand test with two real accounts per tool is still
-owed before a release (hand test pending). Docs, changelog and landing updated. Wave 2 (Cursor,
-Kiro) not started; Windsurf meets its stop condition (see the facts).
+owed before a release (hand test pending). Docs, changelog and landing updated. **Wave 2: Kiro
+built** (2026-12-16) on the CLI, macOS and Windows from a no-account spike of Kiro 1.7.43 and
+kiro-cli 3.11.0 (owner's decision: code from the known facts); hand test with two real Kiro accounts
+pending. **Cursor meets its stop condition** and is dropped, as Windsurf is (see "Wave 2 spike").
 
 HaryX manages Claude, Gemini, Antigravity and Codex accounts. This plan adds six more coding tools,
 in two waves:
@@ -97,6 +99,55 @@ Copilot's binary is proprietary and was not read.
   still works after that account signs out elsewhere.
 - The owner reads the live xAI consumer terms in a browser.
 - Everything on the Windows PC.
+
+## Wave 2 spike (task 12) — results (2026-12-16)
+
+Read from the installed apps' own bundles and files on this Mac, without a real account (owner's
+decision). Nothing here has been confirmed against a second account yet.
+
+**Cursor — stop condition met, dropped.** Cursor 3.35 is now sold as "Grok Build Desktop"
+(Homebrew cask `grok-build-app`, `/Applications/Grok Build.app`), but inside it is still Cursor
+(bundle id `com.todesktop.230313mzl4w4u92`, `cursorAuth/*` keys, `api2.cursor.sh`).
+- Every session is bound to a device key (DPoP): `cursorAuth/dpopJkt` names the key, and the main
+  process keeps it as a hardware P-256 key (Secure Enclave, TPM). On each sign-in `activateKey`
+  deletes the previous key, so a parked account's tokens stop working as soon as another account
+  signs in. Restoring the `ItemTable` values does not bring the key back.
+- The xAI sign-in is kept encrypted (`secret://cursorAuth/xaiBrowserSession`).
+- `cursor-agent` 2026.12.15 (cask `cursor-cli`) uses the same `hardware-p256` DPoP, behind the
+  server flag `cli_dpop_login` (env `CURSOR_CLI_DPOP_LOGIN`), and also clears the old key on login.
+- What would still work: one Cursor profile per account (`--user-data-dir`), each signed in once.
+  The owner put per-profile launching out of scope for this plan.
+
+**Kiro — built.** Kiro 1.7.43 (`dev.kiro.desktop`) and kiro-cli 3.11.0:
+- IDE: `~/.aws/sso/cache/kiro-auth-token.json` (`accessToken` and `refreshToken` are opaque,
+  `expiresAt`, `authMethod` `social` | `IdC`, `provider`, `profileArn`; IdC adds `clientIdHash` and
+  `region`), `kiro-connection.json` (IdC: `provider` BuilderId / Internal / Enterprise, `startUrl`,
+  `region`) and the client registration `<clientIdHash>.json` (`clientId`, `clientSecret`). Builds
+  under another app name add a suffix (`kiro-auth-token-<slug>.json`); HaryX handles Kiro's own.
+- Refresh: social `POST https://prod.us-east-1.auth.desktop.kiro.dev/refreshToken` `{refreshToken}`;
+  IdC SSO-OIDC `CreateToken` at `https://oidc.{region}.amazonaws.com/token` with the client
+  registration. Refresh tokens rotate.
+- Usage and who: `GET https://q.{region}.amazonaws.com/getUsageLimits?profileArn=…&origin=AI_EDITOR&resourceType=AGENTIC_REQUEST&isEmailRequired=true`
+  with the bearer token (no `TokenType` header for these sign-ins); regions `us-east-1`,
+  `eu-central-1`. It returns `userInfo` (`email`, `userId`), `subscriptionInfo.subscriptionTitle`,
+  `usageBreakdownList[]` (current and limit, free trial) and `nextDateReset`. The tokens carry no
+  identity and no email is stored locally, so who an account is needs this call.
+- kiro-cli: `data.sqlite3` (macOS `~/Library/Application Support/kiro-cli`, Linux
+  `~/.local/share/kiro-cli`, Windows assumed `%LOCALAPPDATA%\kiro-cli`, *unverified*), table
+  `auth_kv`, keys `kirocli:social:token`, `kirocli:odic:token`, `kirocli:odic:device-registration`,
+  `kirocli:external-idp:token`. The social value is `{access_token, refresh_token, expires_at,
+  provider, profile_arn}`. kiro-cli's own bookkeeping keys are left alone.
+- `KIRO_API_KEY` in the environment overrides the IDE's sign-in: `doctor` warns.
+- DPoP appears only in the bundled `aws login` provider (a software key in its file), not in Kiro's
+  own sign-in, so a parked Kiro account can be put back.
+- The Kiro and AWS terms were not read (not found, as in the research).
+
+How it was built: one Kiro account is the IDE's files and kiro-cli's rows together
+(`live/sqlite_rows.rs`, one `BEGIN IMMEDIATE` transaction; `rusqlite`, bundled). A switch needs Kiro
+closed (`--reopen` quits and reopens it). With Kiro closed and its live token expired, HaryX
+refreshes it and writes it back under its lock before capture-back, so it can still tell whose it
+is. Auto-switch never quits an open Kiro: it says once which account it would move to and switches
+on the next pass after Kiro closes. No `vscdb.rs` or `toml.rs`: they were for Cursor and Windsurf.
 
 ## Clean-room facts from cockpit-tools (2026-12-15)
 
@@ -443,6 +494,9 @@ surface are in the table after the list.
     the owner's accounts.
 
 ### Wave 2 — Cursor, Windsurf, Kiro
+
+Done: 12 (no-account spike: Cursor and Windsurf stop), 13 (as `sqlite_rows.rs`), 16, 17, 18, 19, 20.
+Dropped: 14 and 15. Open: 21 (security review, finish review, hand test with two Kiro accounts).
 
 12. `[depends: 11][opus][gate]` **Spike, both machines, two accounts per tool.**
     - Cursor: whether one token pair works in the app and in `cursor-agent`, refresh and rotation,

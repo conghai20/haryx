@@ -769,6 +769,30 @@ haryx ai --provider grok auto on --threshold 90   # auto-switch at 50–100% use
   one account per machine at a time, or `login` it again when it happens.
 - Only Zed's default server (`https://zed.dev`) is supported. `GROK_HOME`, `GROK_AUTH_PATH` and
   `COPILOT_HOME` are honoured.
+
+### Kiro accounts
+
+One Kiro account is the Kiro IDE's sign-in and kiro-cli's together, so a switch moves both. The
+commands are the ones above, with `kiro` as `<id>`:
+
+```sh
+haryx ai --provider kiro add --alias work         # opens Kiro: sign in in Kiro, then come back
+haryx ai --provider kiro switch work --reopen     # quit Kiro, switch, open it again
+haryx ai --provider kiro auto on                  # auto-switch at 50–100% used
+```
+
+- **Adding** works as for Zed: HaryX opens Kiro and waits up to 10 minutes while you sign in
+  there. Social (Google, GitHub), Builder ID and IAM Identity Center sign-ins are read.
+- **Switching.** Kiro reads its sign-in when it starts, so it must be closed: `--reopen` quits it
+  and opens it again, and the apps ask **Quit Kiro to switch?**. kiro-cli follows the same account;
+  where kiro-cli is not installed, its part waits in the saved account.
+- **Usage.** The credits used this month and the plan, read from Kiro's service with the account's
+  own sign-in (which is also how HaryX learns the account's email).
+- **Auto-switch** works as for Grok and Copilot, except that it never quits an open Kiro: it says
+  once which account it would move to, and switches after you close Kiro.
+- **The environment.** `KIRO_API_KEY` wins over the saved sign-in; `haryx ai doctor` warns.
+- **Cursor** is not supported: it binds each session to a hardware device key and deletes the old
+  key on every sign-in, so a saved account cannot be put back.
 - In the apps, each is a section of **Accounts**, **Usage** and (Grok, Copilot) **Auto-switch**,
   with **Add Account** items for the tool's sign-in (and a Grok API key). The menu bar panel (tray
   flyout on Windows) has a row for each; on macOS the desktop widget also shows Grok's and Copilot's

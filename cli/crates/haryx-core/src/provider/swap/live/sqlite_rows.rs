@@ -144,7 +144,11 @@ fn parse_rows(text: &str) -> Result<Vec<(String, String)>> {
 impl LiveStore for LiveSqliteRows {
     fn read(&self) -> Result<Option<String>> {
         match self.open()? {
-            Some(conn) => self.read_rows(&conn),
+            Some(mut conn) => {
+                // One read transaction: every row from the same moment, never half a refresh.
+                let tx = conn.transaction().map_err(|e| self.error("read", &e))?;
+                self.read_rows(&tx)
+            }
             None => Ok(None),
         }
     }

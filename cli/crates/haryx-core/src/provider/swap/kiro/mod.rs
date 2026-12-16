@@ -28,7 +28,7 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 pub use api::{KiroApi, SystemKiro, Who};
-use signin::{Bearer, Ide, SignIn, client_id_hash, is_ide_token, text};
+use signin::{Bearer, Ide, SignIn, client_id_hash, is_ide_token, is_registration, text};
 
 use super::app::{AppControl, SystemApps};
 use super::live::LiveStore;
@@ -171,7 +171,8 @@ impl KiroTool {
         }
         let connection = object_file(self.connection.read()?, CONNECTION_FILE)?;
         let registration = match client_id_hash(&token) {
-            Some(h) => object_file(self.registration_file(h).read()?, "client registration")?,
+            Some(h) => object_file(self.registration_file(h).read()?, "client registration")?
+                .filter(is_registration),
             None => None,
         };
         Ok(Some(Ide {
@@ -197,7 +198,16 @@ impl KiroTool {
             return self.token.clear();
         };
         if let (Some(h), Some(reg)) = (client_id_hash(&ide.token), &ide.registration) {
-            self.registration_file(h).write(&render(reg)?)?;
+            let file = self.registration_file(h);
+            // Never over another tool's file that happens to have this name.
+            let existing = object_file(file.read()?, "client registration")?;
+            if existing.is_some_and(|e| !is_registration(&e)) || !is_registration(reg) {
+                return Err(Error::CredentialWrite(format!(
+                    "{} is not a Kiro client registration; HaryX left it alone",
+                    file.path().display()
+                )));
+            }
+            file.write(&render(reg)?)?;
         }
         match &ide.connection {
             Some(c) => self.connection.write(&render(c)?)?,
@@ -255,6 +265,11 @@ impl KiroTool {
             let ide = Ide { token, ..ide };
             let fresh = refresh_ide(self.api.as_ref(), &ide, now())
                 .map_err(|e| Error::Credential(e.to_string()))?;
+            // Kiro takes no lock: if it started and wrote its own refresh meanwhile, its file wins.
+            let on_disk = std::fs::read_to_string(self.token.path()).ok();
+            if on_disk.as_deref().map(str::trim) != current.map(str::trim) {
+                return Err(Error::Credential("Kiro wrote its sign-in meanwhile".into()));
+            }
             render(&fresh.token).map(Some)
         });
         if let Err(e) = result {
@@ -277,7 +292,7 @@ fn target(bearer: &Bearer) -> Result<(&str, &str)> {
 
 /// An RFC 3339 time `secs` from `now`.
 fn expires_in(now: i64, secs: Option<i64>) -> Option<String> {
-    jiff::Timestamp::from_second(now + secs?)
+    jiff::Timestamp::from_second(now.checked_add(secs?)?)
         .ok()
         .map(|t| t.to_string())
 }

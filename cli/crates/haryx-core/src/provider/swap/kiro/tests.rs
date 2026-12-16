@@ -22,6 +22,8 @@ struct FakeKiro {
     users: Mutex<HashMap<String, String>>,
     refresh_answer: Mutex<Option<std::result::Result<Value, RefreshError>>>,
     calls: Mutex<Vec<String>>,
+    /// Kiro starting during a refresh and writing its own sign-in: `(file, text)`.
+    kiro_writes: Mutex<Option<(PathBuf, String)>>,
 }
 
 impl FakeKiro {
@@ -64,6 +66,9 @@ impl KiroApi for FakeKiro {
             .lock()
             .unwrap()
             .push(format!("refresh {url} {body}"));
+        if let Some((path, text)) = self.kiro_writes.lock().unwrap().take() {
+            std::fs::write(path, text).unwrap();
+        }
         self.refresh_answer
             .lock()
             .unwrap()
@@ -541,4 +546,53 @@ fn kiro_clis_database_is_in_its_data_folder_on_each_os() {
         cli_database(&env),
         PathBuf::from("C:/Users/h/AppData/Local/kiro-cli/data.sqlite3")
     );
+}
+
+#[test]
+fn a_registration_never_replaces_another_tools_file_or_carries_tokens() {
+    let f = Fixture::new(false);
+    // The AWS CLI's SSO token cache, named as a crafted account's clientIdHash says.
+    let aws = json!({"startUrl": "https://corp.awsapps.com/start", "accessToken": "aws-at",
+                     "clientId": "c", "clientSecret": "s"});
+    f.put(&format!("{HASH}.json"), &aws);
+    let s = json!({"ide": {"token": idc("aoa-c", "aor-c", far()),
+                           "registration": {"clientId": "c2", "clientSecret": "s2"}}});
+    let err = f.tool.write_live(&secret(&s)).unwrap_err().to_string();
+    assert!(err.contains("not a Kiro client registration"), "{err}");
+    assert_eq!(f.file(&format!("{HASH}.json")).unwrap(), aws);
+    assert!(f.file(TOKEN_FILE).is_none(), "nothing switched");
+    // Nor is such a file read into an account.
+    f.put(TOKEN_FILE, &idc("aoa-c", "aor-c", far()));
+    let live = SignIn::parse(&f.tool.read_live().unwrap().unwrap()).unwrap();
+    assert!(live.ide.unwrap().registration.is_none());
+
+    let carrying = json!({"ide": {"token": idc("aoa-c", "aor-c", far()),
+        "registration": {"clientId": "c", "clientSecret": "s", "accessToken": "x"}}});
+    assert!(
+        SignIn::parse(&secret(&carrying))
+            .unwrap()
+            .ide
+            .unwrap()
+            .registration
+            .is_none()
+    );
+}
+
+#[test]
+fn kiros_own_write_during_a_closed_ide_refresh_wins() {
+    let f = Fixture::new(false);
+    f.put(TOKEN_FILE, &social("aoa-1", "aor-1", now() - 60));
+    let kiros = social("aoa-k", "aor-k", far()).to_string();
+    *f.api.kiro_writes.lock().unwrap() = Some((f.cache(TOKEN_FILE), kiros.clone()));
+    f.api.answer(Ok(
+        json!({"accessToken": "aoa-2", "refreshToken": "aor-2", "expiresIn": 3600}),
+    ));
+    f.tool.read_live().unwrap();
+    assert_eq!(std::fs::read_to_string(f.cache(TOKEN_FILE)).unwrap(), kiros);
+}
+
+#[test]
+fn an_expiry_past_the_end_of_time_is_none_not_a_panic() {
+    assert_eq!(expires_in(i64::MAX - 1, Some(10)), None);
+    assert!(expires_in(NOW, Some(60)).is_some());
 }

@@ -86,6 +86,17 @@ pub fn client_id_hash(token: &Map<String, Value>) -> Option<&str> {
         .filter(|h| (16..=64).contains(&h.len()) && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
+/// Whether `reg` is an IdC client registration and nothing more: a client id and secret, and no
+/// tokens. The file name only says which registration, so a crafted one could otherwise put a
+/// sign-in into another tool's file in the same folder (the AWS CLI's SSO token cache).
+pub fn is_registration(reg: &Map<String, Value>) -> bool {
+    text(reg, "clientId").is_some()
+        && text(reg, "clientSecret").is_some()
+        && !["accessToken", "refreshToken"]
+            .iter()
+            .any(|k| reg.contains_key(*k))
+}
+
 /// A kiro-cli token row's JSON.
 pub fn cli_token(rows: &Map<String, Value>) -> Option<(&'static str, Map<String, Value>)> {
     CLI_TOKEN_KEYS.iter().find_map(|key| {
@@ -118,7 +129,7 @@ impl SignIn {
                 Some(Ide {
                     token,
                     connection: object(ide.get("connection")),
-                    registration: object(ide.get("registration")),
+                    registration: object(ide.get("registration")).filter(is_registration),
                 })
             }
             Some(_) => return Err(Error::Validation("not a Kiro sign-in".into())),

@@ -212,6 +212,8 @@ struct ProviderAddActions: View {
             Button("Sign In to GitHub Copilot…") { store.signInSwap("copilot") }
         case "zed":
             Button("Sign In to Zed…") { store.signInSwap("zed") }
+        case "kiro":
+            Button("Sign In to Kiro…") { store.signInSwap("kiro") }
         default:
             EmptyView()
         }

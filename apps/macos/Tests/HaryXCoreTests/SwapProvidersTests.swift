@@ -33,14 +33,21 @@ private func feed(editing id: String, _ edit: (inout [String: Any]) -> Void) thr
     let copilot2 = try #require(payload.accounts.first { $0.id == "copilot:2" })
     #expect(!copilot2.signedIn && copilot2.windows.isEmpty && copilot2.usageError == "GitHub refused the sign-in (401)")
     #expect(payload.accounts.filter { $0.provider == "zed" }.allSatisfy { $0.windows.isEmpty && $0.usageError == nil })
+
+    let kiro = try #require(payload.providers.first { $0.id == "kiro" })
+    #expect(kiro.name == "Kiro" && kiro.autoSwitch?.on == false && kiro.supports.autoSwitch && kiro.supports.switch)
+    let kiro1 = try #require(payload.accounts.first { $0.id == "kiro:1" })
+    #expect(kiro1.label == "work" && kiro1.plan == "KIRO PRO" && kiro1.windows.map(\.kind) == ["month"] && kiro1.windows[0].pct == 61)
 }
 
 @Test func newProvidersComeAfterCodexInEveryList() {
-    #expect(Feed.order.suffix(3) == ["grok", "copilot", "zed"])
-    #expect(SwapProviders.autoSwitchIds == ["grok", "copilot"])
+    #expect(Feed.order.suffix(4) == ["grok", "copilot", "zed", "kiro"])
+    #expect(SwapProviders.autoSwitchIds == ["grok", "copilot", "kiro"])
     #expect(SwapProviders.name("copilot") == "GitHub Copilot" && SwapProviders.name("codex") == nil)
     #expect(SwapProviders.readsUsage("grok") && !SwapProviders.readsUsage("zed"))
     #expect(SwapProviders.bundleId("zed") == "dev.zed.Zed" && SwapProviders.bundleId("grok") == nil)
+    #expect(SwapProviders.bundleId("kiro") == "dev.kiro.desktop" && SwapProviders.readsUsage("kiro"))
+    #expect(SwapProviders.autoSwitchIds.contains("kiro") && SwapProviders.appSignIn.contains("kiro"))
 }
 
 @Test func readsTheAppRunningRefusal() {
@@ -89,7 +96,9 @@ private func feed(editing id: String, _ edit: (inout [String: Any]) -> Void) thr
     #expect(SwapProviders.removeMessage == "HaryX forgets this account on this Mac. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.")
     #expect(SwapProviders.autoSwitchCaption(name: "Grok") == "Moves Grok to the signed-in account with the most left when the one in use reaches the line.")
     #expect(SwapProviders.autoSwitchFooter == "Checks every 5 minutes, even with HaryX closed.")
-    #expect(SwapProviders.zedAddTitle == "Sign in in Zed, then come back")
+    #expect(SwapProviders.appAddTitle("zed") == "Sign in in Zed, then come back")
+    #expect(SwapProviders.appAddMessage("kiro") == "HaryX opens Kiro and waits up to 10 minutes for the new sign-in. If Kiro is open, it quits and reopens first.")
+    #expect(SwapProviders.appAddButton("kiro") == "Open Kiro")
     #expect(SwapProviders.AppRunning.quitButton == "Quit and Reopen")
 }
 
@@ -110,10 +119,11 @@ private func feed(editing id: String, _ edit: (inout [String: Any]) -> Void) thr
     #expect(setup.warnings(for: "grok").isEmpty)
 }
 
-@Test func theWidgetAddsGrokAndCopilotMonthRows() throws {
+@Test func theWidgetAddsGrokCopilotAndKiroMonthRows() throws {
     let payload = try feed()
     let snap = WidgetSnapshot(accounts: [], others: payload.accounts)
-    #expect(snap.rows.map(\.provider) == ["grok", "copilot"])
+    #expect(snap.rows.map(\.provider) == ["grok", "copilot", "kiro"])
+    #expect(snap.rows[2].name == "Kiro · work" && snap.rows[2].monthPct == 61)
     let grok = try #require(snap.rows.first)
     #expect(grok.isMonthly && grok.monthPct == 42 && grok.name == "Grok · home" && grok.fivePct == nil)
     #expect(snap.rows[1].name == "GitHub Copilot · octocat" && snap.rows[1].monthPct == 12.5)

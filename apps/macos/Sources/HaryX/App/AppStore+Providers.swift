@@ -38,7 +38,7 @@ extension AppStore {
         }
     }
 
-    /// Grok, Copilot and Zed have no store: their notices and widget rows come straight from the feed.
+    /// Grok, Copilot, Zed and Kiro have no store: their notices and widget rows come straight from the feed.
     /// Zed reads no usage, so it only has the signed-out notice.
     private func handOutSwap(_ provider: Feed.Provider, _ accounts: [Feed.Account]) {
         let previous = swapSeen[provider.id] ?? []

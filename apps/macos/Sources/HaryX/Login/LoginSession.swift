@@ -25,7 +25,7 @@ final class LoginSession: Identifiable {
         case install(ToolInstall)
         /// `haryx ai --provider antigravity login N --until-signed-in`: agy's own Google sign-in.
         case antigravitySignIn
-        /// `haryx ai --provider grok|copilot|zed add`: the tool's own sign-in (`SwapProviders`).
+        /// `haryx ai --provider grok|copilot|zed|kiro add`: the tool's own sign-in (`SwapProviders`).
         case swapSignIn(String)
     }
 

@@ -198,6 +198,9 @@ func tablesNotCascading(t *testing.T, pool *pgxpool.Pool) []string {
 		select c.table_name
 		from information_schema.columns c
 		where c.table_schema = 'public' and c.column_name = 'user_id' and c.table_name <> 'users'
+		  -- profile_trash must outlive the user: it is how a deleted user's stored files get
+		  -- removed from the object store. It holds ids only, and the sweeper empties it.
+		  and c.table_name <> 'profile_trash'
 		  and not exists(
 		      select 1
 		      from information_schema.key_column_usage k

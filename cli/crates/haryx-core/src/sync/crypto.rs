@@ -162,6 +162,64 @@ impl SyncKey {
         age::decrypt(&self.identity, cipher).ok()
     }
 
+    /// `header` then the file at `src`, encrypted to this key into `dst`, streaming (a profile
+    /// file can be a gigabyte). Returns the encrypted size.
+    pub fn seal_file(
+        &self,
+        header: &[u8],
+        src: &std::path::Path,
+        dst: &std::path::Path,
+    ) -> Result<u64, SyncError> {
+        use std::io::Write;
+        let local = |e: std::io::Error| SyncError::Local(format!("could not encrypt: {e}"));
+        let recipient = self.identity.to_public();
+        let encryptor = age::Encryptor::with_recipients(std::iter::once(&recipient as _))
+            .map_err(|e| SyncError::Local(format!("could not encrypt: {e}")))?;
+        let out = std::io::BufWriter::new(std::fs::File::create(dst).map_err(local)?);
+        let mut writer = encryptor.wrap_output(out).map_err(local)?;
+        writer.write_all(header).map_err(local)?;
+        let mut input = std::fs::File::open(src).map_err(local)?;
+        std::io::copy(&mut input, &mut writer).map_err(local)?;
+        writer.finish().and_then(|mut w| w.flush()).map_err(local)?;
+        std::fs::metadata(dst).map(|m| m.len()).map_err(local)
+    }
+
+    /// Opens the age file `src` into `dst`, streaming, if it was written with this key and its
+    /// plaintext starts with `header` (which is not copied). `Ok(false)`: it does not open, or the
+    /// header differs; `dst` is then removed.
+    pub fn open_file(
+        &self,
+        header: &[u8],
+        src: &std::path::Path,
+        dst: &std::path::Path,
+    ) -> Result<bool, SyncError> {
+        use std::io::Read;
+        let local = |e: std::io::Error| SyncError::Local(format!("could not decrypt: {e}"));
+        let input = std::io::BufReader::new(std::fs::File::open(src).map_err(local)?);
+        let Ok(decryptor) = age::Decryptor::new_buffered(input) else {
+            return Ok(false);
+        };
+        let Ok(mut reader) = decryptor.decrypt(std::iter::once(&self.identity as _)) else {
+            return Ok(false);
+        };
+        let mut head = vec![0; header.len()];
+        if reader.read_exact(&mut head).is_err() || head != header {
+            return Ok(false);
+        }
+        let mut out = std::fs::File::create(dst).map_err(local)?;
+        if let Err(e) = std::io::copy(&mut reader, &mut out) {
+            drop(out);
+            let _ = std::fs::remove_file(dst);
+            // A tampered or cut-short file fails its authentication here.
+            return if e.kind() == std::io::ErrorKind::InvalidData {
+                Ok(false)
+            } else {
+                Err(local(e))
+            };
+        }
+        Ok(true)
+    }
+
     /// The opaque row key for `label` (for example `account:you@example.com|org`): lowercase hex.
     pub fn row_key(&self, label: &str) -> String {
         let subkey = Sha256::new()

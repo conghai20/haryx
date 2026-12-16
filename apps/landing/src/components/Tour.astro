@@ -1,0 +1,154 @@
+---
+// HaryX web, shown: three tabs swap a large screenshot (scripts/motion.ts setupTour).
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const WEB_URL = new URL("platform/", Astro.site).href;
+const TABS = [
+  {
+    id: "usage",
+    label: "Usage",
+    say: "Tokens per account per month, added up across machines.",
+    alt: "HaryX web Usage: tokens each account used in December, 10.2 billion across all accounts",
+  },
+  {
+    id: "team",
+    label: "Team",
+    say: "Share setup-token accounts with your team, end-to-end encrypted.",
+    alt: "HaryX web Team: a team's members and the accounts shared with them",
+  },
+  {
+    id: "overview",
+    label: "Overview",
+    say: "The account you used last, and everyone's week.",
+    alt: "HaryX web Overview: the last-used account's 5-hour and week readings beside a 7-day chart of every account",
+  },
+];
+---
+
+<section class="tour section" id="web" aria-labelledby="tour-title">
+  <div class="frame">
+    <div class="sec-head sec-head--center" data-reveal>
+      <span class="eyebrow">HaryX web</span>
+      <h2 id="tour-title" class="h2">Every machine's accounts, in one browser tab.</h2>
+      <p class="lede">
+        Your apps sync their readings, encrypted end to end. HaryX web unlocks them only in your tab: no server ever
+        reads them.
+      </p>
+    </div>
+
+    <div class="tour-body" data-tour>
+      <div class="tabs" role="tablist" aria-label="HaryX web pages" data-reveal>
+        {
+          TABS.map((t, i) => (
+            <button
+              type="button"
+              role="tab"
+              id={`tour-tab-${t.id}`}
+              aria-controls={`tour-pane-${t.id}`}
+              aria-selected={i === 0 ? "true" : "false"}
+              tabindex={i === 0 ? 0 : -1}
+              class="tab"
+            >
+              <span class="tab-label">{t.label}</span>
+              <span class="tab-say">{t.say}</span>
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="screen" data-reveal>
+        {
+          TABS.map((t, i) => (
+            <div role="tabpanel" id={`tour-pane-${t.id}`} aria-labelledby={`tour-tab-${t.id}`} hidden={i !== 0} tabindex="0">
+              <picture>
+                <source srcset={`${base}shots/platform-${t.id}-dark.webp`} media="(prefers-color-scheme: dark)" />
+                <img src={`${base}shots/platform-${t.id}-light.webp`} width="2880" height="1800" alt={t.alt} loading="lazy" />
+              </picture>
+            </div>
+          ))
+        }
+      </div>
+      <p class="tour-cta" data-reveal>
+        <a class="btn btn--ghost" href={WEB_URL}>Open HaryX web <span class="arrow" aria-hidden="true">&rarr;</span></a>
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .tour-body {
+    margin-top: clamp(40px, 5vw, 64px);
+    display: grid;
+    gap: 24px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(16px, 3vw, 40px);
+  }
+  .tab {
+    display: grid;
+    gap: 4px;
+    padding: 16px 0 0;
+    text-align: left;
+    font: inherit;
+    color: var(--ink-2);
+    background: transparent;
+    border: 0;
+    border-top: 2px solid var(--rule);
+    border-radius: 0;
+    cursor: pointer;
+    transition:
+      background-color 0.25s var(--ease-out),
+      border-color 0.25s var(--ease-out),
+      color 0.25s var(--ease-out);
+  }
+  .tab:hover {
+    color: var(--ink);
+  }
+  .tab[aria-selected="true"] {
+    border-top-color: var(--live-fill);
+    color: var(--ink);
+  }
+  .tab:focus-visible {
+    outline: 2px solid var(--live);
+    outline-offset: 2px;
+  }
+  .tab-label {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.0625rem;
+  }
+  .tab[aria-selected="true"] .tab-label::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 8px;
+    vertical-align: middle;
+    border-radius: 50%;
+    background: var(--live-fill);
+  }
+  .tab-say {
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+  .screen {
+    overflow: hidden;
+    border-radius: var(--r-frame);
+    box-shadow: var(--panel-lift-strong);
+  }
+  .screen img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .tour-cta {
+    display: flex;
+    justify-content: center;
+  }
+  @media (max-width: 760px) {
+    .tabs {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

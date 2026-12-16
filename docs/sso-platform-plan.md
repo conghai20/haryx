@@ -39,7 +39,7 @@ Defaults this plan takes (change any before approval):
   from the Keycloak account console.
 - **Usage that syncs** is per account per day (tokens by model, plus 5h/7d quota readings). Project
   paths, session ids and transcript content never sync.
-- **Profile files** live in the HaryX Postgres as `bytea` (3 × 10 MB per user, as today), so one
+- **Profile files** live in SeaweedFS (S3) since 0.5.3, 1 GB each (before: Postgres `bytea`, 3 × 10 MB per user), so one
   backup covers everything. They move to object storage if the volume grows.
 - **Mail** goes through the existing WeCoAp mail server, **`mail.wecoap.com`**:
   - Authenticated submission on 587 with STARTTLS, as the existing `no-reply@wecoap.com` account.
@@ -169,7 +169,7 @@ The HaryX setup:
 | `POST /api/v1/sync/rows` | Insert `{kind,key,body}`. 409 if the row exists | `Remote::insert` → `None` |
 | `PUT /api/v1/sync/rows/{kind}/{key}` | Update; `If-Match: <version>`, 412 if it moved; version +1 | `Remote::update` |
 | `DELETE /api/v1/sync/rows/{kind}/{key}` · `DELETE /api/v1/sync/rows` | Delete one row / all rows | `delete`, `delete_all` |
-| `PUT/GET/DELETE /api/v1/profiles/{hmac}` · `GET /api/v1/profiles` | Profile files: 10 MB each, 10 per user (as today's bucket) | Storage bucket |
+| `PUT/GET/DELETE /api/v1/profiles/{hmac}` · `GET /api/v1/profiles` | Profile files: 1 GB each in SeaweedFS, multipart through presigned URLs (`/uploads`, `/url`); 10 per user | Storage bucket |
 | `GET /api/v1/consents` · `PUT /api/v1/consents/{purpose}` `{version}` · `DELETE …` | Read, grant, withdraw `sync` / `machines`, and `mail_releases` (opt-in release mail) when the client asks with `?with=mail_releases`, so an older CLI never meets a purpose it cannot decode. Withdrawal deletes that purpose's data in the same transaction (release mail has none) and queues a receipt mail | — |
 | `GET`/`POST /api/v1/mail/unsubscribe?t=` | One-click unsubscribe from release mail (`List-Unsubscribe-Post`). No sign-in; selector plus constant-time verifier, the same answer for every token; withdraws `mail_releases` with source `mail` | — |
 | `PUT /api/v1/machines/self` | Register or heartbeat `{machine_id,name,os,version}`; needs the `machines` consent | — |

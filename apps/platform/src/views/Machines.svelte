@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
   import State from "../components/State.svelte";
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
+  import Laptop from "@lucide/svelte/icons/laptop";
+  import Monitor from "@lucide/svelte/icons/monitor";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import CommandField from "../components/CommandField.svelte";
@@ -90,10 +92,12 @@
     <CommandField command="haryx account consent grant machines" />
   </State>
 {:else}
-  <ul class="border-rule max-w-4xl border-b">
+  <ul class="panel divide-rule grid max-w-5xl divide-y px-6 sm:px-8">
     {#each machines! as m (m.machineId)}
-      <li class="border-rule flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t py-6">
-        <div class="grid min-w-0 flex-[1_1_16rem] gap-1">
+      <li class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5">
+        <div class="flex min-w-0 flex-[1_1_16rem] items-center gap-4">
+          <span class="bg-secondary text-ink-2 grid size-11 shrink-0 place-items-center rounded-xl" aria-hidden="true">{#if m.os === "windows"}<Monitor class="size-5" />{:else}<Laptop class="size-5" />{/if}</span>
+          <div class="grid min-w-0 gap-1">
           {#if editing === m.machineId}
             <label class="sr-only" for={`n-${m.machineId}`}>Machine name</label>
             <form class="flex flex-wrap gap-2" onsubmit={(e) => { e.preventDefault(); void save(m); }}>
@@ -104,13 +108,14 @@
             </form>
             {#if nameError}<p class="text-red-text text-sm" role="alert">{nameError}</p>{/if}
           {:else}
-            <p class="flex flex-wrap items-baseline gap-x-3 text-[17px] font-semibold">
+            <p class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] font-semibold">
               <span class="break-words">{m.name}</span>
-              {#if m.isThisMachine}<span class="text-ink-3 text-sm font-normal">This machine</span>{/if}
-              {#if !m.signedIn}<span class="text-ink-3 text-sm font-normal">Signed out</span>{/if}
+              {#if m.isThisMachine}<span class="bg-live-wash text-live-text rounded-md px-1.5 py-0.5 text-xs font-medium">This machine</span>{/if}
+              {#if !m.signedIn}<span class="bg-secondary text-ink-3 rounded-md px-1.5 py-0.5 text-xs font-medium">Signed out</span>{/if}
             </p>
           {/if}
           <p class="text-ink-3 text-sm">{osName(m.os)} · HaryX {m.version} · <time datetime={m.lastSeenAt} title={exactTime(m.lastSeenAt)}>seen {lastSeen(m.lastSeenAt)}</time></p>
+          </div>
         </div>
         {#if editing !== m.machineId}
           <div class="flex gap-2">

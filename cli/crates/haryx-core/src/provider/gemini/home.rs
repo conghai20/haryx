@@ -130,15 +130,17 @@ pub fn gemini_bin() -> Result<PathBuf> {
     })
 }
 
-/// `gemini --version`, when it answers with a version.
+/// `gemini --version`, when it answers with a version; remembered per executable ([`crate::tool_version`]).
 pub fn gemini_version(bin: &Path) -> Option<String> {
-    let opts = crate::spawn::RunOptions {
-        env: vec![("NO_COLOR".into(), "1".into())],
-        timeout: Some(VERSION_TIMEOUT),
-        ..Default::default()
-    };
-    let out = crate::spawn::run(&[bin.as_os_str(), "--version".as_ref()], &opts).ok()?;
-    parse_version(&out.stdout)
+    crate::tool_version::cached(bin, |bin| {
+        let opts = crate::spawn::RunOptions {
+            env: vec![("NO_COLOR".into(), "1".into())],
+            timeout: Some(VERSION_TIMEOUT),
+            ..Default::default()
+        };
+        let out = crate::spawn::run(&[bin.as_os_str(), "--version".as_ref()], &opts).ok()?;
+        parse_version(&out.stdout)
+    })
 }
 
 /// `gemini --version` starts Node, which can take a few seconds on a cold disk.

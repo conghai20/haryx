@@ -17,9 +17,12 @@ final class UpdateController {
         case failed(String)
     }
 
-    /// How often the background loop wakes to see whether a daily check is due.
+    /// How often the background loop wakes to see whether a check is due.
     static let loopSeconds = 3600.0
-    static let checkEverySeconds = 24 * 3600.0
+    /// A background check runs hourly and asks the HaryX API, so a release shows up within the hour.
+    /// A little under `loopSeconds`: the last check is stamped when it ends, so a full hour would
+    /// not have passed by the next wake and every other hour would be skipped.
+    static let checkEverySeconds = 55 * 60.0
 
     private(set) var check: UpgradeCheck?
     private(set) var phase: Phase = .idle
@@ -35,6 +38,9 @@ final class UpdateController {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
     @ObservationIgnored var onError: (String) -> Void = { _ in }
+    /// Posts what a background check found (`UpdateNotice`); each notice once per run.
+    @ObservationIgnored var notify: (Notice) -> Void = { _ in }
+    @ObservationIgnored private var announced: Set<String> = []
 
     var mode: UpdateMode {
         get { UpdateMode(rawValue: Prefs.d.string(forKey: Prefs.updateMode) ?? "") ?? .notify }
@@ -74,8 +80,18 @@ final class UpdateController {
     private func backgroundTick() async {
         guard mode.checksInBackground else { return }
         let due = lastChecked.map { Date().timeIntervalSince($0) >= Self.checkEverySeconds } ?? true
-        if due { await checkNow(refresh: false) }
+        if due { await checkNow(refresh: true) }
         if mode == .automatic, available != nil, phase == .idle { await download() }
+        announce()
+    }
+
+    /// Tell the user about a release the background check found, or one downloaded and waiting.
+    private func announce() {
+        let ready: String? = if case .ready(let version) = phase { version } else { nil }
+        let offered = phase == .downloading ? nil : available?.latest
+        guard let notice = UpdateNotice.make(available: offered, ready: ready),
+              announced.insert(notice.key).inserted else { return }
+        notify(notice)
     }
 
     private func modeChanged() {
@@ -84,7 +100,7 @@ final class UpdateController {
 
     // MARK: actions
 
-    /// Look up the latest release; `refresh` asks GitHub again instead of the day-old cache.
+    /// Look up the latest release; `refresh` asks the HaryX API again instead of the cached answer.
     func checkNow(refresh: Bool = true) async {
         guard let haryx = checkerPath() else {
             phase = .failed("Checking for updates needs the haryx command (this build has none bundled).")

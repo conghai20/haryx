@@ -1,15 +1,25 @@
 <script lang="ts">
   // Above Second brain's rows: the notes in conflict (each with Show folder and Open in Obsidian),
-  // then the last sync's error with the one button that fixes it.
+  // then the last sync's error with the one button that fixes it, then the files the sync left out.
   import { api } from "../lib/api";
   import { brain } from "../lib/brain.svelte";
-  import { conflictTitle, errorFix, errorHeadline, failedCaption, type BrainStatus } from "../lib/brain";
+  import {
+    allSkippedFiles,
+    conflictTitle,
+    errorFix,
+    errorHeadline,
+    failedCaption,
+    skippedName,
+    skippedReason,
+    type BrainStatus,
+  } from "../lib/brain";
   import { store } from "../lib/store.svelte";
   import BrainSignIn from "./BrainSignIn.svelte";
 
   let { status }: { status: BrainStatus } = $props();
 
   let fix = $derived(status.error ? errorFix(status.error.kind) : null);
+  let skipped = $derived(allSkippedFiles(status));
 </script>
 
 {#if status.conflicts.length > 0}
@@ -52,6 +62,23 @@
   </div>
 {/if}
 
+{#if skipped.length > 0}
+  <div class="banner warn" role="status">
+    <p class="title amber">Left out of the sync · everything else syncs</p>
+    <ul>
+      {#each skipped as file (file.path)}
+        <li>
+          <span class="skipped">
+            <span class="note truncate" title={file.path}>{skippedName(file)}</span>
+            <span class="caption secondary">{skippedReason(file.reason)}</span>
+          </span>
+          {#if file.reason !== "notion-link"}<button onclick={() => brain.reveal(file.path)}>Show folder</button>{/if}
+        </li>
+      {/each}
+    </ul>
+  </div>
+{/if}
+
 <style>
   .banner {
     display: flex;
@@ -59,6 +86,12 @@
     align-items: flex-start;
     gap: 8px;
     margin-bottom: 12px;
+  }
+  .skipped {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
   }
   .banner.warn {
     background: color-mix(in srgb, var(--amber) 14%, transparent);

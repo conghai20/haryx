@@ -10,6 +10,7 @@ pub mod github;
 pub mod obsidian;
 pub mod scaffold;
 pub mod schedule;
+pub mod stage;
 pub mod status;
 pub mod sync;
 

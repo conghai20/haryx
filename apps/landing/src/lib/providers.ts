@@ -3,8 +3,8 @@
 // notes all read from here.
 export const CODEX_RELEASED = true;
 
-/** Grok Build, GitHub Copilot CLI and Zed: built on main, unreleased. Flip to true in the release that ships them. */
-export const SWAP_RELEASED = false;
+/** Grok Build, GitHub Copilot CLI and Zed: shipped in 0.5.0. */
+export const SWAP_RELEASED = true;
 
 /** "Claude, Gemini and Antigravity" today; Codex joins the list once released. */
 export const PROVIDERS_IN_USE = SWAP_RELEASED

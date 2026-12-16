@@ -24,13 +24,10 @@ pub enum LoginMode {
     DeviceCode,
 }
 
-/// The `codex` on PATH.
+/// The `codex` on PATH, else where its installers put it.
 pub fn codex_bin() -> Result<PathBuf> {
-    crate::spawn::resolve(
-        std::ffi::OsStr::new("codex"),
-        std::env::var_os("PATH").as_deref(),
-    )
-    .ok_or_else(|| {
+    let home = crate::paths::home_dir().ok();
+    find_codex(std::env::var_os("PATH").as_deref(), home.as_deref()).ok_or_else(|| {
         Error::Session(format!(
             "Codex CLI is not installed (no `codex` on PATH). Install it: {}",
             super::INSTALL_HINT
@@ -38,15 +35,38 @@ pub fn codex_bin() -> Result<PathBuf> {
     })
 }
 
-/// `codex --version` (`codex-cli 0.98.0`), when it answers.
+/// The wake agent that restarts Codex's background server runs under launchd, whose bare PATH
+/// (`/usr/bin:/bin:…`) has neither Homebrew's folder nor `~/.local/bin`.
+fn find_codex(path_var: Option<&std::ffi::OsStr>, home: Option<&Path>) -> Option<PathBuf> {
+    let name = std::ffi::OsStr::new("codex");
+    let mut dirs: Vec<PathBuf> = home
+        .map(|h| {
+            vec![
+                h.join(".local").join("bin"),
+                h.join(".npm-global").join("bin"),
+            ]
+        })
+        .unwrap_or_default();
+    if !cfg!(windows) {
+        dirs.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+    }
+    crate::spawn::resolve(name, path_var).or_else(|| {
+        dirs.iter()
+            .find_map(|d| crate::spawn::resolve(name, Some(d.as_os_str())))
+    })
+}
+
+/// `codex --version` (`codex-cli 0.98.0`), when it answers; remembered per executable.
 pub fn codex_version(bin: &Path) -> Option<String> {
-    let opts = crate::spawn::RunOptions {
-        env: vec![("NO_COLOR".into(), "1".into())],
-        timeout: Some(VERSION_TIMEOUT),
-        ..Default::default()
-    };
-    let out = crate::spawn::run(&[bin.as_os_str(), "--version".as_ref()], &opts).ok()?;
-    crate::provider::gemini::home::parse_version(&out.stdout)
+    crate::tool_version::cached(bin, |bin| {
+        let opts = crate::spawn::RunOptions {
+            env: vec![("NO_COLOR".into(), "1".into())],
+            timeout: Some(VERSION_TIMEOUT),
+            ..Default::default()
+        };
+        let out = crate::spawn::run(&[bin.as_os_str(), "--version".as_ref()], &opts).ok()?;
+        crate::provider::gemini::home::parse_version(&out.stdout)
+    })
 }
 
 /// An empty, private staging `CODEX_HOME` with a random name in the store, deleted when dropped.
@@ -154,6 +174,26 @@ mod tests {
     use crate::provider::codex::auth::tests::chatgpt_auth;
     use crate::provider::codex::store::tests::store;
     use crate::test_exec::write_exec;
+
+    #[test]
+    fn a_bare_launchd_path_still_finds_codex_in_the_users_bin() {
+        let home = tempfile::tempdir().unwrap();
+        let bin = home.path().join(".local").join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let bare = std::ffi::OsStr::new("/nonexistent");
+        write_exec(&bin.join("codex"), "#!/bin/sh\n");
+        assert_eq!(
+            find_codex(Some(bare), Some(home.path())),
+            Some(bin.join("codex"))
+        );
+        // PATH still comes first.
+        let on_path = tempfile::tempdir().unwrap();
+        write_exec(&on_path.path().join("codex"), "#!/bin/sh\n");
+        assert_eq!(
+            find_codex(Some(on_path.path().as_os_str()), Some(home.path())),
+            Some(on_path.path().join("codex"))
+        );
+    }
 
     /// A fake `codex login` that records its arguments and `CODEX_HOME`, and writes `auth.json`
     /// there only when the home is empty (as a real one must be).

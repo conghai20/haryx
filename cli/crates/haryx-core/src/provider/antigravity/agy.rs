@@ -69,14 +69,16 @@ fn find(path_var: Option<&OsStr>, home: &Path, local_app_data: Option<&Path>) ->
         })
 }
 
-/// `agy --version`.
+/// `agy --version`, remembered per executable ([`crate::tool_version`]).
 pub fn version(bin: &Path) -> Option<String> {
-    let opts = crate::spawn::RunOptions {
-        timeout: Some(VERSION_TIMEOUT),
-        ..Default::default()
-    };
-    let out = crate::spawn::run(&[bin.as_os_str(), "--version".as_ref()], &opts).ok()?;
-    crate::provider::gemini::home::parse_version(&out.stdout)
+    crate::tool_version::cached(bin, |bin| {
+        let opts = crate::spawn::RunOptions {
+            timeout: Some(VERSION_TIMEOUT),
+            ..Default::default()
+        };
+        let out = crate::spawn::run(&[bin.as_os_str(), "--version".as_ref()], &opts).ok()?;
+        crate::provider::gemini::home::parse_version(&out.stdout)
+    })
 }
 
 pub fn is_supported(version: &str) -> bool {

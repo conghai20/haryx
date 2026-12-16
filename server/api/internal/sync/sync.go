@@ -15,15 +15,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/conghai20/haryx/server/api/internal/auth"
+	"github.com/conghai20/haryx/server/api/internal/objstore"
 	"github.com/conghai20/haryx/server/api/internal/web"
 )
 
-type handler struct{ pool *pgxpool.Pool }
+type handler struct {
+	pool  *pgxpool.Pool
+	store objstore.Store
+}
 
 // Routes serves /api/v1/sync/ and /api/v1/profiles. It is one handler so that the consent gate
 // (task 7) can wrap all of it at once.
-func Routes(pool *pgxpool.Pool) http.Handler {
-	h := &handler{pool: pool}
+func Routes(pool *pgxpool.Pool, store objstore.Store) http.Handler {
+	h := &handler{pool: pool, store: store}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/sync/rows", h.as(h.listRows))
 	mux.HandleFunc("POST /api/v1/sync/rows", h.as(h.insertRow))
@@ -35,6 +39,11 @@ func Routes(pool *pgxpool.Pool) http.Handler {
 	mux.HandleFunc("PUT /api/v1/profiles/{name}", h.as(h.putProfile))
 	mux.HandleFunc("GET /api/v1/profiles/{name}", h.as(h.getProfile))
 	mux.HandleFunc("DELETE /api/v1/profiles/{name}", h.as(h.deleteProfile))
+	mux.HandleFunc("GET /api/v1/profiles/{name}/url", h.as(h.downloadURL))
+	mux.HandleFunc("POST /api/v1/profiles/{name}/uploads", h.as(h.startUpload))
+	mux.HandleFunc("POST /api/v1/profiles/{name}/uploads/{upload}/parts/{part}", h.as(h.partURL))
+	mux.HandleFunc("POST /api/v1/profiles/{name}/uploads/{upload}/complete", h.as(h.completeUpload))
+	mux.HandleFunc("DELETE /api/v1/profiles/{name}/uploads/{upload}", h.as(h.abortUpload))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		web.Error(w, http.StatusNotFound, "not_found")
 	})

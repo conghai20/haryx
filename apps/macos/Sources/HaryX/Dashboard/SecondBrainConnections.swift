@@ -9,6 +9,7 @@ struct SecondBrainConnections: View {
     let status: BrainStatus
     @State private var connecting: BrainConnection.Service?
     @State private var confirmingDisconnect: BrainConnection.Service?
+    @State private var showingPullOnly: Set<BrainConnection.Service> = []
 
     var body: some View {
         // One row per service; each row carries its own sheet and confirmation.
@@ -56,7 +57,10 @@ struct SecondBrainConnections: View {
                 .font(.caption).foregroundStyle(Brand.limit)
         }
         if let line = BrainConnection.pullOnlyLine(c) {
-            DisclosureGroup(line) {
+            Fold(line, isExpanded: Binding(
+                get: { showingPullOnly.contains(service) },
+                set: { if $0 { showingPullOnly.insert(service) } else { showingPullOnly.remove(service) } }
+            )) {
                 ForEach(c.pullOnly, id: \.self) { Text($0).font(.caption.monospaced()).textSelection(.enabled) }
             }
             .font(.caption)

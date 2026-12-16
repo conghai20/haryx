@@ -17,12 +17,43 @@ const DATE_UNIX: i64 = 1_795_708_800;
 /// The token the fake API refuses as expired or revoked.
 const STALE: &str = "at-stale";
 const GOOD: &str = "at-good";
+/// The fake API's part size: small, so a test file spans several parts.
+const PART: usize = 8;
 
 /// What the fake API keeps: rows by (kind, key) as (body, version), files by name.
 #[derive(Default)]
 struct State {
     rows: BTreeMap<(String, String), (String, i64)>,
     files: BTreeMap<String, String>,
+    /// Upload id → (file name, parts by number).
+    uploads: BTreeMap<String, (String, BTreeMap<u32, String>)>,
+    /// The fake object store's base URL, which signed URLs point at.
+    store: String,
+}
+
+/// What the fake object store answers: part PUTs (`/part/<upload>/<n>`) and downloads
+/// (`/get/<name>`). Shares the API's state, as the real store shares the bucket.
+fn serve_store(state: &Mutex<State>, req: &Recorded) -> Reply {
+    let mut st = state.lock().unwrap();
+    let segments: Vec<&str> = req.path.split('/').skip(1).collect();
+    match (req.method.as_str(), segments.as_slice()) {
+        ("PUT", ["part", id, n]) => {
+            let n: u32 = n.parse().unwrap();
+            let body = req.body.clone();
+            match st.uploads.get_mut(*id) {
+                Some((_, parts)) => {
+                    parts.insert(n, body);
+                    Reply::json(200, "").header("ETag", &format!("\"e{n}\""))
+                }
+                None => Reply::json(404, "<Error>NoSuchUpload</Error>"),
+            }
+        }
+        ("GET", ["get", name]) => match st.files.get(*name) {
+            Some(body) => Reply::json(200, body),
+            None => Reply::json(404, ""),
+        },
+        _ => Reply::json(404, ""),
+    }
 }
 
 fn row_json(kind: &str, key: &str, body: &str, version: i64) -> Value {
@@ -109,6 +140,56 @@ fn serve(state: &Mutex<State>, req: &Recorded) -> Reply {
                     .to_string(),
             )
         }
+        ("POST", ["profiles", name, "uploads"]) => {
+            if !st.files.contains_key(*name) && st.files.len() >= 10 {
+                return error(422, "profile_limit");
+            }
+            let id = format!("up{}", st.uploads.len() + 1);
+            st.uploads
+                .insert(id.clone(), ((*name).to_owned(), BTreeMap::new()));
+            Reply::json(
+                200,
+                &json!({"uploadId": id, "partSize": PART, "maxParts": 20}).to_string(),
+            )
+        }
+        ("POST", ["profiles", _, "uploads", id, "parts", n]) => {
+            let size = serde_json::from_str::<Value>(&req.body).unwrap()["size"]
+                .as_u64()
+                .unwrap();
+            assert!(size > 0 && size <= PART as u64, "part size {size}");
+            Reply::json(
+                200,
+                &json!({"url": format!("{}/part/{id}/{n}", st.store)}).to_string(),
+            )
+        }
+        ("POST", ["profiles", name, "uploads", id, "complete"]) => {
+            let parts = serde_json::from_str::<Value>(&req.body).unwrap()["parts"].clone();
+            let Some((owner, stored)) = st.uploads.remove(*id) else {
+                return error(404, "not_found");
+            };
+            assert_eq!(owner, *name);
+            let mut body = String::new();
+            for (i, p) in parts.as_array().unwrap().iter().enumerate() {
+                let n = p["number"].as_u64().unwrap() as u32;
+                assert_eq!(n as usize, i + 1);
+                assert_eq!(p["etag"], format!("\"e{n}\""));
+                body.push_str(&stored[&n]);
+            }
+            st.files.insert((*name).to_owned(), body.clone());
+            Reply::json(200, &json!({"name": name, "bytes": body.len()}).to_string())
+        }
+        ("DELETE", ["profiles", _, "uploads", id]) => {
+            st.uploads.remove(*id);
+            Reply::json(204, "")
+        }
+        ("GET", ["profiles", name, "url"]) => match st.files.get(*name) {
+            Some(body) => Reply::json(
+                200,
+                &json!({"url": format!("{}/get/{name}", st.store), "bytes": body.len()})
+                    .to_string(),
+            ),
+            None => error(404, "not_found"),
+        },
         ("GET", ["profiles", name]) => match st.files.get(*name) {
             Some(body) => Reply::json(200, body),
             None => error(404, "not_found"),
@@ -126,6 +207,7 @@ struct World {
     store: SessionStore,
     keycloak: Stub,
     api: Stub,
+    _objects: Stub,
     backend: Backend,
 }
 
@@ -136,6 +218,9 @@ impl World {
         refusing: impl Fn(&Recorded) -> Option<Reply> + Send + Sync + 'static,
     ) -> World {
         let state = Arc::new(Mutex::new(State::default()));
+        let shared = Arc::clone(&state);
+        let objects = Stub::start(move |req| serve_store(&shared, req));
+        state.lock().unwrap().store = objects.base().to_owned();
         let api = Stub::start(move |req| {
             refusing(req)
                 .unwrap_or_else(|| serve(&state, req))
@@ -153,6 +238,7 @@ impl World {
             store,
             keycloak,
             api,
+            _objects: objects,
             backend,
         }
     }
@@ -307,8 +393,9 @@ fn no_consent_is_its_own_error() {
     let err = api.insert("settings", "", "a").unwrap_err();
     assert_eq!(err, SyncError::ConsentRequired);
     assert_eq!(err.code(), "consent_required");
+    let dir = tempfile::tempdir().unwrap();
     assert_eq!(
-        Objects::get(&api, "ab").unwrap_err(),
+        Objects::get_file(&api, "ab", &dir.path().join("f")).unwrap_err(),
         SyncError::ConsentRequired
     );
 
@@ -321,8 +408,8 @@ fn no_consent_is_its_own_error() {
 fn server_limits_say_what_to_do() {
     let w = World::new(renewing, |req| {
         Some(match req.method.as_str() {
+            "POST" if req.path.ends_with("/uploads") => error(422, "profile_limit"),
             "POST" => error(422, "row_limit"),
-            "PUT" => error(422, "profile_limit"),
             _ => error(413, "body_too_large"),
         })
     });
@@ -332,7 +419,10 @@ fn server_limits_say_what_to_do() {
         matches!(&err, SyncError::Invalid(m) if m.contains("500") && m.contains("sync forget")),
         "{err:?}"
     );
-    let err = api.put("ab", b"file").unwrap_err();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("f");
+    std::fs::write(&file, b"file").unwrap();
+    let err = api.put_file("ab", &file).unwrap_err();
     assert!(
         matches!(&err, SyncError::Invalid(m) if m.contains("10 profile files")),
         "{err:?}"
@@ -342,17 +432,27 @@ fn server_limits_say_what_to_do() {
 }
 
 #[test]
-fn profile_files_are_named_by_their_key_alone() {
+fn profile_files_go_up_in_parts_and_come_down_from_the_store() {
     let w = World::plain();
     let api = w.signed_in(GOOD);
+    let dir = tempfile::tempdir().unwrap();
+    let (src, dest) = (dir.path().join("src"), dir.path().join("dest"));
     let name = "0123456789abcdef";
-    assert_eq!(Objects::get(&api, name).unwrap(), None);
-    api.put(name, b"sealed bytes").unwrap();
-    api.put("ab", b"other").unwrap();
+    assert!(!Objects::get_file(&api, name, &dest).unwrap());
+
+    // 20 bytes: three parts of 8, 8 and 4.
+    std::fs::write(&src, "sealed bytes, twenty").unwrap();
+    api.put_file(name, &src).unwrap();
+    // Exactly one part: no empty trailing part is sent.
+    std::fs::write(&src, "eightbyt").unwrap();
+    api.put_file("ab", &src).unwrap();
+    assert!(Objects::get_file(&api, name, &dest).unwrap());
     assert_eq!(
-        Objects::get(&api, name).unwrap().as_deref(),
-        Some(&b"sealed bytes"[..])
+        std::fs::read_to_string(&dest).unwrap(),
+        "sealed bytes, twenty"
     );
+    assert!(Objects::get_file(&api, "ab", &dest).unwrap());
+    assert_eq!(std::fs::read_to_string(&dest).unwrap(), "eightbyt");
     assert_eq!(
         Objects::list(&api).unwrap(),
         vec![name.to_owned(), "ab".to_owned()]
@@ -361,10 +461,33 @@ fn profile_files_are_named_by_their_key_alone() {
     assert_eq!(Objects::list(&api).unwrap(), vec!["ab".to_owned()]);
 
     let reqs = w.api_requests();
-    let put = reqs.iter().find(|r| r.method == "PUT").unwrap();
-    assert_eq!(put.path, format!("/api/v1/profiles/{name}"));
-    assert_eq!(put.header("content-type"), Some("application/octet-stream"));
-    assert!(reqs.iter().any(|r| r.path == "/api/v1/profiles"));
+    let signed: Vec<_> = reqs.iter().filter(|r| r.path.contains("/parts/")).collect();
+    assert_eq!(signed.len(), 4, "3 parts, then 1");
+    assert!(
+        reqs.iter()
+            .any(|r| r.path == format!("/api/v1/profiles/{name}/uploads"))
+    );
+    assert!(
+        reqs.iter().all(|r| r.method != "PUT"),
+        "no file passes through the API"
+    );
+}
+
+#[test]
+fn a_failed_upload_is_aborted() {
+    let w = World::new(renewing, |req| {
+        req.path.contains("/complete").then(|| error(500, "boom"))
+    });
+    let api = w.signed_in(GOOD);
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("src");
+    std::fs::write(&src, "some bytes").unwrap();
+    assert!(api.put_file("ab", &src).is_err());
+    assert!(
+        w.api_requests()
+            .iter()
+            .any(|r| r.method == "DELETE" && r.path.starts_with("/api/v1/profiles/ab/uploads/"))
+    );
 }
 
 #[test]

@@ -1,0 +1,79 @@
+---
+// The tools HaryX switches, as one quiet strip under the hero. Unreleased ones read one step quieter.
+import { CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
+
+const TOOLS = [
+  { name: "Claude Code", ready: true },
+  { name: "Gemini CLI", ready: true },
+  { name: "Antigravity", ready: true },
+  { name: "Codex", ready: CODEX_RELEASED },
+  { name: "Grok Build", ready: SWAP_RELEASED },
+  { name: "GitHub Copilot", ready: SWAP_RELEASED },
+  { name: "Zed", ready: SWAP_RELEASED },
+];
+---
+
+<section class="tools frame" aria-label="Tools HaryX switches">
+  <p class="tools-lede">Works with the AI tools you already use</p>
+  <ul class="tools-list" data-stagger>
+    {
+      TOOLS.map((t) => (
+        <li class:list={["tool", { "tool--soon": !t.ready }]}>
+          {t.name}
+          {!t.ready && <span class="soon">Next release</span>}
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .tools {
+    padding-top: clamp(56px, 7vw, 96px);
+    display: grid;
+    gap: 20px;
+    justify-items: center;
+    text-align: center;
+  }
+  .tools-lede {
+    font-size: 0.875rem;
+    color: var(--ink-3);
+  }
+  .tools-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 18px;
+  }
+  .tool {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(1.0625rem, 1.6vw, 1.375rem);
+    letter-spacing: -0.015em;
+  }
+  .tool:not(:last-child)::after {
+    content: "";
+    align-self: center;
+    width: 4px;
+    height: 4px;
+    margin-left: 18px;
+    border-radius: 50%;
+    background: var(--live-fill);
+    opacity: 0.6;
+  }
+  .tool--soon {
+    color: var(--ink-3);
+  }
+  .soon {
+    font-family: var(--font-text);
+    font-weight: 500;
+    font-size: 0.6875rem;
+    color: var(--ink-3);
+  }
+</style>

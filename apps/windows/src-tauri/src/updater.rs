@@ -4,9 +4,10 @@
 //! installer silently once it has quit (a per-user install: no UAC prompt) and reopens itself.
 //!
 //! Modes (`Prefs::update_mode`): `automatic` downloads in the background and installs on quit or on
-//! "Restart now"; `notify` (default) checks daily and shows the update; `manual` checks only when
+//! "Restart now"; `notify` (default) checks hourly and shows the update; `manual` checks only when
 //! asked.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -19,9 +20,12 @@ use crate::cli::Cli;
 use crate::settings;
 use crate::state::AppState;
 
-/// How often the loop wakes to see whether a daily check is due.
+/// How often the loop wakes to see whether a check is due.
 pub const LOOP_INTERVAL: Duration = Duration::from_secs(3600);
-pub const CHECK_EVERY_S: u64 = 24 * 3600;
+/// A background check runs hourly and asks the HaryX API, so a release shows up within the hour.
+/// A little under [`LOOP_INTERVAL`]: the last check is stamped when it ends, so a full hour would
+/// not have passed by the next wake and every other hour would be skipped.
+pub const CHECK_EVERY_S: u64 = 55 * 60;
 /// Downloading an installer can take a while on a slow line.
 pub const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
@@ -47,6 +51,9 @@ pub struct UpdateState {
     pub installer: Option<PathBuf>,
     pub ready_version: Option<String>,
     pub app_version: String,
+    /// The update notices already shown this run ([`notice`] keys), so each shows once.
+    #[serde(skip)]
+    pub announced: BTreeSet<String>,
 }
 
 impl UpdateState {
@@ -383,7 +390,7 @@ pub fn install_on_quit(state: &AppState) {
     }
 }
 
-/// Background loop: a daily check unless manual; in automatic mode, download what it finds.
+/// Background loop: an hourly check unless manual; in automatic mode, download what it finds.
 pub fn start_loop(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -400,7 +407,7 @@ fn tick(app: &AppHandle) {
     let state = Arc::clone(&app.state::<Arc<AppState>>());
     let prefs = state.prefs();
     if check_due(prefs.update_mode, prefs.last_update_check, now_s()) {
-        let _ = check(app, false);
+        let _ = check(app, true);
     }
     let offered = {
         let update = state.update.lock().unwrap_or_else(|e| e.into_inner());
@@ -409,6 +416,48 @@ fn tick(app: &AppHandle) {
     if prefs.update_mode == UpdateMode::Automatic && offered {
         let _ = download(app);
     }
+    announce(app, &state);
+}
+
+/// Tell the user about a release the background check found, or one downloaded and waiting.
+fn announce(app: &AppHandle, state: &AppState) {
+    let prefs = state.prefs();
+    let found = {
+        let mut update = state.update.lock().unwrap_or_else(|e| e.into_inner());
+        let ready = (update.phase == "ready")
+            .then(|| update.ready_version.clone())
+            .flatten();
+        let offered = (update.phase != "downloading")
+            .then(|| update.available(prefs.skipped_version.as_deref()))
+            .flatten();
+        notice(offered.as_deref(), ready.as_deref())
+            .filter(|(key, ..)| update.announced.insert(key.clone()))
+    };
+    if let Some((_, title, body)) = found
+        && prefs.notify_update
+    {
+        crate::notify::show(app, &title, &body);
+    }
+}
+
+/// The notice for where an update stands, as `(key, title, body)`: a downloaded update waiting to
+/// go in, else a newer release to install. Keyed by version, so each one is announced once.
+pub fn notice(available: Option<&str>, ready: Option<&str>) -> Option<(String, String, String)> {
+    if let Some(v) = ready {
+        return Some((
+            format!("update:ready:{v}"),
+            format!("HaryX {v} is ready to install"),
+            "It goes in when you quit HaryX. To install it now, choose Restart in the tray flyout."
+                .to_owned(),
+        ));
+    }
+    available.map(|v| {
+        (
+            format!("update:available:{v}"),
+            format!("HaryX {v} is available"),
+            "Choose Install in the tray flyout.".to_owned(),
+        )
+    })
 }
 
 #[cfg(test)]
@@ -439,11 +488,24 @@ mod tests {
     }
 
     #[test]
-    fn daily_checks_unless_manual() {
-        let day = CHECK_EVERY_S;
+    fn notice_announces_a_ready_update_before_an_available_one() {
+        let (key, title, _) = notice(Some("0.6.0"), Some("0.6.0")).unwrap();
+        assert_eq!(key, "update:ready:0.6.0");
+        assert_eq!(title, "HaryX 0.6.0 is ready to install");
+        let (key, title, body) = notice(Some("0.6.0"), None).unwrap();
+        assert_eq!(key, "update:available:0.6.0");
+        assert_eq!(title, "HaryX 0.6.0 is available");
+        assert!(body.contains("Install"));
+        assert_eq!(notice(None, None), None);
+    }
+
+    #[test]
+    fn hourly_checks_unless_manual() {
+        let hour = CHECK_EVERY_S;
+        assert!(hour < LOOP_INTERVAL.as_secs());
         assert!(check_due(UpdateMode::Notify, None, 1000));
-        assert!(!check_due(UpdateMode::Notify, Some(1000), 1000 + day - 1));
-        assert!(check_due(UpdateMode::Automatic, Some(1000), 1000 + day));
+        assert!(!check_due(UpdateMode::Notify, Some(1000), 1000 + hour - 1));
+        assert!(check_due(UpdateMode::Automatic, Some(1000), 1000 + hour));
         assert!(!check_due(UpdateMode::Manual, None, 1000));
     }
 

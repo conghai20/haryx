@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, breakable, fillOf, isStale, overview, splitEmail, weekPath, WEEK_S } from "./overview";
+import { ago, breakable, fillOf, isStale, needsAttention, overview, splitEmail, weekPath, WEEK_S } from "./overview";
 import type { Synced, SyncedAccount } from "./synced";
 import type { UsageSync } from "./types";
 
@@ -125,5 +125,23 @@ describe("isStale", () => {
     expect(isStale(NOW - 24 * 3600 - 1, NOW)).toBe(true);
     expect(isStale(NOW - 24 * 3600, NOW)).toBe(false);
     expect(isStale(NOW - 60, NOW)).toBe(false);
+  });
+});
+
+describe("needsAttention", () => {
+  const NOW = 2_000_000;
+  const row = (id: string, five: number | null, week: number | null, at = NOW - 60) =>
+    ({ id, title: id, reading: { at, machineId: "m", fiveHourPct: five, sevenDayPct: week } }) as unknown as import("./overview").AccountOverview;
+  const view = (accounts: ReturnType<typeof row>[], lastId?: string) =>
+    ({ accounts, lastUsed: accounts.find((a) => a.id === lastId) ?? null }) as import("./overview").Overview;
+
+  it("lists accounts at 85% or more and stale ones, fullest first, without the account used last", () => {
+    const v = view([row("last", 99, 99), row("calm", 20, 30), row("hot", 90, 40), row("full", 10, 100), row("old", 5, 5, NOW - 3 * 86_400)], "last");
+    expect(needsAttention(v, NOW).map((a) => a.id)).toEqual(["full", "hot", "old"]);
+  });
+
+  it("shows at most four", () => {
+    const v = view(["a", "b", "c", "d", "e"].map((id) => row(id, 95, 95)));
+    expect(needsAttention(v, NOW)).toHaveLength(4);
   });
 });

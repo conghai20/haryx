@@ -1,6 +1,5 @@
 ---
-import "@fontsource-variable/space-grotesk";
-import "@fontsource-variable/geist";
+import "../styles/albula.css";
 import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
 
@@ -14,6 +13,11 @@ import Features from "../components/Features.astro";
 import Sections from "../components/Sections.astro";
 import Roadmap from "../components/Roadmap.astro";
 import Install from "../components/Install.astro";
+import Tools from "../components/Tools.astro";
+import Tour from "../components/Tour.astro";
+import Mascots from "../components/Mascots.astro";
+import Faq from "../components/Faq.astro";
+import Device from "../components/Device.astro";
 import { latestRelease } from "../lib/release";
 import { CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
 
@@ -46,25 +50,12 @@ const PLATFORMS = [
   },
   {
     name: "Web",
-    what: "HaryX web: your Claude accounts' synced readings, usage, setup profiles, machines and teams from any browser, end-to-end encrypted and unlocked only in your tab.",
+    what: "HaryX web: your Claude accounts' synced readings, usage, setup profiles (download and upload), machines and teams from any browser, end-to-end encrypted and unlocked only in your tab.",
     needs: "A WeCoAp ID and sync turned on in an app",
     href: WEB_URL,
   },
 ] as const;
 
-const NOTES = [
-  [
-    "Your AI CLIs do the work.",
-    "HaryX sends no model requests. It keeps each login on your machine and chooses which one the official, unmodified CLI uses.",
-  ],
-  ["Auto-switch is yours to start.", "It is off until you turn it on, and moves work only at the threshold you set."],
-  [
-    "Sync stays between your machines.",
-    `Each machine signs in to Claude itself; a Claude browser login is never copied. Token accounts and Gemini keys travel end-to-end encrypted, and ${
-      CODEX_RELEASED ? "so do" : "from the next release, so do"
-    } Codex ChatGPT sign-ins.`,
-  ],
-] as const;
 ---
 
 <!doctype html>
@@ -91,12 +82,15 @@ const NOTES = [
     <main id="main">
       <Hero release={release} />
 
-      <section class="frame tide-section" aria-labelledby="tide-title">
-        <div class="tide-intro" data-reveal>
-          <h2 id="tide-title" class="section-title">Read the tide, not a&nbsp;dashboard.</h2>
+      <Tools />
+
+      <section class="frame tide-section section" aria-labelledby="tide-title">
+        <div class="sec-head" data-reveal>
+          <span class="eyebrow">Live demo</span>
+          <h2 id="tide-title" class="h2">Read the tide, not a&nbsp;dashboard.</h2>
           <p class="lede">
             Every account gets one line: a flat staff for the 5-hour window, a tick where usage should be by now, the
-            time until it resets. Cyan while on pace, amber when ahead of it.
+            time until it resets. Cyan while on pace, amber when ahead of it. Scroll to watch a session fill.
           </p>
         </div>
         <div class="tide-plate">
@@ -106,51 +100,44 @@ const NOTES = [
 
       <Features />
 
+      <Tour />
+
+      <Mascots />
+
       <Sections />
 
       <Roadmap release={release} />
 
-      <section class="frame platforms" aria-labelledby="platforms-title">
-        <h2 id="platforms-title" class="section-title" data-reveal="wipe">Four ways in.</h2>
-        <dl class="plat-list">
-          {
-            PLATFORMS.map((p, i) => (
-              <div class="plat" data-reveal style={`--i:${i}`}>
-                <dt class="plat-name">{p.name}</dt>
-                <dd class="plat-what">
-                  {p.what}
-                  {"href" in p && (
-                    <>
-                      {" "}
-                      <a href={p.href}>Open HaryX web</a>
-                    </>
-                  )}
-                </dd>
-                <dd class="plat-needs">{p.needs}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </section>
-
-      <section class="frame notes" aria-labelledby="notes-title">
-        <div class="notes-head" data-reveal>
-          <h2 id="notes-title" class="section-title">Your accounts. Your&nbsp;plans.</h2>
-          <p class="lede">HaryX is an independent project, not made, endorsed or supported by Anthropic.</p>
+      <section class="frame platforms section" aria-labelledby="platforms-title">
+        <div class="sec-head" data-reveal>
+          <span class="eyebrow">Platforms</span>
+          <h2 id="platforms-title" class="h2">Four ways in.</h2>
+          <p class="lede">The same accounts and the same switch, wherever you work.</p>
         </div>
-        <ul class="notes-list">
+        <ul class="plat-list" data-stagger>
           {
-            NOTES.map(([head, body], i) => (
-              <li data-reveal style={`--i:${i + 1}`}>
-                <strong>{head}</strong> {body}
+            PLATFORMS.map((p) => (
+              <li class="plat">
+                <Device name={p.name} />
+                <h3 class="plat-name">{p.name}</h3>
+                <p class="plat-what">{p.what}</p>
+                <p class="plat-needs">{p.needs}</p>
+                {"href" in p && (
+                  <a class="plat-link" href={p.href}>
+                    Open HaryX web <span aria-hidden="true">&rarr;</span>
+                  </a>
+                )}
               </li>
             ))
           }
         </ul>
       </section>
 
+      <Faq />
+
       <section class="close" id="install" aria-labelledby="close-title">
-        <div class="frame close-inner">
+        <div class="frame">
+        <div class="close-inner">
           <div class="close-art" data-join>
             <Mark class="close-mark" />
           </div>
@@ -162,6 +149,7 @@ const NOTES = [
               Then run one switcher only: two tools holding the same login sign each other out.
             </p>
           </div>
+        </div>
         </div>
       </section>
     </main>
@@ -175,95 +163,70 @@ const NOTES = [
 
 <style>
   .tide-section {
-    padding-top: var(--space-section);
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: clamp(16px, 2vw, 32px);
-    row-gap: 56px;
-  }
-  .tide-intro {
-    grid-column: 1 / span 6;
-    display: grid;
-    gap: 22px;
-  }
-  .tide-plate {
-    grid-column: 2 / -1;
+    gap: clamp(40px, 5vw, 64px);
   }
 
-  .platforms {
-    padding-top: var(--space-section);
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: clamp(16px, 2vw, 32px);
-  }
-  .platforms .section-title {
-    grid-column: 1 / span 5;
-    max-width: 7ch;
-  }
   .plat-list {
-    grid-column: 6 / -1;
-    margin: 0;
-    border-top: 1px solid var(--rule-strong);
+    list-style: none;
+    margin: clamp(40px, 5vw, 64px) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(32px, 3.4vw, 48px);
   }
   .plat {
-    display: grid;
-    grid-template-columns: 9rem 1fr;
-    column-gap: 24px;
-    row-gap: 6px;
-    padding-block: 24px;
-    border-bottom: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .plat :global(.device) {
+    margin-bottom: 12px;
+    transition: transform 0.4s var(--ease-out);
+  }
+  .plat:hover :global(.device) {
+    transform: translateY(-4px);
   }
   .plat-name {
     font-family: var(--font-display);
-    font-size: 1.375rem;
     font-weight: 500;
-    letter-spacing: -0.01em;
-    grid-row: span 2;
-  }
-  .plat dd {
-    margin: 0;
+    font-size: 1.375rem;
+    letter-spacing: -0.02em;
   }
   .plat-what {
-    max-width: 52ch;
+    color: var(--ink-2);
+    font-size: 0.9375rem;
   }
   .plat-needs {
-    font-size: 0.875rem;
+    margin-top: auto;
+    padding-top: 4px;
+    font-size: 0.8125rem;
     color: var(--ink-3);
   }
-
-  .notes {
-    padding-top: var(--space-section);
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: clamp(16px, 2vw, 32px);
-    row-gap: 40px;
+  .plat-link {
+    font-weight: 500;
+    font-size: 0.9375rem;
+    color: var(--live);
   }
-  .notes-head {
-    grid-column: 1 / span 6;
-    display: grid;
-    gap: 22px;
+  @media (max-width: 1080px) {
+    .plat-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
-  .notes-list {
-    grid-column: 7 / -1;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 18px;
-    color: var(--ink-2);
-    align-content: end;
+  @media (max-width: 600px) {
+    .plat-list {
+      grid-template-columns: 1fr;
+    }
   }
-  .notes-list strong {
-    color: var(--ink);
-    font-weight: 600;
-  }
-
   .close {
     margin-top: var(--space-section);
-    padding-block: clamp(72px, 10vw, 140px);
-    border-top: 1px solid var(--rule-strong);
+    padding-bottom: clamp(56px, 8vw, 112px);
   }
   .close-inner {
+    position: relative;
+    overflow: hidden;
+    padding-top: clamp(32px, 5vw, 64px);
+    overflow: visible;
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     column-gap: clamp(16px, 2vw, 32px);
@@ -271,7 +234,7 @@ const NOTES = [
   }
   .close-art {
     grid-column: 1 / span 4;
-    max-width: 340px;
+    max-width: 300px;
   }
   .close-inner :global(.close-mark) {
     width: 100%;
@@ -304,31 +267,13 @@ const NOTES = [
   }
 
   @media (max-width: 900px) {
-    .tide-intro,
-    .tide-plate,
-    .platforms .section-title,
-    .plat-list,
-    .notes-head,
-    .notes-list,
     .close-copy {
       grid-column: 1 / -1;
-    }
-    .plat-list {
-      margin-top: 40px;
     }
     .close-art {
       grid-column: 1 / span 4;
       max-width: 120px;
       margin-bottom: 40px;
-    }
-  }
-
-  @media (max-width: 560px) {
-    .plat {
-      grid-template-columns: 1fr;
-    }
-    .plat-name {
-      grid-row: auto;
     }
   }
 </style>

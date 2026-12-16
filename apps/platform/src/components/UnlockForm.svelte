@@ -40,7 +40,7 @@
   </div>
   {#if busy}
     <p class="text-ink-2 flex items-center gap-3 text-sm" role="status">
-      <span class="unlock-bar bg-track relative block h-[3px] w-20 overflow-hidden rounded-[1.5px]"><span class="bg-live absolute inset-y-0 w-1/3"></span></span>
+      <span class="unlock-bar bg-track relative block h-[3px] w-20 overflow-hidden rounded-full"><span class="bg-live absolute inset-y-0 w-1/3"></span></span>
       Opening your data in this tab. This takes a second or two.
     </p>
   {:else if lock.error}

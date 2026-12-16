@@ -57,6 +57,8 @@ pub enum ErrorKind {
     GitMissing,
     LfsMissing,
     Network,
+    /// GitHub refused a file over its size limit.
+    TooLarge,
     Other,
 }
 
@@ -70,6 +72,31 @@ pub struct SyncFailure {
 pub struct SkippedAgent {
     pub agent: String,
     pub reason: String,
+}
+
+/// A file the sync left out, as `skippedFiles[]` in the status contract.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedFile {
+    /// Vault-relative; for a Notion file, its name.
+    pub path: String,
+    /// The file's size; 0 when not known.
+    pub bytes: u64,
+    pub reason: SkipReason,
+}
+
+/// Why a file was left out, as `skippedFiles[].reason`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SkipReason {
+    /// Over GitHub's limit for a file kept in git: it stays on this machine only.
+    TooLarge,
+    /// Over Git LFS's limit for one file: it stays on this machine only.
+    TooLargeForLfs,
+    /// git could not read it (permissions, a locked file).
+    Unreadable,
+    /// A Notion file too large or failing to download: the note keeps Notion's link, which
+    /// expires within the hour.
+    NotionLink,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +113,8 @@ pub struct BrainState {
     pub auth: Option<String>,
     pub agents_linked: Vec<String>,
     pub agents_skipped: Vec<SkippedAgent>,
+    /// Files the last sync that staged changes left out.
+    pub skipped_files: Vec<SkippedFile>,
     /// What each connection's last step on this machine left, by service (`notion`).
     pub connections: std::collections::BTreeMap<String, ConnectionState>,
 }
@@ -97,6 +126,8 @@ pub struct ConnectionState {
     pub last_sync_at: Option<String>,
     /// Why the last step stopped or skipped items; cleared by a step without one.
     pub error: Option<String>,
+    /// Files the last step could not copy into the vault.
+    pub skipped_files: Vec<SkippedFile>,
 }
 
 /// `<store>/brain`.

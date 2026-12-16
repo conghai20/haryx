@@ -26,6 +26,112 @@ cannot be released without one. Sections, in this order, only when they have ent
   - Cursor is not added: it binds each session to a hardware device key and deletes the old key
     on every sign-in, so a saved account cannot be switched back in.
 
+## [0.5.3] - 2026-12-16
+
+### Changed
+
+- **Synced profiles can be up to 1 GB, and live in SeaweedFS.** Profile files moved out of the
+  HaryX Postgres into a SeaweedFS object store on the HaryX server. `haryx sync profile push` (and
+  "Upload to Sync" in both apps, which run it) encrypts the export to a file beside it while
+  streaming, then uploads it in 64 MB parts straight to the store with URLs the API signs, each for
+  its exact size; `pull` and HaryX web download the same way. The limit rose from 10 MB to 1 GB
+  encrypted. Profiles stored before were dropped: push them again. Clients before this release can
+  still push and pull profiles up to 10 MB through the old endpoint.
+- **`haryx ai profile export` is about 2 to 5 times faster.** The export's working copy is no
+  longer flushed to disk file by file (only the finished `.haryx-profile` is); a 465 MB export went
+  from 65 to 29 seconds, one without history from 38 to 7.5.
+
+### Added
+
+- **Upload a profile from HaryX web.** Profiles has an "Upload a profile" panel: pick a file made
+  with `haryx ai profile export`, name it, and it is encrypted in the tab with your sync key and
+  uploaded in parts. Up to 3 profiles, 1 GB each.
+
+### Fixed
+
+- **A file too large for GitHub no longer stops Second Brain from syncing.** A file over GitHub's
+  100 MB limit that is not stored in Git LFS (or over LFS's 2 GB), or one git cannot read, is left
+  out of the commit and stays on this machine; everything else keeps syncing. Before, the push
+  failed on every sync until the commit was undone. `haryx brain status` lists the files left out
+  and why (`skippedFiles` in `--json`), and so does the Second Brain page on macOS and Windows, with
+  Show in Finder / Show folder.
+- **Second Brain says at once when a file is left out or storage is full.** Both apps notify once
+  per file left out (one notice for more than three), and notify "Git LFS storage is full" or
+  "GitHub refused a file over 100 MB" on the first failed sync instead of after three. A push
+  GitHub refuses for a large file now reads as `error.kind = too-large`, not `other`.
+- **Notion files that could not be copied are reported.** A Notion attachment over 100 MB or one
+  whose download failed used to keep Notion's link silently, and that link expires within the
+  hour. It is now listed under `connections.notion.skippedFiles` and notified like other skipped
+  files.
+- **Clicking a collapsible's label opens it, not only its chevron.** On macOS, Second Brain's
+  pull-only file list, its sync error "Details", and "Use another GitHub account" now toggle from
+  the whole label row, like every other collapsible. The Windows app and HaryX web already did.
+
+## [0.5.2] - 2026-12-15
+
+### Added
+
+- **A notification when a HaryX update comes out.** After the hourly check, both apps post "HaryX X
+  is available" (Notify me) or, once Install automatically has downloaded it, "HaryX X is ready to
+  install"; the menu bar panel and tray flyout already offer Install and Restart. Each version is
+  announced once per run, and Only when I check stays silent. A new switch in the notification
+  settings, "A HaryX update is available or ready to install", turns it off, and it syncs between
+  machines as `notifications.update`. On macOS, clicking it opens About & Updates.
+- **HaryX web has an Overview page.** It opens on the account you used last (its 5-hour and week
+  readings, at display size), beside a chart of every account's week: the account used last in
+  cyan, anything at 85% or more in amber or red, each named at its line's end with its own dash.
+  Below it, "Needs attention" lists up to four accounts at 85% or more or with a stale reading.
+- **A light, dark or system theme switch in HaryX web**, next to the logo; the choice is kept in
+  your browser.
+
+### Changed
+
+- **HaryX web is redesigned.** A sidebar with the HaryX mark, the sections, Jump to (⌘K) and the
+  account used last replaces the top bar; pages sit in rounded panels; the active section is marked
+  by a stretch of the tide line, and on Overview the line under the title is your last-used
+  account's real week. Pages and panels ease in, figures count up and chart lines draw in, all
+  skipped under Reduce motion. Team shows a mismatched key as one tag and one banner with what to
+  do, and says why Approve is unavailable.
+- **The website is redesigned.** The hero carries the install command and a view of HaryX web;
+  features read as short lines with a drawing and one command each; new sections show HaryX web's
+  pages, the mascots and what each mood means, where each app lives, and common questions. Docs
+  pages use lighter tables and code blocks and a narrower text column.
+- **HaryX web and the website are set in Albula Pro** (licensed), the HARYX title included; code
+  stays in Geist Mono. Apps and CLI: no change, as these are the two websites only.
+
+### Fixed
+
+- **HaryX web's Profiles page no longer loads forever** when the sync key is missing; it asks you to
+  unlock instead.
+
+- **A new release reaches the apps within the hour.** Both apps checked once a day, and that check
+  read an answer the `haryx` CLI had kept for up to a day, so a release could take up to two days to
+  show up. The apps now ask the HaryX API every hour, and the CLI keeps its answer for an hour
+  instead of a day (`updates.check` hints and `haryx upgrade --check` see a release within the
+  hour). The HaryX API already refreshes from GitHub every 10 minutes.
+
+## [0.5.1] - 2026-12-15
+
+### Changed
+
+- **The macOS dashboard opens about 30% faster** (1.0 s to 0.75 s after launch settles, 0.83 s to
+  0.54 s on reopen, with about 20% less app CPU). The window takes its saved size before SwiftUI lays
+  out the account cards, rather than first at a default size, and the terminal icons in each
+  card's "Run in" menu are looked up once per open dashboard. macOS only: both changes are to the
+  AppKit window and SwiftUI views, which the Windows app (Tauri) does not have.
+- **Opening the AI pages costs less CPU.** The Gemini, Antigravity and Codex doctors remember each
+  tool's version until its executable changes (another path, modification time or size, or after a
+  day), so they stop starting Gemini CLI's Node on every page open: about 0.9 s of CPU each time.
+  `haryx ai wake status` lists the accounts without reading each one's credentials from the
+  Keychain (0.3 s of CPU and 0.8 s of waiting per call before). Both apps get this through the CLI;
+  neither app changes.
+
+### Fixed
+
+- Codex: the background job that restarts Codex's background server after a switch now finds a
+  `codex` installed by Homebrew or in `~/.local/bin`. It ran with launchd's bare PATH and reported
+  "no `codex` on PATH", so new sessions stayed on the previous account.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added
@@ -1531,7 +1637,10 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/conghai20/haryx/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/conghai20/haryx/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/conghai20/haryx/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/conghai20/haryx/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/conghai20/haryx/compare/v0.3.17...v0.4.0
 [0.3.17]: https://github.com/conghai20/haryx/compare/v0.3.16...v0.3.17

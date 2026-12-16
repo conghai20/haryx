@@ -494,6 +494,13 @@ fn errors_are_sorted_into_what_the_user_can_act_on() {
         )),
         ErrorKind::Network
     );
+    assert_eq!(
+        kind(failed(
+            "remote: error: File big.bin is 150.00 MB; this exceeds GitHub's file size limit of \
+             100.00 MB\nremote: error: GH001: Large files detected."
+        )),
+        ErrorKind::TooLarge
+    );
     assert_eq!(kind(failed("something else")), ErrorKind::Other);
 }
 
@@ -555,4 +562,51 @@ fn the_connections_step_runs_after_the_merge_and_its_commit_is_pushed() {
         remote_file(&repo, "notion/From Notion.md").as_deref(),
         Some("hi")
     );
+}
+
+/// A sparse file of `bytes`: the size git status sees, without writing it.
+fn sparse(path: &Path, bytes: u64) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::File::create(path).unwrap().set_len(bytes).unwrap();
+}
+
+#[test]
+fn a_file_over_githubs_limit_stays_here_and_the_rest_syncs() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    a.write("Note.md", "hi\n");
+    sparse(&a.vault.join("raw/big.bin"), 150_000_000);
+    assert_eq!(a.sync(), Outcome::Synced);
+    assert_eq!(remote_file(&repo, "Note.md").as_deref(), Some("hi"));
+    let tree = Git::at(&a.vault).ok(&["ls-files"]).unwrap();
+    assert!(!tree.contains("big.bin"), "{tree}");
+    let state = a.store.state();
+    assert_eq!(state.error, None);
+    assert_eq!(
+        state.skipped_files,
+        vec![SkippedFile {
+            path: "raw/big.bin".into(),
+            bytes: 150_000_000,
+            reason: crate::brain::config::SkipReason::TooLarge,
+        }]
+    );
+
+    // Shrunk under the limit, it syncs and is no longer reported.
+    std::fs::write(a.vault.join("raw/big.bin"), "small\n").unwrap();
+    assert_eq!(a.sync(), Outcome::Synced);
+    assert_eq!(remote_file(&repo, "raw/big.bin").as_deref(), Some("small"));
+    assert!(a.store.state().skipped_files.is_empty());
+}
+
+#[test]
+fn a_large_file_of_an_lfs_type_syncs_through_lfs() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    sparse(&a.vault.join("attachments/talk.mov"), 120_000_000);
+    assert_eq!(a.sync(), Outcome::Synced);
+    assert!(a.store.state().skipped_files.is_empty());
+    let tree = Git::at(&a.vault).ok(&["ls-files"]).unwrap();
+    assert!(tree.contains("attachments/talk.mov"), "{tree}");
 }

@@ -14,7 +14,7 @@ use std::time::Duration;
 use log::{debug, warn};
 use serde_json::{Map, Value, json};
 
-use super::{LineageKey, Switcher};
+use super::{JsonObject, LineageKey, Switcher};
 use crate::credentials::{ActiveCredentials, looks_like_api_key};
 use crate::json_output::{
     USAGE_API_KEY, USAGE_KEYCHAIN_UNAVAILABLE, USAGE_NO_CREDENTIALS, USAGE_RELOGIN_REQUIRED,
@@ -123,6 +123,47 @@ impl Switcher {
         self.lineage_key(num, email, &fp).ok()
     }
 
+    /// Every managed account in switch order, from `sequence.json` alone: no credential is read, so
+    /// `is_active` is false and `credentials` empty. For listings that only name the accounts.
+    pub fn account_records(&self) -> Vec<AccountInfo> {
+        let data = self
+            .get_sequence_data_migrated()
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        Self::records_of(&data)
+    }
+
+    fn records_of(data: &JsonObject) -> Vec<AccountInfo> {
+        let empty = Map::new();
+        let accounts = data
+            .get("accounts")
+            .and_then(Value::as_object)
+            .unwrap_or(&empty);
+        data.get("sequence")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_i64)
+            .map(|number| {
+                let account = accounts.get(&number.to_string()).unwrap_or(&Value::Null);
+                AccountInfo {
+                    number,
+                    email: account
+                        .get("email")
+                        .and_then(Value::as_str)
+                        .unwrap_or("unknown")
+                        .to_owned(),
+                    org_name: str_field(account, "organizationName").to_owned(),
+                    org_uuid: str_field(account, "organizationUuid").to_owned(),
+                    alias: str_field(account, "alias").to_owned(),
+                    is_active: false,
+                    credentials: String::new(),
+                }
+            })
+            .collect()
+    }
+
     /// Per-account rows for a pass: the active slot reads Claude Code's live store, every other slot its
     /// backup. Records the active-read verdict for the fetches that follow.
     pub fn build_accounts_info(&self) -> Vec<AccountInfo> {
@@ -135,27 +176,10 @@ impl Switcher {
             .get_current_account()
             .and_then(|(email, org)| Self::find_account_slot(&data, &email, &org));
         self.record_active_verdict(None);
-        let empty = Map::new();
-        let accounts = data
-            .get("accounts")
-            .and_then(Value::as_object)
-            .unwrap_or(&empty);
-        let sequence = data
-            .get("sequence")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        sequence
-            .iter()
-            .filter_map(Value::as_i64)
-            .map(|number| {
-                let num = number.to_string();
-                let account = accounts.get(&num).cloned().unwrap_or(Value::Null);
-                let email = account
-                    .get("email")
-                    .and_then(Value::as_str)
-                    .unwrap_or("unknown")
-                    .to_owned();
+        Self::records_of(&data)
+            .into_iter()
+            .map(|record| {
+                let num = record.num();
                 let is_active = active_num.as_deref() == Some(num.as_str());
                 let credentials = if is_active {
                     let active = self.read_active_credentials();
@@ -163,16 +187,12 @@ impl Switcher {
                     self.record_active_verdict(Some(active));
                     value
                 } else {
-                    self.read_account_credentials(&num, &email, true)
+                    self.read_account_credentials(&num, &record.email, true)
                 };
                 AccountInfo {
-                    number,
-                    org_name: str_field(&account, "organizationName").to_owned(),
-                    org_uuid: str_field(&account, "organizationUuid").to_owned(),
-                    alias: str_field(&account, "alias").to_owned(),
-                    email,
                     is_active,
                     credentials,
+                    ..record
                 }
             })
             .collect()

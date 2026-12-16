@@ -96,8 +96,8 @@ updates). The installer is
 not code-signed: a copy downloaded with a browser gets a SmartScreen warning (More info › Run
 anyway), which the script avoids. `HARYX_VERSION=0.1.3` pins a version. Needs Windows 10 22H2 or 11.
 
-**Updates.** Both apps check GitHub releases once a day and show "HaryX X is available" in the menu
-bar panel or tray flyout. HaryX › About & Updates sets how much they do on their own: install
+**Updates.** Both apps check for a new release every hour, post a notification, and show "HaryX X
+is available" with an Install button in the menu bar panel or tray flyout. HaryX › About & Updates sets how much they do on their own: install
 automatically (download in the background, install on quit), notify (the default) or only when you
 check. Each download is checked against its SHA-256 before it replaces anything, and the bundled
 `haryx` updates with the app. `haryx upgrade` updates a CLI you installed yourself: through its

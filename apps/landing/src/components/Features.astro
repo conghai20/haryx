@@ -1,8 +1,10 @@
 ---
+import Glyph, { type GlyphKind } from "./Glyph.astro";
 // What HaryX does, in three groups of captioned lines with the real command beside each.
 import { CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
 
 interface Line {
+  shape: GlyphKind;
   say: string;
   caption: string;
   cmd: readonly string[];
@@ -10,27 +12,34 @@ interface Line {
   coming?: boolean;
 }
 
+// One sentence per feature on the page; the docs carry the rest.
+const firstSentence = (s: string) => s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s;
+
 const GROUPS: { title: string; lines: Line[] }[] = [
   {
     title: "Claude Code accounts",
     lines: [
       {
+        shape: "usage",
         say: "See every account's 5-hour and weekly usage.",
         caption: "Each window is read like a tide: how high now, where it should be by now, when it resets.",
         cmd: ["haryx ai list"],
       },
       {
+        shape: "switch",
         say: "Choose which account Claude Code is logged in as.",
         caption:
           "By number, email or alias, or the one with the most quota left. Opt-in auto-switch moves at a threshold you set, with a log of every move and why.",
         cmd: ["haryx ai switch 2", "haryx ai switch --strategy best", "haryx ai auto"],
       },
       {
+        shape: "pin",
         say: "Run Claude as one account in one terminal, or one folder.",
         caption: "The global login stays put. A mapped folder always opens as its account.",
         cmd: ["haryx ai run 2 -- --resume", "haryx ai map 2"],
       },
       {
+        shape: "relogin",
         say: "Sign an account in again without losing the active one.",
         caption: "Fixes “re-login needed” from the menu bar, the tray or the terminal.",
         cmd: ["haryx ai login 3"],
@@ -41,12 +50,14 @@ const GROUPS: { title: string; lines: Line[] }[] = [
     title: "Other AI CLIs",
     lines: [
       {
+        shape: "google",
         say: "Keep your Google accounts for Gemini CLI and Antigravity CLI.",
         caption:
           "Google sign-ins run in Antigravity CLI, each in its own profile, with quota per model; API keys and Vertex projects run in Gemini CLI.",
         cmd: ["haryx ai --provider antigravity list", "haryx ai --provider gemini switch work"],
       },
       {
+        shape: "codex",
         say: "Keep your ChatGPT accounts for Codex CLI.",
         caption:
           "ChatGPT sign-ins and OpenAI API keys with 5-hour and weekly limits. A switch moves plain codex, the IDE extension and the Codex app; a session that hits its limit continues on another account.",
@@ -54,6 +65,7 @@ const GROUPS: { title: string; lines: Line[] }[] = [
         coming: !CODEX_RELEASED,
       },
       {
+        shape: "swap",
         say: "Keep your Grok, GitHub Copilot and Zed accounts.",
         caption:
           "HaryX swaps the one sign-in each tool keeps. Grok's credits and Copilot's premium requests per month, with opt-in auto-switch; Zed is quit, switched and reopened.",
@@ -66,30 +78,35 @@ const GROUPS: { title: string; lines: Line[] }[] = [
     title: "Across machines and teams",
     lines: [
       {
+        shape: "carry",
         say: "Carry your Claude Code setup to another machine.",
         caption:
-          "Settings, hooks, skills, MCP servers, plugins and history, with secrets redacted or encrypted, a dry run before apply and one-step rollback.",
-        cmd: ["haryx ai profile export work.haryx-profile"],
+          "Settings, hooks, skills, MCP servers, plugins and history, with secrets redacted or encrypted, a dry run before apply and one-step rollback. Sync keeps up to 3, 1 GB each.",
+        cmd: ["haryx sync profile push work"],
       },
       {
+        shape: "skills",
         say: "Install and update skills, and share skills and MCP servers across agents.",
         caption:
           "Which ones Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, Copilot, Cursor and Windsurf can each use, and one step to give one agent what another has, with a preview and undo.",
         cmd: ["haryx ai profile agents --gaps", "haryx ai profile agents share --to codex"],
       },
       {
+        shape: "brain",
         say: "Keep a second brain in sync on every machine, and in Notion.",
         caption:
           "An Obsidian vault in a private GitHub repository, synced every two minutes, with conflicts held back until you fix them and a skill that tells your AI agents where your notes are. Connect Notion and the same notes are there too, both ways, so write in whichever you like.",
         cmd: ["haryx brain init \"~/Documents/Notes\" --repo you/second-brain", "haryx brain notion connect --token - --root <page link>"],
       },
       {
+        shape: "web",
         say: "Sync your machines, and see them all from a browser.",
         caption:
           "Sign in with a WeCoAp ID. Accounts, usage and profiles sync end-to-end encrypted with your passphrase; HaryX web opens them only in your tab.",
         cmd: ["haryx login", "haryx sync"],
       },
       {
+        shape: "team",
         say: "Share token accounts with your team.",
         caption:
           "An admin shares setup-token and API-key accounts, encrypted end to end to each member. Browser logins are never shared.",
@@ -100,33 +117,28 @@ const GROUPS: { title: string; lines: Line[] }[] = [
 ];
 ---
 
-<section class="features frame" id="features" aria-labelledby="features-title">
-  <h2 id="features-title" class="section-title" data-reveal="wipe">What it does.</h2>
+<section class="features frame section" id="features" aria-labelledby="features-title">
+  <div class="sec-head" data-reveal>
+    <span class="eyebrow">What it does</span>
+    <h2 id="features-title" class="h2">Every account, one switch away.</h2>
+    <p class="lede">Read what each account has left, move the tool to the next one, and carry your setup between machines. Each line below is a real command.</p>
+  </div>
   <div class="groups">
     {
       GROUPS.map((g, gi) => (
         <section class="group" aria-labelledby={`features-group-${gi}`}>
           <h3 id={`features-group-${gi}`} class="group-title" data-reveal>
+            <span class="group-n">{String(gi + 1).padStart(2, "0")}</span>
             {g.title}
           </h3>
-          <ul class="lines">
-            {g.lines.map((l, i) => (
-              <li class:list={["line", { "line--coming": l.coming }]} data-reveal style={`--i:${i % 3}`}>
-                <div class="words">
-                  {l.coming && (
-                    <p class="state">
-                      <span class="pip" aria-hidden="true" />
-                      In the next release
-                    </p>
-                  )}
-                  <h4 class="say">{l.say}</h4>
-                  <p class="caption">{l.caption}</p>
-                </div>
-                <div class="cmds">
-                  {l.cmd.map((c) => (
-                    <code class="cmd">{c}</code>
-                  ))}
-                </div>
+          <ul class="items" style={`--cols:${g.lines.length === 4 ? 4 : 3}`} data-stagger>
+            {g.lines.map((l) => (
+              <li class:list={["item", { "item--coming": l.coming }]}>
+                <Glyph kind={l.shape} class="item-glyph" />
+                {l.coming && <p class="state">In the next release</p>}
+                <h4 class="say">{l.say}</h4>
+                <p class="caption">{firstSentence(l.caption)}</p>
+                <code class="cmd">{l.cmd[0]}</code>
               </li>
             ))}
           </ul>
@@ -138,113 +150,99 @@ const GROUPS: { title: string; lines: Line[] }[] = [
 
 <style>
   .features {
-    padding-top: var(--space-section);
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: clamp(16px, 2vw, 32px);
-    row-gap: 56px;
-  }
-  .section-title {
-    grid-column: 1 / span 5;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(56px, 7vw, 96px);
   }
   .groups {
-    grid-column: 1 / -1;
     display: grid;
-    gap: clamp(48px, 6vw, 88px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(72px, 9vw, 128px);
   }
   .group {
     display: grid;
-    gap: 18px;
+    gap: clamp(28px, 3.4vw, 44px);
   }
   .group-title {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
     font-family: var(--font-display);
     font-weight: 500;
-    font-size: clamp(1.125rem, 1.6vw, 1.375rem);
-    letter-spacing: -0.01em;
-    color: var(--ink-2);
+    font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+    letter-spacing: -0.015em;
   }
-  .lines {
+  .group-n {
+    font-size: 0.8125rem;
+    color: var(--live);
+    letter-spacing: 0.04em;
+  }
+  .items {
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid var(--rule-strong);
-  }
-  .line {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: clamp(16px, 2vw, 32px);
-    row-gap: 14px;
-    padding-block: clamp(28px, 3.4vw, 44px);
-    border-bottom: 1px solid var(--rule);
-    transition: background-color 0.3s var(--ease-out);
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: clamp(40px, 4vw, 56px) clamp(28px, 3.4vw, 56px);
   }
-  .words {
-    grid-column: 1 / span 7;
-    display: grid;
+  .item {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
+  }
+  .item :global(.item-glyph) {
+    height: 72px;
+    width: auto;
+    margin-bottom: 14px;
   }
   .say {
     margin: 0;
     text-wrap: balance;
-    font-family: var(--font-text);
-    font-weight: 450;
-    font-size: clamp(1.375rem, 2.3vw, 2rem);
-    line-height: 1.2;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(1.1875rem, 1.6vw, 1.375rem);
+    line-height: 1.25;
     letter-spacing: -0.015em;
   }
   .caption {
     color: var(--ink-2);
-    max-width: 58ch;
-  }
-  .cmds {
-    grid-column: 9 / -1;
-    display: grid;
-    align-content: start;
-    gap: 8px;
-    padding-top: 6px;
+    font-size: 0.9375rem;
   }
   .cmd {
-    font-size: 0.875rem;
-    color: var(--ink-2);
-    overflow-wrap: anywhere;
+    display: block;
+    padding-top: 6px;
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    transition: color 0.2s var(--ease-out);
   }
   .cmd::before {
     content: "$ ";
     color: var(--live);
   }
-  .line:hover .cmd {
+  .item:hover .cmd {
     color: var(--ink);
   }
-  /* Built on main, not released yet: an outlined pip, and the line reads one step quieter. */
   .state {
-    margin-bottom: 6px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.8125rem;
-    color: var(--ink-2);
-  }
-  .pip {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1.5px solid currentColor;
-  }
-  .line--coming .say {
-    color: var(--ink-2);
-  }
-  .line--coming .cmd::before {
+    font-size: 0.75rem;
+    font-weight: 500;
     color: var(--ink-3);
+    letter-spacing: 0.02em;
   }
-
-  @media (max-width: 900px) {
-    .section-title,
-    .words,
-    .cmds {
-      grid-column: 1 / -1;
+  @media (max-width: 1080px) {
+    .items {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .cmds {
-      padding-top: 0;
+  }
+  @media (max-width: 640px) {
+    .items {
+      grid-template-columns: 1fr;
     }
+  }
+  .item--coming .say {
+    color: var(--ink-2);
   }
 </style>

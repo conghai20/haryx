@@ -3,6 +3,7 @@ import fixture from "../../../../packages/contracts/haryx/brain-status.json";
 import authList from "../../../../packages/contracts/haryx/brain-auth-list.json";
 import reposFixture from "../../../../packages/contracts/haryx/brain-repos.json";
 import {
+  allSkippedFiles,
   aheadBehindText,
   agentsCaption,
   agentsTitle,
@@ -28,6 +29,8 @@ import {
   setupSteps,
   signInLabel,
   signInProblem,
+  skippedName,
+  skippedReason,
   skippedText,
   stateLabel,
   syncPhrase,
@@ -225,5 +228,21 @@ describe("connections", () => {
 
   it("says Disconnect stops Notion everywhere", () => {
     expect(SERVICE.notion.disconnectMessage).toContain("all your machines");
+  });
+});
+
+describe("skipped files", () => {
+  it("lists the vault's then Notion's, with size and reason", () => {
+    const files = allSkippedFiles(parseBrainStatus(fixture));
+    expect(files.map((f) => f.reason)).toEqual(["too-large", "notion-link"]);
+    expect(skippedName(files[0]!)).toBe("raw/interview.bin (150.0 MB)");
+    expect(skippedName(files[1]!)).toBe("attachments/notion/Recording.mp4");
+    expect(skippedReason("too-large")).toMatch(/^Over GitHub's 100 MB limit/);
+    expect(skippedReason("something-new")).toBe("Left out of the sync.");
+  });
+
+  it("reads as none from an older CLI", () => {
+    const old = parseBrainStatus({ ...fixture, skippedFiles: undefined, connections: undefined });
+    expect(allSkippedFiles(old)).toEqual([]);
   });
 });

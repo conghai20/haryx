@@ -13,12 +13,12 @@ private func status(_ json: String) throws -> BrainStatus {
 
 private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: String = "null",
                         state: String = "synced", lastSyncAt: String = "null", schedule: String = "off",
-                        ahead: Int = 0, behind: Int = 0) throws -> BrainStatus {
+                        ahead: Int = 0, behind: Int = 0, skipped: String = "[]") throws -> BrainStatus {
     try status("""
     {"configured":true,"path":"/v","repo":"o/n","branch":"main","state":"\(state)","lastSyncAt":\(lastSyncAt),"ahead":\(ahead),
      "behind":\(behind),"conflicts":\(String(decoding: try JSONEncoder().encode(conflicts), as: UTF8.self)),"auth":"gh",
      "schedule":"\(schedule)","agentsLinked":[],"agentsSkipped":[],"lfsBytes":0,"obsidian":"not-installed",
-     "failedSyncs":\(failedSyncs),"error":\(error)}
+     "failedSyncs":\(failedSyncs),"error":\(error),"skippedFiles":\(skipped)}
     """)
 }
 
@@ -35,6 +35,9 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(s.agentsSkipped == [.init(agent: "cursor", reason: "cannot write ~/.cursor/skills: permission denied")])
     #expect(s.lfsBytes == 52_428_800)
     #expect(s.error == nil)
+    #expect(s.allSkippedFiles.map(\.reason) == ["too-large", "notion-link"])
+    #expect(Brain.skippedName(s.allSkippedFiles[0]) == "raw/interview.bin (150.0 MB)")
+    #expect(Brain.skippedName(s.allSkippedFiles[1]) == "attachments/notion/Recording.mp4")
     #expect(Brain.repoName(s.repo ?? "") == "conghai20/second-brain")
 }
 
@@ -46,6 +49,7 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     """)
     #expect(!s.configured && s.repo == "conghai20/second-brain" && s.auth == "none")
     #expect(s.conflictSince == nil)  // absent from an older CLI
+    #expect(s.allSkippedFiles.isEmpty)
     let failed = HaryXFailure.decode(BrainStatus.self, stdout: Data(#"{"ok":false,"code":"refused","message":"pick a folder"}"#.utf8),
                                      status: 1, stderr: "")
     #expect(failed == .failure(HaryXFailure(code: "refused", message: "pick a folder")))
@@ -113,10 +117,42 @@ private func configured(conflicts: [String] = [], failedSyncs: Int = 0, error: S
     #expect(notices.isEmpty)
 }
 
+@Test func skippedFilesNotifyOncePerFileAndUrgentErrorsAtOnce() throws {
+    let big = #"[{"path":"big.bin","bytes":150000000,"reason":"too-large"}]"#
+    var (notices, memory) = NotificationRules.brain(try configured(skipped: big), memory: BrainNoticeMemory())
+    #expect(notices.map(\.title) == ["Second brain: big.bin (150.0 MB) left out"])
+    (notices, memory) = NotificationRules.brain(try configured(skipped: big), memory: memory)
+    #expect(notices.isEmpty)
+    // Gone and back: notified again.
+    (_, memory) = NotificationRules.brain(try configured(), memory: memory)
+    (notices, memory) = NotificationRules.brain(try configured(skipped: big), memory: memory)
+    #expect(notices.count == 1)
+
+    // Many new files: one notice.
+    let many = "[" + (1...5).map { #"{"path":"f\#($0)","bytes":0,"reason":"unreadable"}"# }.joined(separator: ",") + "]"
+    (notices, _) = NotificationRules.brain(try configured(skipped: many), memory: BrainNoticeMemory())
+    #expect(notices.map(\.title) == ["Second brain: 5 files left out of the sync"])
+
+    // A full LFS quota notifies on the first failure, and the streak does not repeat it.
+    let quota = #"{"kind":"lfs-quota","message":"LFS budget exceeded"}"#
+    (notices, memory) = NotificationRules.brain(try configured(failedSyncs: 1, error: quota), memory: BrainNoticeMemory())
+    #expect(notices.map(\.title) == ["Second brain: Git LFS storage is full"])
+    (notices, memory) = NotificationRules.brain(try configured(failedSyncs: 3, error: quota), memory: memory)
+    #expect(notices.isEmpty)
+}
+
+@Test func olderNoticeMemoryStillDecodes() throws {
+    let old = Data(#"{"conflicts":["a.md"],"failingNotified":true,"authNotified":false}"#.utf8)
+    let m = try JSONDecoder().decode(BrainNoticeMemory.self, from: old)
+    #expect(m.conflicts == ["a.md"] && m.failingNotified && m.skippedFiles.isEmpty && m.urgentKind == nil)
+}
+
 @Test func brainNoticeMemoryRoundTrips() throws {
     var m = BrainNoticeMemory()
     m.conflicts = ["a.md"]
     m.failingNotified = true
+    m.skippedFiles = ["big.bin"]
+    m.urgentKind = "too-large"
     #expect(try JSONDecoder().decode(BrainNoticeMemory.self, from: JSONEncoder().encode(m)) == m)
 }
 

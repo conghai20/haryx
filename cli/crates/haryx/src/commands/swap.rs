@@ -1,4 +1,4 @@
-//! `haryx ai --provider grok|copilot|zed …`: the command side of [`haryx_core::provider::swap`].
+//! `haryx ai --provider grok|copilot|zed|kiro …`: the command side of [`haryx_core::provider::swap`].
 //! No token is ever printed: JSON carries the contract's fields only (`accounts-<id>.json`).
 
 use haryx_core::Error;
@@ -264,7 +264,7 @@ pub(super) fn background_notes(now: i64) -> Vec<String> {
     let Ok(env) = PathEnv::from_process() else {
         return Vec::new();
     };
-    [Provider::Grok, Provider::Copilot]
+    [Provider::Grok, Provider::Copilot, Provider::Kiro]
         .into_iter()
         .flat_map(|provider| {
             let pass = SwapStore::from_env(&env, provider).and_then(|store| {

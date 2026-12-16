@@ -34,7 +34,13 @@ fn reads() -> Vec<Read> {
     ]
     .into_iter()
     .chain(
-        [Provider::Grok, Provider::Copilot, Provider::Zed].map(|p| Read {
+        [
+            Provider::Grok,
+            Provider::Copilot,
+            Provider::Zed,
+            Provider::Kiro,
+        ]
+        .map(|p| Read {
             provider: p,
             list: Ok(fixture(&format!("haryx/accounts-{}.json", p.name()))),
             usage: None,

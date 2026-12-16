@@ -256,3 +256,40 @@ fn a_grok_target_another_machine_refreshes_is_passed_over() {
     );
     assert_eq!(s.list().unwrap().1, Some(1), "stays on the active account");
 }
+
+#[test]
+fn an_open_editor_app_is_never_quit_and_the_held_switch_is_told_once() {
+    let tool = FakeTool::new(Some("a:t1")).with_app();
+    let (_sb, s) = three(&tool);
+    s.set_settings(on()).unwrap();
+    let app = tool.app().unwrap();
+    let apps = FakeApps::running(&[(9, app.processes[0])]);
+    let swap = Swap {
+        store: &s,
+        tool: &tool,
+        apps: &apps,
+    };
+    let usage = UsageBySlot::from([(1, reading(99.0)), (2, reading(20.0))]);
+    assert!(check(swap, &usage, NOW).unwrap().is_none());
+    assert!(apps.quits.lock().unwrap().is_empty(), "never quit");
+    assert_eq!(s.list().unwrap().1, Some(1));
+
+    let told = held_back(swap, &usage).unwrap().unwrap();
+    assert!(told.contains("a@x.com is at 99%"), "{told}");
+    assert!(
+        told.contains(&format!("Close {} to switch to b@x.com", app.name)),
+        "{told}"
+    );
+    assert!(told.contains("switch 2 --reopen"), "{told}");
+    assert!(held_back(swap, &usage).unwrap().is_none(), "told once");
+
+    // Below the threshold again: the mark goes, so a later hold is told again.
+    let calm = UsageBySlot::from([(1, reading(10.0)), (2, reading(20.0))]);
+    assert!(held_back(swap, &calm).unwrap().is_none());
+    assert!(held_back(swap, &usage).unwrap().is_some());
+
+    // Closed: the switch happens.
+    apps.running.lock().unwrap().clear();
+    let (d, _) = check(swap, &usage, NOW).unwrap().unwrap();
+    assert_eq!(d.to.num, 2);
+}

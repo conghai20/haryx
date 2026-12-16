@@ -140,6 +140,29 @@
       "extras": {
         "active": 1
       }
+    },
+    {
+      "id": "kiro",
+      "name": "Kiro",
+      "active": 1,
+      "autoSwitch": {
+        "on": false,
+        "threshold": 95.0
+      },
+      "supports": {
+        "switch": true,
+        "sessions": false,
+        "autoSwitch": true,
+        "wake": false,
+        "mappings": false,
+        "profiles": false
+      },
+      "error": null,
+      "extras": {
+        "active": 1,
+        "autoSwitch": false,
+        "threshold": 95.0
+      }
     }
   ],
   "accounts": [
@@ -709,6 +732,119 @@
         "signedIn": true,
         "follows": [],
         "usage": null,
+        "usageError": null
+      }
+    },
+    {
+      "id": "kiro:1",
+      "provider": "kiro",
+      "num": 1,
+      "alias": "work",
+      "email": "dev@example.com",
+      "label": "work",
+      "plan": "KIRO PRO",
+      "credential": "oauth",
+      "keyHint": null,
+      "active": true,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [
+        {
+          "kind": "month",
+          "label": "Month",
+          "pct": 61.0,
+          "resetsAt": "2027-01-01T00:00:00Z",
+          "expectedPct": 96.5,
+          "projectedExhaustionAt": "2026-12-19T01:13:52Z",
+          "willLastToReset": true,
+          "readAt": "2026-11-29T22:06:40Z",
+          "stale": false
+        }
+      ],
+      "usageError": null,
+      "extras": {
+        "num": 1,
+        "alias": "work",
+        "active": true,
+        "provider": "kiro",
+        "credential": "oauth",
+        "email": "dev@example.com",
+        "plan": "KIRO PRO",
+        "keyHint": null,
+        "signedIn": true,
+        "follows": [
+          "app",
+          "cli"
+        ],
+        "usage": {
+          "windows": [
+            {
+              "kind": "month",
+              "utilization": 61.0,
+              "resetsAt": "2027-01-01T00:00:00Z",
+              "source": "api",
+              "readAt": "2026-11-29T22:06:40Z",
+              "expectedPct": 96.5,
+              "projectedExhaustionAt": "2026-12-19T01:13:52Z",
+              "willLastToReset": true
+            }
+          ]
+        },
+        "usageError": null
+      }
+    },
+    {
+      "id": "kiro:2",
+      "provider": "kiro",
+      "num": 2,
+      "alias": null,
+      "email": "home@example.com",
+      "label": "home@example.com",
+      "plan": "KIRO FREE",
+      "credential": "oauth",
+      "keyHint": null,
+      "active": false,
+      "signedIn": true,
+      "disabled": false,
+      "windows": [
+        {
+          "kind": "month",
+          "label": "Month",
+          "pct": 8.0,
+          "resetsAt": "2027-01-01T00:00:00Z",
+          "expectedPct": 96.5,
+          "projectedExhaustionAt": "2027-11-09T00:23:20Z",
+          "willLastToReset": true,
+          "readAt": "2026-11-29T22:06:40Z",
+          "stale": false
+        }
+      ],
+      "usageError": null,
+      "extras": {
+        "num": 2,
+        "alias": null,
+        "active": false,
+        "provider": "kiro",
+        "credential": "oauth",
+        "email": "home@example.com",
+        "plan": "KIRO FREE",
+        "keyHint": null,
+        "signedIn": true,
+        "follows": [],
+        "usage": {
+          "windows": [
+            {
+              "kind": "month",
+              "utilization": 8.0,
+              "resetsAt": "2027-01-01T00:00:00Z",
+              "source": "api",
+              "readAt": "2026-11-29T22:06:40Z",
+              "expectedPct": 96.5,
+              "projectedExhaustionAt": "2027-11-09T00:23:20Z",
+              "willLastToReset": true
+            }
+          ]
+        },
         "usageError": null
       }
     }

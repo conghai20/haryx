@@ -1,6 +1,7 @@
 //! One seam for the tools whose single live sign-in HaryX swaps (plan:
 //! `docs/new-providers-plan.md`, Design): Grok, GitHub Copilot CLI and Zed in wave 1; Cursor,
-//! Windsurf and Kiro in wave 2.
+//! Kiro in wave 2 (Cursor and Windsurf met the plan's stop condition: their sign-ins are bound
+//! to the machine).
 //!
 //! # README: how an adapter plugs in
 //!
@@ -42,6 +43,7 @@ pub mod app;
 pub mod autoswitch;
 pub mod copilot;
 pub mod grok;
+pub mod kiro;
 pub mod listing;
 pub mod live;
 pub mod refresh;
@@ -69,11 +71,15 @@ pub fn tool_for(provider: Provider, env: &PathEnv) -> Option<Result<Box<dyn Tool
         Provider::Grok => Some(grok::tool(env)),
         Provider::Copilot => Some(copilot::tool(env)),
         Provider::Zed => Some(zed::tool(env)),
+        Provider::Kiro => Some(kiro::tool(env)),
         Provider::Claude | Provider::Gemini | Provider::Antigravity | Provider::Codex => None,
     }
 }
 
 /// Whether a provider goes through this module.
 pub fn is_swap(provider: Provider) -> bool {
-    matches!(provider, Provider::Grok | Provider::Copilot | Provider::Zed)
+    matches!(
+        provider,
+        Provider::Grok | Provider::Copilot | Provider::Zed | Provider::Kiro
+    )
 }

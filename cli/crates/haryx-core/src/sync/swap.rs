@@ -38,7 +38,12 @@ use crate::provider::swap::{Account, Credential, Secret, SwapStore, Tool};
 use apply::apply;
 
 /// The tools whose slots sync.
-pub(super) const PROVIDERS: [Provider; 3] = [Provider::Grok, Provider::Copilot, Provider::Zed];
+pub(super) const PROVIDERS: [Provider; 4] = [
+    Provider::Grok,
+    Provider::Copilot,
+    Provider::Zed,
+    Provider::Kiro,
+];
 
 /// One tool's store, adapter and process check, for the items that borrow them.
 pub(super) struct SwapSide {

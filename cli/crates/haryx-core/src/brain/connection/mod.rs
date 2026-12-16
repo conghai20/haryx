@@ -34,7 +34,7 @@ pub const MAP_DIR: &str = ".haryx";
 /// Top-level vault names the vault-wide Notion connection leaves alone: HaryX's rules, files
 /// (Notion's own go in `attachments/notion/`) and drawings.
 /// A Notion page with one of these names gets a numbered name in the vault.
-pub const VAULT_RESERVED: &[&str] = &["AGENTS.md", "attachments", "drawings"];
+pub const VAULT_RESERVED: &[&str] = &["AGENTS.md", "attachments", "drawings", "_workflows"];
 
 /// An Obsidian Excalidraw drawing: Markdown by name, but never sent to Notion.
 const DRAWING_NOTE: &str = ".excalidraw.md";

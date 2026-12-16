@@ -132,6 +132,7 @@ pub fn run() {
             commands::desktop_rows,
             team::team,
             brain::brain,
+            brain::brain_generate_cancel,
             brain::brain_reveal,
             brain::brain_open_note,
             brain::brain_open_repo,

@@ -32,8 +32,11 @@ pub const RULES: &str = "\
 This folder is an Obsidian vault, synced to GitHub by HaryX every two minutes.
 
 - Read and search anywhere in the vault.
-- Write new notes under `inbox/`, named `YYYY-MM-DD <title>.md`. Edit an existing note only when
-  asked to.
+- If the vault has its own conventions (an index note such as `Home.md`, a `_templates/` folder),
+  follow them: they win over the defaults below.
+- Otherwise write new notes under `inbox/`, named `YYYY-MM-DD <title>.md`. Edit an existing note
+  only when asked to.
+- `_workflows/` holds workflows HaryX gives you as skills. Do not edit them unless asked to.
 - Never touch `.obsidian/`. Never rewrite a note's properties block (the `---` block at the top).
 - Attachments (images, PDFs, recordings) go in `attachments/`.
 - New drawings go in `drawings/` as plain `.excalidraw` files (Excalidraw's scene JSON). Never edit

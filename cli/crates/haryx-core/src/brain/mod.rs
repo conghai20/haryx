@@ -13,6 +13,7 @@ pub mod schedule;
 pub mod stage;
 pub mod status;
 pub mod sync;
+pub mod workflow;
 
 pub use config::{BrainConfig, BrainState, BrainStore, ErrorKind, SyncFailure};
 pub use status::{BrainStatus, State};

@@ -106,8 +106,12 @@ public struct CSwapCLI: Sendable {
     /// Output is read until the CLI exits, not until its pipes close: a process it starts in the
     /// background (a token refresher, a provider's helper) can hold the pipes open for good, which
     /// used to leave the read, and its spinner, running forever.
+    ///
+    /// With `cancellable`, cancelling the awaiting task ends the CLI. Off by default: a command
+    /// that changes things (a switch, a sync) must never be stopped halfway because a view's task
+    /// went away.
     public func run(_ args: [String], stdin: String? = nil, env extra: [String: String] = [:],
-                    timeout: Duration? = nil) async throws -> CLIResult {
+                    timeout: Duration? = nil, cancellable: Bool = false) async throws -> CLIResult {
         let process = Process()
         process.executableURL = executable
         process.arguments = args
@@ -119,7 +123,9 @@ public struct CSwapCLI: Sendable {
         process.standardInput = input ?? FileHandle.nullDevice
         let command = args.joined(separator: " ")
 
-        return try await withCheckedThrowingContinuation { cont in
+        let stopper = ProcessStopper(process)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
                 let outBox = PipeReader(out.fileHandleForReading), errBox = PipeReader(err.fileHandleForReading)
                 do {
@@ -129,6 +135,7 @@ public struct CSwapCLI: Sendable {
                     cont.resume(throwing: CLIError.failed(command: command, message: error.localizedDescription))
                     return
                 }
+                stopper.started()
                 if let input, let stdin {
                     // The CLI may exit before reading (e.g. refuses up front): EPIPE must not crash us.
                     try? input.fileHandleForWriting.write(contentsOf: Data(stdin.utf8))
@@ -156,7 +163,8 @@ public struct CSwapCLI: Sendable {
                 cont.resume(returning: CLIResult(status: process.terminationStatus, stdout: outData,
                                                  stderr: String(decoding: errData, as: UTF8.self)))
             }
-        }
+            }
+        } onCancel: { if cancellable { stopper.stop() } }
     }
 
     /// How long after the CLI exits its pipes may still deliver output.
@@ -197,6 +205,28 @@ public struct CSwapCLI: Sendable {
 
 private final class DataBox: @unchecked Sendable {
     var data = Data()
+}
+
+/// Ends the CLI when the awaiting task is cancelled, also when that happens before it started.
+private final class ProcessStopper: @unchecked Sendable {
+    private let lock = NSLock()
+    private let process: Process
+    private var isStopped = false
+    private var isStarted = false
+    init(_ process: Process) { self.process = process }
+    func stop() {
+        lock.withLock {
+            isStopped = true
+            if isStarted, process.isRunning { process.terminate() }
+        }
+    }
+    /// Called right after `process.run()`.
+    func started() {
+        lock.withLock {
+            isStarted = true
+            if isStopped, process.isRunning { process.terminate() }
+        }
+    }
 }
 
 private final class TimeoutFlag: @unchecked Sendable {

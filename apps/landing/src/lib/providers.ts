@@ -22,3 +22,6 @@ export const CODEX_COMING = !CODEX_RELEASED
 
 /** Kiro (wave 2): built, unreleased. Flip to true in the release that ships it. */
 export const KIRO_RELEASED = false;
+
+// Flip to true in the release that ships second brain workflows (`haryx brain workflow`).
+export const WORKFLOWS_RELEASED = false;

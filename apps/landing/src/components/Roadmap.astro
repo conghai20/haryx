@@ -3,7 +3,7 @@
 // lighting each milestone it reaches. No dates are promised.
 import type { Release } from "../lib/release";
 import { REPO_URL } from "../lib/release";
-import { CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED } from "../lib/providers";
+import { CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED, WORKFLOWS_RELEASED } from "../lib/providers";
 
 interface Props {
   release: Release | null;
@@ -44,6 +44,11 @@ const KIRO: Stop = {
   line: "The Kiro IDE and kiro-cli switched together, the month's credits, auto-switch and sync.",
 };
 
+const WORKFLOWS: Stop = {
+  title: "Second brain workflows",
+  line: "Steps your AI agents follow in your vault, applied on each machine, starting with reading synthesis: keep or skip an article, what it adds and contradicts, and merging sources into knowledge.",
+};
+
 const SHIPPED: readonly Stop[] = [
   { title: "The haryx CLI", line: "Every claude-swap command rebuilt in Rust, drop-in compatible, for macOS, Linux and Windows." },
   { title: "HaryX for macOS", line: "A menu bar app: usage at a glance, switching, sign-in and a dashboard with every control." },
@@ -62,6 +67,7 @@ const SHIPPED: readonly Stop[] = [
   ...(CODEX_RELEASED ? NEXT_RELEASE : []),
   ...(SWAP_RELEASED ? [SWAP_PROVIDERS] : []),
   ...(KIRO_RELEASED ? [KIRO] : []),
+  ...(WORKFLOWS_RELEASED ? [WORKFLOWS] : []),
 ];
 
 // Shipped is one summary row; the full list sits behind a disclosure so Next and Later stay in view.
@@ -83,6 +89,7 @@ const GROUPS: readonly Group[] = [
       ...(CODEX_RELEASED ? [] : NEXT_RELEASE.map((s) => ({ ...s, line: `Built; in the next release. ${s.line}` }))),
       ...(SWAP_RELEASED ? [] : [{ ...SWAP_PROVIDERS, line: `Built; in the next release. ${SWAP_PROVIDERS.line}` }]),
       ...(KIRO_RELEASED ? [] : [{ ...KIRO, line: `Built; in the next release. ${KIRO.line}` }]),
+      ...(WORKFLOWS_RELEASED ? [] : [{ ...WORKFLOWS, line: `Built; in the next release. ${WORKFLOWS.line}` }]),
       { title: "winget", line: "HaryX for Windows in the winget catalog." },
       { title: "More account mail", line: "Built; in the next release. A security mail when a new sign-in first uploads sync data, privacy receipts, and opt-in mail when a new version is out." },
     ],

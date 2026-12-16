@@ -5,6 +5,7 @@
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// Bound on a normal command. `list` takes about 0.25 s; a slow network read stays well under this.
@@ -55,6 +56,8 @@ pub enum CliError {
     NotFound,
     Spawn(String),
     TimedOut(Duration),
+    /// The caller's cancel flag was set; the child is killed.
+    Cancelled,
 }
 
 impl std::fmt::Display for CliError {
@@ -66,6 +69,7 @@ impl std::fmt::Display for CliError {
                  `cargo install haryx`, or set its path in Settings."
             ),
             CliError::Spawn(e) => write!(f, "could not start haryx: {e}"),
+            CliError::Cancelled => write!(f, "Cancelled."),
             CliError::TimedOut(d) => write!(f, "haryx did not answer within {}s", d.as_secs()),
         }
     }
@@ -134,6 +138,18 @@ impl Cli {
         env: &[(&str, &str)],
         timeout: Duration,
     ) -> Result<Output, CliError> {
+        self.run_cancellable(args, stdin, env, timeout, &AtomicBool::new(false))
+    }
+
+    /// As [`Cli::run`]; setting `cancel` kills the child and returns [`CliError::Cancelled`].
+    pub fn run_cancellable(
+        &self,
+        args: &[&str],
+        stdin: Option<&str>,
+        env: &[(&str, &str)],
+        timeout: Duration,
+        cancel: &AtomicBool,
+    ) -> Result<Output, CliError> {
         let mut command = self.command(args);
         command
             .envs(env.iter().copied())
@@ -158,6 +174,11 @@ impl Cli {
         let status = loop {
             match child.try_wait() {
                 Ok(Some(status)) => break status,
+                Ok(None) if cancel.load(Ordering::Relaxed) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(CliError::Cancelled);
+                }
                 Ok(None) if started.elapsed() >= timeout => {
                     let _ = child.kill();
                     let _ = child.wait();

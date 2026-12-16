@@ -71,6 +71,8 @@ export const api = {
   brainReveal: (note?: string) => invoke<void>("brain_reveal", { note: note ?? null }),
   /** Open one vault note in Obsidian (`obsidian://open?path=…`). */
   brainOpenNote: (note: string) => invoke<void>("brain_open_note", { note }),
+  /** Kills the running `workflow generate`'s CLI process. */
+  brainGenerateCancel: () => invoke<void>("brain_generate_cancel"),
   brainOpenRepo: () => invoke<void>("brain_open_repo"),
   updateSet: (opts: { mode?: UpdateMode; skip?: string }) =>
     invoke<void>("update_set", { mode: opts.mode ?? null, skip: opts.skip ?? null }),

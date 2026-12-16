@@ -874,8 +874,28 @@ haryx brain notion connect --token - --root <link>   # keep the vault and a Noti
   `<name> (conflict <machine> <date>).<ext>`.
 - **AI agents.** `init` links a `second-brain` skill into every installed agent (Claude Code,
   Codex, Gemini CLI, …). It tells them to find the vault with `haryx brain status --json`, write
-  new notes under `inbox/`, put attachments in `attachments/`, and never commit or touch
-  `.obsidian/`. Cloud agents read the same rules from `AGENTS.md` at the root of the vault.
+  new notes where the vault's own conventions say (its index note and `_templates/`, else
+  `inbox/`), put attachments in `attachments/`, and never commit or touch `.obsidian/`. Cloud
+  agents read the same rules from `AGENTS.md` at the root of the vault. Each sync brings the skill
+  up to this HaryX's text.
+- **Workflows.** Steps your agents follow in the vault, each a skill in
+  `_workflows/<name>/SKILL.md` (only that file; a name of lowercase letters, digits and dashes,
+  matching `name:` in the file). `haryx brain workflow add reading-synthesis` writes the built-in
+  one: when you paste an article or a link and say "save this", the agent decides whether it is
+  worth keeping, says what problem it addresses, what it adds to your notes and what it contradicts,
+  links the knowledge notes it touches and writes one source note; "synthesize this week" merges
+  several sources into knowledge notes, editing them only once you agree. A workflow reaches this
+  machine's agents only after `haryx brain workflow apply <name>`, which shows the text first; a
+  later change to it (another machine, github.com, an agent) is listed as changed and waits until
+  you apply it again on each machine (`haryx brain workflow diff <name>` shows what changed).
+  `remove <name>` takes it from this machine's agents; `remove <name> --delete` deletes it from the
+  vault, and every machine drops it at its next sync. `_workflows/` is never sent to Notion.
+  `haryx brain workflow generate --provider claude --name podcast-actions "For each podcast I
+  paste, list three actions and link the concepts they touch"` drafts one with Claude Code or Codex
+  (`list` shows which are ready). The agent runs read-only in the vault, learning its folders,
+  templates and properties; your notes are sent to its provider. The draft is written to
+  `_workflows/` and is not applied until you apply it. If the agent's answer holds no usable
+  workflow, it is kept in `generate/last-answer.txt` under HaryX's folder and the message names it.
 - **Drawings.** Excalidraw drawings (`.excalidraw.md` from Obsidian's Excalidraw plugin, plain
   `.excalidraw` files) never get conflict markers: a drawing changed on two machines keeps both
   copies, like attachments. Agents put new drawings in `drawings/`.
@@ -906,6 +926,10 @@ haryx brain notion connect --token - --root <link>   # keep the vault and a Noti
   GitHub sign-in, with their own switch in **AI settings**. A **Connections** section connects Notion (paste the token and the page link), shows which machine
   runs it, offers **Run on this Mac** (**this PC**), and **Disconnect…**, which asks first. Its Vault section has **Change
   folder…** and **Disconnect this Mac** (Windows: **this PC**), which asks first and keeps your notes.
+  A **Workflows** section lists the vault's workflows with their state on this machine, adds a
+  preset, and applies one after showing its text (or, for a changed one, what changed).
+  **Create with AI…** drafts one from your description with Claude Code or Codex, shows it, and
+  offers Apply, Edit in Obsidian and Discard.
 
 ---
 

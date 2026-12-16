@@ -133,7 +133,8 @@ decision). Nothing here has been confirmed against a second account yet.
   `usageBreakdownList[]` (current and limit, free trial) and `nextDateReset`. The tokens carry no
   identity and no email is stored locally, so who an account is needs this call.
 - kiro-cli: `data.sqlite3` (macOS `~/Library/Application Support/kiro-cli`, Linux
-  `~/.local/share/kiro-cli`, Windows assumed `%LOCALAPPDATA%\kiro-cli`, *unverified*), table
+  `~/.local/share/kiro-cli`, Windows `%LOCALAPPDATA%\kiro-cli`: upstream Amazon Q CLI, which kiro-cli
+  renames, puts its database under `dirs::data_local_dir()`; not yet seen on a Windows machine), table
   `auth_kv`, keys `kirocli:social:token`, `kirocli:odic:token`, `kirocli:odic:device-registration`,
   `kirocli:external-idp:token`. The social value is `{access_token, refresh_token, expires_at,
   provider, profile_arn}`. kiro-cli's own bookkeeping keys are left alone.
@@ -144,9 +145,11 @@ decision). Nothing here has been confirmed against a second account yet.
 
 How it was built: one Kiro account is the IDE's files and kiro-cli's rows together
 (`live/sqlite_rows.rs`, one `BEGIN IMMEDIATE` transaction; `rusqlite`, bundled). A switch needs Kiro
-closed (`--reopen` quits and reopens it). With Kiro closed and its live token expired, HaryX
-refreshes it and writes it back under its lock before capture-back, so it can still tell whose it
-is. Auto-switch never quits an open Kiro: it says once which account it would move to and switches
+closed (`--reopen` quits and reopens it). Only at a switch or an add (never on a plain read: the
+apps poll), with Kiro closed and its live token expired, HaryX refreshes it and writes it back
+under its lock before capture-back, so it can still tell whose it is; if Kiro wrote its own sign-in
+meanwhile, Kiro's wins. A client registration is written only when it is one, never over another
+tool's file in `~/.aws/sso/cache`, and no copy of its secret is kept. Auto-switch never quits an open Kiro: it says once which account it would move to and switches
 on the next pass after Kiro closes. No `vscdb.rs` or `toml.rs`: they were for Cursor and Windsurf.
 
 ## Clean-room facts from cockpit-tools (2026-12-15)

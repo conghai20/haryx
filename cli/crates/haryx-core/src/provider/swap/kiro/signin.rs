@@ -37,7 +37,7 @@ const CLI_TOKEN_KEYS: &[&str] = &[
 ];
 
 /// The IDE side.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Ide {
     pub token: Map<String, Value>,
     pub connection: Option<Map<String, Value>>,
@@ -45,7 +45,7 @@ pub struct Ide {
 }
 
 /// One Kiro sign-in.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct SignIn {
     pub ide: Option<Ide>,
     /// kiro-cli's rows, `{key: row text}`.
@@ -53,12 +53,45 @@ pub struct SignIn {
 }
 
 /// What a request needs from a sign-in, and when its access token expires.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Bearer {
     pub access: String,
     pub profile_arn: Option<String>,
     pub expires_at: Option<i64>,
     pub refreshable: bool,
+}
+
+// Debug never shows a token, a refresh token or a client secret: only which parts are there.
+impl std::fmt::Debug for Ide {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Ide")
+            .field("auth_method", &text(&self.token, "authMethod"))
+            .field("connection", &self.connection.is_some())
+            .field("registration", &self.registration.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl std::fmt::Debug for SignIn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let cli = self
+            .cli
+            .as_ref()
+            .map(|rows| rows.keys().cloned().collect::<Vec<_>>());
+        f.debug_struct("SignIn")
+            .field("ide", &self.ide)
+            .field("cli", &cli)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for Bearer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Bearer")
+            .field("expires_at", &self.expires_at)
+            .field("refreshable", &self.refreshable)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A non-empty string field.

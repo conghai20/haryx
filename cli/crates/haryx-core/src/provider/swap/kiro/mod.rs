@@ -208,6 +208,8 @@ impl KiroTool {
                 )));
             }
             file.write(&render(reg)?)?;
+            // The same client's registration either way: no copy of its secret is kept.
+            file.forget_previous()?;
         }
         match &ide.connection {
             Some(c) => self.connection.write(&render(c)?)?,
@@ -351,7 +353,6 @@ impl Tool for KiroTool {
     }
 
     fn read_live(&self) -> Result<Option<Secret>> {
-        self.revive_closed_ide();
         let sign_in = SignIn {
             ide: self.read_ide()?,
             cli: self.read_cli()?,
@@ -368,6 +369,10 @@ impl Tool for KiroTool {
     fn clear_live(&self) -> Result<()> {
         self.cli.clear()?;
         self.write_ide(None)
+    }
+
+    fn before_capture(&self) {
+        self.revive_closed_ide();
     }
 
     fn forget_previous(&self) -> Result<()> {

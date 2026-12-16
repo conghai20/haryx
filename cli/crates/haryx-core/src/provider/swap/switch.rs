@@ -109,6 +109,7 @@ fn reopen(apps: &dyn AppControl, app: &AppInfo) -> Option<AppInfo> {
 fn swap_in(swap: Swap<'_>, account: &Account, now: i64) -> Result<(Capture, Option<i64>)> {
     let (store, tool) = (swap.store, swap.tool);
     let previous = store.list()?.1;
+    tool.before_capture();
     let live = tool.read_live()?;
     // A newer synced copy waiting for the tool to close is already in its slot: the live value
     // is the older one, so it is not captured back over it.

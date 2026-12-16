@@ -116,6 +116,10 @@ pub trait Tool: Send + Sync {
     fn forget_previous(&self) -> Result<()> {
         Ok(())
     }
+    /// Just before a switch or an add captures the live sign-in back: under the switch lock, with
+    /// the tool's app closed. A tool whose expired live sign-in cannot say whose it is (Kiro's
+    /// opaque tokens) refreshes it here, and never on a plain read.
+    fn before_capture(&self) {}
 
     /// Who a sign-in belongs to. Errors when the text is not one this tool can keep.
     fn identity(&self, secret: &Secret) -> Result<Identity>;

@@ -405,11 +405,17 @@ fn a_closed_ides_expired_sign_in_is_refreshed_and_written_back() {
     f.api
         .answer(Ok(json!({"accessToken": "aoa-2", "refreshToken": "aor-2",
                            "expiresIn": 3600})));
+    // A plain read (every list, every app poll) never refreshes: only a capture does.
+    f.tool.read_live().unwrap();
+    assert!(f.api.calls().is_empty());
+    assert_eq!(f.file(TOKEN_FILE).unwrap()["accessToken"], "aoa-1");
+
+    f.tool.before_capture();
     let live = SignIn::parse(&f.tool.read_live().unwrap().unwrap()).unwrap();
     assert_eq!(live.ide.unwrap().token["refreshToken"], "aor-2");
     assert_eq!(f.file(TOKEN_FILE).unwrap()["accessToken"], "aoa-2");
     // Fresh now: no second refresh.
-    f.tool.read_live().unwrap();
+    f.tool.before_capture();
     assert_eq!(f.api.calls().len(), 1);
 }
 
@@ -421,7 +427,7 @@ fn an_open_ide_or_a_failed_refresh_leaves_the_live_file_alone() {
     f.apps.running.store(true, Ordering::SeqCst);
     f.api
         .answer(Ok(json!({"accessToken": "aoa-2", "expiresIn": 3600})));
-    f.tool.read_live().unwrap();
+    f.tool.before_capture();
     assert_eq!(
         f.file(TOKEN_FILE).unwrap(),
         stale,
@@ -432,6 +438,7 @@ fn an_open_ide_or_a_failed_refresh_leaves_the_live_file_alone() {
     f.apps.running.store(false, Ordering::SeqCst);
     f.api
         .answer(Err(RefreshError::Spent("invalid_grant".into())));
+    f.tool.before_capture();
     assert!(f.tool.read_live().unwrap().is_some());
     assert_eq!(f.file(TOKEN_FILE).unwrap(), stale);
 }
@@ -587,7 +594,7 @@ fn kiros_own_write_during_a_closed_ide_refresh_wins() {
     f.api.answer(Ok(
         json!({"accessToken": "aoa-2", "refreshToken": "aor-2", "expiresIn": 3600}),
     ));
-    f.tool.read_live().unwrap();
+    f.tool.before_capture();
     assert_eq!(std::fs::read_to_string(f.cache(TOKEN_FILE)).unwrap(), kiros);
 }
 
@@ -595,4 +602,93 @@ fn kiros_own_write_during_a_closed_ide_refresh_wins() {
 fn an_expiry_past_the_end_of_time_is_none_not_a_panic() {
     assert_eq!(expires_in(i64::MAX - 1, Some(10)), None);
     assert!(expires_in(NOW, Some(60)).is_some());
+}
+
+#[test]
+fn a_switch_refreshes_a_closed_kiros_expired_sign_in_before_keeping_it() {
+    let f = Fixture::new(false);
+    let (_sb, s) = store();
+    f.api.user("aoa-a", "u-a");
+    f.api.user("aoa-a3", "u-a");
+    f.api.user("aoa-b", "u-b");
+    let alice = secret(&json!({"ide": {"token": social("aoa-a", "aor-a", far())}}));
+    let bob = secret(&json!({"ide": {"token": social("aoa-b", "aor-b", far())}}));
+    let a = s
+        .save(&alice, &f.tool.identity(&alice).unwrap(), None, None, 1)
+        .unwrap()
+        .0;
+    let b = s
+        .save(&bob, &f.tool.identity(&bob).unwrap(), None, None, 1)
+        .unwrap()
+        .0;
+    // Kiro rotated Alice's tokens, then was closed for longer than the access token lasts:
+    // her live sign-in is one HaryX has never seen and Kiro's service no longer answers for.
+    f.put(TOKEN_FILE, &social("aoa-a2", "aor-a2", now() - 60));
+    s.set_active(Some(a.num)).unwrap();
+    f.api.answer(Ok(
+        json!({"accessToken": "aoa-a3", "refreshToken": "aor-a3", "expiresIn": 3600}),
+    ));
+    let swap = Swap {
+        store: &s,
+        tool: &f.tool,
+        apps: f.apps.as_ref(),
+    };
+    let done = switch::switch(
+        swap,
+        &b.num.to_string(),
+        SwitchOptions {
+            reopen: false,
+            now: NOW,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        done.capture,
+        Capture::Kept(a.num),
+        "not a backup of an unknown sign-in"
+    );
+    assert!(
+        s.sealed(&a).unwrap().expose().contains("aor-a3"),
+        "Alice keeps her live refresh token"
+    );
+    assert_eq!(f.file(TOKEN_FILE).unwrap()["accessToken"], "aoa-b");
+}
+
+#[test]
+fn debug_output_never_shows_a_token_or_a_client_secret() {
+    let s = json!({"ide": {"token": idc("aoa-secret", "aor-secret", far()),
+                           "registration": {"clientId": "cid", "clientSecret": "csecret"}},
+                   "cli": {"kirocli:social:token": cli_row("aoa-cli-secret")}});
+    let sign_in = SignIn::parse(&secret(&s)).unwrap();
+    let shown = format!("{sign_in:?} {:?}", sign_in.bearer());
+    for hidden in [
+        "aoa-secret",
+        "aor-secret",
+        "csecret",
+        "aoa-cli-secret",
+        "aor-cli",
+    ] {
+        assert!(!shown.contains(hidden), "{shown}");
+    }
+    assert!(
+        shown.contains("IdC") && shown.contains("kirocli:social:token"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn no_copy_of_a_client_secret_is_left_beside_its_registration() {
+    let f = Fixture::new(false);
+    let reg = json!({"clientId": "c", "clientSecret": "s"});
+    f.put(&format!("{HASH}.json"), &reg);
+    let s = json!({"ide": {"token": idc("aoa-c", "aor-c", far()), "registration": reg}});
+    f.tool.write_live(&secret(&s)).unwrap();
+    assert!(
+        !f.cache(&format!(
+            "{HASH}.json{}",
+            crate::provider::swap::live::file::PREVIOUS_SUFFIX
+        ))
+        .exists()
+    );
+    assert_eq!(f.file(&format!("{HASH}.json")).unwrap(), reg);
 }

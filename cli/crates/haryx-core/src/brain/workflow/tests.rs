@@ -29,6 +29,8 @@ fn env(home: &Path) -> AgentEnv {
 }
 
 struct Fixture {
+    /// Kept alive for the test; read only by the Unix-only tests.
+    #[cfg_attr(not(unix), allow(dead_code))]
     home: tempfile::TempDir,
     vault: PathBuf,
     store: BrainStore,

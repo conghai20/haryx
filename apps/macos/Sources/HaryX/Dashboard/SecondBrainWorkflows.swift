@@ -55,6 +55,12 @@ struct SecondBrainWorkflows: View {
             if !list.providers.contains(where: \.ready) {
                 Text("Create with AI needs Claude Code or Codex on this Mac.").font(.caption).foregroundStyle(.secondary)
             }
+        } else if let error = brain.workflowsError {
+            Label("Workflows could not be read: \(error)", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.secondary)
+        } else {
+            // Never empty: the `.task` that loads the list runs only once something is on screen.
+            Text("Loading workflows…").foregroundStyle(.secondary)
         }
     }
 

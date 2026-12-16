@@ -22,6 +22,8 @@ final class BrainModel {
     private(set) var repos: BrainRepos?
     /// The vault's workflows; nil until read.
     private(set) var workflows: BrainWorkflows?
+    /// Why the last list read failed; nil once one succeeds.
+    private(set) var workflowsError: String?
 
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
     @ObservationIgnored var notify: (Notice) -> Void = { _ in }
@@ -165,7 +167,13 @@ final class BrainModel {
     /// Reads the list; a failure here is not an action's, so it leaves the page's error alone.
     func loadWorkflows() async {
         guard let cli else { return }
-        if case .success(let list) = await cli.reply(BrainWorkflows.self, ["brain", "workflow", "list", "--json"]) { workflows = list }
+        switch await cli.reply(BrainWorkflows.self, ["brain", "workflow", "list", "--json"]) {
+        case .success(let list):
+            workflows = list
+            workflowsError = nil
+        case .failure(let failure):
+            workflowsError = failure.message
+        }
     }
 
     func addPreset(_ name: String) async { await workflowAction(OKReply.self, ["add", name]) }

@@ -52,6 +52,13 @@ cannot be released without one. Sections, in this order, only when they have ent
   skill up to date. A skill copied (not linked) into an agent's folder carries a `.haryx-skill`
   marker, so a later change of text no longer leaves it looking like someone else's skill.
 
+### Fixed
+
+- A token or login you put in place of a refused one is checked at once. Before, the old
+  credential's error and retry wait came back from the usage your machines share, so the account
+  kept reading "Usage unavailable" for up to 20 minutes before the new credential was tried. A
+  wait another machine sets after the change still holds.
+
 ## [0.5.3] - 2026-12-16
 
 ### Changed

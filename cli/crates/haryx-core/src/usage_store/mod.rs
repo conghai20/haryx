@@ -522,11 +522,14 @@ impl UsageStore {
     ///
     /// Called after a re-login/add rewrites a slot's stored credential: the strike count (and the
     /// failure/backoff state riding with it) no longer reflects reality, and the account must
-    /// become fetch-eligible again. Also revokes any fetch claim taken with the old credential.
+    /// become fetch-eligible again. Also revokes any fetch claim taken with the old credential,
+    /// drops the old credential's poll plan, and stamps when the credential changed so a shared
+    /// failure from before the change is not merged back in (`peer::merge_row`).
     pub fn clear_dead_token(&self, nums: &[String], identities: &Identities) -> Result<()> {
         if nums.is_empty() {
             return Ok(());
         }
+        let now = self.now();
         self.mutate(identities, nums, |_, row| {
             for (key, value) in [
                 ("claimId", Value::Null),
@@ -536,6 +539,8 @@ impl UsageStore {
                 ("consecutiveFailures", json!(0)),
                 ("lastError", Value::Null),
                 ("backoffUntil", Value::Null),
+                ("nextPollAt", Value::Null),
+                (peer::CREDENTIAL_CHANGED_AT, number(now)),
             ] {
                 row.insert(key.into(), value);
             }

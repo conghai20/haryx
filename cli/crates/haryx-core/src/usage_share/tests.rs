@@ -242,6 +242,66 @@ fn a_429_on_one_machine_parks_the_other() {
     assert!(entry.last_429_at.is_some());
 }
 
+/// A refused credential, as a header probe reports it: a non-429 failure with its backoff.
+fn refused() -> FetchRecord {
+    FetchRecord::failure("oauth_not_allowed_for_organization", None)
+}
+
+#[test]
+fn a_replaced_credential_is_not_parked_by_its_own_old_failure() {
+    let (a, _, _) = pair();
+    a.collect(&refused(), &BTreeSet::new());
+    assert!(a.entry().in_backoff(a.now()));
+
+    a.advance(60.0);
+    a.store
+        .clear_dead_token(&["1".to_owned()], &identities())
+        .unwrap();
+    let fetched = a.collect(&FetchRecord::success(Some(usage(5.0))), &BTreeSet::new());
+    assert_eq!(fetched.len(), 1, "the new credential is checked at once");
+    let entry = a.entry();
+    assert_eq!(entry.last_good, Some(usage(5.0)));
+    assert!(entry.last_error.is_none());
+}
+
+#[test]
+fn a_replaced_credential_is_not_parked_by_another_machines_earlier_failure() {
+    let (a, b, _) = pair();
+    b.collect(&refused(), &BTreeSet::new());
+
+    a.advance(60.0);
+    a.store
+        .clear_dead_token(&["1".to_owned()], &identities())
+        .unwrap();
+    let fetched = a.collect(&FetchRecord::success(Some(usage(5.0))), &BTreeSet::new());
+    assert_eq!(
+        fetched.len(),
+        1,
+        "a failure from before the replacement says nothing about the new credential"
+    );
+}
+
+#[test]
+fn another_machines_failure_after_the_replacement_still_parks() {
+    let (a, b, _) = pair();
+    a.store
+        .clear_dead_token(&["1".to_owned()], &identities())
+        .unwrap();
+
+    b.advance(60.0);
+    b.collect(
+        &FetchRecord::failure("http-429", Some(3600.0)),
+        &BTreeSet::new(),
+    );
+    a.advance(120.0);
+    let fetched = a.collect(&FetchRecord::success(Some(usage(5.0))), &BTreeSet::new());
+    assert!(
+        fetched.is_empty(),
+        "a block set after the change still holds"
+    );
+    assert!(a.entry().in_backoff(a.now()));
+}
+
 #[test]
 fn the_hourly_cap_counts_every_machine() {
     let (_a, b, _) = pair();

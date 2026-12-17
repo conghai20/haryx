@@ -70,7 +70,7 @@ public enum BrainWorkflow {
         switch state {
         case "applied": "Applied"
         case "changed": "Changed"
-        case "invalid": "Invalid"
+        case "invalid": "Can't apply"
         default: "Not applied"
         }
     }
@@ -80,7 +80,31 @@ public enum BrainWorkflow {
 
     public static func agentsLine(_ w: BrainWorkflows.Workflow) -> String {
         let n = w.agentsLinked.count
-        return "\(n) agent\(n == 1 ? "" : "s")"
+        let skipped = w.agentsSkipped.count
+        return "\(n) agent\(n == 1 ? "" : "s")" + (skipped > 0 ? " · \(skipped) skipped" : "")
+    }
+
+    /// The agents line's tooltip: which agents took it, and why any did not.
+    public static func agentsHelp(_ w: BrainWorkflows.Workflow) -> String {
+        var lines = [w.agentsLinked.isEmpty ? "No agent follows it on this Mac yet." : "Linked: " + w.agentsLinked.joined(separator: ", ")]
+        lines += w.agentsSkipped.map { "Skipped: \($0.agent) (\($0.reason))" }
+        return lines.joined(separator: "\n")
+    }
+
+    /// Under the section's heading: what a workflow is, and that each Mac approves its own.
+    public static let intro = "Steps your AI agents follow in this vault. Each reaches this Mac's agents only after you apply it here."
+
+    /// The empty list's row, offering the first preset not yet added.
+    public static func emptyCaption(_ preset: BrainWorkflows.Preset) -> String {
+        "Start with \(preset.title): \(preset.description)"
+    }
+
+    /// Above a draft: what Apply will do.
+    public static let draftTitle = "Your AI agents on this Mac will follow these steps once you apply"
+
+    /// While a provider drafts: who, and for how long so far.
+    public static func draftingLine(_ provider: String, seconds: Int) -> String {
+        "\(provider) is drafting… \(seconds / 60):\(String(format: "%02d", seconds % 60)) — this can take a few minutes"
     }
 
     /// The sheet's title.

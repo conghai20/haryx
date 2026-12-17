@@ -15,6 +15,7 @@ struct BrainWorkflowCreateSheet: View {
     @State private var generating: Task<Void, Never>?
     @State private var error: String?
     @State private var draft: Draft?
+    @State private var startedAt = Date()
 
     private struct Draft { let generated: BrainWorkflowGenerated; let text: String }
 
@@ -35,43 +36,72 @@ struct BrainWorkflowCreateSheet: View {
         }
         .padding(20)
         .frame(width: 560)
-        .onAppear { brain.actionError = nil }
+        .onAppear { brain.workflowActionError = nil }
         // Closing the sheet mid-run must end the provider too.
         .onDisappear { generating?.cancel() }
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Provider", selection: Binding(get: { provider?.id ?? "" }, set: { providerID = $0 })) {
-                ForEach(ready) { Text($0.title).tag($0.id) }
-            }
-            TextField("Name", text: $name, prompt: Text("podcast-actions"))
+            // Labels in the leading column, as a macOS form lays them out.
+            Form {
+                Picker("Provider", selection: Binding(get: { provider?.id ?? "" }, set: { providerID = $0 })) {
+                    ForEach(ready) { Text($0.title).tag($0.id) }
+                }
+                .fixedSize()
+                // The name is a folder name, so the field is monospaced; its label is not.
+                TextField(text: $name, prompt: Text("podcast-actions").font(.body.monospaced())) {
+                    Text("Name").font(.body)
+                }
                 .font(.body.monospaced())
-            if !name.isEmpty && !nameOK {
-                Text("Use lowercase letters, digits and dashes, 1 to 64 characters, not starting with a dash.")
-                    .font(.caption).foregroundStyle(Brand.limit)
-            } else if nameTaken {
-                Text("A workflow with this name exists").font(.caption).foregroundStyle(Brand.warn)
-                Toggle("Replace it", isOn: $replace)
-            }
-            TextEditor(text: $description)
-                .font(.body)
-                .frame(height: 110)
-                .overlay(alignment: .topLeading) {
-                    if description.isEmpty {
-                        Text("For each podcast I paste, list three actions and link the concepts they touch")
-                            .foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false)
+                if !name.isEmpty && !nameOK {
+                    LabeledContent("") {
+                        Text("Use lowercase letters, digits and dashes, 1 to 64 characters, not starting with a dash.")
+                            .font(.caption).foregroundStyle(Brand.limit)
+                    }
+                } else if nameTaken {
+                    LabeledContent("") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("A workflow with this name exists").font(.caption).foregroundStyle(Brand.warn)
+                            Toggle("Replace it", isOn: $replace)
+                        }
                     }
                 }
-                .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 6))
-            if description.count > BrainWorkflow.descriptionLimit {
-                Text("At most \(BrainWorkflow.descriptionLimit) characters.").font(.caption).foregroundStyle(Brand.limit)
+                LabeledContent("Description") {
+                    // Framed like the Name field above it: same edge, fill and border.
+                    TextEditor(text: $description)
+                        .font(.body)
+                        .scrollContentBackground(.hidden)
+                        .scrollIndicators(description.isEmpty ? .hidden : .automatic)
+                        .padding(.horizontal, 2)
+                        .padding(.vertical, 5)
+                        .frame(height: 110)
+                        .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                        .overlay(alignment: .topLeading) {
+                            if description.isEmpty {
+                                Text("For each podcast I paste, list three actions and link the concepts they touch")
+                                    .foregroundStyle(.tertiary).padding(.top, 5).padding(.leading, 7).allowsHitTesting(false)
+                            }
+                        }
+                        // The label sits on the editor's first line, as it does beside a field.
+                        .alignmentGuide(.firstTextBaseline) { _ in 18 }
+                        .accessibilityLabel("Description")
+                }
+                if description.count > BrainWorkflow.descriptionLimit {
+                    LabeledContent("") {
+                        Text("At most \(BrainWorkflow.descriptionLimit) characters.").font(.caption).foregroundStyle(Brand.limit)
+                    }
+                }
             }
+            .formStyle(.columns)
             Text(BrainWorkflow.privacyNotice(provider?.title ?? "The provider")).font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Generate", action: generate).buttonStyle(.glassProminent).disabled(!canGenerate)
+                // Return in the Name field generates; Return in the description is a new line.
+                Button("Generate", action: generate)
+                    .buttonStyle(.glassProminent).keyboardShortcut(.defaultAction).disabled(!canGenerate)
             }
         }
     }
@@ -80,7 +110,11 @@ struct BrainWorkflowCreateSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Drafting… this can take a few minutes").foregroundStyle(.secondary)
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    Text(BrainWorkflow.draftingLine(provider?.title ?? "The provider",
+                                                    seconds: Int(context.date.timeIntervalSince(startedAt))))
+                        .monospacedDigit().foregroundStyle(.secondary)
+                }
             }
             HStack {
                 Spacer()
@@ -90,6 +124,7 @@ struct BrainWorkflowCreateSheet: View {
     }
 
     @ViewBuilder private func draftView(_ d: Draft) -> some View {
+        Text(BrainWorkflow.draftTitle).font(.subheadline.weight(.semibold))
         Text(d.generated.name).font(.callout.monospaced()).foregroundStyle(.secondary)
         BrainWorkflowText(text: d.text)
         HStack {
@@ -104,7 +139,7 @@ struct BrainWorkflowCreateSheet: View {
             }
             Button("Apply") {
                 guard let sha = d.generated.workflow.sha256 else { return }
-                Task { if await brain.applyWorkflow(d.generated.name, sha: sha) { dismiss() } else { error = brain.actionError } }
+                Task { if await brain.applyWorkflow(d.generated.name, sha: sha) { dismiss() } else { error = brain.workflowActionError } }
             }
             .buttonStyle(.glassProminent)
             .disabled(d.generated.workflow.sha256 == nil || brain.running != nil)
@@ -114,6 +149,7 @@ struct BrainWorkflowCreateSheet: View {
     private func generate() {
         guard let provider else { return }
         error = nil
+        startedAt = Date()
         let (name, text, replace) = (name, description.trimmingCharacters(in: .whitespacesAndNewlines), replace)
         generating = Task {
             let result = await brain.generateWorkflow(provider: provider.id, name: name, description: text, replace: replace)

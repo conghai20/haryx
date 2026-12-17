@@ -24,6 +24,9 @@ final class BrainModel {
     private(set) var workflows: BrainWorkflows?
     /// Why the last list read failed; nil once one succeeds.
     private(set) var workflowsError: String?
+    /// Why the last workflow action (add, apply, remove, delete) failed: shown under the workflows,
+    /// not in the Sync section where `actionError` goes.
+    var workflowActionError: String?
 
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
     @ObservationIgnored var notify: (Notice) -> Void = { _ in }
@@ -208,11 +211,12 @@ final class BrainModel {
     /// True when the command succeeded. The list is read again either way.
     @discardableResult
     private func workflowAction<T: Decodable>(_ type: T.Type, _ args: [String]) async -> Bool {
-        guard let cli else { actionError = CLIError.notFound.localizedDescription; return false }
+        guard let cli else { workflowActionError = CLIError.notFound.localizedDescription; return false }
         start(.workflow)
+        workflowActionError = nil
         defer { running = nil }
         var ok = true
-        if case .failure(let f) = await cli.reply(T.self, ["brain", "workflow"] + args + ["--json"]) { actionError = f.message; ok = false }
+        if case .failure(let f) = await cli.reply(T.self, ["brain", "workflow"] + args + ["--json"]) { workflowActionError = f.message; ok = false }
         await loadWorkflows()
         return ok
     }

@@ -31,24 +31,42 @@ struct SecondBrainWorkflows: View {
 
     @ViewBuilder private var content: some View {
         if let list = brain.workflows {
+            let presets = list.presets.filter { !$0.added }
             if list.workflows.isEmpty {
-                Text("No workflows yet. Add a preset, or write one in _workflows/ in your vault.")
-                    .foregroundStyle(.secondary)
+                if let first = presets.first {
+                    LabeledContent {
+                        Button("Add \(first.title)") { Task { await brain.addPreset(first.name) } }
+                            .buttonStyle(.glass).disabled(busy).help(busyHelp ?? first.description)
+                    } label: {
+                        Text("No workflows yet")
+                        Text(BrainWorkflow.emptyCaption(first))
+                    }
+                } else {
+                    Text("No workflows yet. Create one with AI, or write one in _workflows/ in your vault.")
+                        .foregroundStyle(.secondary)
+                }
             }
             ForEach(list.workflows) { row($0) }
-            let presets = list.presets.filter { !$0.added }
-            if list.providers.contains(where: \.ready) || !presets.isEmpty {
+            if let error = brain.workflowActionError {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(Brand.limit).textSelection(.enabled)
+            }
+            // The empty row already offers the first preset; the menu is for the rest.
+            let menuPresets = list.workflows.isEmpty ? Array(presets.dropFirst()) : presets
+            if list.providers.contains(where: \.ready) || !menuPresets.isEmpty {
                 SettingActions {
-                    if list.providers.contains(where: \.ready) {
-                        Button("Create with AI…") { creating = true }.buttonStyle(.glass).disabled(brain.running != nil)
-                    }
-                    if !presets.isEmpty {
+                    if !menuPresets.isEmpty {
                         Menu("Add preset") {
-                            ForEach(presets) { p in
+                            ForEach(menuPresets) { p in
                                 Button(p.title) { Task { await brain.addPreset(p.name) } }.help(p.description)
                             }
                         }
-                        .disabled(brain.running != nil)
+                        .fixedSize()
+                        .disabled(busy).help(busyHelp ?? "Add a workflow HaryX ships")
+                    }
+                    if list.providers.contains(where: \.ready) {
+                        Button("Create with AI…") { creating = true }
+                            .buttonStyle(.glass).disabled(busy).help(busyHelp ?? "Draft a workflow from a description")
                     }
                 }
             }
@@ -64,22 +82,27 @@ struct SecondBrainWorkflows: View {
         }
     }
 
+    private var busy: Bool { brain.running != nil }
+    /// Why the controls are disabled, while they are.
+    private var busyHelp: String? { busy ? "Wait for the current task to finish" : nil }
+
     private func row(_ w: BrainWorkflows.Workflow) -> some View {
         LabeledContent {
             HStack(spacing: 8) {
                 PlanBadge(text: BrainWorkflow.stateWord(w.state), tint: tint(w.state))
                     .font(.caption.weight(.semibold))
-                if w.state != "invalid" {
+                if w.state != "invalid" && w.state != "not-applied" {
                     Text(BrainWorkflow.agentsLine(w)).font(.caption).foregroundStyle(.secondary)
+                        .help(BrainWorkflow.agentsHelp(w))
                 }
-                if w.state == "not-applied" { Button("Apply…") { reviewing = w }.buttonStyle(.glass).disabled(brain.running != nil) }
-                if w.state == "changed" { Button("Review…") { reviewing = w }.buttonStyle(.glass).disabled(brain.running != nil) }
+                if w.state == "not-applied" { Button("Apply…") { reviewing = w }.buttonStyle(.glass).disabled(busy).help(busyHelp ?? "Read it, then give it to this Mac's agents") }
+                if w.state == "changed" { Button("Review…") { reviewing = w }.buttonStyle(.glass).disabled(busy).help(busyHelp ?? "See what changed, then apply it") }
                 menu(w)
             }
         } label: {
             Text(w.name)
+            // The pill carries the warning; the problem reads as an ordinary caption.
             Text(w.state == "invalid" ? (w.problem ?? "") : (w.description ?? ""))
-                .foregroundStyle(w.state == "invalid" ? AnyShapeStyle(Brand.limit) : AnyShapeStyle(.secondary))
         }
     }
 
@@ -98,7 +121,9 @@ struct SecondBrainWorkflows: View {
         } label: { Image(systemName: "ellipsis") }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .disabled(brain.running != nil)
+            .disabled(busy)
+            .accessibilityLabel("More for \(w.name)")
+            .help(busyHelp ?? "More for \(w.name)")
     }
 
     private func tint(_ state: String) -> Color {
@@ -126,11 +151,15 @@ private struct BrainWorkflowSheet: View {
             if let loadError {
                 Text(loadError).foregroundStyle(Brand.limit).textSelection(.enabled)
             } else if let text {
-                BrainWorkflowText(text: text.isEmpty ? "No changes." : text)
+                if text.isEmpty {
+                    Text("No changes since it was applied here.").foregroundStyle(.secondary)
+                } else {
+                    BrainWorkflowText(text: text, isDiff: workflow.state == "changed")
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 320)
             }
-            if let error = brain.actionError { Text(error).font(.caption).foregroundStyle(Brand.limit).textSelection(.enabled) }
+            if let error = brain.workflowActionError { Text(error).font(.caption).foregroundStyle(Brand.limit).textSelection(.enabled) }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -140,13 +169,13 @@ private struct BrainWorkflowSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.glassProminent)
-                .disabled(text == nil || workflow.sha256 == nil || brain.running != nil)
+                .disabled(text?.isEmpty ?? true || workflow.sha256 == nil || brain.running != nil)
             }
         }
         .padding(20)
         .frame(width: 560)
         .task {
-            brain.actionError = nil
+            brain.workflowActionError = nil
             switch await brain.workflowDiff(workflow.name) {
             case .success(let t): text = t
             case .failure(let f): loadError = f.message
@@ -155,17 +184,35 @@ private struct BrainWorkflowSheet: View {
     }
 }
 
-/// The text a workflow sheet shows: scrollable, monospaced, selectable.
+/// The text a workflow sheet shows: scrollable, monospaced, selectable. As a diff, removed lines
+/// are struck through in secondary and added lines are semibold, so the change reads without colour.
 struct BrainWorkflowText: View {
     let text: String
+    var isDiff = false
 
     var body: some View {
         ScrollView {
-            Text(text)
+            styled
                 .font(.callout.monospaced()).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(8)
         }
         .frame(height: 320)
         .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 6))
+    }
+
+    private var styled: Text {
+        guard isDiff else { return Text(text) }
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        return lines.enumerated().reduce(Text("")) { joined, item in
+            let (i, line) = item
+            let piece: Text = if line.hasPrefix("-") {
+                Text(line).strikethrough().foregroundStyle(.secondary)
+            } else if line.hasPrefix("+") {
+                Text(line).fontWeight(.semibold)
+            } else {
+                Text(line).foregroundStyle(.secondary)
+            }
+            return i == 0 ? piece : joined + Text("\n") + piece
+        }
     }
 }

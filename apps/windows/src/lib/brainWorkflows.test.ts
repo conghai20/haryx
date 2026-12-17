@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../../packages/contracts/haryx/brain-workflows.json";
-import { linkedText, parseGenerated, providerNotice, validDescription, validName, parseWorkflowDiff, parseWorkflowList, reviewTitle, workflowNote } from "./brainWorkflows";
+import { agentsTitle, diffLineKind, elapsedText, STATE_LABEL, linkedText, parseGenerated, providerNotice, validDescription, validName, parseWorkflowDiff, parseWorkflowList, reviewTitle, workflowNote } from "./brainWorkflows";
 
 describe("brain workflows contract", () => {
   const list = parseWorkflowList(fixture);
@@ -48,9 +48,14 @@ describe("brain workflows contract", () => {
   it("words the dialog, the count and the note path", () => {
     expect(reviewTitle("changed")).toBe("Changes since it was applied on this PC");
     expect(reviewTitle("not-applied")).toBe("Your AI agents on this PC will follow these steps");
-    expect(linkedText(list.workflows[1]!)).toBe("3 agents linked");
+    expect(linkedText(list.workflows[1]!)).toBe("3 agents linked · 1 skipped");
     expect(linkedText(list.workflows[0]!)).toBe("1 agent linked");
     expect(linkedText(list.workflows[2]!)).toBe("No agents linked");
+    expect(linkedText({ ...list.workflows[2]!, agentsLinked: ["claude"], agentsSkipped: [{ agent: "zed", reason: "no skills" }] })).toBe("1 agent linked · 1 skipped");
+    expect(agentsTitle({ ...list.workflows[2]!, agentsLinked: ["claude", "codex"], agentsSkipped: [{ agent: "zed", reason: "no skills" }] })).toBe("claude, codex\nSkipped: zed (no skills)");
+    expect(STATE_LABEL.invalid).toBe("Can't apply");
+    expect(["+a", "-b", " c", "…"].map(diffLineKind)).toEqual(["add", "del", "ctx", "ctx"]);
+    expect([elapsedText(5), elapsedText(125)]).toEqual(["0:05", "2:05"]);
     expect(workflowNote("weekly")).toBe("_workflows/weekly/SKILL.md");
   });
 });

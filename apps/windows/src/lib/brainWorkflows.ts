@@ -11,6 +11,7 @@ export interface Workflow {
   /** The hash of the vault text; Apply passes the one the user was shown. */
   sha256: string | null;
   agentsLinked: string[];
+  agentsSkipped: { agent: string; reason: string }[];
   problem: string | null;
 }
 
@@ -51,6 +52,11 @@ function parseWorkflow(raw: unknown): Workflow | null {
     state: STATES.includes(o.state as WorkflowState) ? (o.state as WorkflowState) : "invalid",
     sha256: str(o.sha256),
     agentsLinked: arr(o.agentsLinked).filter((a): a is string => typeof a === "string"),
+    agentsSkipped: arr(o.agentsSkipped).flatMap((x) => {
+      const s = obj(x);
+      const agent = str(s.agent);
+      return agent ? [{ agent, reason: str(s.reason) ?? "" }] : [];
+    }),
     problem: str(o.problem),
   };
 }
@@ -88,10 +94,12 @@ export const STATE_LABEL: Record<WorkflowState, string> = {
   "not-applied": "Not applied",
   applied: "Applied",
   changed: "Changed",
-  invalid: "Invalid",
+  invalid: "Can't apply",
 };
 
-export const EMPTY_TEXT = "No workflows yet. Add a preset, or write one in _workflows/ in your vault.";
+export const SECTION_NOTE = "Steps your AI agents follow in this vault. Each reaches this PC's agents only after you apply it here.";
+export const EMPTY_TEXT = "No workflows yet. Create one with AI, or write one in _workflows/ in your vault.";
+export const BUSY_TITLE = "Wait for the current task to finish";
 
 /** The vault-relative note `brain_open_note` takes. */
 export const workflowNote = (name: string): string => `_workflows/${name}/SKILL.md`;
@@ -101,11 +109,24 @@ export function reviewTitle(state: WorkflowState): string {
   return state === "changed" ? "Changes since it was applied on this PC" : "Your AI agents on this PC will follow these steps";
 }
 
-/** "Linked to 3 agents", "Not linked to any agent". */
+/** "3 agents linked", with " · 1 skipped" when an agent could not take it. */
 export function linkedText(w: Workflow): string {
   const n = w.agentsLinked.length;
-  return n === 0 ? "No agents linked" : `${n} agent${n === 1 ? "" : "s"} linked`;
+  const base = n === 0 ? "No agents linked" : `${n} agent${n === 1 ? "" : "s"} linked`;
+  return w.agentsSkipped.length > 0 ? `${base} · ${w.agentsSkipped.length} skipped` : base;
 }
+
+/** The tooltip: the agents linked, then "Skipped: <agent> (<reason>)" for each skipped one. */
+export function agentsTitle(w: Workflow): string {
+  const lines = [w.agentsLinked.join(", ") || "No agents linked", ...w.agentsSkipped.map((s) => `Skipped: ${s.agent} (${s.reason})`)];
+  return lines.join("\n");
+}
+
+/** A diff line is added, removed or plain context (the CLI strips git's headers). */
+export const diffLineKind = (line: string): "add" | "del" | "ctx" => (line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "ctx");
+
+/** "2:05" */
+export const elapsedText = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export const DELETE_MESSAGE = "The workflow is deleted from your vault, so from every machine at the next sync. Agents on this PC stop following it.";
 

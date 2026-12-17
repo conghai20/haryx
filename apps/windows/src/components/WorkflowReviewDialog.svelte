@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { api } from "../lib/api";
   import { brain } from "../lib/brain.svelte";
-  import { parseWorkflowDiff, reviewTitle, type Workflow } from "../lib/brainWorkflows";
+  import { diffLineKind, parseWorkflowDiff, reviewTitle, type Workflow } from "../lib/brainWorkflows";
 
   let { workflow, onclose, ondone }: { workflow: Workflow; onclose: () => void; ondone: () => unknown } = $props();
 
@@ -39,7 +39,12 @@
     <p class="caption secondary" role="status">Loading…</p>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <pre role="region" tabindex="0" aria-label="Workflow text">{diff || "No differences."}</pre>
+    {#if diff}
+      <pre role="region" tabindex="0" aria-label="Workflow text">{#each diff.split("\n") as line}<span class={diffLineKind(line)}>{line}
+</span>{/each}</pre>
+    {:else}
+      <p class="caption secondary">No changes since it was applied here.</p>
+    {/if}
   {/if}
   {#if brain.error}<p class="caption error-text" role="alert">{brain.error}</p>{/if}
   <div class="buttons">
@@ -82,6 +87,13 @@
     font-size: 12px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  .add {
+    font-weight: 600;
+  }
+  .del {
+    color: var(--label-2);
+    text-decoration: line-through;
   }
   .error-text {
     color: var(--red-text);

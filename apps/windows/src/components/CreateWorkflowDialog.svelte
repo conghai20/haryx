@@ -1,7 +1,7 @@
 <script lang="ts">
   // Create with AI: describe a workflow, an AI agent drafts it read-only in the vault, and the
   // user reads the draft before anything is applied. Cancel while drafting kills the CLI process.
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { api } from "../lib/api";
   import { brain } from "../lib/brain.svelte";
   import {
@@ -11,6 +11,7 @@
     providerNotice,
     validDescription,
     validName,
+    elapsedText,
     workflowNote,
     type GeneratedWorkflow,
     type WorkflowProvider,
@@ -29,6 +30,14 @@
   let draft = $state<GeneratedWorkflow | null>(null);
   let draftText = $state("");
   let cancelled = false;
+  let elapsed = $state(0);
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  function stopTimer() {
+    clearInterval(timer);
+    timer = undefined;
+  }
+  onDestroy(stopTimer);
 
   const provider = $derived(providers.find((p) => p.id === providerId));
   const taken = $derived(existing.includes(name));
@@ -43,6 +52,9 @@
     phase = "generating";
     error = null;
     cancelled = false;
+    elapsed = 0;
+    stopTimer();
+    timer = setInterval(() => (elapsed += 1), 1000);
     try {
       const doc = await api.brain({ action: "workflowGenerate", provider: providerId, name, description: description.trim(), replace: taken && replace });
       const made = parseGenerated(doc);
@@ -54,6 +66,7 @@
       if (!cancelled) error = e instanceof Error ? e.message : String(e);
       phase = "form";
     } finally {
+      stopTimer();
       await ondone();
     }
   }
@@ -137,7 +150,7 @@
       </label>
       {#if provider}<p class="caption secondary">{providerNotice(provider.title)}</p>{/if}
       {#if phase === "generating"}
-        <p class="caption secondary" role="status"><progress aria-label="Drafting"></progress> Drafting… this can take a few minutes</p>
+        <p class="caption secondary" role="status"><progress aria-label="Drafting"></progress> {provider?.title ?? "The agent"} is drafting… {elapsedText(elapsed)} — this can take a few minutes</p>
       {/if}
       {#if error}<p class="caption error-text" role="alert">{error}</p>{/if}
       <div class="buttons">

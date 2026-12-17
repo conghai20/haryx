@@ -26,6 +26,9 @@ const CLOCK_TOLERANCE_S: f64 = 5.0;
 /// The machine id of ledger entries this machine made.
 pub const LOCAL_MACHINE: &str = "";
 
+/// Local-only row key: when this machine last replaced the slot's credential.
+pub(crate) const CREDENTIAL_CHANGED_AT: &str = "credentialChangedAt";
+
 /// One account's shared usage state, on this machine's clock.
 ///
 /// Read from the shared row to merge ([`UsageStore::merge_peers`]), and from the local row to
@@ -152,10 +155,21 @@ fn merge_row(row: &mut Row, peer: &SharedState, me: &str, now: f64) {
             row.insert("pollIntervalS".into(), number(interval));
         }
     }
+    // The shared row does not say which credential failed. After this machine replaced the
+    // credential, a block counts only if another machine tried the account since: an earlier one,
+    // this machine's own included, belongs to the old credential.
+    // ponytail: a peer still holding the old credential parks the new one too; share a credential
+    // fingerprint in the row if that ever matters.
+    let tried_since_change = num(row.get(CREDENTIAL_CHANGED_AT)).is_none_or(|changed| {
+        peer.requests
+            .iter()
+            .any(|(at, by)| *at > changed && by != me && by != LOCAL_MACHINE)
+    });
     let local_backoff = num(row.get("backoffUntil"));
-    if peer
-        .backoff_until
-        .is_some_and(|until| until > now && local_backoff.is_none_or(|l| until > l))
+    if tried_since_change
+        && peer
+            .backoff_until
+            .is_some_and(|until| until > now && local_backoff.is_none_or(|l| until > l))
     {
         row.insert("backoffUntil".into(), json!(peer.backoff_until));
         if let Some(error) = &peer.last_error {

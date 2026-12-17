@@ -68,19 +68,24 @@ struct BrainWorkflowCreateSheet: View {
                     }
                 }
                 LabeledContent("Description") {
+                    // Framed like the Name field above it: same edge, fill and border.
                     TextEditor(text: $description)
                         .font(.body)
+                        .scrollContentBackground(.hidden)
                         .scrollIndicators(description.isEmpty ? .hidden : .automatic)
+                        .padding(.horizontal, 2)
+                        .padding(.vertical, 5)
                         .frame(height: 110)
+                        .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
                         .overlay(alignment: .topLeading) {
                             if description.isEmpty {
                                 Text("For each podcast I paste, list three actions and link the concepts they touch")
-                                    .foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false)
+                                    .foregroundStyle(.tertiary).padding(.top, 5).padding(.leading, 7).allowsHitTesting(false)
                             }
                         }
-                        .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 6))
                         // The label sits on the editor's first line, as it does beside a field.
-                        .alignmentGuide(.firstTextBaseline) { _ in 21 }
+                        .alignmentGuide(.firstTextBaseline) { _ in 18 }
                         .accessibilityLabel("Description")
                 }
                 if description.count > BrainWorkflow.descriptionLimit {

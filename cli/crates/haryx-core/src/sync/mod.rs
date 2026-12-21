@@ -617,7 +617,7 @@ fn credential_items<'f>(
     remote: &BTreeMap<(String, String), RemoteDoc>,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Item<'f>>, SyncError> {
-    let (accounts, accounts_at) = sources::read_accounts(ctx.switcher)?;
+    let (accounts, _) = sources::read_accounts(ctx.switcher)?;
     let shared = sources::shared_emails(ctx.switcher);
     let mut items = Vec::new();
     let mut local_keys = Vec::new();
@@ -628,12 +628,14 @@ fn credential_items<'f>(
         let row_key = key.row_key(&account.label(KIND_CREDENTIAL));
         local_keys.push(row_key.clone());
         let values = credential_values(&token, &account.email, &account.organization_uuid);
+        // When the token was set here, not when the account file last changed: an alias or a
+        // switch must not make an older token win over one another machine set since.
         items.push(credential_item(
             ctx,
             row_key,
             account.email.clone(),
             values,
-            accounts_at,
+            account.token_set_at,
         ));
     }
     for ((kind, row_key), r) in remote {

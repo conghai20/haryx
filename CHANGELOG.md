@@ -58,6 +58,10 @@ cannot be released without one. Sections, in this order, only when they have ent
   credential's error and retry wait came back from the usage your machines share, so the account
   kept reading "Usage unavailable" for up to 20 minutes before the new credential was tried. A
   wait another machine sets after the change still holds.
+- When two machines hold different setup tokens or API keys for one account, sync keeps the one
+  set last. Before, it went by when each machine's account file last changed, so switching
+  accounts or renaming one could push an older token over the one you had just set on another
+  machine. A token set before this release counts as older than any set after it.
 
 ## [0.5.3] - 2026-12-16
 

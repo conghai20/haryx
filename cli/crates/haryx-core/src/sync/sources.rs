@@ -20,8 +20,8 @@ use crate::credentials::looks_like_api_key;
 use crate::settings::{
     LOCAL_ONLY_SETTINGS, SETTING_SPECS, set_setting, settings_path, unset_setting,
 };
-use crate::switcher::Switcher;
 use crate::switcher::shared::SHARED_FIELD;
+use crate::switcher::{Switcher, TOKEN_SET_AT};
 
 pub const APP_PREFS_FILE: &str = "app-prefs.json";
 
@@ -151,6 +151,8 @@ pub struct LocalAccount {
     pub organization_uuid: String,
     pub organization_name: String,
     pub settings: Map<String, Value>,
+    /// When this machine last stored the account's token ([`TOKEN_SET_AT`]); 0 when unknown.
+    pub token_set_at: i64,
 }
 
 impl LocalAccount {
@@ -206,6 +208,7 @@ pub fn read_accounts(switcher: &Switcher) -> Result<(Vec<LocalAccount>, i64), Sy
                     organization_uuid: text(rec, "organizationUuid"),
                     organization_name: text(rec, "organizationName"),
                     settings: Switcher::carried_settings(rec.as_object()),
+                    token_set_at: rec.get(TOKEN_SET_AT).and_then(Value::as_i64).unwrap_or(0),
                 })
                 .collect()
         })

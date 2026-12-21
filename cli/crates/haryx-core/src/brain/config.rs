@@ -128,6 +128,50 @@ pub struct AppliedWorkflow {
     pub sha256: String,
     pub agents_linked: Vec<String>,
     pub agents_skipped: Vec<SkippedAgent>,
+    /// When the background sync runs it here; gone with the approval.
+    pub schedule: Option<WorkflowSchedule>,
+    /// The last run here, by the schedule or by hand.
+    pub last_run: Option<WorkflowRun>,
+}
+
+/// How often a workflow runs, as `workflows[].schedule` in the contract. Checked by
+/// [`crate::brain::workflow::schedule::check`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowSchedule {
+    /// The provider that runs it (`claude`, `codex`).
+    pub provider: String,
+    pub repeat: Repeat,
+    /// `HH:MM` on this machine's clock, for `daily` and `weekly`.
+    pub time: Option<String>,
+    /// `mon` … `sun`, for `weekly`.
+    pub weekday: Option<String>,
+    /// 1 to 24, for `hours`.
+    pub hours: Option<u32>,
+    /// When it was set: the first run is the first time due after it.
+    pub since: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Repeat {
+    Daily,
+    Weekly,
+    Hours,
+}
+
+/// A workflow's last run, as `workflows[].lastRun` in the contract.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowRun {
+    /// When it started.
+    pub at: String,
+    pub provider: String,
+    pub scheduled: bool,
+    /// The note it wrote, relative to the vault, on success.
+    pub note: Option<String>,
+    /// Why it failed.
+    pub error: Option<String>,
 }
 
 /// One connection's last step here.

@@ -13,6 +13,8 @@ pub const JOB: Job = Job {
     args: &["brain", "sync", "--scheduled"],
     interval_s: 120,
     task_file: "brain-task.xml",
+    // A scheduled workflow runs inside the sync: up to 10 minutes for the agent, then the sync.
+    time_limit_min: 20,
 };
 
 /// What to paste on Linux.
@@ -75,6 +77,7 @@ mod tests {
         assert!(xml.contains("<Arguments>brain sync --scheduled</Arguments>"));
         assert!(xml.contains("<Interval>PT2M</Interval>"));
         assert!(xml.contains(r"<URI>\HaryX\Brain</URI>"));
+        assert!(xml.contains("<ExecutionTimeLimit>PT20M</ExecutionTimeLimit>"));
         assert!(xml.contains("sync the second brain"));
     }
 

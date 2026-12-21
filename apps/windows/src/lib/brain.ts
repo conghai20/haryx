@@ -3,6 +3,7 @@
 
 import { agentName } from "./agentInventory";
 import { relativeTime } from "./text";
+import type { ScheduleWhen } from "./brainWorkflowRuns";
 
 export type BrainState = "synced" | "syncing" | "conflict" | "paused" | "error" | "not-configured";
 export type BrainAuth = "wecoap" | "gh" | "token" | "none";
@@ -81,7 +82,9 @@ export type BrainAction =
   | { action: "workflowApply"; name: string; sha: string }
   | { action: "workflowDiff"; name: string }
   | { action: "workflowRemove"; name: string; delete: boolean }
-  | { action: "workflowGenerate"; provider: string; name: string; description: string; replace: boolean };
+  | { action: "workflowGenerate"; provider: string; name: string; description: string; replace: boolean }
+  | { action: "workflowRun"; name: string; provider: string | null }
+  | { action: "workflowSchedule"; name: string; schedule: ScheduleWhen | null };
 
 export type SignInWay = "auto" | "wecoap" | "gh" | "token";
 

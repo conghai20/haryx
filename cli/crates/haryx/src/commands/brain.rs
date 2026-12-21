@@ -478,6 +478,9 @@ fn sync(ctx: &Ctx, scheduled: bool) -> Result<(), Failure> {
     });
     if scheduled {
         // The apps read the state and notify; a scheduled run only logs.
+        if matches!(outcome, Ok(Outcome::Synced)) {
+            run_due_workflow(ctx);
+        }
         return outcome.map(|_| ());
     }
     match outcome? {
@@ -499,6 +502,22 @@ fn sync(ctx: &Ctx, scheduled: bool) -> Result<(), Failure> {
         Outcome::NotConfigured => {}
     }
     Ok(())
+}
+
+/// The background sync, after a clean sync: one scheduled workflow that is due, run read-only. Its
+/// note is committed by the next sync, two minutes later; the outcome is its `lastRun`.
+fn run_due_workflow(ctx: &Ctx) {
+    let Some(vault) = ctx.store.config().path else {
+        return;
+    };
+    let Ok(env) = AgentEnv::from_process() else {
+        return;
+    };
+    match haryx_core::brain::workflow::run::run_due(&vault, &ctx.store, &env) {
+        Some((name, Ok(note))) => println!("Ran workflow {name}: saved {}.", note.display()),
+        Some((name, Err(e))) => eprintln!("Workflow {name} failed: {e}"),
+        None => {}
+    }
 }
 
 /// After a sync: the `second-brain` skill gets this HaryX's text, and the applied workflows are

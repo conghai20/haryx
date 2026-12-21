@@ -34,7 +34,9 @@ const MAX_TEXT: usize = 1024;
 const MAX_TOKEN: usize = 4096;
 const MAX_SLUG: usize = 64;
 const MAX_DESCRIPTION: usize = 4000;
-/// The CLI bounds the agent at 10 minutes; this is the last resort above it.
+/// `workflow schedule --hours` takes 1 to this many.
+const MAX_EVERY_HOURS: u32 = 24;
+/// The CLI bounds the agent at 10 minutes (generate and run); this is the last resort above it.
 const GENERATE_TIMEOUT: Duration = Duration::from_secs(11 * 60);
 
 /// One `haryx brain` command the UI may run.
@@ -112,6 +114,119 @@ pub enum BrainAction {
         description: String,
         replace: bool,
     },
+    /// Run an applied workflow read-only; the answer is saved as a note in `inbox/`. Cancellable
+    /// (`brain_workflow_run_cancel`). No provider: the one its schedule uses.
+    WorkflowRun {
+        name: String,
+        provider: Option<String>,
+    },
+    /// Run an applied workflow by itself during the background sync; `None` turns it off.
+    WorkflowSchedule {
+        name: String,
+        schedule: Option<WorkflowWhen>,
+    },
+}
+
+/// When a scheduled workflow runs, and with which provider.
+#[derive(Clone, Deserialize, PartialEq, Eq)]
+#[serde(tag = "repeat", rename_all = "lowercase")]
+pub enum WorkflowWhen {
+    Daily {
+        provider: String,
+        at: String,
+    },
+    Weekly {
+        provider: String,
+        day: Weekday,
+        at: String,
+    },
+    Hours {
+        provider: String,
+        hours: u32,
+    },
+}
+
+/// A day `workflow schedule --day` takes; anything else never reaches the CLI.
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Weekday {
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun,
+}
+
+impl Weekday {
+    fn word(self) -> &'static str {
+        match self {
+            Weekday::Mon => "mon",
+            Weekday::Tue => "tue",
+            Weekday::Wed => "wed",
+            Weekday::Thu => "thu",
+            Weekday::Fri => "fri",
+            Weekday::Sat => "sat",
+            Weekday::Sun => "sun",
+        }
+    }
+}
+
+impl WorkflowWhen {
+    /// The flags after `workflow schedule <name>`, or why a value was refused.
+    fn flags(&self) -> Result<Vec<String>, String> {
+        let flags = match self {
+            WorkflowWhen::Daily { provider, at } => vec![
+                "--provider",
+                provider_id(provider)?,
+                "--repeat",
+                "daily",
+                "--at",
+                clock(at)?,
+            ],
+            WorkflowWhen::Weekly { provider, day, at } => vec![
+                "--provider",
+                provider_id(provider)?,
+                "--repeat",
+                "weekly",
+                "--day",
+                day.word(),
+                "--at",
+                clock(at)?,
+            ],
+            WorkflowWhen::Hours { provider, hours } => {
+                if !(1..=MAX_EVERY_HOURS).contains(hours) {
+                    return Err("Choose every 1 to 24 hours.".into());
+                }
+                return Ok([
+                    "--provider",
+                    provider_id(provider)?,
+                    "--repeat",
+                    "hours",
+                    "--hours",
+                ]
+                .into_iter()
+                .map(str::to_owned)
+                .chain(std::iter::once(hours.to_string()))
+                .collect());
+            }
+        };
+        Ok(flags.into_iter().map(str::to_owned).collect())
+    }
+}
+
+/// A time of day as `HH:MM`, 00:00 to 23:59.
+fn clock(value: &str) -> Result<&str, String> {
+    let b = value.as_bytes();
+    let digits = |i: usize| (b[i] - b'0') * 10 + (b[i + 1] - b'0');
+    let ok = b.len() == 5
+        && b[2] == b':'
+        && [0, 1, 3, 4].iter().all(|&i| b[i].is_ascii_digit())
+        && digits(0) < 24
+        && digits(3) < 60;
+    ok.then_some(value)
+        .ok_or_else(|| "Enter the time as HH:MM.".to_owned())
 }
 
 /// A connection the UI may name; anything else never reaches the CLI.
@@ -250,6 +365,25 @@ impl BrainAction {
                     .map(str::to_owned)
                     .collect());
             }
+            BrainAction::WorkflowRun { name, provider } => {
+                let mut w = vec!["workflow", "run", slug(name)?];
+                if let Some(p) = provider {
+                    w.extend(["--provider", provider_id(p)?]);
+                }
+                w
+            }
+            BrainAction::WorkflowSchedule { name, schedule } => {
+                let head = ["brain", "workflow", "schedule", slug(name)?].map(str::to_owned);
+                let tail = match schedule {
+                    Some(when) => when.flags()?,
+                    None => vec!["--off".to_owned()],
+                };
+                return Ok(head
+                    .into_iter()
+                    .chain(tail)
+                    .chain(std::iter::once("--json".to_owned()))
+                    .collect());
+            }
         };
         Ok(std::iter::once("brain")
             .chain(words)
@@ -274,7 +408,9 @@ impl BrainAction {
             | BrainAction::Sync
             | BrainAction::RunHere { .. } => WORK_TIMEOUT,
             BrainAction::AuthWecoap => LINK_TIMEOUT,
-            BrainAction::WorkflowGenerate { .. } => GENERATE_TIMEOUT,
+            BrainAction::WorkflowGenerate { .. } | BrainAction::WorkflowRun { .. } => {
+                GENERATE_TIMEOUT
+            }
             _ => DEFAULT_TIMEOUT,
         }
     }
@@ -550,9 +686,21 @@ pub struct Brain {
     last: Mutex<Option<Value>>,
     /// Set by `brain_generate_cancel`; the running generate kills its CLI child when it sees it.
     cancel_generate: AtomicBool,
+    /// Set by `brain_workflow_run_cancel`; only the running `workflow run` watches it.
+    cancel_run: AtomicBool,
 }
 
 impl Brain {
+    /// The cancel flag a long action watches: each kind its own, so a Cancel for one never stops
+    /// the other. Every other action gets none.
+    fn cancel_flag(&self, action: &BrainAction) -> Option<&AtomicBool> {
+        match action {
+            BrainAction::WorkflowGenerate { .. } => Some(&self.cancel_generate),
+            BrainAction::WorkflowRun { .. } => Some(&self.cancel_run),
+            _ => None,
+        }
+    }
+
     fn vault(&self) -> Result<PathBuf, String> {
         self.last
             .lock()
@@ -589,19 +737,18 @@ fn run(app: &AppHandle, action: &BrainAction) -> Result<Value, String> {
     let args: Vec<&str> = argv.iter().map(String::as_str).collect();
     let stdin = action.stdin();
     let brain = app.state::<Brain>();
-    // Only a generate watches the cancel flag; every other action (the status poll, sync, apply)
-    // gets one that is never set, so a late Cancel click can never stop them.
+    // Only a generate or a workflow run watches a cancel flag, each its own, cleared before and
+    // after; every other action (the status poll, sync, apply) gets one that is never set, so a
+    // late Cancel click can never stop them.
     let never = AtomicBool::new(false);
-    let generate = matches!(action, BrainAction::WorkflowGenerate { .. });
-    let cancel = if generate {
-        brain.cancel_generate.store(false, Ordering::Relaxed);
-        &brain.cancel_generate
-    } else {
-        &never
-    };
+    let flag = brain.cancel_flag(action);
+    if let Some(f) = flag {
+        f.store(false, Ordering::Relaxed);
+    }
+    let cancel = flag.unwrap_or(&never);
     let out = cli.run_cancellable(&args, stdin.as_deref(), &[], action.timeout(), cancel);
-    if generate {
-        brain.cancel_generate.store(false, Ordering::Relaxed);
+    if let Some(f) = flag {
+        f.store(false, Ordering::Relaxed);
     }
     let out = out.map_err(|e| e.to_string())?;
     let doc = outcome(&out)?;
@@ -665,6 +812,12 @@ pub async fn brain(app: AppHandle, action: BrainAction) -> Result<Value, String>
 #[tauri::command]
 pub fn brain_generate_cancel(brain: State<'_, Brain>) {
     brain.cancel_generate.store(true, Ordering::Relaxed);
+}
+
+/// Cancel the running `workflow run`: its CLI child is killed, no note is saved.
+#[tauri::command]
+pub fn brain_workflow_run_cancel(brain: State<'_, Brain>) {
+    brain.cancel_run.store(true, Ordering::Relaxed);
 }
 
 /// Show the vault folder, or `note` selected in it, in Explorer.
@@ -977,6 +1130,149 @@ mod tests {
         assert!(bad("claude", "podcast", "   "));
         assert!(bad("claude", "podcast", &"a".repeat(4001)));
         assert!(!bad("claude", "podcast", &"a".repeat(4000)));
+    }
+
+    #[test]
+    fn workflow_run_takes_a_name_and_an_optional_provider() {
+        let run = |v: Value| action(v).argv();
+        assert_eq!(
+            run(json!({"action": "workflowRun", "name": "weekly", "provider": null})).unwrap(),
+            ["brain", "workflow", "run", "weekly", "--json"]
+        );
+        assert_eq!(
+            run(json!({"action": "workflowRun", "name": "weekly", "provider": "codex"})).unwrap(),
+            [
+                "brain",
+                "workflow",
+                "run",
+                "weekly",
+                "--provider",
+                "codex",
+                "--json"
+            ]
+        );
+        assert!(run(json!({"action": "workflowRun", "name": "-x", "provider": null})).is_err());
+        assert!(run(json!({"action": "workflowRun", "name": "w", "provider": "--x"})).is_err());
+        let a = action(json!({"action": "workflowRun", "name": "w", "provider": null}));
+        assert_eq!(a.timeout(), GENERATE_TIMEOUT);
+    }
+
+    #[test]
+    fn workflow_schedule_builds_each_repeat_and_off() {
+        let sched = |schedule: Value| {
+            action(json!({"action": "workflowSchedule", "name": "weekly", "schedule": schedule}))
+                .argv()
+        };
+        assert_eq!(
+            sched(json!({"repeat": "daily", "provider": "claude", "at": "08:00"})).unwrap(),
+            [
+                "brain",
+                "workflow",
+                "schedule",
+                "weekly",
+                "--provider",
+                "claude",
+                "--repeat",
+                "daily",
+                "--at",
+                "08:00",
+                "--json"
+            ]
+        );
+        assert_eq!(
+            sched(json!({"repeat": "weekly", "provider": "claude", "day": "mon", "at": "23:59"}))
+                .unwrap(),
+            [
+                "brain",
+                "workflow",
+                "schedule",
+                "weekly",
+                "--provider",
+                "claude",
+                "--repeat",
+                "weekly",
+                "--day",
+                "mon",
+                "--at",
+                "23:59",
+                "--json"
+            ]
+        );
+        assert_eq!(
+            sched(json!({"repeat": "hours", "provider": "codex", "hours": 6})).unwrap(),
+            [
+                "brain",
+                "workflow",
+                "schedule",
+                "weekly",
+                "--provider",
+                "codex",
+                "--repeat",
+                "hours",
+                "--hours",
+                "6",
+                "--json"
+            ]
+        );
+        assert_eq!(
+            sched(Value::Null).unwrap(),
+            ["brain", "workflow", "schedule", "weekly", "--off", "--json"]
+        );
+    }
+
+    #[test]
+    fn workflow_schedule_refuses_bad_values() {
+        let bad = |schedule: Value| {
+            action(json!({"action": "workflowSchedule", "name": "weekly", "schedule": schedule}))
+                .argv()
+                .is_err()
+        };
+        for at in [
+            "24:00", "08:60", "8:00", "08-00", "0800", "ab:cd", "", "--at",
+        ] {
+            assert!(
+                bad(json!({"repeat": "daily", "provider": "claude", "at": at})),
+                "{at}"
+            );
+        }
+        for hours in [0, 25] {
+            assert!(bad(
+                json!({"repeat": "hours", "provider": "claude", "hours": hours})
+            ));
+        }
+        assert!(!bad(
+            json!({"repeat": "hours", "provider": "claude", "hours": 24})
+        ));
+        assert!(!bad(
+            json!({"repeat": "hours", "provider": "claude", "hours": 1})
+        ));
+        assert!(bad(
+            json!({"repeat": "daily", "provider": "Claude", "at": "08:00"})
+        ));
+        let name = json!({"action": "workflowSchedule", "name": "-w", "schedule": null});
+        assert!(action(name).argv().is_err());
+        // An unknown day or repeat never deserializes.
+        for when in [
+            json!({"repeat": "weekly", "provider": "claude", "day": "monday", "at": "08:00"}),
+            json!({"repeat": "monthly", "provider": "claude", "at": "08:00"}),
+            json!({"repeat": "hours", "provider": "claude", "hours": -1}),
+        ] {
+            let v = json!({"action": "workflowSchedule", "name": "w", "schedule": when});
+            assert!(serde_json::from_value::<BrainAction>(v).is_err());
+        }
+    }
+
+    #[test]
+    fn each_long_action_watches_its_own_cancel_flag() {
+        let brain = Brain::default();
+        let generate = action(json!({"action": "workflowGenerate", "provider": "claude",
+            "name": "p", "description": "x", "replace": false}));
+        let run = action(json!({"action": "workflowRun", "name": "w", "provider": null}));
+        let g = brain.cancel_flag(&generate).unwrap();
+        let r = brain.cancel_flag(&run).unwrap();
+        assert!(!std::ptr::eq(g, r));
+        assert!(brain.cancel_flag(&BrainAction::Sync).is_none());
+        assert!(brain.cancel_flag(&BrainAction::Status).is_none());
     }
 
     #[test]

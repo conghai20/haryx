@@ -10,6 +10,7 @@ struct SecondBrainWorkflows: View {
     @State private var reviewing: BrainWorkflows.Workflow?
     @State private var deleting: BrainWorkflows.Workflow?
     @State private var creating = false
+    @State private var scheduling: BrainWorkflows.Workflow?
 
     var body: some View {
         content
@@ -17,6 +18,9 @@ struct SecondBrainWorkflows: View {
             .task(id: status.lastSyncAt) { await brain.loadWorkflows() }
             .sheet(isPresented: $creating) { BrainWorkflowCreateSheet(brain: brain, status: status) }
             .sheet(item: $reviewing) { w in BrainWorkflowSheet(brain: brain, workflow: w) }
+            .sheet(item: $scheduling) { w in
+                BrainWorkflowScheduleSheet(brain: brain, workflow: w, providers: brain.workflows?.providers ?? [])
+            }
             .confirmationDialog(
                 "Delete \(deleting?.name ?? "")?",
                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -46,7 +50,8 @@ struct SecondBrainWorkflows: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            ForEach(list.workflows) { row($0) }
+            ForEach(list.workflows) { row($0, providers: list.providers) }
+            runNotes(list)
             if let error = brain.workflowActionError {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(Brand.limit).textSelection(.enabled)
@@ -86,7 +91,19 @@ struct SecondBrainWorkflows: View {
     /// Why the controls are disabled, while they are.
     private var busyHelp: String? { busy ? "Wait for the current task to finish" : nil }
 
-    private func row(_ w: BrainWorkflows.Workflow) -> some View {
+    /// Under the rows, once there is an applied workflow: what a run does, and when scheduled runs
+    /// cannot happen.
+    @ViewBuilder private func runNotes(_ list: BrainWorkflows) -> some View {
+        if list.workflows.contains(where: { $0.state == "applied" }) {
+            Text(BrainWorkflowSchedule.explanation).font(.caption).foregroundStyle(.secondary)
+        }
+        if list.workflows.contains(where: { $0.schedule != nil }) && !status.scheduleOn {
+            Label(BrainWorkflowSchedule.needsBackgroundSync, systemImage: "exclamationmark.triangle")
+                .font(.caption).foregroundStyle(Brand.warn)
+        }
+    }
+
+    private func row(_ w: BrainWorkflows.Workflow, providers: [BrainWorkflows.Provider]) -> some View {
         LabeledContent {
             HStack(spacing: 8) {
                 PlanBadge(text: BrainWorkflow.stateWord(w.state), tint: tint(w.state))
@@ -97,12 +114,18 @@ struct SecondBrainWorkflows: View {
                 }
                 if w.state == "not-applied" { Button("Apply…") { reviewing = w }.buttonStyle(.glass).disabled(busy).help(busyHelp ?? "Read it, then give it to this Mac's agents") }
                 if w.state == "changed" { Button("Review…") { reviewing = w }.buttonStyle(.glass).disabled(busy).help(busyHelp ?? "See what changed, then apply it") }
+                if w.state == "applied" {
+                    BrainWorkflowRunButton(brain: brain, workflow: w, providers: providers)
+                    Button("Schedule…") { scheduling = w }.buttonStyle(.glass).disabled(busy)
+                        .help(busyHelp ?? "Run it by itself on this Mac, during the background sync")
+                }
                 menu(w)
             }
         } label: {
             Text(w.name)
             // The pill carries the warning; the problem reads as an ordinary caption.
             Text(w.state == "invalid" ? (w.problem ?? "") : (w.description ?? ""))
+            if w.state == "applied" { BrainWorkflowRunStatus(brain: brain, workflow: w, providers: providers) }
         }
     }
 

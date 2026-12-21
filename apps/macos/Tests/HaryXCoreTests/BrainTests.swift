@@ -340,6 +340,52 @@ private func fixture<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
     #expect(BrainWorkflow.draftingLine("Codex", seconds: 75).hasPrefix("Codex is drafting… 1:15"))
 }
 
+@Test func decodesWorkflowSchedulesAndRuns() throws {
+    let list = try fixture(BrainWorkflows.self, "brain-workflows.json")
+    let utc = TimeZone(identifier: "UTC")!
+    let hourly = list.workflows[0], weekly = list.workflows[1]
+    #expect(hourly.schedule == .init(provider: "codex", repeat: "hours", time: nil, weekday: nil, hours: 6, since: "2026-12-20T09:00:00Z"))
+    #expect(weekly.schedule?.weekday == "mon" && weekly.schedule?.time == "08:00")
+    #expect(weekly.nextRun == "2026-12-28T01:00:00Z")
+    #expect(weekly.lastRun?.note == "inbox/2026-12-21 reading-synthesis.md" && weekly.lastRun?.error == nil)
+    #expect(hourly.lastRun?.note == nil && hourly.lastRun?.error != nil)
+    #expect(list.workflows[2].schedule == nil && list.workflows[2].nextRun == nil && list.workflows[2].lastRun == nil)
+    #expect(BrainWorkflowSchedule.scheduleLine(weekly, providerTitle: "Claude Code", timeZone: utc)
+        == "Runs every Monday at 08:00 with Claude Code · next Mon 28 Dec 01:00")
+    #expect(BrainWorkflowSchedule.scheduleLine(hourly, providerTitle: "Codex", timeZone: utc)
+        == "Runs every 6 hours with Codex · next Tue 22 Dec 15:00")
+    #expect(BrainWorkflowSchedule.lastRunLine(weekly, timeZone: utc)?.hasSuffix(": saved inbox/2026-12-21 reading-synthesis.md") == true)
+    #expect(BrainWorkflowSchedule.lastRunLine(hourly, timeZone: utc) == "Last run Tue 22 Dec 09:00: failed: Codex gave no answer (exit 1): not signed in")
+    #expect(BrainWorkflowSchedule.scheduleLine(list.workflows[2], providerTitle: "x") == nil)
+}
+
+@Test func buildsWorkflowScheduleArguments() throws {
+    typealias S = BrainWorkflowSchedule
+    #expect(S.args("w", .init(repeatEvery: .off, provider: "")) == ["schedule", "w", "--off"])
+    #expect(S.args("w", .init(repeatEvery: .daily, provider: "claude", time: "07:30"))
+        == ["schedule", "w", "--provider", "claude", "--repeat", "daily", "--at", "07:30"])
+    #expect(S.args("w", .init(repeatEvery: .weekly, provider: "codex", time: "08:00", weekday: "fri"))
+        == ["schedule", "w", "--provider", "codex", "--repeat", "weekly", "--day", "fri", "--at", "08:00"])
+    #expect(S.args("w", .init(repeatEvery: .hours, provider: "claude", hours: 3))
+        == ["schedule", "w", "--provider", "claude", "--repeat", "hours", "--hours", "3"])
+    let list = try fixture(BrainWorkflows.self, "brain-workflows.json")
+    #expect(S.Choice(list.workflows[1].schedule, provider: "codex") == .init(repeatEvery: .weekly, provider: "claude", time: "08:00", weekday: "mon", hours: 6))
+    #expect(S.Choice(nil, provider: "codex").repeatEvery == .weekly)
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    #expect(S.time(from: S.date(fromTime: "09:05", calendar: cal), calendar: cal) == "09:05")
+    #expect(S.runningLine("Claude Code", seconds: 61).hasPrefix("Claude Code is running it… 1:01"))
+}
+
+@Test func decodesWorkflowRunAndScheduleReplies() throws {
+    let ran = try HaryXFailure.decode(BrainWorkflowRan.self, stdout: Data(#"{"ok":true,"name":"weekly","note":"inbox/2026-12-22 weekly.md"}"#.utf8), status: 0, stderr: "").get()
+    #expect(BrainWorkflowSchedule.savedLine(ran.note) == "Saved inbox/2026-12-22 weekly.md")
+    let off = try HaryXFailure.decode(BrainWorkflowScheduled.self, stdout: Data(#"{"ok":true,"name":"weekly","workflow":null}"#.utf8), status: 0, stderr: "").get()
+    #expect(off.workflow == nil)
+    let failure = HaryXFailure.decode(BrainWorkflowRan.self, stdout: Data(#"{"ok":false,"code":"failed","message":"Choose a provider to run it with."}"#.utf8), status: 1, stderr: "")
+    #expect(throws: HaryXFailure(code: "failed", message: "Choose a provider to run it with.")) { try failure.get() }
+}
+
 @Test func decodesWorkflowReplies() throws {
     let applied = try HaryXFailure.decode(BrainWorkflowApplied.self, stdout: Data(#"{"ok":true,"workflow":{"name":"a","description":null,"state":"applied","sha256":"x","agentsLinked":[],"agentsSkipped":[],"problem":null}}"#.utf8), status: 0, stderr: "").get()
     #expect(applied.workflow.state == "applied")

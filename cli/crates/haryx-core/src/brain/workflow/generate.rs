@@ -198,7 +198,7 @@ Answer with the file only, between a line {OPEN} and a line {CLOSE}, and nothing
 /// What looks like a credential in a draft: a note planted in the vault could steer the agent into
 /// copying one there, and the vault syncs to GitHub. Codex can read outside the vault.
 // ponytail: a pattern list catches the common shapes only; the review before Apply is the real guard.
-fn secret_in(text: &str) -> Option<&'static str> {
+pub(super) fn secret_in(text: &str) -> Option<&'static str> {
     const PATTERNS: &[(&str, &str)] = &[
         ("-----BEGIN ", "a private key"),
         ("AKIA", "an AWS access key"),
@@ -358,6 +358,29 @@ pub fn generate(
             super::DIR
         )));
     }
+    let text = ask(env, vault, scratch, id, prompt(name, description), "draft")?;
+    let valid = parse_answer(name, &text).map_err(|problem| {
+        // Kept so the user can see what the agent said instead.
+        let kept = scratch.join(LAST_ANSWER);
+        match std::fs::write(&kept, &text) {
+            Ok(()) => WorkflowError::Invalid(format!("{problem} Its answer: {}", kept.display())),
+            Err(_) => WorkflowError::Invalid(problem),
+        }
+    })?;
+    let path = super::write_draft(vault, name, &valid.text, replace)?;
+    Ok((path, valid))
+}
+
+/// Run provider `id` headless and read-only in `vault`, `prompt` on stdin, and return its final
+/// answer. `scratch` holds Codex's answer file while it runs; `what` names the answer in errors.
+pub(super) fn ask(
+    env: &AgentEnv,
+    vault: &Path,
+    scratch: &Path,
+    id: &str,
+    prompt: String,
+    what: &str,
+) -> super::Result<String> {
     let (spec, program) = resolve(env, id)?;
     std::fs::create_dir_all(scratch).map_err(|e| super::io(scratch, e))?;
     let answer = tempfile::Builder::new()
@@ -367,7 +390,8 @@ pub fn generate(
     let opts = RunOptions {
         timeout: Some(RUN_TIMEOUT),
         cwd: Some(vault.to_path_buf()),
-        input: Some(prompt(name, description).into_bytes()),
+        input: Some(prompt.into_bytes()),
+        env: path_with(&program).into_iter().collect(),
         ..RunOptions::default()
     };
     let words = argv(spec.id, &program, answer.path());
@@ -382,20 +406,28 @@ pub fn generate(
     if !out.success() || text.trim().is_empty() {
         let detail = out.stderr.lines().rev().find(|l| !l.trim().is_empty());
         return Err(WorkflowError::Failed(format!(
-            "{} gave no draft (exit {}){}",
+            "{} gave no {what} (exit {}){}",
             spec.title,
             out.code.map_or("by signal".into(), |c| c.to_string()),
             detail.map_or(String::new(), |d| format!(": {}", d.trim()))
         )));
     }
-    let valid = parse_answer(name, &text).map_err(|problem| {
-        // Kept so the user can see what the agent said instead.
-        let kept = scratch.join(LAST_ANSWER);
-        match std::fs::write(&kept, &text) {
-            Ok(()) => WorkflowError::Invalid(format!("{problem} Its answer: {}", kept.display())),
-            Err(_) => WorkflowError::Invalid(problem),
-        }
-    })?;
-    let path = super::write_draft(vault, name, &valid.text, replace)?;
-    Ok((path, valid))
+    Ok(text)
+}
+
+/// `PATH` with the program's own folder first. The background sync starts with the system's short
+/// `PATH`, where a provider installed with npm would not find `node` beside it.
+fn path_with(program: &Path) -> Option<(std::ffi::OsString, std::ffi::OsString)> {
+    let dir = program.parent()?.to_path_buf();
+    let inherited = std::env::var_os("PATH").unwrap_or_default();
+    let joined =
+        std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&inherited))).ok()?;
+    Some(("PATH".into(), joined))
+}
+
+/// Whether `id` is a provider HaryX runs read-only (installed or not).
+pub fn is_verified(id: &str) -> bool {
+    SPECS
+        .iter()
+        .any(|s| s.id == id && matches!(s.support, Support::Verified { .. }))
 }

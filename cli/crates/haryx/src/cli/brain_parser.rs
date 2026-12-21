@@ -112,6 +112,25 @@ pub enum WorkflowVerb {
         description: String,
         replace: bool,
     },
+    Run {
+        name: String,
+        provider: Option<String>,
+    },
+    Schedule {
+        name: String,
+        /// `None`: turn the schedule off.
+        set: Option<ScheduleArgs>,
+    },
+}
+
+/// `haryx brain workflow schedule <name> --provider … --repeat …`, as typed; checked in core.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScheduleArgs {
+    pub provider: String,
+    pub repeat: String,
+    pub at: Option<String>,
+    pub day: Option<String>,
+    pub hours: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -292,6 +311,38 @@ enum WorkflowCmd {
         #[arg(value_name = "DESCRIPTION")]
         description: String,
     },
+    /// Run an applied workflow now, read-only; its answer is saved as a note in inbox/
+    Run {
+        #[arg(value_name = "NAME")]
+        name: String,
+        /// claude or codex (default: the one its schedule uses)
+        #[arg(long, value_name = "PROVIDER")]
+        provider: Option<String>,
+    },
+    /// Run an applied workflow by itself on this machine, during the background sync
+    #[command(group(clap::ArgGroup::new("when").required(true).args(["repeat", "off"])))]
+    Schedule {
+        #[arg(value_name = "NAME")]
+        name: String,
+        /// daily, weekly or hours
+        #[arg(long, value_name = "REPEAT", value_parser = ["daily", "weekly", "hours"], requires = "provider")]
+        repeat: Option<String>,
+        /// claude or codex
+        #[arg(long, value_name = "PROVIDER")]
+        provider: Option<String>,
+        /// The time on this machine's clock, HH:MM (daily, weekly)
+        #[arg(long, value_name = "HH:MM")]
+        at: Option<String>,
+        /// mon, tue, wed, thu, fri, sat or sun (weekly)
+        #[arg(long, value_name = "DAY")]
+        day: Option<String>,
+        /// Every this many hours, 1 to 24 (hours)
+        #[arg(long, value_name = "N")]
+        hours: Option<u32>,
+        /// Stop running it by itself
+        #[arg(long, conflicts_with_all = ["repeat", "provider", "at", "day", "hours"])]
+        off: bool,
+    },
 }
 
 fn workflow_verb(v: Option<WorkflowCmd>) -> WorkflowVerb {
@@ -301,6 +352,25 @@ fn workflow_verb(v: Option<WorkflowCmd>) -> WorkflowVerb {
         Some(WorkflowCmd::Apply { name, sha, yes }) => WorkflowVerb::Apply { name, sha, yes },
         Some(WorkflowCmd::Remove { name, delete }) => WorkflowVerb::Remove { name, delete },
         Some(WorkflowCmd::Diff { name }) => WorkflowVerb::Diff { name },
+        Some(WorkflowCmd::Run { name, provider }) => WorkflowVerb::Run { name, provider },
+        Some(WorkflowCmd::Schedule {
+            name,
+            repeat,
+            provider,
+            at,
+            day,
+            hours,
+            off: _,
+        }) => WorkflowVerb::Schedule {
+            name,
+            set: repeat.zip(provider).map(|(repeat, provider)| ScheduleArgs {
+                provider,
+                repeat,
+                at,
+                day,
+                hours,
+            }),
+        },
         Some(WorkflowCmd::Generate {
             provider,
             name,
@@ -561,6 +631,50 @@ mod tests {
             })
         );
         assert!(parse(&["workflow".into(), "apply".into()]).is_err());
+        assert_eq!(
+            action(&["workflow", "run", "w", "--provider", "codex"]).verb,
+            BrainVerb::Workflow(WorkflowVerb::Run {
+                name: "w".into(),
+                provider: Some("codex".into())
+            })
+        );
+        assert_eq!(
+            action(&[
+                "workflow",
+                "schedule",
+                "w",
+                "--repeat",
+                "weekly",
+                "--provider",
+                "claude",
+                "--day",
+                "mon",
+                "--at",
+                "08:00"
+            ])
+            .verb,
+            BrainVerb::Workflow(WorkflowVerb::Schedule {
+                name: "w".into(),
+                set: Some(ScheduleArgs {
+                    provider: "claude".into(),
+                    repeat: "weekly".into(),
+                    at: Some("08:00".into()),
+                    day: Some("mon".into()),
+                    hours: None
+                })
+            })
+        );
+        assert_eq!(
+            action(&["workflow", "schedule", "w", "--off"]).verb,
+            BrainVerb::Workflow(WorkflowVerb::Schedule {
+                name: "w".into(),
+                set: None
+            })
+        );
+        let args = |a: &[&str]| parse(&a.iter().map(|s| (*s).into()).collect::<Vec<String>>());
+        assert!(args(&["workflow", "schedule", "w"]).is_err());
+        assert!(args(&["workflow", "schedule", "w", "--repeat", "daily"]).is_err());
+        assert!(args(&["workflow", "schedule", "w", "--off", "--hours", "2"]).is_err());
         assert_eq!(
             action(&[
                 "workflow",

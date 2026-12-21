@@ -10,12 +10,14 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::agents::{self, LinkReport};
-use super::config::{AppliedWorkflow, BrainState, BrainStore, SkippedAgent};
+use super::config::{BrainState, BrainStore, SkippedAgent, WorkflowRun, WorkflowSchedule};
 use crate::agents::env::AgentEnv;
 use crate::fsutil::{self, WriteOptions};
 
 pub mod generate;
 pub mod presets;
+pub mod run;
+pub mod schedule;
 #[cfg(test)]
 mod tests;
 
@@ -65,6 +67,11 @@ pub struct Workflow {
     pub agents_linked: Vec<String>,
     pub agents_skipped: Vec<SkippedAgent>,
     pub problem: Option<String>,
+    /// Set on this machine only; runs the applied copy.
+    pub schedule: Option<WorkflowSchedule>,
+    /// When the schedule runs it next (UTC); in the past while it waits for the background sync.
+    pub next_run: Option<String>,
+    pub last_run: Option<WorkflowRun>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -286,6 +293,7 @@ pub fn names(vault: &Path) -> Vec<String> {
 
 /// Every workflow in the vault, with its state on this machine.
 pub fn list(vault: &Path, state: &BrainState) -> Vec<Workflow> {
+    let tz = jiff::tz::TimeZone::system();
     names(vault)
         .into_iter()
         .map(|name| {
@@ -304,7 +312,11 @@ pub fn list(vault: &Path, state: &BrainState) -> Vec<Workflow> {
                     (state, Some(v.description), Some(v.sha256), None)
                 }
             };
+            let schedule = applied.and_then(|a| a.schedule.clone());
             Workflow {
+                next_run: applied.and_then(|a| schedule::next_run_iso(a, &tz)),
+                last_run: applied.and_then(|a| a.last_run.clone()),
+                schedule,
                 name,
                 description,
                 state,
@@ -404,6 +416,12 @@ pub fn apply(
     fsutil::atomic_write_text(&file, &valid.text, opts).map_err(|e| io(&file, e))?;
     let report = agents::link_skill(env, name, &dir);
     record(store, name, &valid.sha256, &report)?;
+    let applied = store
+        .state()
+        .workflows
+        .get(name)
+        .cloned()
+        .unwrap_or_default();
     Ok(Workflow {
         name: name.to_owned(),
         description: Some(valid.description),
@@ -412,20 +430,20 @@ pub fn apply(
         agents_linked: report.linked,
         agents_skipped: report.skipped,
         problem: None,
+        next_run: schedule::next_run_iso(&applied, &jiff::tz::TimeZone::system()),
+        schedule: applied.schedule,
+        last_run: applied.last_run,
     })
 }
 
 fn record(store: &BrainStore, name: &str, sha256: &str, report: &LinkReport) -> Result<()> {
     store
         .update_state(|s| {
-            s.workflows.insert(
-                name.to_owned(),
-                AppliedWorkflow {
-                    sha256: sha256.to_owned(),
-                    agents_linked: report.linked.clone(),
-                    agents_skipped: report.skipped.clone(),
-                },
-            );
+            // A new approval keeps the schedule and the last run.
+            let applied = s.workflows.entry(name.to_owned()).or_default();
+            applied.sha256 = sha256.to_owned();
+            applied.agents_linked = report.linked.clone();
+            applied.agents_skipped = report.skipped.clone();
         })
         .map(drop)
         .map_err(|e| WorkflowError::Io(e.to_string()))

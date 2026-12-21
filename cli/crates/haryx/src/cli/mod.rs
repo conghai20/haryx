@@ -44,6 +44,7 @@ mod sync_parser;
 mod team_parser;
 mod usage_parser;
 pub use usage_parser::UsageAction;
+mod ci_parser;
 mod statusline_parser;
 mod top;
 mod wake_parser;
@@ -54,6 +55,7 @@ pub use brain_parser::{
     AuthChoice, BrainAction, BrainVerb, ConnectionName, ConnectionVerb, ScheduleArgs, Switch,
     WorkflowVerb,
 };
+pub use ci_parser::CiAction;
 pub use clap::Error;
 pub use codex_parser::CodexAction;
 pub use desktop_parser::DesktopAction;
@@ -173,6 +175,8 @@ pub enum Command {
     Profile(ProfileAction),
     /// `wake [status|on|off|config|run|install|uninstall]`.
     Wake(WakeAction),
+    /// `ci [status|add|remove|sync]`.
+    Ci(CiAction),
     /// `statusline [status|install|uninstall|run]`.
     Statusline(StatuslineAction),
     /// `desktop [status|path|open]`.
@@ -349,6 +353,7 @@ impl Command {
             Self::Login(_) => "login",
             Self::Profile(_) => "profile",
             Self::Wake(_) => "wake",
+            Self::Ci(_) => "ci",
             Self::Statusline(_) => "statusline",
             Self::Desktop(_) => "desktop",
             Self::Sessions { .. } => "sessions",
@@ -430,6 +435,7 @@ pub const AI_SECTION: &str = "ai";
 pub const AI_ONLY: &[&str] = &[
     "profile",
     "wake",
+    "ci",
     "statusline",
     "desktop",
     "sessions",
@@ -517,6 +523,11 @@ fn parse_claude(argv: &[String], interactive: bool) -> Result<Invocation, Error>
         && first == "wake"
     {
         return wake_parser::parse(rest);
+    }
+    if let Some((first, rest)) = argv.split_first()
+        && first == "ci"
+    {
+        return ci_parser::parse(rest);
     }
     if let Some((first, rest)) = argv.split_first()
         && first == "statusline"

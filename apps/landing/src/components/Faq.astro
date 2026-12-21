@@ -1,6 +1,13 @@
 ---
 // Short answers to what people ask before installing. Facts only; each matches the docs.
-const QA = [
+import { CI_SECRETS_RELEASED } from "../lib/providers";
+
+const CI_QA = [
+  "Can it keep Claude running in GitHub Actions?",
+  "Yes. haryx ai ci keeps the CLAUDE_CODE_OAUTH_TOKEN secret on the setup-token account with the most quota left, pushing it with the GitHub CLI you are signed in to.",
+] as const;
+
+const BASE_QA = [
   [
     "Is HaryX free?",
     "Yes. HaryX is free and open source under the MIT license. It doesn't change what you pay your AI providers; it helps you use the plans you already have.",
@@ -26,6 +33,8 @@ const QA = [
     "No. HaryX is an independent project, not made, endorsed or supported by Anthropic.",
   ],
 ] as const;
+
+const QA = CI_SECRETS_RELEASED ? [...BASE_QA.slice(0, 3), CI_QA, ...BASE_QA.slice(3)] : BASE_QA;
 ---
 
 <section class="faq frame section" id="faq" aria-labelledby="faq-title">

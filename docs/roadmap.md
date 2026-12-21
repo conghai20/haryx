@@ -55,9 +55,9 @@ Editor apps are quit, switched and reopened. Wave 1 shipped in 0.5.0 on the CLI,
 (`haryx ai --provider grok|copilot|zed`): add, switch, alias, remove, sync, Grok's and Copilot's
 monthly usage and opt-in auto-switch; Zed shows no plan or usage, because HaryX never contacts
 Zed's servers. Still to do: a hand test with real accounts; Copilot's sign-in in Windows
-Credential Manager (only the plaintext `config.json` sign-in is switched there). Wave 2: Kiro is
-built (`haryx ai --provider kiro`: the Kiro IDE and kiro-cli switch together, monthly credits,
-auto-switch); still to do is a hand test with two real Kiro accounts. Cursor and Windsurf are
+Credential Manager (only the plaintext `config.json` sign-in is switched there). Wave 2: Kiro
+shipped in 0.6.0 (`haryx ai --provider kiro`: the Kiro IDE and kiro-cli switch together, monthly
+credits, auto-switch); still to do is a hand test with two real Kiro accounts. Cursor and Windsurf are
 blocked: Cursor binds each session to a hardware device key and deletes the old key on every
 sign-in, and Windsurf's sign-in is encrypted with a key bound to the machine.
 Plan: [new-providers-plan.md](new-providers-plan.md).
@@ -83,7 +83,7 @@ Workflows: steps your AI agents follow in the vault (`_workflows/<name>/SKILL.md
 once applied on each machine), starting with **reading synthesis** (is an article worth keeping,
 what it adds, what it contradicts, which knowledge notes it connects to, and merging several into
 knowledge), and drafting one from a description with Claude Code or Codex running read-only in the
-vault. Later: Gemini CLI, Antigravity, Grok, Copilot and Kiro as drafters once each has a verified
+vault. Shipped in 0.6.0. Later: Gemini CLI, Antigravity, Grok, Copilot and Kiro as drafters once each has a verified
 read-only run; HaryX running a workflow on a schedule. Plan:
 [second-brain-workflows-plan.md](second-brain-workflows-plan.md).
 

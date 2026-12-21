@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-21
+
 ### Added
 
 - **Second brain workflows** on the CLI, macOS and Windows: steps your AI agents follow in the
@@ -1674,7 +1676,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/conghai20/haryx/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/conghai20/haryx/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/conghai20/haryx/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/conghai20/haryx/compare/v0.5.0...v0.5.1

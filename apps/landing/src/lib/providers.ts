@@ -8,7 +8,7 @@ export const SWAP_RELEASED = true;
 
 /** "Claude, Gemini and Antigravity" today; Codex joins the list once released. */
 export const PROVIDERS_IN_USE = SWAP_RELEASED
-  ? "Claude, Gemini, Antigravity, Codex, Grok, GitHub Copilot and Zed"
+  ? "Claude, Gemini, Antigravity, Codex, Grok, GitHub Copilot, Zed and Kiro"
   : CODEX_RELEASED
     ? "Claude, Gemini, Antigravity and Codex"
     : "Claude, Gemini and Antigravity";
@@ -20,8 +20,8 @@ export const CODEX_COMING = !CODEX_RELEASED
     ? ""
     : "Grok, GitHub Copilot and Zed are coming in the next release.";
 
-/** Kiro (wave 2): built, unreleased. Flip to true in the release that ships it. */
-export const KIRO_RELEASED = false;
+/** Kiro (wave 2): shipped in 0.6.0. */
+export const KIRO_RELEASED = true;
 
-// Flip to true in the release that ships second brain workflows (`haryx brain workflow`).
-export const WORKFLOWS_RELEASED = false;
+/** Second brain workflows (`haryx brain workflow`): shipped in 0.6.0. */
+export const WORKFLOWS_RELEASED = true;

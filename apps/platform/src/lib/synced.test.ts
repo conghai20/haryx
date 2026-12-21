@@ -2,6 +2,7 @@
 // `usageTrusted` is what Rust's own `sync::usage::read_all` accepted from those rows.
 import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/sync-fixture.json";
+import { Encrypter } from "age-encryption";
 import { importSyncKey, rowKey, type SyncRow } from "./rowcrypto";
 import { type SyncedAccount, decodeSynced, mergeSameAccount, parseAccount, parseMascotStyles, parseProfileIndex, parseUsage, usageLabel } from "./synced";
 import { aggregate, machinesByAccount } from "./usagestats";
@@ -10,6 +11,18 @@ import contract from "../../../../packages/contracts/haryx/usage-sync.json";
 
 const rows: SyncRow[] = fixture.rows.map((r) => ({ kind: r.kind, key: r.key, body: r.body, version: r.version, updatedAt: "2026-11-27T00:00:00Z" }));
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+describe("importSyncKey", () => {
+  it("knows the key's recipient: what is encrypted to it opens with the key", async () => {
+    const key = await importSyncKey(fixture.secret);
+    expect(key.recipient).toMatch(/^age1[0-9a-z]{58}$/);
+    const e = new Encrypter();
+    e.addRecipient(key.recipient);
+    const sealed = await e.encrypt("team share");
+    expect(new TextDecoder().decode(await key.decrypter.decrypt(sealed))).toBe("team share");
+    expect((await importSyncKey(fixture.secret.toLowerCase())).recipient).toBe(key.recipient);
+  });
+});
 
 describe("decodeSynced over the CLI's rows", () => {
   it("trusts exactly the usage rows Rust's read_all trusts", async () => {

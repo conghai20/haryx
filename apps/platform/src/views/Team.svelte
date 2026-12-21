@@ -5,6 +5,7 @@
   import { onMount } from "svelte";
   import State from "../components/State.svelte";
   import JoinForm from "../components/JoinForm.svelte";
+  import MyFingerprint from "../components/MyFingerprint.svelte";
   import TeamPanel from "../components/TeamPanel.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -88,11 +89,11 @@
           {#each list.invites as i (i.inviteId)}
             <li class="grid gap-4 py-5">
               <div class="flex flex-wrap items-center justify-between gap-4">
-                <p><span class="font-semibold">{i.teamName}</span> <span class="text-ink-3 text-sm">from {i.invitedBy} · expires <time datetime={i.expiresAt}>{exactTime(i.expiresAt)}</time></span></p>
+                <p class="min-w-0 flex-1 [overflow-wrap:anywhere]"><span class="font-semibold">{i.teamName}</span> <span class="text-ink-3 text-sm">from {i.invitedBy} · expires <time datetime={i.expiresAt}>{exactTime(i.expiresAt)}</time></span></p>
                 {#if accepting !== i.inviteId}<Button onclick={() => (accepting = i.inviteId)}>Accept</Button>{/if}
               </div>
               {#if accepting === i.inviteId}
-                <JoinForm target={{ inviteId: i.inviteId }} submitLabel="Join" onCancel={() => (accepting = null)} onJoined={(r) => { accepting = null; selected = r.teamId; void load(); }} />
+                <JoinForm target={{ inviteId: i.inviteId }} onCancel={() => (accepting = null)} onJoined={(r) => { accepting = null; selected = r.teamId; void load(); }} />
               {/if}
             </li>
           {/each}
@@ -130,7 +131,7 @@
                 onclick={() => (selected = t.teamId)}
               >
                 {t.name}
-                <span class="ml-1 font-normal opacity-70">{t.status === "pending" ? "waiting for approval" : `${t.role} · ${t.memberCount}`}</span>
+                <span class="ml-1 font-normal opacity-70">{t.status === "pending" ? "waiting for approval" : `${t.role === "admin" ? "Admin" : "Member"} · ${t.memberCount}`}</span>
               </button>
             </li>
           {/each}
@@ -141,7 +142,10 @@
     {#if selected}
       {@const summary = list.teams.find((t) => t.teamId === selected)}
       {#if summary?.status === "pending"}
-        <p class="panel text-ink-2 p-6 sm:p-8">You asked to join {summary.name}. An admin approves you after comparing your fingerprint; the team's members show here after that.</p>
+        <section aria-label="Waiting to join {summary.name}" class="panel grid gap-4 p-6 sm:p-8">
+          <p class="text-ink-2 [overflow-wrap:anywhere]">You asked to join {summary.name}. The team's members show here once an admin approves you.</p>
+          <MyFingerprint />
+        </section>
       {:else}
         {#key selected}<TeamPanel teamId={selected} onChanged={load} {onLeft} />{/key}
       {/if}

@@ -281,16 +281,22 @@ struct TeamActionsSection: View {
     @State private var confirmDelete = false
     @State private var error: String?
 
+    private var soleAdmin: Bool { teams.me.map { detail.isLastAdmin($0.userId) } ?? false }
+
     var body: some View {
         Section("Team") {
             // Neutral actions first; leave and delete apart, in red, each behind a confirm.
             SettingActions {
                 if detail.isAdmin { Button("Rename…") { renaming = true } }
             } destructive: {
-                Button("Leave Team…") { confirmLeave = true }.buttonStyle(.destructive)
+                Button("Leave Team…") { confirmLeave = true }.buttonStyle(.destructive).disabled(soleAdmin)
                 if detail.isAdmin { Button("Delete Team…") { confirmDelete = true }.buttonStyle(.destructive) }
             }
             .disabled(teams.working)
+            if soleAdmin {
+                Text("You're the only admin, so you can't leave yet: make someone else admin first, or delete the team.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let error { Text(error).foregroundStyle(Brand.limit) }
         }
         .sheet(isPresented: $renaming) {

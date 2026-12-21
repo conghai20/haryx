@@ -11,6 +11,30 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Fixed
+
+- Teams: the only admin of a team can no longer press Leave. Leave is turned off with the reason
+  shown ("make someone else admin first, or delete the team"), on the web and in the macOS and
+  Windows apps; before, the server refused only after the confirm. The CLI is unchanged: it has no
+  button to turn off and already prints the server's reason.
+- HaryX web, Team:
+  - A member waiting for approval now sees their own fingerprint, worked out from their sync key
+    once sync is unlocked. Until then the page says where else to read it (the HaryX app's Team
+    pane, or `haryx team`). The Join page shows the same after asking to join.
+  - A member who can't be approved says why beside the row: no key published yet, or a
+    fingerprint mismatch.
+  - The invite form's errors are HaryX's own, no longer the browser's.
+  - Members show relative join times ("Joined 2 days ago", with the exact time on hover).
+  - A member without the team key reads "Can't receive shared accounts until an admin opens HaryX".
+  - Accepting an email invite from the Team section says "Ask to join", like the Join page, since
+    every join waits for an admin.
+  - A long email or team name wraps instead of widening the page or the confirm dialog on a phone.
+  - Web only: the CLI already prints your fingerprint when you're waiting, and the apps' Team panes
+    show it.
+- HaryX web: on a phone the import and push commands could push the page wider than the screen;
+  each command now scrolls inside its own field. Web only: the CLI has no UI, and the apps lay
+  their commands out natively.
+
 ## [0.6.0] - 2026-12-21
 
 ### Added
@@ -53,6 +77,12 @@ cannot be released without one. Sections, in this order, only when they have ent
   `_templates/`) before the `inbox/` default, and every sync brings an older machine's copy of the
   skill up to date. A skill copied (not linked) into an agent's folder carries a `.haryx-skill`
   marker, so a later change of text no longer leaves it looking like someone else's skill.
+- HaryX web: the account sheet greys a reading older than a day and starts its read line with
+  "Stale", as the account rows do, and colours the last-used account's bars cyan while its
+  reading is fresh. Accounts explains what the 5-hour and week figures measure, Privacy names the
+  privacy policy by its date instead of "policy of 2026-11-01", and Usage marks days with quota
+  readings but no tokens with a dash and says what the "Not attributed to an account" row is. Web
+  only: the macOS and Windows apps fetch usage themselves and already say how old it is.
 
 ### Fixed
 

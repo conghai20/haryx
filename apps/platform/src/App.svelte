@@ -172,6 +172,6 @@
     </Sheet.Content>
   </Sheet.Root>
 
-  <AccountSheet account={opened} onClose={() => (openId = null)} />
+  <AccountSheet account={opened} isLast={opened !== null && opened.id === view?.lastUsed?.id} onClose={() => (openId = null)} />
   <CommandMenu bind:open={searching} sections={SECTIONS} {view} onOpenAccount={openAccount} />
 {/if}

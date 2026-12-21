@@ -66,7 +66,7 @@
           >
             <span class="min-w-0">
               <span class="block truncate text-[15px] font-semibold">{title}</span>
-              <span class="text-ink-3 block truncate text-sm">{acc.account && title !== acc.account ? acc.account : `${acc.machineIds.length} ${acc.machineIds.length === 1 ? "machine" : "machines"}`}</span>
+              <span class="text-ink-3 block text-sm {acc.account ? 'truncate' : ''}">{acc.account === null ? "Sessions your machines could not match to a synced account" : title !== acc.account ? acc.account : `${acc.machineIds.length} ${acc.machineIds.length === 1 ? "machine" : "machines"}`}</span>
             </span>
             <span class="figure text-right text-[24px] md:text-left" title={exact(acc.total)}>{shortTokens(acc.total)}</span>
             <span class="text-ink-2 col-span-2 text-sm md:col-span-1">
@@ -91,6 +91,7 @@
                 <Table.Body>
                   {#each acc.days as d (d.day)}
                     {@const dayKey = `${keyOf(acc)}|${d.day}`}
+                    {@const readingsOnly = d.total === 0 && d.models.length === 0}
                     <Table.Row class="border-rule">
                       <Table.Cell class="pl-0">
                         <button class="hover:text-ink-2 flex items-center gap-2 text-left" aria-expanded={openDay === dayKey} onclick={() => (openDay = openDay === dayKey ? null : dayKey)} disabled={d.models.length === 0}>
@@ -98,8 +99,8 @@
                           <time datetime={d.day}>{dayLabel(d.day)}</time>
                         </button>
                       </Table.Cell>
-                      <Table.Cell class="text-right font-medium" title={exact(d.total)}>{shortTokens(d.total)}</Table.Cell>
-                      <Table.Cell class="text-ink-2 text-right">{d.replies}</Table.Cell>
+                      <Table.Cell class="text-right font-medium" title={readingsOnly ? "No tokens this day: only quota readings synced" : exact(d.total)}>{#if readingsOnly}<span class="text-ink-3" aria-hidden="true">—</span><span class="sr-only">no tokens</span>{:else}{shortTokens(d.total)}{/if}</Table.Cell>
+                      <Table.Cell class="text-ink-2 text-right">{#if readingsOnly}<span class="text-ink-3" aria-hidden="true">—</span><span class="sr-only">no replies</span>{:else}{d.replies}{/if}</Table.Cell>
                       <Table.Cell class="hidden text-right sm:table-cell {tone(d.fiveHourPct)}">{#if d.fiveHourPct === null}<span class="text-ink-3" aria-hidden="true">—</span><span class="sr-only">no reading</span>{:else}{Math.round(d.fiveHourPct)}%{/if}</Table.Cell>
                       <Table.Cell class="hidden text-right sm:table-cell {tone(d.sevenDayPct)}">{#if d.sevenDayPct === null}<span class="text-ink-3" aria-hidden="true">—</span><span class="sr-only">no reading</span>{:else}{Math.round(d.sevenDayPct)}%{/if}</Table.Cell>
                       <Table.Cell class="text-ink-2 hidden max-w-56 truncate pr-0 lg:table-cell">
@@ -131,6 +132,9 @@
         </li>
       {/each}
     </ul>
+    {#if report.some((a) => a.days.some((d) => d.total === 0 && d.models.length === 0))}
+      <p class="text-ink-3 px-4 pb-3 text-sm sm:px-5">A dash for tokens means none that day: only quota readings synced.</p>
+    {/if}
   {/if}
   </section>
 {/if}

@@ -11,6 +11,17 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- CI secrets (`haryx ai ci`, and **Automate › CI secrets** in the macOS and Windows apps): keep a
+  GitHub Actions secret (`CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_API_KEY` for an API key) filled
+  with the setup-token account that has the most quota left, optionally only within a group, or
+  pinned to one account. HaryX pushes through the GitHub CLI (`gh secret set`, the token on stdin),
+  skips the push when nothing changed, and moves a secret when its account passes its auto-switch
+  threshold.
+  The apps sync every 5 minutes while there are targets and post a notification when a secret moves.
+  Plan: `docs/ci-secrets-plan.md`.
+
 ### Fixed
 
 - Teams: the only admin of a team can no longer press Leave. Leave is turned off with the reason

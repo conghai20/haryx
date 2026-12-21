@@ -5,6 +5,7 @@ mod account;
 mod autostart;
 mod autoswitch;
 mod brain;
+mod ci;
 mod cli;
 mod codex;
 mod commands;
@@ -65,6 +66,7 @@ pub fn run() {
             app.manage(codex::CodexWatch::default());
             app.manage(swap::SwapWatch::default());
             app.manage(brain::Brain::default());
+            app.manage(ci::CiWatch::default());
             tray::build(&handle)?;
             state::start_loops(&handle, tray::update);
             tray::start_animation(&handle);
@@ -78,6 +80,7 @@ pub fn run() {
             swap::start(&handle);
             sync::start_loop(&handle);
             brain::start_loop(&handle);
+            ci::start_loop(&handle);
             if !prefs.live_usage_defaulted {
                 default_live_usage(Arc::clone(&state));
             }
@@ -131,6 +134,7 @@ pub fn run() {
             commands::sync_info,
             commands::desktop_rows,
             team::team,
+            ci::ci,
             brain::brain,
             brain::brain_generate_cancel,
             brain::brain_reveal,

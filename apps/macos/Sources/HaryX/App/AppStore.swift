@@ -90,6 +90,8 @@ final class AppStore {
     let teams = TeamModel()
     /// The second brain (`haryx brain …`): the page, the panel row and its notifications.
     let brain = BrainModel()
+    /// CI secrets (`haryx ai ci …`): the page and the five-minute keeping in the refresh loop.
+    let ciSecrets = CiSecretsModel()
 
     @ObservationIgnored private var loops: [Task<Void, Never>] = []
     @ObservationIgnored private var menuBarLoop: Task<Void, Never>?
@@ -114,6 +116,9 @@ final class AppStore {
         antigravity.cliProvider = { [weak self] in self?.cli }
         brain.cliProvider = { [weak self] in self?.cli }
         brain.notify = { [weak self] in self?.notifier.post($0) }
+        ciSecrets.cliProvider = { [weak self] in self?.cli }
+        ciSecrets.notify = { [weak self] in self?.notifier.post($0) }
+        ciSecrets.flash = { [weak self] text, isError in self?.flash(text, error: isError) }
         wireCodex()
         wireFeed()
         updates.onError = { [weak self] message in self?.flash(message, error: true) }
@@ -134,6 +139,9 @@ final class AppStore {
                 // page and the panel closed.
                 // Detached: a slow `brain status` must never hold up the provider refresh.
                 if let brain = self?.brain { Task { await brain.reload() } }
+                // At most every five minutes, and only when the last status had targets: pushes
+                // each CI secret to the account with the most quota left. Detached like the brain.
+                if let ci = self?.ciSecrets { Task { await ci.keep() } }
                 let seconds = max(15, Prefs.d.double(forKey: Prefs.refreshSeconds))
                 try? await Task.sleep(for: .seconds(seconds))
             }
@@ -348,6 +356,7 @@ final class AppStore {
         }
         if let v = await ver { version = TextParsers.version(v) }
         apply(await wakeStatus)
+        await ciSecrets.reload()
         loadMappings()
         await reloadDesktop()
         await checkClaudeSetup()

@@ -27,6 +27,7 @@ pub mod account;
 pub mod agents;
 pub mod autoswitch;
 pub mod brain;
+pub mod ci;
 pub mod claude_setup;
 pub mod contracts;
 pub mod credentials;

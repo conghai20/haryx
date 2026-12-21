@@ -5,7 +5,7 @@ import type { MenuSection } from "../components/MenuButton.svelte";
 
 export const DASHBOARD_SECTIONS: readonly { group: string; items: readonly { id: string; title: string }[] }[] = [
   { group: "Monitor", items: [{ id: "accounts", title: "Accounts" }, { id: "usage", title: "Usage" }, { id: "sessions", title: "Sessions" }] },
-  { group: "Automate", items: [{ id: "auto", title: "Auto-switch" }, { id: "wake", title: "Wake" }, { id: "mappings", title: "Folder mappings" }] },
+  { group: "Automate", items: [{ id: "auto", title: "Auto-switch" }, { id: "wake", title: "Wake" }, { id: "ci", title: "CI secrets" }, { id: "mappings", title: "Folder mappings" }] },
   {
     group: "Set up",
     items: [

@@ -10,6 +10,7 @@ export type PaneId =
   | "sessions"
   | "auto"
   | "wake"
+  | "ci"
   | "mappings"
   | "secondBrain"
   | "profiles"

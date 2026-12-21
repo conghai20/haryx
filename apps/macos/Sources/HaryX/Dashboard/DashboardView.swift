@@ -43,13 +43,13 @@ enum DashboardHeading: String, CaseIterable, Identifiable {
 }
 
 enum DashboardSection: String, CaseIterable, Identifiable {
-    case accounts, usage, sessions, autoSwitch, wake, mappings, profiles, config, maintenance, secondBrain, haryxAccount, team, preferences, about
+    case accounts, usage, sessions, autoSwitch, wake, ciSecrets, mappings, profiles, config, maintenance, secondBrain, haryxAccount, team, preferences, about
     var id: String { rawValue }
 
     var heading: DashboardHeading {
         switch self {
         case .accounts, .usage, .sessions: .monitor
-        case .autoSwitch, .wake, .mappings: .automate
+        case .autoSwitch, .wake, .ciSecrets, .mappings: .automate
         case .secondBrain, .profiles, .config, .maintenance: .setUp
         case .haryxAccount, .team, .preferences, .about: .app
         }
@@ -57,7 +57,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
 
     var group: DashboardGroup {
         switch self {
-        case .accounts, .usage, .sessions, .autoSwitch, .wake, .mappings, .secondBrain, .profiles, .config, .maintenance: .ai
+        case .accounts, .usage, .sessions, .autoSwitch, .wake, .ciSecrets, .mappings, .secondBrain, .profiles, .config, .maintenance: .ai
         case .haryxAccount, .team, .preferences, .about: .app
         }
     }
@@ -69,6 +69,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .sessions: "Sessions"
         case .autoSwitch: "Auto-switch"
         case .wake: "Wake"
+        case .ciSecrets: "CI secrets"
         case .mappings: "Folder mappings"
         case .secondBrain: "Second brain"
         case .profiles: "Setup profiles"
@@ -88,6 +89,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .sessions: "terminal"
         case .autoSwitch: "arrow.triangle.2.circlepath"
         case .wake: "alarm"
+        case .ciSecrets: "key.horizontal"
         case .mappings: "folder.badge.person.crop"
         case .secondBrain: "brain"
         case .profiles: "shippingbox"
@@ -282,6 +284,7 @@ struct DashboardView: View {
                 case .sessions: SessionsPane()
                 case .autoSwitch: AutoSwitchPane()
                 case .wake: ForProviders(\.wake) { WakePane() }
+                case .ciSecrets: ForProviders(\.ci) { CiSecretsPane() }
                 case .mappings: ForProviders(\.mappings) { MappingsPane() }
                 case .secondBrain: SecondBrainPane()
                 case .profiles: ProfilesPane()

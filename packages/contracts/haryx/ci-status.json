@@ -1,0 +1,54 @@
+{
+  "targets": [
+    {
+      "id": "acme/app:CLAUDE_CODE_OAUTH_TOKEN",
+      "repo": "acme/app",
+      "environment": null,
+      "secret": "CLAUDE_CODE_OAUTH_TOKEN",
+      "account": null,
+      "group": null,
+      "added": "2026-12-22T01:00:00Z",
+      "pushedAccount": "b@example.com",
+      "pushedAt": "2026-12-22T03:10:00Z",
+      "lastError": null
+    },
+    {
+      "id": "acme/site@prod:ANTHROPIC_API_KEY",
+      "repo": "acme/site",
+      "environment": "prod",
+      "secret": "ANTHROPIC_API_KEY",
+      "account": "api-key-3@token.local",
+      "group": null,
+      "added": "2026-12-22T01:05:00Z",
+      "pushedAccount": null,
+      "pushedAt": null,
+      "lastError": "HTTP 404: Not Found"
+    }
+  ],
+  "accounts": [
+    {
+      "number": "1",
+      "email": "a@example.com",
+      "credential": "setup_token",
+      "disabled": false,
+      "groups": ["ci"],
+      "headroom": 3.0
+    },
+    {
+      "number": "2",
+      "email": "b@example.com",
+      "credential": "setup_token",
+      "disabled": false,
+      "groups": [],
+      "headroom": 90.0
+    },
+    {
+      "number": "3",
+      "email": "api-key-3@token.local",
+      "credential": "api_key",
+      "disabled": false,
+      "groups": [],
+      "headroom": null
+    }
+  ]
+}

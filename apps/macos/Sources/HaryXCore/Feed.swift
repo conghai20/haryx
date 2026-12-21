@@ -19,21 +19,23 @@ public enum Feed {
 
     public struct Supports: Decodable, Equatable, Sendable {
         public let `switch`, sessions, autoSwitch, wake, mappings, profiles: Bool
+        /// CI secrets (`haryx ai ci`): Claude's token accounts only; the feed does not report it.
+        public let ci: Bool
 
         public init(switch: Bool = false, sessions: Bool = false, autoSwitch: Bool = false, wake: Bool = false,
-                    mappings: Bool = false, profiles: Bool = false) {
+                    mappings: Bool = false, profiles: Bool = false, ci: Bool = false) {
             self.switch = `switch`; self.sessions = sessions; self.autoSwitch = autoSwitch
-            self.wake = wake; self.mappings = mappings; self.profiles = profiles
+            self.wake = wake; self.mappings = mappings; self.profiles = profiles; self.ci = ci
         }
 
-        enum CodingKeys: String, CodingKey { case `switch`, sessions, autoSwitch, wake, mappings, profiles }
+        enum CodingKeys: String, CodingKey { case `switch`, sessions, autoSwitch, wake, mappings, profiles, ci }
 
         /// A key a newer CLI drops reads as unsupported.
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             func flag(_ k: CodingKeys) -> Bool { (try? c.decodeIfPresent(Bool.self, forKey: k)) ?? false }
             self.init(switch: flag(.switch), sessions: flag(.sessions), autoSwitch: flag(.autoSwitch),
-                      wake: flag(.wake), mappings: flag(.mappings), profiles: flag(.profiles))
+                      wake: flag(.wake), mappings: flag(.mappings), profiles: flag(.profiles), ci: flag(.ci))
         }
     }
 

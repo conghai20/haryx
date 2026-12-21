@@ -216,6 +216,8 @@ only one provider shows.
 - **Wake**: start the next 5-hour window as soon as the last one resets (per account, off by
   default), with quiet hours and a weekly cap to skip. For Claude.
 - **Folder mappings**: tie folders to accounts. For Claude.
+- **CI secrets**: keep a GitHub Actions secret on the setup-token account with the most quota left
+  (see [CI secrets](#ci-secrets)). For Claude.
 
 **Set up**
 - **Setup profiles**: **This machine** shows every coding agent installed here (Claude Code, Codex,
@@ -310,7 +312,7 @@ Click the tray icon to open the flyout:
 ### Dashboard
 
 The same groups, pane names and order as on macOS: **Monitor** (**Accounts**, **Usage**,
-**Sessions**), **Automate** (**Auto-switch**, **Wake**, **Folder mappings**), **Set up**
+**Sessions**), **Automate** (**Auto-switch**, **Wake**, **Folder mappings**, **CI secrets**), **Set up**
 (**Setup profiles**, **AI settings**, **Backup & maintenance**) and **HaryX** (**Team**,
 **App preferences**, **About & updates**). **HaryX account** is at the foot of the sidebar. Each
 pane works as described for macOS, with the same provider filter and the same settings layout;
@@ -532,6 +534,30 @@ As soon as a 5-hour window resets, HaryX sends the smallest possible request to 
 so the clock runs while you're away. It skips when the window has already started, during quiet
 hours, and once weekly usage reaches the cap (90% by default). In the apps, the weekly cap shows
 the same staff preview as Auto-switch, with a "skips here" line at the cap.
+
+### CI secrets
+
+```sh
+haryx ai ci add acme/app                 # CLAUDE_CODE_OAUTH_TOKEN, the account with most quota left
+haryx ai ci add acme/app --group ci      # choose only among accounts in group "ci"
+haryx ai ci add acme/site --env prod --account 3   # pin one account; an API key goes to ANTHROPIC_API_KEY
+haryx ai ci status
+haryx ai ci sync                         # move secrets whose account runs low
+haryx ai ci remove acme/app              # add --delete-secret to delete it on GitHub too
+```
+
+Keeps a GitHub Actions secret, the one `anthropics/claude-code-action` reads, filled with one of
+your setup-token accounts, and moves it to the account with the most quota left when the one it
+holds passes its auto-switch threshold (90% used by default; `haryx ai threshold` sets it per
+account). It pushes through the GitHub CLI: sign in with `gh auth login`
+first; HaryX keeps no GitHub credential and never puts a token on a command line. Make a setup
+token with `claude setup-token` and add it with `haryx ai add-token`. Browser logins are refused,
+because their tokens change on refresh. API keys have no quota window, so they are pinned to one
+target.
+
+A sync that has nothing to change does not contact GitHub. The apps run it every 5 minutes while
+you have targets, under **Automate › CI secrets**, and post a notification when a secret moves to
+another account. Without the apps, run `haryx ai ci sync` from cron on a machine that stays on.
 
 ### Claude Code statusline
 

@@ -21,6 +21,7 @@
   import Usage from "../panes/Usage.svelte";
   import AutoSwitch from "../panes/AutoSwitch.svelte";
   import Wake from "../panes/Wake.svelte";
+  import CiSecrets from "../panes/CiSecrets.svelte";
   import Mappings from "../panes/Mappings.svelte";
   import SecondBrain from "../panes/SecondBrain.svelte";
   import Profiles from "../panes/Profiles.svelte";
@@ -45,6 +46,7 @@
     { id: "sessions", group: "Monitor", title: "Sessions", icon: "sessions", component: Sessions },
     { id: "auto", group: "Automate", title: "Auto-switch", icon: "autoSwitch", component: AutoSwitch },
     { id: "wake", group: "Automate", title: "Wake", icon: "wake", component: Wake },
+    { id: "ci", group: "Automate", title: "CI secrets", icon: "ci", component: CiSecrets },
     { id: "mappings", group: "Automate", title: "Folder mappings", icon: "mappings", component: Mappings },
     { id: "profiles", group: "Set up", title: "Setup profiles", icon: "profiles", component: Profiles },
     { id: "settings", group: "Set up", title: "AI settings", icon: "settings", component: AiSettings },
@@ -60,8 +62,12 @@
   /** Pages for some providers only say which, under the title ("For Claude"), from the feed's `supports`. */
   const LIMITED: Partial<Record<PaneId, keyof FeedSupports>> = { wake: "wake", mappings: "mappings" };
 
+  /** Pages for Claude alone whatever the feed says: CI secrets carry Claude setup tokens and API keys. */
+  const CLAUDE_ONLY: ReadonlySet<PaneId> = new Set<PaneId>(["ci"]);
+
   /** The providers a limited page covers; Claude alone until the feed says otherwise. */
   function coveredBy(id: PaneId): string[] | null {
+    if (CLAUDE_ONLY.has(id)) return ["claude"];
     const key = LIMITED[id];
     if (!key) return null;
     const ids = (feed.feed?.providers ?? []).filter((p) => p.supports[key]).map((p) => p.id);
@@ -94,7 +100,7 @@
     }
   }
 
-  /** The panes the sidebar lists, in order: Ctrl+1..9 opens the first nine (Accounts to AI settings). */
+  /** The panes the sidebar lists, in order: Ctrl+1..9 opens the first nine (Accounts to AI settings; Backup & maintenance has none, as macOS). */
   let listed = $derived(panes.filter((p) => p.group !== ""));
 
   let navList = $state<HTMLElement>();

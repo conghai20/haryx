@@ -2,6 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type { BrainAction } from "./brain";
+import type { CiAction } from "./ci";
 import type { DesktopRow } from "./desktop";
 import type { TeamAction } from "./team";
 import type { InstallTool, Job, LoginView, Mapping, Prefs, RunResult, Snapshot, SyncInfo, SyncResult, TerminalCommand, TerminalId, UpdateMode } from "./types";
@@ -65,6 +66,8 @@ export const api = {
   syncInfo: () => invoke<SyncInfo>("sync_info"),
   /** One `haryx team` command, built and checked in the backend (`team.rs`): its JSON, or a failure. */
   team: (action: TeamAction) => invoke<unknown>("team", { action }),
+  /** One `haryx ai ci` command, built and checked in the backend (`ci.rs`): its JSON, or `{ok: false, code, message}`. */
+  ci: (action: CiAction) => invoke<unknown>("ci", { action }),
   /** One `haryx brain` command, built and checked in the backend (`brain.rs`): its JSON; a failure rejects with its message. */
   brain: (action: BrainAction) => invoke<unknown>("brain", { action }),
   /** Show the vault folder, or one of its notes selected, in Explorer. */

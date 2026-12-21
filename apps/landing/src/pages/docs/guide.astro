@@ -4,7 +4,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 import Cmd from "../../components/Cmd.astro";
 import { MAC_INSTALL, WIN_INSTALL } from "../../lib/install";
 import { RELEASES_URL } from "../../lib/release";
-import { CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED, WORKFLOWS_RELEASED } from "../../lib/providers";
+import { CI_SECRETS_RELEASED, CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED, WORKFLOWS_RELEASED } from "../../lib/providers";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const doc = (path: string) => `${base}docs/${path}`;
@@ -265,6 +265,10 @@ haryx ai help                     # every command`} />
       with quiet hours and a weekly cap to skip.
     </li>
     <li><strong>Folder mappings</strong>: tie folders to accounts.</li>
+    <li>
+      <strong>CI secrets</strong>{!CI_SECRETS_RELEASED && <span class="badge">In the next release</span>}: keep a GitHub
+      Actions secret on the setup-token account with the most quota left (see <a href="#ci-secrets">CI secrets</a>).
+    </li>
   </ul>
   <p><strong>Set up</strong></p>
   <ul>
@@ -356,7 +360,8 @@ haryx ai help                     # every command`} />
   <h3>Dashboard</h3>
   <p>
     The same groups as on macOS, with these pane names: <strong>Accounts</strong>, <strong>Usage</strong>,
-    <strong>Sessions</strong>; <strong>Auto-switch</strong>, <strong>Wake</strong>, <strong>Folder mappings</strong>;
+    <strong>Sessions</strong>; <strong>Auto-switch</strong>, <strong>Wake</strong>, <strong>Folder mappings</strong>,
+    <strong>CI secrets</strong>;
     <strong>Setup profiles</strong>, <strong>AI settings</strong>, <strong>Backup &amp; maintenance</strong>;
     <strong>Team</strong>, <strong>App preferences</strong>, <strong>About &amp; updates</strong>.
     <strong>HaryX account</strong> is at the foot of the sidebar. Each pane works as described for macOS; Wake can also
@@ -507,6 +512,27 @@ haryx ai wake install                                     # macOS: background jo
     As soon as a 5-hour window resets, HaryX sends the smallest possible request to start the next one, so the clock
     runs while you're away. It skips when the window has already started, during quiet hours, and once weekly usage
     reaches the cap (90% by default).
+  </p>
+
+  <h3 id="ci-secrets">CI secrets{!CI_SECRETS_RELEASED && <span class="badge">In the next release</span>}</h3>
+  <Cmd code={`haryx ai ci add acme/app                 # CLAUDE_CODE_OAUTH_TOKEN, the account with most quota left
+haryx ai ci add acme/app --group ci      # choose only among accounts in group "ci"
+haryx ai ci add acme/site --env prod --account 3   # pin one account; an API key goes to ANTHROPIC_API_KEY
+haryx ai ci status
+haryx ai ci sync                         # move secrets whose account runs low
+haryx ai ci remove acme/app              # add --delete-secret to delete it on GitHub too`} />
+  <p>
+    Keeps a GitHub Actions secret, the one <code>anthropics/claude-code-action</code> reads, filled with one of your
+    setup-token accounts, and moves it to the account with the most quota left when the one it holds passes its
+    auto-switch threshold (90% used by default). It pushes through the GitHub CLI: sign in with
+    <code>gh auth login</code> first; HaryX keeps no GitHub credential and never puts a token on a command line. Make a
+    setup token with <code>claude setup-token</code> and add it with <code>haryx ai add-token</code>. Browser logins are
+    refused, because their tokens change on refresh. API keys have no quota window, so they are pinned to one target.
+  </p>
+  <p>
+    A sync with nothing to change does not contact GitHub. The apps run it every 5 minutes while you have targets,
+    under <strong>Automate › CI secrets</strong>, and post a notification when a secret moves to another account.
+    Without the apps, run <code>haryx ai ci sync</code> from cron on a machine that stays on.
   </p>
 
   <h3>Claude Code statusline</h3>

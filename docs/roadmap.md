@@ -136,7 +136,9 @@ manifests the release renders to `microsoft/winget-pkgs`.
   setup-token and API-key accounts with members, encrypted end to end to each member, and the team
   shares one usage schedule per account; see [team-share-plan.md](team-share-plan.md).
 - **iOS and Android**, native.
-- **DevSecOps / SRE / Cloud** areas: undecided; after the AI-accounts core ships.
+- **DevSecOps / SRE / Cloud** areas. Started 2026-12-22 with **CI secrets**: keep a GitHub Actions
+  secret on the setup-token account with the most quota left (CLI, macOS and Windows; see
+  [ci-secrets-plan.md](ci-secrets-plan.md)). Later: GitLab CI variables, a team secret.
 
 ## Windows support for the `haryx` CLI
 The Rust CLI targets macOS, Linux and Windows, but these parts are macOS/Linux-specific today and need a Windows design:

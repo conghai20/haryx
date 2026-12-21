@@ -14,7 +14,8 @@ export type GlyphKind =
   | "skills"
   | "brain"
   | "web"
-  | "team";
+  | "team"
+  | "ci";
 interface Props {
   kind: GlyphKind;
   class?: string;
@@ -170,6 +171,21 @@ const { kind, class: className } = Astro.props;
         <path class="line line--live" d="M36 36 C 80 36, 90 12, 122 12 M36 36 H122 M36 36 C 80 36, 90 60, 122 60" />
         <rect class="lock" x="70" y="30" width="14" height="12" rx="2" />
         <path class="line" d="M73 30 v-4 a4 4 0 0 1 8 0 v4" />
+      </g>
+    )
+  }
+  {
+    kind === "ci" && (
+      <g>
+        <circle class="dot" cx="16" cy="12" r="7" />
+        <circle class="dot dot--live" cx="16" cy="36" r="7" />
+        <circle class="dot" cx="16" cy="60" r="7" />
+        <path class="line line--live" d="M24 36 H66" />
+        <rect class="lock" x="66" y="30" width="14" height="12" rx="2" />
+        <path class="line" d="M69 30 v-4 a4 4 0 0 1 8 0 v4" />
+        <path class="line line--live" d="M80 36 H100" />
+        <rect class="line" x="100" y="18" width="52" height="36" rx="4" />
+        <path class="line" d="M110 30 H142 M110 42 H130" />
       </g>
     )
   }

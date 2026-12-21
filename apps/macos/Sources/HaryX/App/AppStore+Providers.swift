@@ -103,7 +103,7 @@ extension AppStore {
 
     /// What a provider supports. Claude's are known; the feed reads only the others.
     func supports(_ id: String) -> Feed.Supports {
-        id == "claude" ? Feed.Supports(switch: true, sessions: true, autoSwitch: true, wake: true, mappings: true, profiles: true)
+        id == "claude" ? Feed.Supports(switch: true, sessions: true, autoSwitch: true, wake: true, mappings: true, profiles: true, ci: true)
             : feed.providers[id]?.supports ?? Feed.Supports()
     }
 

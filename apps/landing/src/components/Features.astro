@@ -1,7 +1,7 @@
 ---
 import Glyph, { type GlyphKind } from "./Glyph.astro";
 // What HaryX does, in three groups of captioned lines with the real command beside each.
-import { CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
+import { CI_SECRETS_RELEASED, CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
 
 interface Line {
   shape: GlyphKind;
@@ -111,6 +111,14 @@ const GROUPS: { title: string; lines: Line[] }[] = [
         caption:
           "An admin shares setup-token and API-key accounts, encrypted end to end to each member. Browser logins are never shared.",
         cmd: ["haryx team create Studio --label Hai", "haryx team share work@example.com"],
+      },
+      {
+        shape: "ci",
+        say: "Keep Claude in GitHub Actions on the account with quota left.",
+        caption:
+          "HaryX puts a setup-token in the CLAUDE_CODE_OAUTH_TOKEN secret through the GitHub CLI, and moves it to another account when this one passes its threshold. The token goes on stdin; HaryX keeps no GitHub credential.",
+        cmd: ["haryx ai ci add acme/app", "haryx ai ci sync"],
+        coming: !CI_SECRETS_RELEASED,
       },
     ],
   },

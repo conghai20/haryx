@@ -88,7 +88,8 @@
   </div>
 
   {#if open}
-    <form id="team-invite-form" class="border-rule grid gap-4 border-t py-5" onsubmit={create}>
+    <!-- novalidate: inviteRequest says what is wrong in the product's words, not the browser's. -->
+    <form id="team-invite-form" class="border-rule grid gap-4 border-t py-5" onsubmit={create} novalidate>
       <div class="grid gap-1.5">
         <label for="inv-email" class="text-sm font-medium">Email <span class="text-ink-3 font-normal">(leave empty for a link anyone with it can use)</span></label>
         <!-- svelte-ignore a11y_autofocus -->

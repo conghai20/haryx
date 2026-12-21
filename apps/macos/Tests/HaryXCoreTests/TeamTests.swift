@@ -39,6 +39,8 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String, status: Int32 
     #expect(team.activeMembers.map(\.label) == ["Hai"])
     #expect(team.myUserId == "3f0c6a52-6a3e-4d2b-9a57-0b7d1d6f9e21")
     #expect(team.me(fingerprint: nil)?.label == "Hai")
+    #expect(team.isLastAdmin(team.members[0].userId), "Hai is the only active admin")
+    #expect(!team.isLastAdmin(team.members[1].userId))
     #expect(team.members.map(\.fingerprint) == ["cf7e 5682 3131 5068", "6a80 4773 9828 40fa"])
     // Every fixture member's fingerprint is SHA-256 of its recipient, as this client recomputes it.
     for m in team.members {

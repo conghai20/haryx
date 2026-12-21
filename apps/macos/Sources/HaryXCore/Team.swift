@@ -84,6 +84,12 @@ public struct TeamDetail: Decodable, Sendable, Equatable, Identifiable {
 
     public func member(_ userId: String) -> TeamMember? { members.first { $0.userId == userId } }
 
+    /// Whether this member is the team's only active admin: the server refuses to let them leave.
+    public func isLastAdmin(_ userId: String) -> Bool {
+        let admins = members.filter { $0.role == .admin && $0.status == .active }
+        return admins.count == 1 && admins.first?.userId == userId
+    }
+
     /// You among the members: by `myUserId`, or, from a CLI without it, by your fingerprint.
     public func me(fingerprint: String?) -> TeamMember? {
         if let myUserId { return member(myUserId) }

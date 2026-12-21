@@ -17,7 +17,8 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { api, auth } from "../lib/auth.svelte";
   import { ApiError } from "../lib/api";
-  import { exactTime, validateName } from "../lib/machines";
+  import { clock } from "../lib/clock.svelte";
+  import { exactTime, lastSeen, validateName } from "../lib/machines";
   import { Notice } from "../lib/notice.svelte";
   import { syncLock } from "../lib/synclock";
   import {
@@ -54,6 +55,8 @@
   const me = $derived(team?.members.find((m) => m.userId === auth.userId) ?? null);
   const isAdmin = $derived(team?.role === "admin");
   const mine = $derived(me ? prints[me.userId] : undefined);
+  // The server refuses to let a team's last admin leave; say so before the dialog, not after it.
+  const soleAdmin = $derived(isAdmin && team !== null && team.members.filter((m) => m.role === "admin" && m.status === "active").length === 1);
   // Admins see requests to join as their own short list above the members.
   const waiting = $derived(isAdmin ? (team?.members.filter((m) => m.status === "pending" && m.userId !== auth.userId) ?? []) : []);
   const listed = $derived(team?.members.filter((m) => !waiting.includes(m)) ?? []);
@@ -164,6 +167,8 @@
   }
 
   const blocked = (m: TeamMember) => prints[m.userId]?.state !== "ok";
+  const blockedReason = (m: TeamMember) =>
+    prints[m.userId]?.state === "mismatch" ? "Can't approve: the fingerprint doesn't match" : "Can't approve yet: they have no key published";
 
   const dialog = $derived.by(() => {
     const p = confirming;
@@ -232,7 +237,7 @@
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="end" class="w-48">
                 <DropdownMenu.Item onSelect={() => { renaming = true; draft = team!.name; renameError = ""; }}>Rename team</DropdownMenu.Item>
-                {#if me}<DropdownMenu.Item onSelect={() => ask("leave")}>Leave team</DropdownMenu.Item>{/if}
+                {#if me}<DropdownMenu.Item disabled={soleAdmin} onSelect={() => ask("leave")}>Leave team</DropdownMenu.Item>{/if}
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item class="text-red-text data-highlighted:text-red-text" onSelect={() => ask("delete")}>Delete team…</DropdownMenu.Item>
               </DropdownMenu.Content>
@@ -241,6 +246,7 @@
             <Button variant="destructive-outline" onclick={() => ask("leave")}>Leave</Button>
           {/if}
         </div>
+        {#if me && soleAdmin}<p class="text-ink-3 -mt-2 text-sm">You're the only admin, so you can't leave yet: make someone else admin first, or delete the team.</p>{/if}
       {/if}
       <p class="text-ink-2 text-sm">
         Your fingerprint:
@@ -267,11 +273,11 @@
               <div class="grid min-w-0 flex-[1_1_18rem] gap-1">
                 <p class="text-[17px] font-semibold break-words">{m.label}</p>
                 <p class="text-sm">{@render print(m)}</p>
-                <p class="text-ink-3 text-sm">Asked <time datetime={m.joinedAt}>{exactTime(m.joinedAt)}</time></p>
+                <p class="text-ink-3 text-sm"><time datetime={m.joinedAt} title={exactTime(m.joinedAt)}>Asked {lastSeen(m.joinedAt, clock.now * 1000)}</time></p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <Button onclick={() => ask("approve", m)} disabled={blocked(m)}>Approve</Button>
-                {#if blocked(m)}<span class="text-ink-3 self-center text-xs">Waiting for a key that checks out</span>{/if}
+                {#if blocked(m)}<span class="text-ink-2 self-center text-sm">{blockedReason(m)}</span>{/if}
                 <Button variant="destructive-outline" onclick={() => ask("remove", m)}>Decline</Button>
               </div>
             </li>
@@ -291,16 +297,16 @@
                 {#if m.userId === auth.userId}<span class="text-ink-3 text-sm font-normal">You</span>{/if}
                 <span class="text-ink-3 text-sm font-normal">{m.role === "admin" ? "Admin" : "Member"}</span>
                 {#if m.status === "pending"}<span class="text-amber-text text-sm font-normal">Waiting for approval</span>{/if}
-                {#if m.status === "active" && !m.hasKey}<span class="text-ink-3 text-sm font-normal">waiting for an admin's app to add them</span>{/if}
+                {#if m.status === "active" && !m.hasKey}<span class="text-ink-3 text-sm font-normal">Can't receive shared accounts until an admin opens HaryX</span>{/if}
               </p>
               <p class="text-sm">{@render print(m)}</p>
-              <p class="text-ink-3 text-sm">Joined <time datetime={m.joinedAt}>{exactTime(m.joinedAt)}</time></p>
+              <p class="text-ink-3 text-sm"><time datetime={m.joinedAt} title={exactTime(m.joinedAt)}>{m.status === "pending" ? "Asked" : "Joined"} {lastSeen(m.joinedAt, clock.now * 1000)}</time></p>
             </div>
             {#if isAdmin && m.userId !== auth.userId}
               <div class="flex flex-wrap gap-2">
                 {#if m.status === "pending"}
                   <Button onclick={() => ask("approve", m)} disabled={blocked(m)}>Approve</Button>
-                {#if blocked(m)}<span class="text-ink-3 self-center text-xs">Waiting for a key that checks out</span>{/if}
+                {#if blocked(m)}<span class="text-ink-2 self-center text-sm">{blockedReason(m)}</span>{/if}
                 {:else if m.role === "member"}
                   <Button variant="ghost" onclick={() => ask("promote", m)}>Make admin</Button>
                 {:else}
@@ -352,8 +358,8 @@
   <AlertDialog.Content>
     {#if confirming && dialog}
       <AlertDialog.Header>
-        <AlertDialog.Title>{dialog.title}</AlertDialog.Title>
-        <AlertDialog.Description>{dialog.body}</AlertDialog.Description>
+        <AlertDialog.Title class="[overflow-wrap:anywhere]">{dialog.title}</AlertDialog.Title>
+        <AlertDialog.Description class="[overflow-wrap:anywhere]">{dialog.body}</AlertDialog.Description>
       </AlertDialog.Header>
       {#if "going" in dialog && dialog.going && dialog.going.length > 0}
         <div class="grid gap-1 text-sm">

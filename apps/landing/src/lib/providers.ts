@@ -26,5 +26,5 @@ export const KIRO_RELEASED = true;
 /** Second brain workflows (`haryx brain workflow`): shipped in 0.6.0. */
 export const WORKFLOWS_RELEASED = true;
 
-/** CI secrets (`haryx ai ci`): built on main, not in a release yet. Flip with the release that ships it. */
-export const CI_SECRETS_RELEASED = false;
+/** CI secrets (`haryx ai ci`): shipped in 0.6.1. */
+export const CI_SECRETS_RELEASED = true;

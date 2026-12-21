@@ -137,6 +137,7 @@ pub fn run() {
             ci::ci,
             brain::brain,
             brain::brain_generate_cancel,
+            brain::brain_workflow_run_cancel,
             brain::brain_reveal,
             brain::brain_open_note,
             brain::brain_open_repo,

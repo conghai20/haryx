@@ -922,6 +922,15 @@ haryx brain notion connect --token - --root <link>   # keep the vault and a Noti
   templates and properties; your notes are sent to its provider. The draft is written to
   `_workflows/` and is not applied until you apply it. If the agent's answer holds no usable
   workflow, it is kept in `generate/last-answer.txt` under HaryX's folder and the message names it.
+- **Scheduled workflows.** `haryx brain workflow run weekly-review` runs an applied workflow now;
+  `haryx brain workflow schedule weekly-review --provider claude --repeat weekly --day mon --at 08:00`
+  runs it by itself (also `--repeat daily --at 08:00`, `--repeat hours --hours 6`, and `--off`).
+  The agent runs read-only, as for a draft, and follows the copy approved on this machine; it
+  changes no note. HaryX saves its answer as a new note in `inbox/`, named
+  `YYYY-MM-DD <workflow> <machine>.md`, and the next sync commits it; you act on it. A scheduled run happens
+  in the background sync, so `haryx brain schedule on` must be on; a run missed while the computer
+  slept happens at the next sync. The schedule belongs to this machine: set it on one machine
+  only, or each will run it. `haryx brain workflow list` shows the next and the last run.
 - **Drawings.** Excalidraw drawings (`.excalidraw.md` from Obsidian's Excalidraw plugin, plain
   `.excalidraw` files) never get conflict markers: a drawing changed on two machines keeps both
   copies, like attachments. Agents put new drawings in `drawings/`.
@@ -955,7 +964,9 @@ haryx brain notion connect --token - --root <link>   # keep the vault and a Noti
   A **Workflows** section lists the vault's workflows with their state on this machine, adds a
   preset, and applies one after showing its text (or, for a changed one, what changed).
   **Create with AI…** drafts one from your description with Claude Code or Codex, shows it, and
-  offers Apply, Edit in Obsidian and Discard.
+  offers Apply, Edit in Obsidian and Discard. An applied workflow has **Run now** and
+  **Schedule…** (off, every day, every week or every N hours, with Claude Code or Codex), and shows
+  its next and last run.
 
 ---
 

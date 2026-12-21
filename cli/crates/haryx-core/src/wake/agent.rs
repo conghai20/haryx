@@ -27,6 +27,8 @@ pub struct Job {
     pub interval_s: u32,
     /// The task definition written beside the log (Windows).
     pub task_file: &'static str,
+    /// Minutes Task Scheduler lets one run take before stopping it (Windows).
+    pub time_limit_min: u32,
 }
 
 pub const WAKE: Job = Job {
@@ -36,6 +38,7 @@ pub const WAKE: Job = Job {
     args: &["ai", "wake", "run", "--once"],
     interval_s: 60,
     task_file: "wake-task.xml",
+    time_limit_min: 5,
 };
 /// Environment variables the agent carries over so it reads the same store as the shell.
 const CARRIED_ENV: &[&str] = &["HARYX_HOME", "CLAUDE_CONFIG_DIR", "XDG_DATA_HOME"];

@@ -27,6 +27,13 @@ final class BrainModel {
     /// Why the last workflow action (add, apply, remove, delete) failed: shown under the workflows,
     /// not in the Sync section where `actionError` goes.
     var workflowActionError: String?
+    /// The workflow running now with an agent (Run now), one at a time; nil when none.
+    private(set) var workflowRun: WorkflowRun?
+    /// How the last Run now ended, shown under its row until the next one starts.
+    private(set) var workflowRunOutcome: WorkflowRunOutcome?
+
+    struct WorkflowRun { let name: String; let provider: String; let startedAt: Date; let task: Task<Void, Never> }
+    struct WorkflowRunOutcome: Equatable { let name: String; let text: String; let failed: Bool }
 
     @ObservationIgnored var cliProvider: () -> CSwapCLI? = { nil }
     @ObservationIgnored var notify: (Notice) -> Void = { _ in }
@@ -199,6 +206,37 @@ final class BrainModel {
         let result = await cli.reply(BrainWorkflowGenerated.self, args, cancellable: true)
         await loadWorkflows()
         return result
+    }
+
+    /// Runs an applied workflow now, read-only (up to 10 minutes). Not an action: the page stays
+    /// usable. `provider` nil uses the schedule's. Cancelling it ends the CLI.
+    func runWorkflow(_ name: String, provider: String?, providerTitle: String) {
+        guard workflowRun == nil else { return }
+        workflowRunOutcome = nil
+        let task = Task { [weak self] in
+            guard let self else { return }
+            let outcome = await self.runWorkflowCLI(name, provider: provider)
+            if !Task.isCancelled { self.workflowRunOutcome = outcome }
+            self.workflowRun = nil
+            await self.loadWorkflows()
+        }
+        workflowRun = WorkflowRun(name: name, provider: providerTitle, startedAt: Date(), task: task)
+    }
+
+    func cancelWorkflowRun() { workflowRun?.task.cancel() }
+
+    private func runWorkflowCLI(_ name: String, provider: String?) async -> WorkflowRunOutcome {
+        guard let cli else { return WorkflowRunOutcome(name: name, text: CLIError.notFound.localizedDescription, failed: true) }
+        let args = ["brain", "workflow", "run", name] + (provider.map { ["--provider", $0] } ?? []) + ["--json"]
+        switch await cli.reply(BrainWorkflowRan.self, args, cancellable: true) {
+        case .success(let r): return WorkflowRunOutcome(name: name, text: BrainWorkflowSchedule.savedLine(r.note), failed: false)
+        case .failure(let f): return WorkflowRunOutcome(name: name, text: f.message, failed: true)
+        }
+    }
+
+    /// Sets or clears when a workflow runs by itself here. True when the CLI took it.
+    func scheduleWorkflow(_ name: String, _ choice: BrainWorkflowSchedule.Choice) async -> Bool {
+        await workflowAction(BrainWorkflowScheduled.self, BrainWorkflowSchedule.args(name, choice))
     }
 
     func discardWorkflow(_ name: String) async { await workflowAction(OKReply.self, ["remove", name, "--delete"]) }

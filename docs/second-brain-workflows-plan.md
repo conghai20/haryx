@@ -335,9 +335,43 @@ Tags: `[independent]` or `[depends: N]`, then the model that runs it.
 - **Every linked skill's description is loaded into the agents' context.** Many workflows make every
   session a little larger.
 
+## Phase 3: scheduled runs (built 2026-12-22)
+
+Decided with the owner on 2026-12-22: a run is **read-only and saves a note**. Nobody watches a
+scheduled run and the vault holds pasted articles, so the agent gets the same read-only run as a
+draft (task 0's table) and changes nothing; HaryX writes its answer as one new note.
+
+- **What runs:** the copy approved on this machine (`<store>/brain/workflows/<name>/SKILL.md`,
+  checked against the approved hash), never the vault's current file. Only an applied workflow has
+  a schedule; Remove clears it with the approval, a new Apply keeps it.
+- **Schedule** (per machine, `state.json` beside the approval): `daily` at `HH:MM`, `weekly` on a
+  day at `HH:MM`, or every 1 to 24 `hours`, with a verified provider (`claude`, `codex`), on this
+  machine's clock. The next run is the first slot after the later of the last run and when the
+  schedule was set, so a run missed while asleep happens once at the next sync, and a failure
+  waits for the next slot instead of retrying every two minutes. The run is recorded as started
+  ("did not finish") before the agent starts, so a killed run moves the schedule on too.
+- **Where it runs:** the background sync (`brain sync --scheduled`), after a clean sync, one due
+  workflow per tick. No new launchd/Task Scheduler/systemd job; the Windows task's time limit goes
+  from 5 to 20 minutes (the agent has 10). A lock (`workflow-run.lock`) keeps a run by hand and a
+  scheduled run apart.
+- **The note:** the answer between `<<<NOTE` and `NOTE>>>` (else all of it), at most 256 KB,
+  refused when it holds what looks like a secret, written as `inbox/YYYY-MM-DD <name> <machine>.md` (the machine so two machines never add the same file) (` 2`,
+  ` 3` when taken; never through a link) with `type: workflow-run`, `workflow`, `provider` and
+  `created` properties. The next sync commits it.
+- **Contract:** `workflows[].schedule`, `nextRun`, `lastRun` in `brain-workflows.json`; new verbs
+  `run <name> [--provider]` and `schedule <name> --provider … --repeat daily|weekly|hours … | --off`.
+- **Apps:** per applied workflow, **Run now** (cancellable), **Schedule…**, and the next and last
+  run; a note when a schedule exists but the background sync is off.
+
+Review (2026-12-22), left open: Cancel ends the `haryx` process but not the agent it started
+(the same as generate's Cancel since 0.6.0); the agent stops at its own 10-minute limit. Codex's
+read-only run can read outside the vault, and a scheduled run's note syncs without anyone reading
+it first; `secret_in` refuses only known token shapes.
+
 ## Out of scope
 
-- Phase 3: HaryX running a workflow on a schedule or from the app.
+- A scheduled run that edits notes by itself.
+- Running a workflow from the app with a provider other than Claude Code or Codex.
 - Sharing workflows between users, a gallery, importing from a link.
 - Workflow folders with scripts or extra files.
 - Generating with a pasted API key instead of a signed-in provider.

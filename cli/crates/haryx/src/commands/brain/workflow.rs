@@ -5,13 +5,15 @@
 use haryx_core::PROG;
 use haryx_core::agents::env::AgentEnv;
 use haryx_core::brain::workflow::{
-    self, DIR, Workflow, WorkflowError, WorkflowList, WorkflowState, generate,
+    self, DIR, Workflow, WorkflowError, WorkflowList, WorkflowState, generate, run, schedule,
 };
 use haryx_core::printer::{accent, dimmed};
 use serde_json::json;
 
 use super::{Ctx, Failure, fail, ok_json, require_vault, warn_text};
-use crate::cli::WorkflowVerb;
+use haryx_core::brain::config::{Repeat, WorkflowSchedule};
+
+use crate::cli::{ScheduleArgs, WorkflowVerb};
 
 impl From<WorkflowError> for Failure {
     fn from(e: WorkflowError) -> Self {
@@ -110,6 +112,51 @@ pub(super) fn run(ctx: &Ctx, verb: &WorkflowVerb) -> Result<(), Failure> {
             }
             Ok(())
         }
+        WorkflowVerb::Run { name, provider } => {
+            let env = AgentEnv::from_process()?;
+            if !ctx.json {
+                println!(
+                    "{}",
+                    dimmed(
+                        "The agent reads your vault and follows the workflow without changing a note; your notes are sent to its provider. This can take a few minutes."
+                    )
+                );
+            }
+            let note = run::run(&vault, &ctx.store, &env, name, provider.as_deref(), false)?;
+            if ctx.json {
+                ok_json(json!({"name": name, "note": note.to_string_lossy().replace('\\', "/")}));
+            } else {
+                println!(
+                    "Saved the answer as {}. The next sync commits it.",
+                    accent(&note.to_string_lossy())
+                );
+            }
+            Ok(())
+        }
+        WorkflowVerb::Schedule { name, set } => {
+            let wanted = set.as_ref().map(to_schedule).transpose()?;
+            schedule::set(&ctx.store, name, wanted)?;
+            let listed = workflow::list(&vault, &ctx.store.state())
+                .into_iter()
+                .find(|w| &w.name == name);
+            if ctx.json {
+                ok_json(json!({"name": name, "workflow": listed}));
+            } else {
+                match listed
+                    .as_ref()
+                    .and_then(|w| w.next_run.as_deref().zip(w.schedule.as_ref()))
+                {
+                    Some((next, s)) => println!(
+                        "{name} runs by itself here {} with {}; next {}. Background sync must be on ('{PROG} brain schedule on').",
+                        schedule_text(s),
+                        s.provider,
+                        local_time(next)
+                    ),
+                    None => println!("{name} no longer runs by itself here."),
+                }
+            }
+            Ok(())
+        }
         WorkflowVerb::Diff { name } => {
             let text = workflow::diff(&vault, &ctx.store, name)?;
             if ctx.json {
@@ -124,6 +171,39 @@ pub(super) fn run(ctx: &Ctx, verb: &WorkflowVerb) -> Result<(), Failure> {
     }
 }
 
+fn to_schedule(a: &ScheduleArgs) -> Result<WorkflowSchedule, Failure> {
+    let repeat: Repeat = serde_json::from_value(json!(a.repeat))
+        .map_err(|_| fail("invalid", format!("Unknown repeat '{}'.", a.repeat)))?;
+    Ok(WorkflowSchedule {
+        provider: a.provider.clone(),
+        repeat,
+        time: a.at.clone(),
+        weekday: a.day.clone(),
+        hours: a.hours,
+        since: haryx_core::autoswitch::events::iso_seconds(jiff::Timestamp::now()),
+    })
+}
+
+fn schedule_text(s: &WorkflowSchedule) -> String {
+    let at = s.time.as_deref().unwrap_or("");
+    match s.repeat {
+        Repeat::Daily => format!("every day at {at}"),
+        Repeat::Weekly => format!("every {} at {at}", s.weekday.as_deref().unwrap_or("")),
+        Repeat::Hours => format!("every {} hours", s.hours.unwrap_or(0)),
+    }
+}
+
+/// A contract timestamp on this machine's clock, `YYYY-MM-DD HH:MM`.
+fn local_time(iso: &str) -> String {
+    iso.parse::<jiff::Timestamp>()
+        .map(|t| {
+            t.to_zoned(jiff::tz::TimeZone::system())
+                .strftime("%Y-%m-%d %H:%M")
+                .to_string()
+        })
+        .unwrap_or_else(|_| iso.to_owned())
+}
+
 fn print_list(ctx: &Ctx, listed: &WorkflowList) {
     if ctx.json {
         println!("{}", serde_json::to_string(listed).unwrap_or_default());
@@ -136,6 +216,28 @@ fn print_list(ctx: &Ctx, listed: &WorkflowList) {
         println!("{}  {}", accent(&w.name), state_text(w));
         if let Some(d) = w.description.as_deref().or(w.problem.as_deref()) {
             println!("  {}", dimmed(d));
+        }
+        if let (Some(s), Some(next)) = (&w.schedule, &w.next_run) {
+            println!(
+                "  {}",
+                dimmed(&format!(
+                    "Runs {} with {}; next {}",
+                    schedule_text(s),
+                    s.provider,
+                    local_time(next)
+                ))
+            );
+        }
+        if let Some(r) = &w.last_run {
+            let what = match (&r.note, &r.error) {
+                (Some(n), _) => format!("saved {n}"),
+                (_, Some(e)) => warn_text(&format!("failed: {e}")),
+                _ => String::new(),
+            };
+            println!(
+                "  {}",
+                dimmed(&format!("Last run {}: {what}", local_time(&r.at)))
+            );
         }
     }
     let presets: Vec<&str> = listed

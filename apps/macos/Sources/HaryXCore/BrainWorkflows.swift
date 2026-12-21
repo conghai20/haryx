@@ -17,7 +17,35 @@ public struct BrainWorkflows: Decodable, Sendable, Equatable {
         public let agentsLinked: [String]
         public let agentsSkipped: [Skipped]
         public let problem: String?
+        /// When it runs by itself on this Mac (during the background sync); nil when it doesn't.
+        /// These three are absent from an older CLI.
+        public let schedule: Schedule?
+        /// UTC ISO; may be in the past while it waits for the next background sync.
+        public let nextRun: String?
+        public let lastRun: LastRun?
         public var id: String { name }
+    }
+
+    public struct Schedule: Decodable, Sendable, Equatable {
+        public let provider: String
+        /// `daily`, `weekly` or `hours`.
+        public let `repeat`: String
+        /// Local `HH:MM` for daily and weekly.
+        public let time: String?
+        /// `mon` … `sun` for weekly.
+        public let weekday: String?
+        /// 1 to 24 for hours.
+        public let hours: Int?
+        public let since: String?
+    }
+
+    public struct LastRun: Decodable, Sendable, Equatable {
+        public let at: String
+        public let provider: String
+        public let scheduled: Bool
+        /// The vault-relative note it saved; nil when it failed.
+        public let note: String?
+        public let error: String?
     }
 
     public struct Preset: Decodable, Sendable, Equatable, Identifiable {
@@ -45,6 +73,10 @@ public struct BrainWorkflows: Decodable, Sendable, Equatable {
 public struct BrainWorkflowApplied: Decodable, Sendable { public let workflow: BrainWorkflows.Workflow }
 /// `workflow generate --json`: the draft, written to the vault and not applied.
 public struct BrainWorkflowGenerated: Decodable, Sendable { public let name: String; public let path: String; public let workflow: BrainWorkflows.Workflow }
+/// `workflow run --json`: the note the agent's answer was saved as.
+public struct BrainWorkflowRan: Decodable, Sendable { public let name: String; public let note: String }
+/// `workflow schedule --json`.
+public struct BrainWorkflowScheduled: Decodable, Sendable { public let name: String; public let workflow: BrainWorkflows.Workflow? }
 /// `workflow diff --json`: the whole text for a not-applied workflow, `git diff` for a changed one.
 public struct BrainWorkflowDiff: Decodable, Sendable { public let diff: String }
 

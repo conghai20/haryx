@@ -525,3 +525,125 @@ fn a_diff_reads_as_its_lines_with_hunks_parted() {
     assert_eq!(readable_diff(raw), " a\n-b\n+c\n…\n-d\n+e\n");
     assert_eq!(readable_diff(""), "");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_run_saves_the_answer_in_inbox_from_the_approved_copy() {
+    let f = fixture();
+    write_draft(&f.vault, "weekly", &skill("weekly", "approved steps"), true).unwrap();
+    assert!(matches!(
+        run::run(&f.vault, &f.store, &f.env, "weekly", Some("claude"), false),
+        Err(WorkflowError::NotFound(_))
+    ));
+    apply(&f.vault, &f.store, &f.env, "weekly", None).unwrap();
+    // A later vault edit is not what runs: the approved copy is.
+    write_draft(&f.vault, "weekly", &skill("weekly", "tampered steps"), true).unwrap();
+    fake_agent(
+        &f,
+        "claude",
+        &format!(
+            "{CLAUDE_HELP}cat > \"$PWD/../stdin.txt\"\nprintf 'ok\\n<<<NOTE\\n# Week\\nbody\\nNOTE>>>\\n'\n"
+        ),
+    );
+    let note = run::run(&f.vault, &f.store, &f.env, "weekly", Some("claude"), false).unwrap();
+    assert!(note.starts_with(run::INBOX));
+    let text = std::fs::read_to_string(f.vault.join(&note)).unwrap();
+    assert!(text.contains("workflow: weekly\nprovider: claude\n"));
+    assert!(text.ends_with("# Week\nbody\n"));
+    let asked = std::fs::read_to_string(f.home.path().join("stdin.txt")).unwrap();
+    assert!(asked.contains("approved steps") && !asked.contains("tampered"));
+    let last = f.store.state().workflows["weekly"]
+        .last_run
+        .clone()
+        .unwrap();
+    assert_eq!(last.note.as_deref(), Some(note.to_str().unwrap()));
+    assert!(!last.scheduled && last.error.is_none());
+
+    // A failure is recorded too, and writes nothing.
+    fake_agent(&f, "claude", &format!("{CLAUDE_HELP}exit 3\n"));
+    assert!(matches!(
+        run::run(&f.vault, &f.store, &f.env, "weekly", Some("claude"), false),
+        Err(WorkflowError::Failed(_))
+    ));
+    let last = f.store.state().workflows["weekly"]
+        .last_run
+        .clone()
+        .unwrap();
+    assert!(last.error.is_some() && last.note.is_none());
+    assert_eq!(
+        std::fs::read_dir(f.vault.join(run::INBOX)).unwrap().count(),
+        1
+    );
+}
+
+#[test]
+fn a_schedule_needs_an_applied_workflow_and_survives_a_new_approval() {
+    use crate::brain::config::{Repeat, WorkflowSchedule};
+    let f = fixture();
+    let s = WorkflowSchedule {
+        provider: "claude".into(),
+        repeat: Repeat::Daily,
+        time: Some("08:00".into()),
+        weekday: None,
+        hours: None,
+        since: "2026-12-22T00:00:00Z".into(),
+    };
+    write_draft(&f.vault, "daily", &skill("daily", "one"), true).unwrap();
+    assert!(matches!(
+        schedule::set(&f.store, "daily", Some(s.clone())),
+        Err(WorkflowError::NotFound(_))
+    ));
+    apply(&f.vault, &f.store, &f.env, "daily", None).unwrap();
+    schedule::set(&f.store, "daily", Some(s.clone())).unwrap();
+    write_draft(&f.vault, "daily", &skill("daily", "two"), true).unwrap();
+    apply(&f.vault, &f.store, &f.env, "daily", None).unwrap();
+    let listed = list(&f.vault, &f.store.state());
+    assert_eq!(listed[0].schedule.as_ref(), Some(&s));
+    assert!(listed[0].next_run.is_some());
+    let bad = WorkflowSchedule {
+        hours: Some(2),
+        ..s
+    };
+    assert!(matches!(
+        schedule::set(&f.store, "daily", Some(bad)),
+        Err(WorkflowError::Invalid(_))
+    ));
+    schedule::set(&f.store, "daily", None).unwrap();
+    assert!(f.store.state().workflows["daily"].schedule.is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn the_background_sync_runs_a_due_workflow_once() {
+    use crate::brain::config::{Repeat, WorkflowSchedule};
+    let f = fixture();
+    write_draft(&f.vault, "hourly", &skill("hourly", "steps"), true).unwrap();
+    apply(&f.vault, &f.store, &f.env, "hourly", None).unwrap();
+    assert!(run::run_due(&f.vault, &f.store, &f.env).is_none());
+    let s = WorkflowSchedule {
+        provider: "claude".into(),
+        repeat: Repeat::Hours,
+        time: None,
+        weekday: None,
+        hours: Some(1),
+        since: "2026-01-01T00:00:00Z".into(),
+    };
+    schedule::set(&f.store, "hourly", Some(s)).unwrap();
+    fake_agent(
+        &f,
+        "claude",
+        &format!("{CLAUDE_HELP}printf '<<<NOTE\\n# Hour\\nNOTE>>>\\n'\n"),
+    );
+    let (name, outcome) = run::run_due(&f.vault, &f.store, &f.env).unwrap();
+    assert_eq!(name, "hourly");
+    assert!(outcome.is_ok());
+    assert!(
+        f.store.state().workflows["hourly"]
+            .last_run
+            .as_ref()
+            .unwrap()
+            .scheduled
+    );
+    // The next slot is an hour after this run, so the next tick runs nothing.
+    assert!(run::run_due(&f.vault, &f.store, &f.env).is_none());
+}

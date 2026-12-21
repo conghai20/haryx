@@ -2,6 +2,8 @@
 // into this PC's AI agents only after Apply here. Contract packages/contracts/haryx/brain-workflows.json;
 // same words as macOS.
 
+import { parseLastRun, parseSchedule, type WorkflowLastRun, type WorkflowSchedule } from "./brainWorkflowRuns";
+
 export type WorkflowState = "not-applied" | "applied" | "changed" | "invalid";
 
 export interface Workflow {
@@ -13,6 +15,11 @@ export interface Workflow {
   agentsLinked: string[];
   agentsSkipped: { agent: string; reason: string }[];
   problem: string | null;
+  /** Runs by itself during the background sync; null when not scheduled. */
+  schedule: WorkflowSchedule | null;
+  /** When it runs next (UTC ISO); may be past while waiting for the background sync. */
+  nextRun: string | null;
+  lastRun: WorkflowLastRun | null;
 }
 
 export interface WorkflowPreset {
@@ -58,6 +65,9 @@ function parseWorkflow(raw: unknown): Workflow | null {
       return agent ? [{ agent, reason: str(s.reason) ?? "" }] : [];
     }),
     problem: str(o.problem),
+    schedule: parseSchedule(o.schedule),
+    nextRun: str(o.nextRun),
+    lastRun: parseLastRun(o.lastRun),
   };
 }
 

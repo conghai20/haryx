@@ -761,6 +761,7 @@ haryx brain pause                  # stop syncing (resume: haryx brain resume)
 haryx brain schedule off           # no background sync (on: every 2 minutes)
 haryx brain agents on              # tell installed AI agents where the vault is
 haryx brain workflow add reading-synthesis     # a workflow your agents follow (then: apply)
+haryx brain workflow schedule weekly-review --provider claude --repeat weekly --day mon --at 08:00
 haryx brain doctor                 # git, git-lfs, sign-in, remote, Obsidian
 haryx brain move <folder>          # use another folder: an empty one, or a copy of the vault
 haryx brain disconnect             # stop syncing on this machine; your notes stay
@@ -800,7 +801,10 @@ haryx brain notion connect --token - --root <link>   # keep the vault and a Noti
       <code>haryx brain workflow apply &lt;name&gt;</code> there, and a later change waits until you apply it again.
       <code>haryx brain workflow generate --provider claude --name &lt;name&gt; "&lt;what it should do&gt;"</code> drafts
       one in your vault's own conventions with Claude Code or Codex, running read-only; your notes are sent to its
-      provider.
+      provider. An applied workflow can also run by itself, every day, every week or every few hours
+      (<code>haryx brain workflow schedule</code>, or <strong>Schedule…</strong> in the apps): the agent runs read-only in
+      the background sync and HaryX saves its answer as a new note in <code>inbox/</code> for you to act on.
+      <code>haryx brain workflow run &lt;name&gt;</code> runs one now.
     </li>
     <li>
       <strong>Notion.</strong> The whole vault and a Notion page stay in step both ways, so you

@@ -69,6 +69,7 @@ pub fn task_xml(job: &Job, exe: &Path, env: &[(String, String)], start: &str) ->
     let args: Vec<String> = arguments(job, env).iter().map(|a| quote_arg(a)).collect();
     let args = escape(&args.join(" "));
     let minutes = job.interval_s.div_ceil(60).max(1);
+    let limit = job.time_limit_min;
     let description = escape(job.description);
     let task_name = escape(job.task_name);
     format!(
@@ -110,7 +111,7 @@ pub fn task_xml(job: &Job, exe: &Path, env: &[(String, String)], start: &str) ->
     <AllowStartOnDemand>true</AllowStartOnDemand>
     <Enabled>true</Enabled>
     <Hidden>true</Hidden>
-    <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>
+    <ExecutionTimeLimit>PT{limit}M</ExecutionTimeLimit>
     <Priority>7</Priority>
   </Settings>
   <Actions Context="Author">

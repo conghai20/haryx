@@ -76,6 +76,8 @@ export const api = {
   brainOpenNote: (note: string) => invoke<void>("brain_open_note", { note }),
   /** Kills the running `workflow generate`'s CLI process. */
   brainGenerateCancel: () => invoke<void>("brain_generate_cancel"),
+  /** Kills the running `workflow run`'s CLI process; no note is saved. */
+  brainWorkflowRunCancel: () => invoke<void>("brain_workflow_run_cancel"),
   brainOpenRepo: () => invoke<void>("brain_open_repo"),
   updateSet: (opts: { mode?: UpdateMode; skip?: string }) =>
     invoke<void>("update_set", { mode: opts.mode ?? null, skip: opts.skip ?? null }),

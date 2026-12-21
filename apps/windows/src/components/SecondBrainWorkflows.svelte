@@ -22,10 +22,14 @@
   import MenuButton, { type MenuSection } from "./MenuButton.svelte";
   import CreateWorkflowDialog from "./CreateWorkflowDialog.svelte";
   import WorkflowReviewDialog from "./WorkflowReviewDialog.svelte";
+  import WorkflowRunRows from "./WorkflowRunRows.svelte";
+  import { RUN_NOTE } from "../lib/brainWorkflowRuns";
 
   let list = $state<WorkflowList | null>(null);
   let reviewing = $state<Workflow | null>(null);
   let creating = $state(false);
+  // The workflow being run now (long; one at a time), so the other Run now buttons wait.
+  let running = $state<string | null>(null);
   // The last failed action, shown under the rows; cleared by the next action.
   let actionError = $state<string | null>(null);
   const busyTitle = $derived(brain.busy ? BUSY_TITLE : undefined);
@@ -89,8 +93,11 @@
       {:else if w.state === "changed"}
         <button disabled={!!brain.busy} title={busyTitle} onclick={() => (reviewing = w)}>Review…</button>
       {/if}
-      <MenuButton sections={menu(w)} label="⋯" ariaLabel={`More for ${w.name}`} title={busyTitle} disabled={!!brain.busy} />
+      <MenuButton sections={menu(w)} label="⋯" ariaLabel={`More for ${w.name}`} title={busyTitle} disabled={!!brain.busy || running === w.name} />
     </Setting>
+    {#if w.state === "applied"}
+      <WorkflowRunRows workflow={w} providers={list.providers} backgroundOn={brain.status?.schedule === "on"} {running} onrunning={(n) => (running = n)} ondone={load} />
+    {/if}
   {:else}
     {#if firstPreset}
       <Setting label="No workflows yet" caption={`Start with ${firstPreset.title}: ${firstPreset.description}`}>
@@ -112,7 +119,7 @@
   </div>
 {/if}
 <!-- The section's footer note, under its last row (DESIGN.md "Settings Row"), as on macOS. -->
-<p class="settings-note caption secondary">{SECTION_NOTE}</p>
+<p class="settings-note caption secondary">{SECTION_NOTE}{#if list?.workflows.some((w) => w.state === "applied")} {RUN_NOTE}{/if}</p>
 
 {#if creating}
   <CreateWorkflowDialog providers={ready} existing={(list?.workflows ?? []).map((w) => w.name)} onclose={() => (creating = false)} ondone={load} />

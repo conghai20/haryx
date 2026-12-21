@@ -83,8 +83,10 @@ Workflows: steps your AI agents follow in the vault (`_workflows/<name>/SKILL.md
 once applied on each machine), starting with **reading synthesis** (is an article worth keeping,
 what it adds, what it contradicts, which knowledge notes it connects to, and merging several into
 knowledge), and drafting one from a description with Claude Code or Codex running read-only in the
-vault. Shipped in 0.6.0. Later: Gemini CLI, Antigravity, Grok, Copilot and Kiro as drafters once each has a verified
-read-only run; HaryX running a workflow on a schedule. Plan:
+vault. Shipped in 0.6.0. Scheduled runs (daily, weekly or every N hours, read-only, the answer
+saved as a note in `inbox/`) shipped in 0.6.1. Later: Gemini CLI, Antigravity, Grok, Copilot and
+Kiro as drafters and runners once each has a verified read-only run; a workflow that may edit
+notes by itself. Plan:
 [second-brain-workflows-plan.md](second-brain-workflows-plan.md).
 
 ## One AI dashboard for every provider

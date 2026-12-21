@@ -13,6 +13,16 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ### Added
 
+- Second brain: scheduled workflows. An applied workflow can run by itself on this machine every
+  day at a time, every week on a day at a time, or every 1 to 24 hours, with Claude Code or Codex.
+  The background sync runs one that is due; the agent runs read-only, as for **Create with AI**,
+  and follows the copy approved on this machine. HaryX saves its answer as a new note in `inbox/`
+  (`YYYY-MM-DD <workflow> <machine>.md`, with `type: workflow-run`), which the next sync commits. A run by
+  hand: `haryx brain workflow run <name>`, or **Run now** in both apps. CLI:
+  `haryx brain workflow schedule <name> --provider claude --repeat weekly --day mon --at 08:00`,
+  `--repeat daily --at HH:MM`, `--repeat hours --hours N`, `--off`. `brain workflow list --json`
+  gains `schedule`, `nextRun` and `lastRun` per workflow. Both apps set the schedule per workflow
+  and show the next and last run. Windows: the background sync task may now run up to 20 minutes.
 - CI secrets (`haryx ai ci`, and **Automate › CI secrets** in the macOS and Windows apps): keep a
   GitHub Actions secret (`CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_API_KEY` for an API key) filled
   with the setup-token account that has the most quota left, optionally only within a group, or

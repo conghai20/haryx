@@ -66,10 +66,10 @@ const GROUPS: { title: string; lines: Line[] }[] = [
       },
       {
         shape: "swap",
-        say: "Keep your Grok, GitHub Copilot and Zed accounts.",
+        say: "Keep your Grok, GitHub Copilot, Zed and Kiro accounts.",
         caption:
-          "HaryX swaps the one sign-in each tool keeps. Grok's credits and Copilot's premium requests per month, with opt-in auto-switch; Zed is quit, switched and reopened.",
-        cmd: ["haryx ai --provider copilot switch work", "haryx ai --provider zed switch me --reopen"],
+          "HaryX swaps the one sign-in each tool keeps. Grok's credits, Copilot's premium requests and Kiro's credits per month, with opt-in auto-switch; Zed and Kiro are quit, switched and reopened, and one Kiro account moves the Kiro IDE and kiro-cli together.",
+        cmd: ["haryx ai --provider copilot switch work", "haryx ai --provider kiro switch me --reopen"],
         coming: !SWAP_RELEASED,
       },
     ],
@@ -95,7 +95,7 @@ const GROUPS: { title: string; lines: Line[] }[] = [
         shape: "brain",
         say: "Keep a second brain in sync on every machine, and in Notion.",
         caption:
-          "An Obsidian vault in a private GitHub repository, synced every two minutes, with conflicts held back until you fix them and a skill that tells your AI agents where your notes are. Connect Notion and the same notes are there too, both ways, so write in whichever you like.",
+          "An Obsidian vault in a private GitHub repository, synced every two minutes, with conflicts held back until you fix them and a skill that tells your AI agents where your notes are. Connect Notion and the same notes are there too, both ways, so write in whichever you like. Workflows give your agents steps to follow in the vault, such as reading synthesis, or one Claude Code or Codex drafts from your description.",
         cmd: ["haryx brain init \"~/Documents/Notes\" --repo you/second-brain", "haryx brain notion connect --token - --root <page link>"],
       },
       {

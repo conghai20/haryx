@@ -60,6 +60,7 @@ const SHIPPED: readonly Stop[] = [
   { title: "HaryX account and sync", line: "Sign in with a WeCoAp ID and sync between your machines, end-to-end encrypted." },
   { title: "HaryX web", line: "Your Claude readings, usage, profiles and machines from any browser, unlocked only in your tab." },
   { title: "Teams", line: "A team admin shares token accounts with members, encrypted end to end to each of them." },
+  { title: "More account mail", line: "A security mail when a new sign-in first uploads sync data, privacy receipts, and opt-in mail when a new version is out." },
   { title: "More ways to install", line: "Homebrew, crates.io, PyPI and npm, beside the install scripts." },
   { title: "Google accounts", line: "Gemini CLI and Antigravity CLI accounts, with quota per model." },
   { title: "Every coding agent", line: "Install skills from repositories, compare local copies and share skills and MCP servers across agents." },
@@ -73,7 +74,9 @@ const SHIPPED: readonly Stop[] = [
 // Shipped is one summary row; the full list sits behind a disclosure so Next and Later stay in view.
 const SHIPPED_SUMMARY: Stop = {
   title: release ? `Everything up to HaryX ${release.version}` : "Everything released so far",
-  line: SWAP_RELEASED
+  line: KIRO_RELEASED
+    ? "The CLI, the macOS and Windows apps, HaryX web, sync, teams, setup profiles, usage history, a second brain, and Google, Codex, Grok, Copilot, Zed and Kiro accounts."
+    : SWAP_RELEASED
     ? "The CLI, the macOS and Windows apps, HaryX web, sync, teams, setup profiles, usage history, and Google, Codex, Grok, Copilot and Zed accounts."
     : CODEX_RELEASED
     ? "The CLI, the macOS and Windows apps, HaryX web, sync, teams, setup profiles, usage history, and Google and Codex accounts."
@@ -91,7 +94,6 @@ const GROUPS: readonly Group[] = [
       ...(KIRO_RELEASED ? [] : [{ ...KIRO, line: `Built; in the next release. ${KIRO.line}` }]),
       ...(WORKFLOWS_RELEASED ? [] : [{ ...WORKFLOWS, line: `Built; in the next release. ${WORKFLOWS.line}` }]),
       { title: "winget", line: "HaryX for Windows in the winget catalog." },
-      { title: "More account mail", line: "Built; in the next release. A security mail when a new sign-in first uploads sync data, privacy receipts, and opt-in mail when a new version is out." },
     ],
   },
   {

@@ -260,6 +260,37 @@ fn token_accounts_arrive_working_and_a_removal_here_is_respected() {
 }
 
 #[test]
+fn the_token_set_last_wins_whatever_else_changed_since() {
+    let w = World::new();
+    let (a, b) = (Machine::new(sample()), Machine::new(sample()));
+    w.unlock(&a);
+    w.unlock(&b);
+    let email = Some("ci@example.com");
+    let (old, new) = ("sk-ant-oat01-old-token", "sk-ant-oat01-new-token");
+    let tick = || std::thread::sleep(std::time::Duration::from_millis(1100));
+    a.sw.store_token_account(old, email, None, true).unwrap();
+    tick();
+    b.sw.store_token_account(new, email, None, true).unwrap();
+    tick();
+    // Something unrelated rewrites A's account file after B set its token.
+    let seq = a.sw.sequence_file().to_owned();
+    std::fs::write(&seq, std::fs::read(&seq).unwrap()).unwrap();
+
+    w.sync(&b);
+    w.sync(&a);
+    w.sync(&b);
+    for m in [&a, &b] {
+        let token = sources::read_accounts(&m.sw)
+            .unwrap()
+            .0
+            .iter()
+            .find(|acc| acc.email == "ci@example.com")
+            .and_then(|acc| sources::token_of(&m.sw, acc));
+        assert_eq!(token.as_deref(), Some(new), "the token set last wins");
+    }
+}
+
+#[test]
 fn browser_logins_never_reach_the_server() {
     let w = World::new();
     let a = Machine::new(sample());

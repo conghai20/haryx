@@ -9,7 +9,7 @@ use log::info;
 use serde_json::{Map, Value, json};
 
 use super::merge::TokenHome;
-use super::{JsonObject, Switcher, set_active_account};
+use super::{JsonObject, Switcher, TOKEN_SET_AT, set_active_account};
 use crate::credentials::looks_like_api_key;
 use crate::error::{Error, Result};
 use crate::mappings::MappingStore;
@@ -160,6 +160,11 @@ pub fn token_format_problem(token: &str) -> Option<&'static str> {
         "Not a setup token or API key: expected sk-ant-oat01-… (from `claude setup-token`) or \
          sk-ant-api03-….",
     )
+}
+
+/// [`TOKEN_SET_AT`]'s value for a token stored now.
+fn token_set_now() -> i64 {
+    jiff::Timestamp::now().as_second()
 }
 
 /// What [`Switcher::store_token_account`] stored.
@@ -614,6 +619,13 @@ impl Switcher {
             self.write_account_credentials(&num, &email, &credentials)?;
             self.write_account_config(&num, &email, &config)?;
             self.clear_dead(&num, &email, "");
+            if let Some(rec) = seq
+                .get_mut("accounts")
+                .and_then(|a| a.get_mut(&num))
+                .and_then(Value::as_object_mut)
+            {
+                rec.insert(TOKEN_SET_AT.into(), json!(token_set_now()));
+            }
             seq.insert("lastUpdated".into(), json!(get_timestamp()));
             self.write_json(&self.sequence_file, &seq)?;
             info!("Updated {kind_label} for account {num}: {email}");
@@ -653,6 +665,7 @@ impl Switcher {
         record.insert("organizationUuid".into(), json!(""));
         record.insert("organizationName".into(), json!(""));
         record.insert("added".into(), json!(get_timestamp()));
+        record.insert(TOKEN_SET_AT.into(), json!(token_set_now()));
         if is_api_key {
             record.insert("kind".into(), json!("api_key"));
         }

@@ -602,6 +602,11 @@ impl Switcher {
 /// bridge reads it to tell a session's reading taken before the switch from one taken after.
 pub const SWITCHED_AT: &str = "switchedAt";
 
+/// Account record key: when this machine last stored the account's setup token or API key (Unix
+/// seconds). Sync settles two machines' different tokens by it: the one set last wins. A record
+/// from before it existed reads as 0, older than any token set since.
+pub const TOKEN_SET_AT: &str = "tokenSetAt";
+
 /// Make slot `num` the active account of `data` and stamp `lastUpdated`; stamp [`SWITCHED_AT`]
 /// too when that changes the active account.
 pub(crate) fn set_active_account(data: &mut JsonObject, num: i64) {

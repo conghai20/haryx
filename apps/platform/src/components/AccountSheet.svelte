@@ -8,14 +8,15 @@
   import Mascot from "./Mascot.svelte";
   import WeekTide from "./WeekTide.svelte";
   import { clock } from "../lib/clock.svelte";
-  import { ago, fillOf, type AccountOverview } from "../lib/overview";
+  import { ago, fillOf, isStale, type AccountOverview } from "../lib/overview";
   import { aggregate, monthsOf, normEmail } from "../lib/usagestats";
   import { machineName, vault } from "../lib/vault.svelte";
 
-  let { account, onClose }: { account: AccountOverview | null; onClose: () => void } = $props();
+  // isLast: the account read most recently, whose staffs fill cyan while its reading is fresh.
+  let { account, isLast = false, onClose }: { account: AccountOverview | null; isLast?: boolean; onClose: () => void } = $props();
 
   const pct = (v: number | null) => (v === null ? "No reading" : `${Math.round(v)}%`);
-  const tone = (v: number | null) => (fillOf(v) === "red" ? "text-red-text" : fillOf(v) === "amber" ? "text-amber-text" : "");
+  const tone = (v: number | null, stale = false) => (stale ? "text-ink-3" : fillOf(v) === "red" ? "text-red-text" : fillOf(v) === "amber" ? "text-amber-text" : "");
   const month = $derived(vault.synced ? (monthsOf(vault.synced.usage)[0] ?? null) : null);
   const tokens = $derived.by(() => {
     if (!account || !vault.synced || !month) return null;
@@ -41,17 +42,18 @@
 
       <div class="grid gap-8 px-6 py-8 sm:px-8">
         {#if r}
+          {@const stale = isStale(r.at, clock.now)}
           <section class="grid gap-6" aria-labelledby="sheet-readings">
             <h3 id="sheet-readings" class="sr-only">Newest readings</h3>
             <div class="grid gap-2">
-              <div class="flex items-baseline justify-between"><span class="text-ink-2 text-sm">5-hour window</span><span class="figure text-[32px] {tone(r.fiveHourPct)}">{pct(r.fiveHourPct)}</span></div>
-              <TideStaff pct={r.fiveHourPct} size="lg" label="5-hour window, {pct(r.fiveHourPct)}" />
+              <div class="flex items-baseline justify-between"><span class="text-ink-2 text-sm">5-hour window</span><span class="figure text-[32px] {tone(r.fiveHourPct, stale)}">{pct(r.fiveHourPct)}</span></div>
+              <TideStaff pct={r.fiveHourPct} size="lg" live={isLast && !stale} label="5-hour window, {pct(r.fiveHourPct)}" />
             </div>
             <div class="grid gap-2">
-              <div class="flex items-baseline justify-between"><span class="text-ink-2 text-sm">Week</span><span class="figure text-[32px] {tone(r.sevenDayPct)}">{pct(r.sevenDayPct)}</span></div>
-              <TideStaff pct={r.sevenDayPct} size="md" label="Week, {pct(r.sevenDayPct)}" />
+              <div class="flex items-baseline justify-between"><span class="text-ink-2 text-sm">Week</span><span class="figure text-[32px] {tone(r.sevenDayPct, stale)}">{pct(r.sevenDayPct)}</span></div>
+              <TideStaff pct={r.sevenDayPct} size="md" live={isLast && !stale} label="Week, {pct(r.sevenDayPct)}" />
             </div>
-            <p class="text-ink-3 text-sm">Read <time datetime={new Date(r.at * 1000).toISOString()}>{ago(r.at, clock.now)}</time> on {machineName(r.machineId, vault.machines)}.</p>
+            <p class="text-ink-3 text-sm">{#if stale}<span class="text-ink-2 font-medium">Stale</span> · read{:else}Read{/if} <time datetime={new Date(r.at * 1000).toISOString()}>{ago(r.at, clock.now)}</time> on {machineName(r.machineId, vault.machines)}.</p>
           </section>
         {:else}
           <p class="text-ink-2">No machine has synced a reading for this account yet.</p>

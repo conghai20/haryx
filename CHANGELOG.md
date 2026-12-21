@@ -11,6 +11,12 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Fixed
+
+- HaryX web: on a phone the import and push commands could push the page wider than the screen;
+  each command now scrolls inside its own field. Web only: the CLI has no UI, and the apps lay
+  their commands out natively.
+
 ## [0.6.0] - 2026-12-21
 
 ### Added
@@ -53,6 +59,12 @@ cannot be released without one. Sections, in this order, only when they have ent
   `_templates/`) before the `inbox/` default, and every sync brings an older machine's copy of the
   skill up to date. A skill copied (not linked) into an agent's folder carries a `.haryx-skill`
   marker, so a later change of text no longer leaves it looking like someone else's skill.
+- HaryX web: the account sheet greys a reading older than a day and starts its read line with
+  "Stale", as the account rows do, and colours the last-used account's bars cyan while its
+  reading is fresh. Accounts explains what the 5-hour and week figures measure, Privacy names the
+  privacy policy by its date instead of "policy of 2026-11-01", and Usage marks days with quota
+  readings but no tokens with a dash and says what the "Not attributed to an account" row is. Web
+  only: the macOS and Windows apps fetch usage themselves and already say how old it is.
 
 ### Fixed
 

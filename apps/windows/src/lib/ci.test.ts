@@ -11,6 +11,10 @@ import {
   parseCiStatus,
   parseCiSync,
   placeText,
+  forgeName,
+  idForge,
+  removedText,
+  targetText,
   syncSummary,
   tokenAccounts,
 } from "./ci";
@@ -31,6 +35,8 @@ describe("parseCiStatus", () => {
       pushedAccount: "b@example.com",
       lastError: null,
     });
+    expect(app!.forge).toBe("github");
+    expect(site).toMatchObject({ forge: "gitlab", repo: "acme/web/site" });
     expect(site).toMatchObject({ environment: "prod", account: "api-key-3@token.local", lastError: "HTTP 404: Not Found" });
     expect(status!.accounts.map((a) => [a.number, a.credential, a.headroom])).toEqual([
       ["1", "setup_token", 3],
@@ -59,7 +65,7 @@ describe("parseCiSync", () => {
     expect(sync.results).toEqual([
       { target: "acme/app:CLAUDE_CODE_OAUTH_TOKEN", result: "pushed", account: "b@example.com", previous: "a@example.com", error: null },
       {
-        target: "acme/site@prod:ANTHROPIC_API_KEY",
+        target: "gitlab:acme/web/site@prod:ANTHROPIC_API_KEY",
         result: "failed",
         account: "api-key-3@token.local",
         previous: null,
@@ -84,7 +90,7 @@ describe("words", () => {
     expect(followText({ account: null, group: "ci" })).toBe("Group ci");
     expect(followText({ account: "a@example.com", group: null })).toBe("Pinned to a@example.com");
     expect(placeText(status.targets[0]!)).toBe("acme/app");
-    expect(placeText(status.targets[1]!)).toBe("acme/site · prod");
+    expect(placeText(status.targets[1]!)).toBe("GitLab acme/web/site, environment scope prod");
   });
 
   it("lists enabled token accounts, their groups and their headroom", () => {
@@ -103,7 +109,7 @@ describe("words", () => {
     const sync = parseCiSync(ciSync)!;
     expect(syncSummary(sync)).toBe("1 pushed, 1 failed");
     expect(syncSummary({ results: [], added: null })).toBe("No targets to sync");
-    expect(firstFailure(sync)).toBe("acme/site@prod:ANTHROPIC_API_KEY: HTTP 404: Not Found");
+    expect(firstFailure(sync)).toBe("GitLab acme/web/site@prod:ANTHROPIC_API_KEY: HTTP 404: Not Found");
   });
 
   it("reads the backend's failure envelope", () => {
@@ -113,5 +119,38 @@ describe("words", () => {
       message: "Enter the repository as OWNER/REPO.",
     });
     expect(ciFailure(ciSync)).toBeNull();
+  });
+});
+
+describe("forge", () => {
+  const target = (extra: Record<string, unknown>) => parseCiStatus({ targets: [{ repo: "acme/app", ...extra }] })!.targets[0]!;
+
+  it("reads the forge, and falls back to the id when an older CLI prints none", () => {
+    expect(target({ id: "acme/app:K", forge: "gitlab" }).forge).toBe("gitlab");
+    expect(target({ id: "acme/app:K" }).forge).toBe("github");
+    expect(target({ id: "gitlab:acme/app:K" }).forge).toBe("gitlab");
+    expect(target({ id: "acme/app:K", forge: "bitbucket" }).forge).toBe("github");
+    expect(idForge("gitlab:acme/backend/api@review/*:KEY")).toBe("gitlab");
+    expect(idForge("acme/app@prod:KEY")).toBe("github");
+    expect(targetText("gitlab:acme/backend/api@review/*:KEY")).toBe("GitLab acme/backend/api@review/*:KEY");
+    expect(targetText("acme/app@prod:KEY")).toBe("acme/app@prod:KEY");
+  });
+
+  it("names each forge", () => {
+    expect(forgeName("github")).toBe("GitHub");
+    expect(forgeName("gitlab")).toBe("GitLab");
+  });
+
+  it("labels a GitLab target with its project and environment scope", () => {
+    expect(placeText({ forge: "gitlab", repo: "acme/backend/api", environment: "review/*" })).toBe(
+      "GitLab acme/backend/api, environment scope review/*",
+    );
+    expect(placeText({ forge: "gitlab", repo: "acme/backend/api", environment: null })).toBe("GitLab acme/backend/api");
+    expect(placeText({ forge: "github", repo: "acme/site", environment: "prod" })).toBe("acme/site · prod");
+  });
+
+  it("says where a removed secret is", () => {
+    expect(removedText({ forge: "gitlab", repo: "acme/web/site" }, true)).toBe("Removed acme/web/site and deleted its secret on GitLab");
+    expect(removedText({ forge: "github", repo: "acme/app" }, false)).toBe("Removed acme/app; the secret stays on GitHub");
   });
 });

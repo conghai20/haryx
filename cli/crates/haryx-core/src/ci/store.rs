@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use super::forge::Forge;
 use super::{API_KEY_SECRET, OAUTH_SECRET};
 use crate::error::{Error, Result};
 use crate::fsutil::{WriteOptions, atomic_write_text};
@@ -14,9 +15,6 @@ pub const STATE_FILE: &str = "ci.json";
 pub const LOCK_FILE: &str = "ci.lock";
 const SCHEMA_VERSION: i64 = 1;
 const LOCK_TIMEOUT: Duration = Duration::from_secs(90);
-/// GitHub's limits: owner 39 characters, repository 100, secret name 255, environment 255.
-const MAX_REPO_PART: usize = 100;
-const MAX_NAME: usize = 255;
 
 /// What was last pushed to a target.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,13 +27,17 @@ pub struct Pushed {
     pub at: String,
 }
 
-/// One GitHub Actions secret HaryX keeps filled.
+/// One GitHub Actions secret or GitLab CI/CD variable HaryX keeps filled.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
-    /// `owner/name`.
+    /// Where the secret lives; GitHub when absent, as in files written before GitLab support.
+    #[serde(default, skip_serializing_if = "Forge::is_github")]
+    pub forge: Forge,
+    /// `owner/name` (GitLab: `group/sub/project`).
     pub repo: String,
-    /// A deployment environment's secret instead of a repository secret.
+    /// A deployment environment's secret (GitLab: an environment scope) instead of one for the
+    /// whole repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub environment: Option<String>,
     /// The secret's name, upper case.
@@ -55,11 +57,16 @@ pub struct Target {
 }
 
 impl Target {
-    /// `owner/name:SECRET`, or `owner/name@environment:SECRET`: unique per store.
+    /// `owner/name:SECRET`, or `owner/name@environment:SECRET`, with `gitlab:` in front for a
+    /// GitLab variable: unique per store.
     pub fn id(&self) -> String {
+        let forge = match self.forge {
+            Forge::Github => "",
+            Forge::Gitlab => "gitlab:",
+        };
         match &self.environment {
-            Some(env) => format!("{}@{env}:{}", self.repo, self.secret),
-            None => format!("{}:{}", self.repo, self.secret),
+            Some(env) => format!("{forge}{}@{env}:{}", self.repo, self.secret),
+            None => format!("{forge}{}:{}", self.repo, self.secret),
         }
     }
 
@@ -144,14 +151,15 @@ fn read(path: &Path) -> Result<Vec<Target>> {
     }
 }
 
-/// A target read from disk must hold the same names `add` accepts: they become `gh` arguments.
+/// A target read from disk must hold the same names `add` accepts: they become `gh` and `glab` arguments.
 fn check_target(target: &Target) -> Result<()> {
     let bad = |why: Error| Error::Config(format!("{STATE_FILE} holds a bad target: {why}"));
     let same = |got: String, want: &str| got == want;
-    let repo_ok = normalize_repo(&target.repo).map_err(bad)?;
-    let secret_ok = normalize_secret_name(&target.secret).map_err(bad)?;
+    let forge = target.forge;
+    let repo_ok = forge.normalize_repo(&target.repo).map_err(bad)?;
+    let secret_ok = forge.normalize_secret_name(&target.secret).map_err(bad)?;
     let env_ok = match &target.environment {
-        Some(env) => same(normalize_environment(env).map_err(bad)?, env),
+        Some(env) => same(forge.normalize_environment(env).map_err(bad)?, env),
         None => true,
     };
     if same(repo_ok, &target.repo) && same(secret_ok, &target.secret) && env_ok {
@@ -162,78 +170,6 @@ fn check_target(target: &Target) -> Result<()> {
             target.id()
         )))
     }
-}
-
-fn is_repo_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')
-}
-
-/// `owner/name` from what a user may paste: `owner/name`, `https://github.com/owner/name`, with or
-/// without `.git` or a trailing slash.
-pub fn normalize_repo(input: &str) -> Result<String> {
-    let text = input.trim();
-    let text = [
-        "https://github.com/",
-        "http://github.com/",
-        "github.com/",
-        "git@github.com:",
-    ]
-    .iter()
-    .find_map(|prefix| text.strip_prefix(prefix))
-    .unwrap_or(text);
-    let text = text.trim_end_matches('/');
-    let text = text.strip_suffix(".git").unwrap_or(text);
-    let invalid = || {
-        Error::Validation(format!(
-            "'{input}' is not a GitHub repository: use owner/name, e.g. acme/api"
-        ))
-    };
-    let (owner, name) = text.split_once('/').ok_or_else(invalid)?;
-    let part_ok = |part: &str| {
-        !part.is_empty()
-            && part.len() <= MAX_REPO_PART
-            && !part.starts_with(['-', '.'])
-            && part.chars().all(is_repo_char)
-    };
-    if !part_ok(owner) || !part_ok(name) || name == ".." {
-        return Err(invalid());
-    }
-    Ok(format!("{owner}/{name}"))
-}
-
-/// A secret name GitHub accepts, upper-cased as GitHub stores it: letters, digits and `_`, not
-/// starting with a digit or `GITHUB_`.
-pub fn normalize_secret_name(input: &str) -> Result<String> {
-    let name = input.trim().to_ascii_uppercase();
-    let valid = !name.is_empty()
-        && name.len() <= MAX_NAME
-        && !name.starts_with(|c: char| c.is_ascii_digit())
-        && !name.starts_with("GITHUB_")
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if !valid {
-        return Err(Error::Validation(format!(
-            "'{input}' is not a secret name GitHub accepts: letters, digits and _, not starting \
-             with a digit or GITHUB_"
-        )));
-    }
-    Ok(name)
-}
-
-/// A deployment environment name: printable, no leading `-`, at most 255 characters.
-pub fn normalize_environment(input: &str) -> Result<String> {
-    let name = input.trim();
-    let valid = !name.is_empty()
-        && name.len() <= MAX_NAME
-        && !name.starts_with('-')
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' '));
-    if !valid {
-        return Err(Error::Validation(format!(
-            "'{input}' is not an environment name: letters, digits, space, - _ and ."
-        )));
-    }
-    Ok(name.to_owned())
 }
 
 /// The secret claude-code-action reads for this kind of token.

@@ -1,6 +1,7 @@
 // CI secrets (`haryx ai ci`): the shapes `ai ci status --json` and `ai ci sync|add --json` print
 // (contracts: packages/contracts/haryx/ci-status.json, ci-sync.json), read defensively, and the words
-// the pane shows for them. Tokens never appear here: the CLI keeps them and pushes through `gh`.
+// the pane shows for them. Tokens never appear here: the CLI keeps them and pushes through `gh` (GitHub)
+// or `glab` (GitLab).
 
 /** One `haryx ai ci` command, checked and turned into argv in the backend (`src-tauri/src/ci.rs`). */
 export type CiAction =
@@ -13,14 +14,22 @@ export type CiAction =
       account?: string | null;
       group?: string | null;
       noPush?: boolean;
+      /** A GitLab CI/CD variable instead of a GitHub Actions secret. */
+      gitlab?: boolean;
     }
   | { action: "remove"; target: string; deleteSecret?: boolean }
   | { action: "sync"; target?: string | null; force?: boolean };
 
+/** Where a secret lives: a GitHub Actions secret or a GitLab CI/CD variable. */
+export type CiForge = "github" | "gitlab";
+
 export interface CiTarget {
-  /** `owner/repo[@env]:SECRET`. */
+  /** `owner/repo[@env]:SECRET`, or `gitlab:group/project[@scope]:KEY` on GitLab. */
   id: string;
+  forge: CiForge;
+  /** GitLab: `group/project`, groups may nest. */
   repo: string;
+  /** GitLab: an environment scope, which may hold wildcards (`review/*`). */
   environment: string | null;
   secret: string;
   /** Pinned account's email; null when it follows the best account. */
@@ -88,6 +97,17 @@ export function ciFailure(v: unknown): CiFailure | null {
   return { ok: false, code: str(o.code) ?? "local", message: str(o.message) ?? "" };
 }
 
+/** The target's forge; an older CLI prints none, and then only GitHub targets existed. */
+function parseForge(v: unknown, id: string): CiForge {
+  if (v === "gitlab" || v === "github") return v;
+  return idForge(id);
+}
+
+/** The forge a target id names: GitLab ids start with `gitlab:`. */
+export function idForge(id: string): CiForge {
+  return id.startsWith("gitlab:") ? "gitlab" : "github";
+}
+
 function parseTarget(v: unknown): CiTarget | null {
   const o = obj(v);
   const id = str(o.id);
@@ -95,6 +115,7 @@ function parseTarget(v: unknown): CiTarget | null {
   if (!id || !repo) return null;
   return {
     id,
+    forge: parseForge(o.forge, id),
     repo,
     environment: str(o.environment),
     secret: str(o.secret) ?? DEFAULT_SECRET,
@@ -154,9 +175,29 @@ export function followText(t: Pick<CiTarget, "account" | "group">): string {
   return "Most quota left";
 }
 
-/** Where the secret lives, without its name: `acme/app`, `acme/site · prod`. */
-export function placeText(t: Pick<CiTarget, "repo" | "environment">): string {
+/** "GitHub" or "GitLab". */
+export function forgeName(forge: CiForge): string {
+  return forge === "gitlab" ? "GitLab" : "GitHub";
+}
+
+/**
+ * Where the secret lives, without its name: `acme/app`, `acme/site · prod`, and on GitLab
+ * `GitLab acme/backend/api, environment scope review/*`.
+ */
+export function placeText(t: Pick<CiTarget, "repo" | "environment"> & { forge?: CiForge }): string {
+  if (t.forge === "gitlab") {
+    const project = `GitLab ${t.repo}`;
+    return t.environment ? `${project}, environment scope ${t.environment}` : project;
+  }
   return t.environment ? `${t.repo} · ${t.environment}` : t.repo;
+}
+
+/** The flash after a remove: "Removed acme/app; the secret stays on GitHub". */
+export function removedText(t: Pick<CiTarget, "repo" | "forge">, deleteSecret: boolean): string {
+  const host = forgeName(t.forge);
+  return deleteSecret
+    ? `Removed ${t.repo} and deleted its secret on ${host}`
+    : `Removed ${t.repo}; the secret stays on ${host}`;
 }
 
 /** The token accounts a secret can carry, in the CLI's order: setup tokens and API keys, enabled. */
@@ -197,5 +238,10 @@ export function syncSummary(sync: CiSync): string {
 /** The first failure's words, for the flash after an action. */
 export function firstFailure(sync: CiSync): string | null {
   const failed = sync.results.find((r) => r.result === "failed");
-  return failed ? `${failed.target}: ${failed.error ?? "the push failed"}` : null;
+  return failed ? `${targetText(failed.target)}: ${failed.error ?? "the push failed"}` : null;
+}
+
+/** A target id as people read it: `gitlab:acme/api@prod:KEY` becomes `GitLab acme/api@prod:KEY`. */
+export function targetText(id: string): string {
+  return idForge(id) === "gitlab" ? `GitLab ${id.slice("gitlab:".length)}` : id;
 }

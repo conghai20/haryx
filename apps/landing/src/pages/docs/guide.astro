@@ -4,7 +4,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 import Cmd from "../../components/Cmd.astro";
 import { MAC_INSTALL, WIN_INSTALL } from "../../lib/install";
 import { RELEASES_URL } from "../../lib/release";
-import { CI_SECRETS_RELEASED, CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED, WORKFLOWS_RELEASED } from "../../lib/providers";
+import { CI_GITLAB_RELEASED, CI_SECRETS_RELEASED, CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED, WORKFLOWS_RELEASED } from "../../lib/providers";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const doc = (path: string) => `${base}docs/${path}`;
@@ -520,7 +520,8 @@ haryx ai ci add acme/app --group ci      # choose only among accounts in group "
 haryx ai ci add acme/site --env prod --account 3   # pin one account; an API key goes to ANTHROPIC_API_KEY
 haryx ai ci status
 haryx ai ci sync                         # move secrets whose account runs low
-haryx ai ci remove acme/app              # add --delete-secret to delete it on GitHub too`} />
+haryx ai ci remove acme/app              # add --delete-secret to delete it on GitHub too
+haryx ai ci add --gitlab acme/backend/api --env 'review/*'   # a GitLab CI/CD variable`} />
   <p>
     Keeps a GitHub Actions secret, the one <code>anthropics/claude-code-action</code> reads, filled with one of your
     setup-token accounts, and moves it to the account with the most quota left when the one it holds passes its
@@ -530,7 +531,15 @@ haryx ai ci remove acme/app              # add --delete-secret to delete it on G
     refused, because their tokens change on refresh. API keys have no quota window, so they are pinned to one target.
   </p>
   <p>
-    A sync with nothing to change does not contact GitHub. The apps run it every 5 minutes while you have targets,
+    <strong>GitLab</strong>{!CI_GITLAB_RELEASED && <span class="badge">In the next release</span>}: add
+    <code>--gitlab</code> (a gitlab.com URL implies it). HaryX keeps a masked, raw CI/CD variable filled through the
+    GitLab CLI: sign in with <code>glab auth login</code> first. The project may sit in nested groups
+    (<code>acme/backend/api</code>), <code>--env</code> takes an environment scope (<code>*</code>,
+    <code>production</code>, <code>review/*</code>), and the variable keeps the case you give it. GitLab target ids start
+    with <code>gitlab:</code>; use that id with <code>remove</code> and <code>sync</code>.
+  </p>
+  <p>
+    A sync with nothing to change does not contact GitHub or GitLab. The apps run it every 5 minutes while you have targets,
     under <strong>Automate › CI secrets</strong>, and post a notification when a secret moves to another account.
     Without the apps, run <code>haryx ai ci sync</code> from cron on a machine that stays on.
   </p>

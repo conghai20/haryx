@@ -17,6 +17,7 @@ fn account(num: &str, email: &str, headroom: Option<f64>) -> TokenAccount {
 
 fn target(account: Option<&str>) -> Target {
     Target {
+        forge: Forge::Github,
         repo: "acme/api".into(),
         environment: None,
         secret: OAUTH_SECRET.into(),
@@ -248,6 +249,7 @@ fn sync_records_a_failed_push_and_clears_it_on_the_next_good_one() {
 #[test]
 fn sync_dry_run_and_only_change_nothing_else() {
     let other = Target {
+        forge: Forge::Github,
         repo: "acme/web".into(),
         ..target(None)
     };
@@ -299,7 +301,11 @@ fn repo_names_are_normalized_and_bad_ones_refused() {
         "github.com/acme/api/",
         "git@github.com:acme/api.git",
     ] {
-        assert_eq!(normalize_repo(good).unwrap(), "acme/api", "{good}");
+        assert_eq!(
+            Forge::Github.normalize_repo(good).unwrap(),
+            "acme/api",
+            "{good}"
+        );
     }
     for bad in [
         "acme",
@@ -311,22 +317,27 @@ fn repo_names_are_normalized_and_bad_ones_refused() {
         "acme/..",
         "a/b;rm",
     ] {
-        assert!(normalize_repo(bad).is_err(), "{bad}");
+        assert!(Forge::Github.normalize_repo(bad).is_err(), "{bad}");
     }
 }
 
 #[test]
 fn secret_and_environment_names_follow_github_rules() {
     assert_eq!(
-        normalize_secret_name(" claude_code_oauth_token").unwrap(),
+        Forge::Github
+            .normalize_secret_name(" claude_code_oauth_token")
+            .unwrap(),
         OAUTH_SECRET
     );
     for bad in ["", "1ABC", "GITHUB_TOKEN", "A-B", "A B"] {
-        assert!(normalize_secret_name(bad).is_err(), "{bad}");
+        assert!(Forge::Github.normalize_secret_name(bad).is_err(), "{bad}");
     }
-    assert_eq!(normalize_environment(" production ").unwrap(), "production");
+    assert_eq!(
+        Forge::Github.normalize_environment(" production ").unwrap(),
+        "production"
+    );
     for bad in ["", "-x", "a;b", "a/b"] {
-        assert!(normalize_environment(bad).is_err(), "{bad}");
+        assert!(Forge::Github.normalize_environment(bad).is_err(), "{bad}");
     }
 }
 
@@ -400,8 +411,90 @@ fn a_hand_edited_target_that_gh_would_read_as_a_flag_is_refused() {
 #[test]
 fn gh_error_text_never_shows_the_token_or_control_characters() {
     let line = "\u{1b}[31mbad token sk-ant-oat01-SECRET\u{7}";
-    let clean = super::sync::clean_error(line, Some("sk-ant-oat01-SECRET"));
+    let clean = super::forge::clean_error(line, Some("sk-ant-oat01-SECRET"));
     assert!(!clean.contains("SECRET"), "{clean}");
     assert!(!clean.chars().any(char::is_control), "{clean}");
-    assert!(super::sync::clean_error(&"x".repeat(1000), None).len() <= 300);
+    assert!(super::forge::clean_error(&"x".repeat(1000), None).len() <= 300);
+}
+
+#[test]
+fn gitlab_projects_may_nest_groups() {
+    let gl = Forge::Gitlab;
+    for (input, want) in [
+        ("acme/api", "acme/api"),
+        (
+            "https://gitlab.com/acme/backend/api.git",
+            "acme/backend/api",
+        ),
+        ("git@gitlab.com:acme/backend/api.git", "acme/backend/api"),
+        ("gitlab.com/acme/api/", "acme/api"),
+    ] {
+        assert_eq!(gl.normalize_repo(input).unwrap(), want, "{input}");
+    }
+    for bad in ["acme", "acme//api", "acme/-x", "acme/api;rm", "acme/../x"] {
+        assert!(gl.normalize_repo(bad).is_err(), "{bad}");
+    }
+    assert!(Forge::Github.normalize_repo("acme/backend/api").is_err());
+}
+
+#[test]
+fn gitlab_keys_keep_case_and_scopes_allow_wildcards() {
+    let gl = Forge::Gitlab;
+    assert_eq!(
+        gl.normalize_secret_name(" Claude_Token ").unwrap(),
+        "Claude_Token"
+    );
+    assert_eq!(gl.normalize_secret_name("GITHUB_X").unwrap(), "GITHUB_X");
+    for bad in ["", "A-B", "A B", "A;B"] {
+        assert!(gl.normalize_secret_name(bad).is_err(), "{bad}");
+    }
+    assert_eq!(gl.normalize_environment("review/*").unwrap(), "review/*");
+    for bad in ["", "-x", "a;b", "a$b"] {
+        assert!(gl.normalize_environment(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn gitlab_urls_pick_gitlab() {
+    assert_eq!(
+        Forge::from_input(" https://gitlab.com/acme/api", Forge::Github),
+        Forge::Gitlab
+    );
+    assert_eq!(Forge::from_input("acme/api", Forge::Github), Forge::Github);
+    assert_eq!(Forge::from_input("acme/api", Forge::Gitlab), Forge::Gitlab);
+}
+
+#[test]
+fn gitlab_target_ids_are_prefixed_and_files_without_forge_read_as_github() {
+    let gl = Target {
+        forge: Forge::Gitlab,
+        repo: "acme/backend/api".into(),
+        environment: Some("review/*".into()),
+        ..target(None)
+    };
+    assert_eq!(
+        gl.id(),
+        "gitlab:acme/backend/api@review/*:CLAUDE_CODE_OAUTH_TOKEN"
+    );
+    assert!(!target(None).matches(&gl.id()));
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = CiStore::new(dir.path());
+    store
+        .update(|_| Ok((vec![target(None), gl.clone()], ())))
+        .unwrap();
+    let text = std::fs::read_to_string(dir.path().join(STATE_FILE)).unwrap();
+    assert_eq!(text.matches("\"forge\"").count(), 1, "{text}");
+    assert_eq!(store.load().unwrap(), vec![target(None), gl]);
+}
+
+#[test]
+fn a_gitlab_target_with_a_github_only_shape_is_refused_on_load() {
+    let dir = tempfile::tempdir().unwrap();
+    let bad = serde_json::json!({"schemaVersion": 1, "targets": [{
+        "forge": "gitlab", "repo": "acme/api", "secret": "--masked",
+        "added": "2026-12-22T00:00:00Z"
+    }]});
+    std::fs::write(dir.path().join(STATE_FILE), bad.to_string()).unwrap();
+    assert!(CiStore::new(dir.path()).load().is_err());
 }

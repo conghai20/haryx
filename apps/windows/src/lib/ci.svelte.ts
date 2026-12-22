@@ -4,7 +4,17 @@
 // event, so the pane stays fresh without polling here.
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
-import { ciFailure, firstFailure, parseCiStatus, parseCiSync, syncSummary, type CiAction, type CiStatus } from "./ci";
+import {
+  ciFailure,
+  firstFailure,
+  parseCiStatus,
+  parseCiSync,
+  removedText,
+  syncSummary,
+  type CiAction,
+  type CiStatus,
+  type CiTarget,
+} from "./ci";
 import { store } from "./store.svelte";
 
 /** A command's answer: the value, or the plain words for why it failed. */
@@ -18,6 +28,8 @@ export interface AddRequest {
   secret: string;
   /** "best", "group:<name>" or "account:<email>". */
   follow: string;
+  /** A GitLab CI/CD variable instead of a GitHub Actions secret. */
+  gitlab: boolean;
 }
 
 class CiSecrets {
@@ -72,6 +84,7 @@ class CiSecrets {
       secret: req.secret.trim() || null,
       account: kind === "account" ? value : null,
       group: kind === "group" ? value : null,
+      gitlab: req.gitlab,
     };
     this.working = "add";
     const r = await this.#call(action, parseCiSync);
@@ -87,14 +100,17 @@ class CiSecrets {
     return true;
   }
 
-  /** Forget a target; with `deleteSecret`, delete the secret on GitHub too. */
-  async remove(target: string, deleteSecret: boolean) {
-    this.working = target;
-    const r = await this.#call({ action: "remove", target, deleteSecret }, (v) => v);
+  /** Forget a target; with `deleteSecret`, delete the secret on GitHub or GitLab too. */
+  async remove(target: CiTarget, deleteSecret: boolean) {
+    this.working = target.id;
+    const r = await this.#call({ action: "remove", target: target.id, deleteSecret }, (v) => v);
     this.working = null;
     await this.load();
-    if (!r.ok) store.flash(r.error, true);
-    else store.flash(deleteSecret ? "Removed, and deleted the secret on GitHub" : "Removed");
+    if (!r.ok) {
+      store.flash(r.error, true);
+      return;
+    }
+    store.flash(removedText(target, deleteSecret));
   }
 
   /** Push now: one target, or all of them. `force` pushes even when the account has not changed. */

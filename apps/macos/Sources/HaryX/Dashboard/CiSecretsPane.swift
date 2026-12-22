@@ -1,8 +1,9 @@
 import HaryXCore
 import SwiftUI
 
-/// `haryx ai ci`: GitHub Actions secrets kept on the token account with the most quota left. The
-/// CLI pushes with the user's `gh`; this page lists the secrets, adds and removes them, and syncs.
+/// `haryx ai ci`: GitHub Actions secrets and GitLab CI/CD variables kept on the token account with the
+/// most quota left. The CLI pushes with the user's `gh` or `glab`; this page lists the secrets, adds
+/// and removes them, and syncs.
 struct CiSecretsPane: View {
     @Environment(AppStore.self) private var store
 
@@ -52,7 +53,7 @@ private struct CiTargetsSection: View {
         } header: {
             Text("Secrets")
         } footer: {
-            Text("HaryX checks every five minutes while it runs and moves each secret to the account with the most quota left, through your gh sign-in. Tokens never pass through the app.")
+            Text("HaryX checks every five minutes while it runs and moves each secret to the account with the most quota left, through your gh or glab sign-in. Tokens never pass through the app.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .confirmationDialog("Remove \(removing?.repo ?? "")?", isPresented: Binding(
@@ -70,7 +71,7 @@ private struct CiTargetsSection: View {
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("No CI secrets yet.")
-            Text("Add a repository below. Pushing a secret needs the GitHub CLI signed in (`gh auth login`) and a setup-token account: run `claude setup-token`, then add the token in HaryX from Accounts.")
+            Text("Add a repository below. Pushing a secret needs the GitHub CLI signed in (`gh auth login`) or, for GitLab, the GitLab CLI (`glab auth login`), and a setup-token account: run `claude setup-token`, then add the token in HaryX from Accounts.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -116,6 +117,7 @@ private struct CiTargetsSection: View {
 private struct CiAddSection: View {
     @Environment(AppStore.self) private var store
     let status: CiStatus
+    @State private var forge: CiForge = .github
     @State private var repo = ""
     @State private var environment = ""
     @State private var secret = ""
@@ -125,11 +127,22 @@ private struct CiAddSection: View {
     var body: some View {
         let ci = store.ciSecrets
         Section("Add a secret") {
-            SettingRow("Repository", caption: "OWNER/REPO or its GitHub URL", width: 260) {
-                TextField("Repository", text: $repo, prompt: Text("acme/app"))
+            SettingRow("Hosted on", caption: hostCaption) {
+                Picker("Hosted on", selection: $forge) {
+                    ForEach(CiForge.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.segmented).fixedSize()
             }
-            SettingRow("Environment", caption: "Optional: a deployment environment's secret instead of the repository's", width: 260) {
-                TextField("Environment", text: $environment, prompt: Text("none"))
+            SettingRow(isGitlab ? "Project" : "Repository", caption: isGitlab
+                       ? "GROUP/PROJECT (groups may nest) or its GitLab URL"
+                       : "OWNER/REPO or its GitHub URL", width: 260) {
+                TextField("Repository", text: $repo, prompt: Text(isGitlab ? "group/project" : "acme/app"))
+            }
+            SettingRow(isGitlab ? "Environment scope" : "Environment", caption: isGitlab
+                       ? "Optional: a variable for one environment scope (wildcards like review/* work) instead of all"
+                       : "Optional: a deployment environment's secret instead of the repository's", width: 260) {
+                TextField("Environment", text: $environment,
+                          prompt: Text(isGitlab ? "Environment scope (optional)" : "none"))
             }
             SettingRow("Follows", caption: "Which token account the secret carries") {
                 Picker("Follows", selection: $follow) {
@@ -146,7 +159,7 @@ private struct CiAddSection: View {
                     }
                 }
             }
-            SettingRow("Secret name", caption: "Optional", width: 260) {
+            SettingRow(isGitlab ? "Variable name" : "Secret name", caption: "Optional", width: 260) {
                 TextField("Secret name", text: $secret, prompt: Text(CiArgs.defaultSecret(pinned: pinned)))
             }
             SettingActions {
@@ -158,6 +171,13 @@ private struct CiAddSection: View {
         }
     }
 
+    private var isGitlab: Bool { forge == .gitlab }
+
+    private var hostCaption: String {
+        isGitlab ? "A GitLab CI/CD variable, pushed with the GitLab CLI: sign in with glab auth login"
+                 : "A GitHub Actions secret, pushed with the GitHub CLI: sign in with gh auth login"
+    }
+
     /// The account the picker pins, which decides the default secret name.
     private var pinned: CiAccount? {
         guard case .account(let number) = follow else { return nil }
@@ -165,7 +185,8 @@ private struct CiAddSection: View {
     }
 
     private func add() async {
-        guard let args = CiArgs.add(repo: repo, environment: environment, secret: secret, follow: follow) else { return }
+        guard let args = CiArgs.add(repo: repo, environment: environment, secret: secret, follow: follow,
+                                    gitlab: isGitlab) else { return }
         error = await store.ciSecrets.add(args)
         if error == nil { repo = ""; environment = ""; secret = ""; follow = .mostQuota }
     }

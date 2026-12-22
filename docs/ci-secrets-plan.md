@@ -66,8 +66,29 @@ again.
 
 `packages/contracts/haryx/ci-status.json` and `ci-sync.json`.
 
+## GitLab CI/CD variables (built 2026-12-22)
+
+`haryx ai ci add --gitlab GROUP/PROJECT` (a gitlab.com URL implies `--gitlab`) keeps a GitLab
+CI/CD variable filled the same way. The choice of account, the hysteresis, the fingerprint and the
+lock are unchanged; only the push differs (`cli/crates/haryx-core/src/ci/forge.rs`):
+
+- **Push:** `glab variable update --repo P [--scope S] --masked --raw -- KEY` with the token on
+  stdin. `set` only creates and `update` only changes, so a 404 from `update` falls back to `set`.
+  The variable is masked (job logs hide it) and raw (`$` in it is never expanded). Setup-tokens and
+  API keys meet GitLab's masking rules (8 characters or more, base64url alphabet).
+- **Delete:** `glab variable delete --repo P [--scope S] -- KEY`; a 404 counts as deleted.
+- **Names:** projects may nest groups (up to 20 levels); `--env` is an environment scope and may
+  hold `/` and `*`; keys keep their case (GitLab keys are case-sensitive) and may start with a
+  digit. Each segment is checked on load as for GitHub, so nothing in `ci.json` can reach `glab`
+  as a flag.
+- **Store:** `Target.forge` (`github` | `gitlab`); files written before it read as GitHub, and
+  GitHub targets do not write the field. GitLab ids start with `gitlab:`.
+- **Host:** `glab` uses its own configured host, so a self-managed GitLab works when `glab` is
+  signed in to it; only gitlab.com URLs are recognized when pasted.
+- **Sign-in:** `glab auth login`. HaryX keeps no GitLab credential.
+
 ## Later
 
-- Other secret stores (GitLab CI variables, Bitbucket) when someone asks for them.
+- Bitbucket pipelines variables when someone asks for them.
 - A server-side sync for teams (shared token accounts already reach members end to end; a team
   secret would need the server to hold a token, which HaryX avoids today).

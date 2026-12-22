@@ -2,7 +2,8 @@ import Foundation
 
 // MARK: - `haryx ai ci status --json` (contract: `packages/contracts/haryx/ci-status.json`)
 
-/// The GitHub Actions secrets `haryx ai ci` keeps filled, and the token accounts it can put in them.
+/// The GitHub Actions secrets and GitLab CI/CD variables `haryx ai ci` keeps filled, and the token
+/// accounts it can put in them.
 /// Never carries a token.
 public struct CiStatus: Decodable, Sendable, Hashable {
     public let targets: [CiTarget]
@@ -19,10 +20,23 @@ public struct CiStatus: Decodable, Sendable, Hashable {
     public var usableAccounts: [CiAccount] { accounts.filter { !$0.disabled } }
 }
 
+/// Where a CI secret lives: a GitHub Actions secret or a GitLab CI/CD variable.
+public enum CiForge: String, Sendable, Hashable, CaseIterable {
+    case github
+    case gitlab
+
+    /// "GitHub" or "GitLab".
+    public var name: String { self == .gitlab ? "GitLab" : "GitHub" }
+}
+
 /// One secret kept filled: a repository's (or an environment's) secret and what it follows.
+/// On GitLab, the repository is a project path (groups may nest) and the environment is a scope.
 public struct CiTarget: Decodable, Sendable, Hashable, Identifiable {
-    /// `owner/repo[@env]:SECRET`, what `remove` and `sync` take.
+    /// `owner/repo[@env]:SECRET` on GitHub, `gitlab:group/project[@scope]:VAR` on GitLab: what
+    /// `remove` and `sync` take.
     public let id: String
+    /// `github` when the CLI is older and prints no `forge`.
+    public let forge: CiForge
     public let repo: String
     public let environment: String?
     public let secret: String
@@ -36,12 +50,31 @@ public struct CiTarget: Decodable, Sendable, Hashable, Identifiable {
     public let pushedAt: Date?
     public let lastError: String?
 
-    public init(id: String, repo: String, environment: String? = nil, secret: String, account: String? = nil,
-                group: String? = nil, added: Date? = nil, pushedAccount: String? = nil, pushedAt: Date? = nil,
-                lastError: String? = nil) {
-        self.id = id; self.repo = repo; self.environment = environment; self.secret = secret
+    public init(id: String, forge: CiForge = .github, repo: String, environment: String? = nil, secret: String,
+                account: String? = nil, group: String? = nil, added: Date? = nil, pushedAccount: String? = nil,
+                pushedAt: Date? = nil, lastError: String? = nil) {
+        self.id = id; self.forge = forge; self.repo = repo; self.environment = environment; self.secret = secret
         self.account = account; self.group = group; self.added = added
         self.pushedAccount = pushedAccount; self.pushedAt = pushedAt; self.lastError = lastError
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, forge, repo, environment, secret, account, group, added, pushedAccount, pushedAt, lastError
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        forge = try c.decodeIfPresent(String.self, forKey: .forge).flatMap(CiForge.init(rawValue:)) ?? .github
+        repo = try c.decode(String.self, forKey: .repo)
+        environment = try c.decodeIfPresent(String.self, forKey: .environment)
+        secret = try c.decode(String.self, forKey: .secret)
+        account = try c.decodeIfPresent(String.self, forKey: .account)
+        group = try c.decodeIfPresent(String.self, forKey: .group)
+        added = try c.decodeIfPresent(Date.self, forKey: .added)
+        pushedAccount = try c.decodeIfPresent(String.self, forKey: .pushedAccount)
+        pushedAt = try c.decodeIfPresent(Date.self, forKey: .pushedAt)
+        lastError = try c.decodeIfPresent(String.self, forKey: .lastError)
     }
 
     /// What picks the account: "Most quota left", "Most quota left in group ci", "Pinned to a@x.com".
@@ -51,9 +84,16 @@ public struct CiTarget: Decodable, Sendable, Hashable, Identifiable {
         return "Most quota left"
     }
 
-    /// "acme/app" or "acme/app, environment prod".
+    /// "acme/app", "acme/app, environment prod", or on GitLab
+    /// "GitLab acme/backend/api, environment scope review/*".
     public var whereText: String {
-        environment.map { "\(repo), environment \($0)" } ?? repo
+        switch forge {
+        case .github:
+            return environment.map { "\(repo), environment \($0)" } ?? repo
+        case .gitlab:
+            let project = "GitLab \(repo)"
+            return environment.map { "\(project), environment scope \($0)" } ?? project
+        }
     }
 }
 
@@ -152,9 +192,15 @@ public struct CiSyncResult: Decodable, Sendable, Hashable {
         return previous != account
     }
 
-    /// The repository part of the target id: `acme/site@prod:KEY` reads `acme/site@prod`.
+    /// The repository part of the target id: `acme/site@prod:KEY` reads `acme/site@prod`, and
+    /// `gitlab:acme/web/site@prod:KEY` reads `GitLab acme/web/site@prod`.
     public var repoText: String {
-        target.split(separator: ":", maxSplits: 1).first.map(String.init) ?? target
+        let gitlabPrefix = "gitlab:"
+        let isGitlab = target.hasPrefix(gitlabPrefix)
+        let rest = isGitlab ? String(target.dropFirst(gitlabPrefix.count)) : target
+        // The secret name never holds a colon, so the last one ends the repository part.
+        let repo = rest.lastIndex(of: ":").map { String(rest[..<$0]) } ?? rest
+        return isGitlab ? "GitLab \(repo)" : repo
     }
 }
 
@@ -176,12 +222,15 @@ public enum CiFollow: Hashable, Sendable {
 }
 
 public enum CiArgs {
-    /// `ai ci add OWNER/REPO [--env E] [--secret S] [--group G | --account A] --json`, from the form's
-    /// fields, trimmed; blank optionals are left out. nil when the repository is blank.
-    public static func add(repo: String, environment: String, secret: String, follow: CiFollow) -> [String]? {
+    /// `ai ci add REPO [--gitlab] [--env E] [--secret S] [--group G | --account A] --json`, from the
+    /// form's fields, trimmed; blank optionals are left out. nil when the repository is blank. On
+    /// GitLab, REPO is `group/project` (groups may nest) and the environment is a scope.
+    public static func add(repo: String, environment: String, secret: String, follow: CiFollow,
+                           gitlab: Bool = false) -> [String]? {
         let repo = repo.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !repo.isEmpty else { return nil }
         var args = ["ai", "ci", "add", repo]
+        if gitlab { args.append("--gitlab") }
         let env = environment.trimmingCharacters(in: .whitespacesAndNewlines)
         if !env.isEmpty { args += ["--env", env] }
         let name = secret.trimmingCharacters(in: .whitespacesAndNewlines)

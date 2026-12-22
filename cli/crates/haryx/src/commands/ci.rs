@@ -1,10 +1,7 @@
 //! `haryx ai ci`: the command side of [`haryx_core::ci`].
 
 use haryx_core::Error;
-use haryx_core::ci::{
-    self, CiStore, Outcome, Target, TokenAccount, default_secret_for, normalize_environment,
-    normalize_repo, normalize_secret_name,
-};
+use haryx_core::ci::{self, CiStore, Forge, Outcome, Target, TokenAccount, default_secret_for};
 use haryx_core::models::get_timestamp;
 use haryx_core::printer::dimmed;
 use haryx_core::switcher::Switcher;
@@ -23,6 +20,7 @@ pub fn run(action: &CiAction, debug: bool) -> Result<(), CommandError> {
         CiAction::Status { json } => status(&switcher, &store, *json),
         CiAction::Add {
             repo,
+            gitlab,
             environment,
             secret,
             account,
@@ -32,6 +30,14 @@ pub fn run(action: &CiAction, debug: bool) -> Result<(), CommandError> {
         } => {
             let request = AddRequest {
                 repo,
+                forge: Forge::from_input(
+                    repo,
+                    if *gitlab {
+                        Forge::Gitlab
+                    } else {
+                        Forge::Github
+                    },
+                ),
                 environment: environment.as_deref(),
                 secret: secret.as_deref(),
                 account: account.as_deref(),
@@ -63,6 +69,7 @@ pub fn run(action: &CiAction, debug: bool) -> Result<(), CommandError> {
 fn target_json(target: &Target) -> Value {
     json!({
         "id": target.id(),
+        "forge": target.forge,
         "repo": target.repo,
         "environment": target.environment,
         "secret": target.secret,
@@ -121,6 +128,7 @@ fn status(switcher: &Switcher, store: &CiStore, json: bool) -> Result<(), Comman
 
 struct AddRequest<'a> {
     repo: &'a str,
+    forge: Forge,
     environment: Option<&'a str>,
     secret: Option<&'a str>,
     account: Option<&'a str>,
@@ -133,8 +141,12 @@ fn new_target(
     accounts: &[TokenAccount],
     request: &AddRequest<'_>,
 ) -> Result<Target, Error> {
-    let repo = normalize_repo(request.repo)?;
-    let environment = request.environment.map(normalize_environment).transpose()?;
+    let forge = request.forge;
+    let repo = forge.normalize_repo(request.repo)?;
+    let environment = request
+        .environment
+        .map(|e| forge.normalize_environment(e))
+        .transpose()?;
     let pinned = match request.account {
         Some(name) => {
             let (_, email, _) = switcher.resolve_account(name)?;
@@ -169,10 +181,11 @@ fn new_target(
         }
     }
     let secret = match request.secret {
-        Some(name) => normalize_secret_name(name)?,
+        Some(name) => forge.normalize_secret_name(name)?,
         None => default_secret_for(pinned.is_some_and(|a| a.is_api_key)).to_owned(),
     };
     Ok(Target {
+        forge,
         repo,
         environment,
         secret,
@@ -215,7 +228,7 @@ fn add(
     let outcomes = ci::sync(
         store,
         &|| ci::token_accounts(switcher),
-        &ci::gh_push,
+        &ci::push,
         Some(&id),
         false,
         false,
@@ -240,16 +253,12 @@ fn remove(store: &CiStore, id: &str, delete_secret: bool, json: bool) -> Result<
                     "no CI secret '{id}': 'haryx ai ci status' lists them"
                 )));
             };
-            if delete_secret {
-                // Already gone on GitHub: nothing left to delete, so the removal goes ahead.
-                if let Err(why) = ci::gh_delete(&target)
-                    && !why.contains("404")
-                    && !why.to_lowercase().contains("not found")
-                {
-                    return Err(Error::General(format!(
-                        "could not delete the secret on GitHub: {why}"
-                    )));
-                }
+            // Already gone on the forge counts as deleted, so the removal goes ahead.
+            if delete_secret && let Err(why) = ci::delete(&target) {
+                return Err(Error::General(format!(
+                    "could not delete the secret on {}: {why}",
+                    target.forge.label()
+                )));
             }
             Ok((kept, target))
         })
@@ -257,11 +266,16 @@ fn remove(store: &CiStore, id: &str, delete_secret: bool, json: bool) -> Result<
     if json {
         print_json(&json!({"removed": removed.id(), "secretDeleted": delete_secret}));
     } else if delete_secret {
-        println!("Removed {} and deleted the secret on GitHub.", removed.id());
+        println!(
+            "Removed {} and deleted the secret on {}.",
+            removed.id(),
+            removed.forge.label()
+        );
     } else {
         println!(
-            "Removed {}. The secret stays on GitHub until you delete it there.",
-            removed.id()
+            "Removed {}. The secret stays on {} until you delete it there.",
+            removed.id(),
+            removed.forge.label()
         );
     }
     Ok(())
@@ -291,7 +305,7 @@ fn sync(
         return Ok(());
     }
     let load = || ci::token_accounts(switcher);
-    let outcomes = ci::sync(store, &load, &ci::gh_push, only, force, dry_run).map_err(fail)?;
+    let outcomes = ci::sync(store, &load, &ci::push, only, force, dry_run).map_err(fail)?;
     if json {
         print_json(&json!({"results": outcomes}));
     } else {

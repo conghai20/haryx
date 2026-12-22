@@ -1,6 +1,4 @@
-//! Deciding what each target should carry, and pushing it with the GitHub CLI.
-
-use std::time::Duration;
+//! Deciding what each target should carry, and pushing it through [`super::forge::push`].
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -12,11 +10,9 @@ use crate::error::Result;
 use crate::models::get_timestamp;
 use crate::oauth::account_headroom;
 use crate::settings::load_settings;
-use crate::spawn::{self, RunOptions, SpawnError};
 use crate::switcher::{Switcher, groups_of, record};
 use crate::sync::sources::slot_token;
 
-const GH_TIMEOUT: Duration = Duration::from_secs(60);
 /// Characters of the SHA-256 kept as a token's fingerprint: enough to tell tokens apart, too few to
 /// be of use to anyone reading `ci.json`.
 const FINGERPRINT_LEN: usize = 12;
@@ -287,86 +283,4 @@ fn sync_one(
             (next, out)
         }
     }
-}
-
-fn gh_options(input: Option<&str>) -> RunOptions {
-    RunOptions {
-        env: vec![
-            ("PATH".into(), crate::brain::git::search_path()),
-            // Fail rather than wait on a prompt no one sees.
-            ("GH_PROMPT_DISABLED".into(), "1".into()),
-        ],
-        input: input.map(|s| s.as_bytes().to_vec()),
-        timeout: Some(GH_TIMEOUT),
-        ..RunOptions::default()
-    }
-}
-
-/// The longest piece of `gh`'s error text kept in `ci.json` and shown.
-const MAX_ERROR_CHARS: usize = 300;
-
-/// `gh`'s last error line made safe to store and print: no control characters, never the token,
-/// at most [`MAX_ERROR_CHARS`].
-pub(super) fn clean_error(line: &str, secret: Option<&str>) -> String {
-    let masked = match secret {
-        Some(s) if !s.is_empty() => line.replace(s, "***"),
-        _ => line.to_owned(),
-    };
-    masked
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(MAX_ERROR_CHARS)
-        .collect()
-}
-
-fn run_gh(args: &[&str], input: Option<&str>) -> std::result::Result<(), String> {
-    let argv: Vec<&str> = std::iter::once("gh").chain(args.iter().copied()).collect();
-    match spawn::run(&argv, &gh_options(input)) {
-        Ok(out) if out.success() => Ok(()),
-        Ok(out) => {
-            let detail = out.stderr.trim();
-            Err(
-                if detail.contains("gh auth login") || detail.contains("not logged") {
-                    "the GitHub CLI is not signed in: run 'gh auth login'".into()
-                } else if detail.is_empty() {
-                    format!("gh exited with {}", out.code.unwrap_or(-1))
-                } else {
-                    clean_error(detail.lines().last().unwrap_or(detail), input)
-                },
-            )
-        }
-        Err(SpawnError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
-            Err("the GitHub CLI (gh) is not installed: get it from https://cli.github.com".into())
-        }
-        Err(e) => Err(format!("gh: {e}")),
-    }
-}
-
-fn scope_args(target: &Target) -> Vec<&str> {
-    let mut args = vec!["--repo", target.repo.as_str()];
-    if let Some(env) = &target.environment {
-        args.extend(["--env", env.as_str()]);
-    }
-    args
-}
-
-/// Write `token` to `target`'s secret with `gh secret set`, the token on stdin (never in argv,
-/// where other users could read it).
-pub fn gh_push(target: &Target, token: &str) -> std::result::Result<(), String> {
-    let args: Vec<&str> = ["secret", "set"]
-        .into_iter()
-        .chain(scope_args(target))
-        .chain(["--", target.secret.as_str()])
-        .collect();
-    run_gh(&args, Some(token))
-}
-
-/// Delete `target`'s secret from GitHub with `gh secret delete`.
-pub fn gh_delete(target: &Target) -> std::result::Result<(), String> {
-    let args: Vec<&str> = ["secret", "delete"]
-        .into_iter()
-        .chain(scope_args(target))
-        .chain(["--", target.secret.as_str()])
-        .collect();
-    run_gh(&args, None)
 }

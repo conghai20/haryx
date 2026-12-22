@@ -21,8 +21,12 @@ private func contract<T: Decodable>(_ type: T.Type, _ name: String) throws -> T 
     #expect(app.lastError == nil)
     #expect(app.followText == "Most quota left")
     #expect(app.whereText == "acme/app")
+    #expect(app.forge == .github)
     let site = status.targets[1]
-    #expect(site.whereText == "acme/site, environment prod")
+    #expect(site.forge == .gitlab)
+    #expect(site.id == "gitlab:acme/web/site@prod:ANTHROPIC_API_KEY")
+    #expect(site.repo == "acme/web/site")
+    #expect(site.whereText == "GitLab acme/web/site, environment scope prod")
     #expect(site.followText == "Pinned to api-key-3@token.local")
     #expect(site.pushedAccount == nil && site.pushedAt == nil)
     #expect(site.lastError == "HTTP 404: Not Found")
@@ -40,7 +44,7 @@ private func contract<T: Decodable>(_ type: T.Type, _ name: String) throws -> T 
     #expect(report.results.map(\.result) == ["pushed", "failed"])
     #expect(report.moved.map(\.target) == ["acme/app:CLAUDE_CODE_OAUTH_TOKEN"])
     #expect(report.failures.first?.error == "HTTP 404: Not Found")
-    #expect(report.summary == "acme/site@prod:ANTHROPIC_API_KEY: HTTP 404: Not Found")
+    #expect(report.summary == "gitlab:acme/web/site@prod:ANTHROPIC_API_KEY: HTTP 404: Not Found")
 }
 
 @Test func addReportCarriesTheNewId() throws {
@@ -95,4 +99,43 @@ private func contract<T: Decodable>(_ type: T.Type, _ name: String) throws -> T 
     let a = try JSONDecoder().decode(CiAccount.self, from: Data(json.utf8))
     #expect(a.number == "4")
     #expect(a.summary == "Setup token · 12% left · off")
+}
+
+@Test func targetWithoutForgeIsGitHub() throws {
+    // An older CLI prints no `forge`.
+    let json = #"{"id":"acme/app@prod:KEY","repo":"acme/app","environment":"prod","secret":"KEY"}"#
+    let t = try CSwapJSON.decoder.decode(CiTarget.self, from: Data(json.utf8))
+    #expect(t.forge == .github)
+    #expect(t.whereText == "acme/app, environment prod")
+}
+
+@Test func gitlabTargetReadsAsGitLab() throws {
+    let json = #"{"id":"gitlab:acme/backend/api@review/*:CLAUDE_CODE_OAUTH_TOKEN","forge":"gitlab","repo":"acme/backend/api","environment":"review/*","secret":"CLAUDE_CODE_OAUTH_TOKEN"}"#
+    let t = try CSwapJSON.decoder.decode(CiTarget.self, from: Data(json.utf8))
+    #expect(t.forge == .gitlab)
+    #expect(t.whereText == "GitLab acme/backend/api, environment scope review/*")
+    let bare = CiTarget(id: "gitlab:acme/api:KEY", forge: .gitlab, repo: "acme/api", secret: "KEY")
+    #expect(bare.whereText == "GitLab acme/api")
+}
+
+@Test func repoTextStripsTheGitLabPrefix() {
+    #expect(CiSyncResult(target: "acme/site@prod:KEY", result: "pushed").repoText == "acme/site@prod")
+    #expect(CiSyncResult(target: "gitlab:acme/backend/api@review/*:CLAUDE_CODE_OAUTH_TOKEN", result: "pushed").repoText
+        == "GitLab acme/backend/api@review/*")
+    #expect(CiSyncResult(target: "gitlab:acme/web/site:Token", result: "pushed").repoText == "GitLab acme/web/site")
+}
+
+@Test func gitlabMoveNoticeSaysGitLab() {
+    let report = CiSyncReport(results: [CiSyncResult(target: "gitlab:acme/backend/api:KEY", result: "pushed",
+                                                     account: "b@x.com", previous: "a@x.com")])
+    let notices = CiKeeping.notices(report, now: Date(timeIntervalSince1970: 100))
+    #expect(notices.map(\.body) == ["CI secret GitLab acme/backend/api now uses b@x.com"])
+}
+
+@Test func gitlabAddArgsCarryTheFlag() {
+    #expect(CiArgs.add(repo: " acme/backend/api ", environment: "review/*", secret: "Claude_Token",
+                       follow: .mostQuota, gitlab: true)
+        == ["ai", "ci", "add", "acme/backend/api", "--gitlab", "--env", "review/*", "--secret", "Claude_Token", "--json"])
+    #expect(CiArgs.add(repo: "acme/app", environment: "", secret: "", follow: .mostQuota, gitlab: false)
+        == ["ai", "ci", "add", "acme/app", "--json"])
 }

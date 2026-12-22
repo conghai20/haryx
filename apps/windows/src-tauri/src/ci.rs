@@ -1,7 +1,8 @@
-//! CI secrets (`haryx ai ci …`): keep a GitHub Actions secret filled with the token account that has
-//! the most quota left. The UI never sends arguments: it names one [`CiAction`] with typed values,
+//! CI secrets (`haryx ai ci …`): keep a GitHub Actions secret or a GitLab CI/CD variable filled with
+//! the token account that has the most quota left. The UI never sends arguments: it names one [`CiAction`] with typed values,
 //! each value is checked here, and the argv is built from fixed words, so nothing typed can become a
-//! flag or another command. The CLI pushes through the user's `gh`; no token passes through here.
+//! flag or another command. The CLI pushes through the user's `gh` or `glab`; no token passes
+//! through here.
 //!
 //! While the last status had targets, [`start_loop`] runs `ai ci sync` every [`SYNC_EVERY`], so the
 //! secret follows the best account with no window open, and a secret that moved to another account
@@ -26,11 +27,17 @@ const FIRST_CHECK: Duration = Duration::from_secs(30);
 const PUSH_TIMEOUT: Duration = Duration::from_secs(180);
 /// GitHub's own limits: owner 39, repository 100, environment and secret names 255.
 const MAX_REPO: usize = 200;
+/// A GitLab project path: groups nest up to 20 levels, so up to 21 segments of 100 characters.
+const MAX_GITLAB_REPO: usize = 2200;
+const MAX_GITLAB_SEGMENTS: usize = 21;
 const MAX_NAME: usize = 255;
 const MAX_GROUP: usize = 64;
 const MAX_EMAIL: usize = 254;
 const MAX_TARGET: usize = 600;
 const GITHUB: &str = "https://github.com/";
+const GITLAB: &str = "https://gitlab.com/";
+/// The `gitlab:` prefix on a GitLab target's id.
+const GITLAB_ID: &str = "gitlab:";
 
 /// One `haryx ai ci` command the UI may run.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -55,6 +62,9 @@ pub enum CiAction {
         group: Option<String>,
         #[serde(default)]
         no_push: bool,
+        /// A GitLab CI/CD variable instead of a GitHub Actions secret (a gitlab.com URL implies it).
+        #[serde(default)]
+        gitlab: bool,
     },
     Remove {
         target: String,
@@ -83,14 +93,19 @@ impl CiAction {
                 account: acct,
                 group: g,
                 no_push,
+                gitlab,
             } => {
-                let r = repo(r)?;
+                let gitlab = *gitlab || r.trim().starts_with(GITLAB);
+                let r = repo(r, gitlab)?;
                 push(&["add", &r]);
+                if gitlab {
+                    push(&["--gitlab"]);
+                }
                 if let Some(e) = filled(environment) {
-                    push(&["--env", env(e)?]);
+                    push(&["--env", env(e, gitlab)?]);
                 }
                 if let Some(s) = filled(s) {
-                    push(&["--secret", secret(s)?]);
+                    push(&["--secret", secret(s, gitlab)?]);
                 }
                 match (filled(acct), filled(g)) {
                     (Some(_), Some(_)) => {
@@ -144,15 +159,31 @@ fn plain(value: &str) -> bool {
     !value.starts_with('-') && !value.chars().any(char::is_control)
 }
 
-/// `OWNER/REPO`, or its GitHub URL turned into that.
-fn repo(value: &str) -> Result<String, String> {
+/// `OWNER/REPO` (GitLab: `group/project`, groups may nest), or its web URL turned into that.
+fn repo(value: &str, gitlab: bool) -> Result<String, String> {
     let value = value.trim();
+    let prefix = if gitlab { GITLAB } else { GITHUB };
     let bare = value
-        .strip_prefix(GITHUB)
+        .strip_prefix(prefix)
         .unwrap_or(value)
         .trim_end_matches('/');
     let bare = bare.strip_suffix(".git").unwrap_or(bare);
-    let ok = bare.len() <= MAX_REPO
+    let ok = if gitlab {
+        gitlab_repo_ok(bare)
+    } else {
+        github_repo_ok(bare)
+    };
+    ok.then(|| bare.to_owned()).ok_or_else(|| {
+        if gitlab {
+            "Enter the project as GROUP/PROJECT (groups may nest).".into()
+        } else {
+            "Enter the repository as OWNER/REPO.".into()
+        }
+    })
+}
+
+fn github_repo_ok(bare: &str) -> bool {
+    bare.len() <= MAX_REPO
         && bare.split_once('/').is_some_and(|(owner, name)| {
             let owner_ok = !owner.is_empty()
                 && !owner.starts_with('-')
@@ -161,34 +192,61 @@ fn repo(value: &str) -> Result<String, String> {
                 && !name.starts_with('-')
                 && name != "."
                 && name != ".."
-                && name
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+                && name.chars().all(is_repo_char);
             owner_ok && name_ok
-        });
-    ok.then(|| bare.to_owned())
-        .ok_or_else(|| "Enter the repository as OWNER/REPO.".into())
+        })
 }
 
-/// A deployment environment's name, as GitHub takes it.
-fn env(value: &str) -> Result<&str, String> {
+/// `group/project` or `group/sub/project`: each segment letters, digits, - _ and ., not starting
+/// with - or . (GitLab's own path rule).
+fn gitlab_repo_ok(bare: &str) -> bool {
+    let parts: Vec<&str> = bare.split('/').collect();
+    bare.len() <= MAX_GITLAB_REPO
+        && (2..=MAX_GITLAB_SEGMENTS).contains(&parts.len())
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && !p.starts_with(['-', '.']) && p.chars().all(is_repo_char))
+}
+
+fn is_repo_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')
+}
+
+/// A deployment environment's name, as GitHub takes it, or a GitLab environment scope, which may
+/// also hold `/` and the `*` wildcard (`review/*`, `*`).
+fn env(value: &str, gitlab: bool) -> Result<&str, String> {
     let ok = value.len() <= MAX_NAME
         && plain(value)
-        && value
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' '));
-    ok.then_some(value)
-        .ok_or_else(|| "Environment names use letters, digits, spaces, - _ and . only.".into())
+        && value.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '-' | '_' | '.' | ' ')
+                || (gitlab && matches!(c, '/' | '*'))
+        });
+    ok.then_some(value).ok_or_else(|| {
+        if gitlab {
+            "Environment scopes use letters, digits, spaces, - _ . / and * only.".into()
+        } else {
+            "Environment names use letters, digits, spaces, - _ and . only.".into()
+        }
+    })
 }
 
-/// A secret name: letters, digits and _, not starting with a digit (GitHub's rule).
-fn secret(value: &str) -> Result<&str, String> {
+/// A secret name: letters, digits and _, not starting with a digit (GitHub's rule). A GitLab
+/// variable key is letters, digits and _, kept in the case it was typed.
+fn secret(value: &str, gitlab: bool) -> Result<&str, String> {
+    let chars_ok = value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if gitlab {
+        let ok = value.len() <= MAX_NAME && chars_ok;
+        return ok
+            .then_some(value)
+            .ok_or_else(|| "Variable keys use letters, digits and _ only.".into());
+    }
     let ok = value.len() <= MAX_NAME
         && value
             .chars()
             .next()
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        && chars_ok;
     ok.then_some(value).ok_or_else(|| {
         "Secret names use letters, digits and _ only, and can't start with a digit.".into()
     })
@@ -215,10 +273,16 @@ fn group(value: &str) -> Result<&str, String> {
         .ok_or_else(|| "Not a valid group.".into())
 }
 
-/// A target's id (`owner/repo[@env]:SECRET`) or its bare repo, from the CLI's own status.
+/// A target's id (`owner/repo[@env]:SECRET`, `gitlab:group/sub/project[@scope]:KEY`) or its bare
+/// repo, from the CLI's own status. Only the characters those ids are made of pass.
 fn target(value: &str) -> Result<&str, String> {
     let value = value.trim();
-    let ok = !value.is_empty() && value.len() <= MAX_TARGET && plain(value);
+    let ok = !value.is_empty()
+        && value.len() <= MAX_TARGET
+        && plain(value)
+        && value.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ' | '/' | '*' | '@' | ':')
+        });
     ok.then_some(value)
         .ok_or_else(|| "Not a valid target.".into())
 }
@@ -261,11 +325,16 @@ pub fn outcome(out: &Output) -> Value {
     }
 }
 
-/// The target's repo and environment, without the secret name: `acme/app`, `acme/site@prod`.
-fn place(target_id: &str) -> &str {
-    target_id
+/// The target's repo and environment, without the secret name: `acme/app`, `acme/site@prod`, and
+/// for GitLab `GitLab acme/web/site@prod`.
+fn place(target_id: &str) -> String {
+    let head = target_id
         .rsplit_once(':')
-        .map_or(target_id, |(head, _)| head)
+        .map_or(target_id, |(head, _)| head);
+    match head.strip_prefix(GITLAB_ID) {
+        Some(project) => format!("GitLab {project}"),
+        None => head.to_owned(),
+    }
 }
 
 /// "CI secret acme/app now uses b@example.com" for each secret a sync moved to another account.
@@ -525,6 +594,138 @@ mod tests {
         // No free-form argv and no other verb.
         assert!(serde_json::from_str::<CiAction>(r#"{"action":"run"}"#).is_err());
         assert!(serde_json::from_str::<CiAction>(r#"{"args":["ai","ci","status"]}"#).is_err());
+    }
+
+    #[test]
+    fn builds_a_gitlab_variable_with_nested_groups_and_a_wildcard_scope() {
+        assert_eq!(
+            argv(
+                r#"{"action":"add","repo":"acme/backend/api","gitlab":true,"environment":"review/*","secret":"Claude_Token"}"#
+            ),
+            [
+                "ai",
+                "ci",
+                "add",
+                "acme/backend/api",
+                "--gitlab",
+                "--env",
+                "review/*",
+                "--secret",
+                "Claude_Token",
+                "--json"
+            ]
+        );
+        assert_eq!(
+            argv(r#"{"action":"add","repo":"acme/app","gitlab":true,"environment":"*"}"#),
+            [
+                "ai", "ci", "add", "acme/app", "--gitlab", "--env", "*", "--json"
+            ]
+        );
+        // GitLab keys may start with a digit; GitHub names may not.
+        assert_eq!(
+            argv(r#"{"action":"add","repo":"acme/app","gitlab":true,"secret":"1TOKEN"}"#),
+            [
+                "ai", "ci", "add", "acme/app", "--gitlab", "--secret", "1TOKEN", "--json"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_gitlab_url_implies_gitlab() {
+        assert_eq!(
+            argv(r#"{"action":"add","repo":"https://gitlab.com/acme/web/site.git/"}"#),
+            ["ai", "ci", "add", "acme/web/site", "--gitlab", "--json"]
+        );
+        // A GitHub URL is not a GitLab project.
+        assert!(refused(
+            r#"{"action":"add","repo":"https://github.com/acme/app","gitlab":true}"#
+        ));
+    }
+
+    #[test]
+    fn github_keeps_its_own_rules() {
+        assert!(refused(r#"{"action":"add","repo":"acme/backend/api"}"#));
+        assert!(refused(
+            r#"{"action":"add","repo":"acme/app","environment":"review/*"}"#
+        ));
+        assert!(refused(
+            r#"{"action":"add","repo":"acme/app","environment":"*"}"#
+        ));
+        assert_eq!(
+            argv(r#"{"action":"add","repo":"acme/app","secret":"My_Token"}"#),
+            [
+                "ai", "ci", "add", "acme/app", "--secret", "My_Token", "--json"
+            ]
+        );
+    }
+
+    #[test]
+    fn refuses_gitlab_values_that_could_become_flags_or_other_words() {
+        let gl = |extra: &str| refused(&format!(r#"{{"action":"add","gitlab":true,{extra}}}"#));
+        assert!(gl(r#""repo":"--force""#));
+        assert!(gl(r#""repo":"acme""#));
+        assert!(gl(r#""repo":"acme//api""#));
+        assert!(gl(r#""repo":"acme/../etc""#));
+        assert!(gl(r#""repo":"acme/.hidden""#));
+        assert!(gl(r#""repo":"acme/-x""#));
+        assert!(gl(r#""repo":"acme/app;rm""#));
+        let deep = vec!["g"; MAX_GITLAB_SEGMENTS + 1].join("/");
+        assert!(gl(&format!(r#""repo":"{deep}""#)));
+        assert!(gl(r#""repo":"acme/app","environment":"-x""#));
+        assert!(gl(r#""repo":"acme/app","environment":"a;b""#));
+        assert!(gl(r#""repo":"acme/app","environment":"$(id)""#));
+        assert!(gl(r#""repo":"acme/app","secret":"MY-TOKEN""#));
+        assert!(gl(r#""repo":"acme/app","secret":"A B""#));
+    }
+
+    #[test]
+    fn passes_gitlab_target_ids_and_refuses_shell_characters() {
+        assert_eq!(
+            argv(
+                r#"{"action":"remove","target":"gitlab:acme/backend/api@review/*:CLAUDE_CODE_OAUTH_TOKEN","deleteSecret":true}"#
+            ),
+            [
+                "ai",
+                "ci",
+                "remove",
+                "gitlab:acme/backend/api@review/*:CLAUDE_CODE_OAUTH_TOKEN",
+                "--delete-secret",
+                "--json"
+            ]
+        );
+        assert_eq!(
+            argv(r#"{"action":"sync","target":"gitlab:acme/web/site@prod:ANTHROPIC_API_KEY"}"#),
+            [
+                "ai",
+                "ci",
+                "sync",
+                "gitlab:acme/web/site@prod:ANTHROPIC_API_KEY",
+                "--json"
+            ]
+        );
+        assert!(refused(
+            r#"{"action":"sync","target":"gitlab:acme/app:K;rm -rf"}"#
+        ));
+        assert!(refused(r#"{"action":"remove","target":"acme/app|cat"}"#));
+        assert!(refused(r#"{"action":"remove","target":"acme/$(id):K"}"#));
+        assert!(refused(
+            r#"{"action":"remove","target":"-gitlab:acme/app:K"}"#
+        ));
+    }
+
+    #[test]
+    fn a_moved_gitlab_variable_reads_as_gitlab() {
+        let sync = json!({"results": [
+            {"target": "gitlab:acme/backend/api@review/*:CLAUDE_CODE_OAUTH_TOKEN", "result": "pushed", "account": "b@example.com", "previous": "a@example.com"},
+            {"target": "gitlab:acme/app:KEY", "result": "pushed", "account": "c@example.com", "previous": "a@example.com"},
+        ]});
+        assert_eq!(
+            notices(&sync),
+            [
+                "CI secret GitLab acme/backend/api@review/* now uses b@example.com",
+                "CI secret GitLab acme/app now uses c@example.com"
+            ]
+        );
     }
 
     #[test]

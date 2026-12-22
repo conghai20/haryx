@@ -11,6 +11,15 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+### Added
+
+- CI secrets for GitLab (`haryx ai ci add --gitlab`, or a gitlab.com URL; a **GitHub / GitLab**
+  choice in **Automate › CI secrets** in the macOS and Windows apps): keep a GitLab CI/CD variable
+  filled with the setup-token account that has the most quota left, as for GitHub Actions secrets.
+  The push runs `glab variable update` (or `set` the first time) with the token on stdin, as a
+  masked, raw variable; HaryX keeps no GitLab credential. Projects may sit in nested groups, and
+  `--env` takes an environment scope such as `review/*`. GitLab target ids start with `gitlab:`.
+
 ## [0.6.1] - 2026-12-22
 
 ### Added

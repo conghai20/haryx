@@ -3,7 +3,7 @@
 // lighting each milestone it reaches. No dates are promised.
 import type { Release } from "../lib/release";
 import { REPO_URL } from "../lib/release";
-import { CI_SECRETS_RELEASED, CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED, WORKFLOWS_RELEASED } from "../lib/providers";
+import { CI_GITLAB_RELEASED, CI_SECRETS_RELEASED, CODEX_RELEASED, KIRO_RELEASED, SWAP_RELEASED, WORKFLOWS_RELEASED } from "../lib/providers";
 
 interface Props {
   release: Release | null;
@@ -49,6 +49,11 @@ const CI_SECRETS: Stop = {
   line: "Claude in GitHub Actions stays on the setup-token account with the most quota left: HaryX moves the secret when one runs low.",
 };
 
+const CI_GITLAB: Stop = {
+  title: "CI secrets for GitLab",
+  line: "The same for GitLab CI: a masked CI/CD variable kept on the setup-token account with the most quota left, pushed with the GitLab CLI.",
+};
+
 const WORKFLOWS: Stop = {
   title: "Second brain workflows",
   line: "Steps your AI agents follow in your vault, applied on each machine, starting with reading synthesis: keep or skip an article, what it adds and contradicts, and merging sources into knowledge. Run one now or on a schedule, read-only, its answer saved as a note.",
@@ -75,6 +80,7 @@ const SHIPPED: readonly Stop[] = [
   ...(KIRO_RELEASED ? [KIRO] : []),
   ...(WORKFLOWS_RELEASED ? [WORKFLOWS] : []),
   ...(CI_SECRETS_RELEASED ? [CI_SECRETS] : []),
+  ...(CI_GITLAB_RELEASED ? [CI_GITLAB] : []),
 ];
 
 // Shipped is one summary row; the full list sits behind a disclosure so Next and Later stay in view.
@@ -100,6 +106,7 @@ const GROUPS: readonly Group[] = [
       ...(KIRO_RELEASED ? [] : [{ ...KIRO, line: `Built; in the next release. ${KIRO.line}` }]),
       ...(WORKFLOWS_RELEASED ? [] : [{ ...WORKFLOWS, line: `Built; in the next release. ${WORKFLOWS.line}` }]),
       ...(CI_SECRETS_RELEASED ? [] : [{ ...CI_SECRETS, line: `Built; in the next release. ${CI_SECRETS.line}` }]),
+      ...(CI_GITLAB_RELEASED ? [] : [{ ...CI_GITLAB, line: `Built; in the next release. ${CI_GITLAB.line}` }]),
       { title: "winget", line: "HaryX for Windows in the winget catalog." },
     ],
   },
@@ -108,7 +115,7 @@ const GROUPS: readonly Group[] = [
     label: "Later",
     stops: [
       { title: "iOS and Android", line: "Native apps." },
-      { title: "New sections", line: "DevOps, Cloud, SRE and DevSecOps. Being explored; CI secrets is the first piece." },
+      { title: "New sections", line: "DevOps, Cloud, SRE and DevSecOps. Being explored; CI secrets for GitHub and GitLab are the first pieces." },
     ],
   },
 ];

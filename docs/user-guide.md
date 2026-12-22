@@ -216,7 +216,8 @@ only one provider shows.
 - **Wake**: start the next 5-hour window as soon as the last one resets (per account, off by
   default), with quiet hours and a weekly cap to skip. For Claude.
 - **Folder mappings**: tie folders to accounts. For Claude.
-- **CI secrets**: keep a GitHub Actions secret on the setup-token account with the most quota left
+- **CI secrets**: keep a GitHub Actions secret or GitLab CI/CD variable on the setup-token account
+  with the most quota left
   (see [CI secrets](#ci-secrets)). For Claude.
 
 **Set up**
@@ -544,6 +545,7 @@ haryx ai ci add acme/site --env prod --account 3   # pin one account; an API key
 haryx ai ci status
 haryx ai ci sync                         # move secrets whose account runs low
 haryx ai ci remove acme/app              # add --delete-secret to delete it on GitHub too
+haryx ai ci add --gitlab acme/backend/api --env 'review/*'   # a GitLab CI/CD variable
 ```
 
 Keeps a GitHub Actions secret, the one `anthropics/claude-code-action` reads, filled with one of
@@ -555,7 +557,13 @@ token with `claude setup-token` and add it with `haryx ai add-token`. Browser lo
 because their tokens change on refresh. API keys have no quota window, so they are pinned to one
 target.
 
-A sync that has nothing to change does not contact GitHub. The apps run it every 5 minutes while
+For GitLab, add `--gitlab` (a gitlab.com URL implies it). HaryX keeps a masked, raw CI/CD variable
+filled through the GitLab CLI: sign in with `glab auth login` first. The project may sit in nested
+groups (`acme/backend/api`), `--env` takes an environment scope (`*`, `production`, `review/*`), and
+the variable keeps the case you give it. GitLab target ids start with `gitlab:`, as in
+`gitlab:acme/backend/api:CLAUDE_CODE_OAUTH_TOKEN`; use that id with `remove` and `sync`.
+
+A sync that has nothing to change does not contact GitHub or GitLab. The apps run it every 5 minutes while
 you have targets, under **Automate › CI secrets**, and post a notification when a secret moves to
 another account. Without the apps, run `haryx ai ci sync` from cron on a machine that stays on.
 

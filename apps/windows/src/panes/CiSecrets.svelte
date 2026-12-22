@@ -1,7 +1,7 @@
 <script lang="ts">
-  // `haryx ai ci`: keep a GitHub Actions secret (CLAUDE_CODE_OAUTH_TOKEN, or ANTHROPIC_API_KEY for an
-  // API key) filled with the token account that has the most quota left. The CLI pushes through the
-  // user's `gh`; the backend syncs every 5 minutes while there are targets (`src-tauri/src/ci.rs`).
+  // `haryx ai ci`: keep a GitHub Actions secret or a GitLab CI/CD variable (CLAUDE_CODE_OAUTH_TOKEN, or
+  // ANTHROPIC_API_KEY for an API key) filled with the token account that has the most quota left. The
+  // CLI pushes through the user's `gh` or `glab`; the backend syncs every 5 minutes while there are targets (`src-tauri/src/ci.rs`).
   // Mirrors macOS CISecretsView.
   import { onMount } from "svelte";
   import RemoveCiTargetDialog from "../components/RemoveCiTargetDialog.svelte";
@@ -20,6 +20,10 @@
 
   /** OWNER/REPO, or a GitHub URL the CLI turns into one. */
   const REPO_RE = /^(https:\/\/github\.com\/)?[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._][A-Za-z0-9._-]*\/?$/;
+  /** GROUP/PROJECT (groups may nest), or a GitLab URL the CLI turns into one. */
+  const GITLAB_RE = /^(https:\/\/gitlab\.com\/)?[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*){1,20}\/?$/;
+  const GITLAB_URL = "https://gitlab.com/";
+  const GITHUB_URL = "https://github.com/";
 
   let status = $derived(ciSecrets.status);
   let accounts = $derived(tokenAccounts(status));
@@ -29,11 +33,19 @@
   let repo = $state("");
   let environment = $state("");
   let secret = $state("");
+  let gitlab = $state(false);
   let follow = $state("best");
   let removing = $state<CiTarget | null>(null);
 
   let pinned = $derived(follow.startsWith("account:") ? (accounts.find((a) => `account:${a.email}` === follow) ?? null) : null);
-  let repoOk = $derived(REPO_RE.test(repo.trim()));
+  let repoOk = $derived((gitlab ? GITLAB_RE : REPO_RE).test(repo.trim()));
+
+  /** A pasted URL picks its own forge. */
+  function repoInput() {
+    const text = repo.trim();
+    if (text.startsWith(GITLAB_URL)) gitlab = true;
+    else if (text.startsWith(GITHUB_URL)) gitlab = false;
+  }
 
   const time = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : NaN);
 
@@ -55,7 +67,7 @@
   async function add(e: SubmitEvent) {
     e.preventDefault();
     if (!repoOk || busy) return;
-    const ok = await ciSecrets.add({ repo, environment, secret, follow });
+    const ok = await ciSecrets.add({ repo, environment, secret, follow, gitlab });
     if (ok) {
       repo = "";
       environment = "";
@@ -78,14 +90,15 @@
       {/if}
     </div>
     <p class="settings-note">
-      HaryX keeps each secret filled with the token account it follows and checks every 5 minutes, pushing through your
-      GitHub CLI only when that account changes. Tokens never leave this PC except to GitHub.
+      HaryX keeps each secret filled with the token account it follows and checks every 5 minutes, pushing only when that
+      account changes, through your gh or glab sign-in. Tokens never pass through the app.
     </p>
     {#if status.targets.length === 0}
       <div class="empty">
         <p>No secrets yet. Add a repository below to keep its Claude token current.</p>
         <p class="caption secondary">
-          You need the GitHub CLI signed in (<code>gh auth login</code>) and a setup-token account: run
+          Pushing a secret needs the GitHub CLI signed in (<code>gh auth login</code>) or, for GitLab, the GitLab CLI
+          (<code>glab auth login</code>), and a setup-token account: run
           <code>claude setup-token</code>, then add the token in HaryX (Accounts, Add an account).
         </p>
       </div>
@@ -114,17 +127,48 @@
   <section class="settings-section" aria-labelledby="ci-add">
     <div class="settings-head"><h2 id="ci-add">Add a secret</h2></div>
     <form class="add" onsubmit={add}>
-      <label for="ci-repo">Repository</label>
+      <span id="ci-forge-label">Hosted on</span>
+      <div class="forge">
+        <div class="filter" role="group" aria-labelledby="ci-forge-label">
+          <button type="button" class="seg" class:on={!gitlab} aria-pressed={!gitlab} onclick={() => (gitlab = false)}>GitHub</button>
+          <button type="button" class="seg" class:on={gitlab} aria-pressed={gitlab} onclick={() => (gitlab = true)}>GitLab</button>
+        </div>
+        <span class="caption secondary">
+          {#if gitlab}
+            A GitLab CI/CD variable, pushed with the GitLab CLI: sign in with <code>glab auth login</code>
+          {:else}
+            A GitHub Actions secret, pushed with the GitHub CLI: sign in with <code>gh auth login</code>
+          {/if}
+        </span>
+      </div>
+      <label for="ci-repo">{gitlab ? "Project" : "Repository"}</label>
       <input
         id="ci-repo"
         bind:value={repo}
-        placeholder="owner/repo"
+        oninput={repoInput}
+        placeholder={gitlab ? "group/project" : "acme/app"}
         autocomplete="off"
         spellcheck="false"
+        aria-describedby="ci-repo-hint"
         aria-invalid={repo.trim() !== "" && !repoOk}
       />
-      <label for="ci-env">Environment</label>
-      <input id="ci-env" bind:value={environment} placeholder="Optional: a deployment environment" autocomplete="off" spellcheck="false" />
+      <span id="ci-repo-hint" class="caption secondary hint">
+        {gitlab ? "GROUP/PROJECT (groups may nest) or its GitLab URL" : "OWNER/REPO or its GitHub URL"}
+      </span>
+      <label for="ci-env">{gitlab ? "Environment scope" : "Environment"}</label>
+      <input
+        id="ci-env"
+        bind:value={environment}
+        placeholder={gitlab ? "Environment scope (optional)" : "none"}
+        autocomplete="off"
+        spellcheck="false"
+        aria-describedby="ci-env-hint"
+      />
+      <span id="ci-env-hint" class="caption secondary hint">
+        {gitlab
+          ? "Optional: a variable for one environment scope (wildcards like review/* work) instead of all"
+          : "Optional: a deployment environment's secret instead of the repository's"}
+      </span>
       <label for="ci-follow">Follow</label>
       <select id="ci-follow" bind:value={follow}>
         <option value="best">Most quota left</option>
@@ -139,10 +183,12 @@
           </optgroup>
         {/if}
       </select>
-      <label for="ci-secret">Secret name</label>
+      <label for="ci-secret">{gitlab ? "Variable name" : "Secret name"}</label>
       <input id="ci-secret" bind:value={secret} placeholder={defaultSecret(pinned)} autocomplete="off" spellcheck="false" />
       <div class="actions">
-        {#if repo.trim() !== "" && !repoOk}<span class="caption fail">Use owner/repo or the repository's GitHub URL.</span>{/if}
+        {#if repo.trim() !== "" && !repoOk}<span class="caption fail">
+            {gitlab ? "Use GROUP/PROJECT (groups may nest) or its GitLab URL." : "Use OWNER/REPO or its GitHub URL."}
+          </span>{/if}
         <button type="submit" class="primary" disabled={!repoOk || busy}>{ciSecrets.working === "add" ? "Adding…" : "Add and push"}</button>
       </div>
     </form>
@@ -217,6 +263,40 @@
     gap: 8px 12px;
     padding: 10px 0;
     border-top: 1px solid var(--separator);
+  }
+  .forge {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  /* The segmented choice, as the filter atop Agents. */
+  .filter {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--fill);
+  }
+  .seg {
+    padding: 3px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--label-2);
+    background: transparent;
+  }
+  .seg:hover:not(.on) {
+    color: var(--label);
+  }
+  .seg.on {
+    color: var(--label);
+    background: var(--fill-strong);
+    font-weight: 600;
+  }
+  .add .hint {
+    grid-column: 2;
+    margin-top: -4px;
   }
   .add .actions {
     grid-column: 1 / -1;

@@ -8,7 +8,7 @@
       "error": null
     },
     {
-      "target": "acme/site@prod:ANTHROPIC_API_KEY",
+      "target": "gitlab:acme/web/site@prod:ANTHROPIC_API_KEY",
       "result": "failed",
       "account": "api-key-3@token.local",
       "previous": null,

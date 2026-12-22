@@ -2,6 +2,7 @@
   "targets": [
     {
       "id": "acme/app:CLAUDE_CODE_OAUTH_TOKEN",
+      "forge": "github",
       "repo": "acme/app",
       "environment": null,
       "secret": "CLAUDE_CODE_OAUTH_TOKEN",
@@ -13,8 +14,9 @@
       "lastError": null
     },
     {
-      "id": "acme/site@prod:ANTHROPIC_API_KEY",
-      "repo": "acme/site",
+      "id": "gitlab:acme/web/site@prod:ANTHROPIC_API_KEY",
+      "forge": "gitlab",
+      "repo": "acme/web/site",
       "environment": "prod",
       "secret": "ANTHROPIC_API_KEY",
       "account": "api-key-3@token.local",

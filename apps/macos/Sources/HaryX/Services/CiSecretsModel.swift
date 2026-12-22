@@ -2,9 +2,10 @@ import Foundation
 import HaryXCore
 import Observation
 
-/// CI secrets through `haryx ai ci …`: the GitHub Actions secrets kept on the token account with the
-/// most quota left. The CLI pushes with the user's `gh`; the app never sees a token. The app's own
-/// refresh calls `keep()`, which syncs at most every five minutes and only when there are targets.
+/// CI secrets through `haryx ai ci …`: the GitHub Actions secrets and GitLab CI/CD variables kept on
+/// the token account with the most quota left. The CLI pushes with the user's `gh` or `glab`; the app
+/// never sees a token. The app's own refresh calls `keep()`, which syncs at most every five minutes
+/// and only when there are targets.
 @MainActor @Observable
 final class CiSecretsModel {
     /// nil before the first read, and on a cswap backend.
@@ -84,8 +85,9 @@ final class CiSecretsModel {
         let args = ["ai", "ci", "remove", target.id] + (deleteSecret ? ["--delete-secret"] : []) + ["--json"]
         do {
             let result = try await cli.json(CiRemoveResult.self, args)
-            flash(result.secretDeleted ? "Removed \(target.repo) and deleted its secret on GitHub"
-                                       : "Removed \(target.repo); the secret stays on GitHub", false)
+            let host = target.forge.name
+            flash(result.secretDeleted ? "Removed \(target.repo) and deleted its secret on \(host)"
+                                       : "Removed \(target.repo); the secret stays on \(host)", false)
         } catch {
             flash(error.localizedDescription, true)
         }

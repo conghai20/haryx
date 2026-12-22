@@ -38,6 +38,18 @@ echo "$* | $input" >> "$HOME/gh.log"
 if [ -f "$HOME/gh-fail" ]; then echo "HTTP 404: Not Found" >&2; exit 1; fi
 "#;
 
+/// Logs each call like the fake `gh`; `update` of a variable never `set` fails with a 404, as
+/// GitLab does.
+const FAKE_GLAB: &str = r#"#!/bin/sh
+input=""
+if [ "$2" = "set" ] || [ "$2" = "update" ]; then input=$(cat); fi
+echo "$* | $input" >> "$HOME/glab.log"
+if [ "$2" = "update" ] && [ ! -f "$HOME/glab-var" ]; then
+  echo "ERROR: 404 Variable Not Found" >&2; exit 1
+fi
+if [ "$2" = "set" ]; then touch "$HOME/glab-var"; fi
+"#;
+
 const TOKEN_A: &str = "sk-ant-oat01-first_Token-AAAA";
 const TOKEN_B: &str = "sk-ant-oat01-second_Token-BBB";
 
@@ -60,6 +72,7 @@ impl Sandbox {
         std::fs::create_dir_all(s.store()).unwrap();
         exec::write_exec(&s.dir.path().join("security"), FAKE_SECURITY);
         exec::write_exec(&s.bin().join("gh"), FAKE_GH);
+        exec::write_exec(&s.bin().join("glab"), FAKE_GLAB);
         s
     }
 
@@ -168,6 +181,57 @@ fn add_pushes_the_token_on_stdin_never_in_argv() {
     assert!(
         !serde_json::to_string(&status).unwrap().contains("sk-ant"),
         "status never prints a token"
+    );
+}
+
+#[test]
+fn gitlab_targets_push_a_masked_variable_with_glab() {
+    let s = Sandbox::new();
+    s.add_token(TOKEN_A, "a@example.com");
+    s.add_token(TOKEN_B, "b@example.com");
+    let out = s.ok(
+        &[
+            "ai",
+            "ci",
+            "add",
+            "https://gitlab.com/acme/backend/api.git",
+            "--env",
+            "review/*",
+        ],
+        "",
+    );
+    let id = "gitlab:acme/backend/api@review/*:CLAUDE_CODE_OAUTH_TOKEN";
+    assert!(out.contains(id), "{out}");
+    let log = std::fs::read_to_string(s.dir.path().join("glab.log")).unwrap();
+    let args = "--repo acme/backend/api --scope review/* --masked --raw -- CLAUDE_CODE_OAUTH_TOKEN";
+    assert_eq!(
+        log.lines().collect::<Vec<_>>(),
+        [
+            format!("variable update {args} | {TOKEN_A}"),
+            format!("variable set {args} | {TOKEN_A}"),
+        ],
+        "the first push creates the variable"
+    );
+    assert_eq!(s.gh_log(), "", "a GitLab target never calls gh");
+
+    s.set_usage("1", "a@example.com", 97.0);
+    s.set_usage("2", "b@example.com", 10.0);
+    let out = s.json(&["ai", "ci", "sync", "--json"]);
+    assert_eq!(out["results"][0]["result"], "pushed");
+    let log = std::fs::read_to_string(s.dir.path().join("glab.log")).unwrap();
+    assert_eq!(
+        log.lines().last().unwrap(),
+        format!("variable update {args} | {TOKEN_B}"),
+        "later pushes update in place"
+    );
+
+    let status = s.json(&["ai", "ci", "status", "--json"]);
+    assert_eq!(status["targets"][0]["forge"], "gitlab");
+    s.ok(&["ai", "ci", "remove", id, "--delete-secret"], "");
+    let log = std::fs::read_to_string(s.dir.path().join("glab.log")).unwrap();
+    assert_eq!(
+        log.lines().last().unwrap(),
+        "variable delete --repo acme/backend/api --scope review/* -- CLAUDE_CODE_OAUTH_TOKEN | "
     );
 }
 

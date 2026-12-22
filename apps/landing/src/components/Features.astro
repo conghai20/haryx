@@ -1,7 +1,7 @@
 ---
 import Glyph, { type GlyphKind } from "./Glyph.astro";
 // What HaryX does, in three groups of captioned lines with the real command beside each.
-import { CI_SECRETS_RELEASED, CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
+import { CI_GITLAB_RELEASED, CI_SECRETS_RELEASED, CODEX_RELEASED, SWAP_RELEASED } from "../lib/providers";
 
 interface Line {
   shape: GlyphKind;
@@ -114,10 +114,15 @@ const GROUPS: { title: string; lines: Line[] }[] = [
       },
       {
         shape: "ci",
-        say: "Keep Claude in GitHub Actions on the account with quota left.",
-        caption:
-          "HaryX puts a setup-token in the CLAUDE_CODE_OAUTH_TOKEN secret through the GitHub CLI, and moves it to another account when this one passes its threshold. The token goes on stdin; HaryX keeps no GitHub credential.",
-        cmd: ["haryx ai ci add acme/app", "haryx ai ci sync"],
+        say: CI_GITLAB_RELEASED
+          ? "Keep Claude in GitHub Actions and GitLab CI on the account with quota left."
+          : "Keep Claude in GitHub Actions on the account with quota left.",
+        caption: CI_GITLAB_RELEASED
+          ? "HaryX puts a setup-token in the CLAUDE_CODE_OAUTH_TOKEN secret or CI/CD variable through the GitHub or GitLab CLI, and moves it to another account when this one passes its threshold. The token goes on stdin; HaryX keeps no GitHub or GitLab credential."
+          : "HaryX puts a setup-token in the CLAUDE_CODE_OAUTH_TOKEN secret through the GitHub CLI, and moves it to another account when this one passes its threshold. The token goes on stdin; HaryX keeps no GitHub credential.",
+        cmd: CI_GITLAB_RELEASED
+          ? ["haryx ai ci add acme/app", "haryx ai ci add --gitlab acme/backend/api"]
+          : ["haryx ai ci add acme/app", "haryx ai ci sync"],
         coming: !CI_SECRETS_RELEASED,
       },
     ],

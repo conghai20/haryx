@@ -1,4 +1,4 @@
-//! `haryx ai ci`: keep GitHub Actions secrets on a token account with quota left (plan:
+//! `haryx ai ci`: keep GitHub Actions secrets and GitLab CI/CD variables on a token account with quota left (plan:
 //! `docs/ci-secrets-plan.md`).
 
 use clap::error::ErrorKind;
@@ -15,6 +15,7 @@ pub enum CiAction {
     },
     Add {
         repo: String,
+        gitlab: bool,
         environment: Option<String>,
         secret: Option<String>,
         account: Option<String>,
@@ -39,8 +40,9 @@ pub enum CiAction {
 #[command(
     name = "ci",
     bin_name = sub_bin("ci"),
-    about = p("Keep a GitHub Actions secret (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY) on a \
-               token account, and move it to the account with the most quota left."),
+    about = p("Keep a GitHub Actions secret or GitLab CI/CD variable (CLAUDE_CODE_OAUTH_TOKEN or \
+               ANTHROPIC_API_KEY) on a token account, and move it to the account with the most \
+               quota left."),
     after_help = ci_epilog(),
     help_template = help::HELP_TEMPLATE,
     disable_help_subcommand = true,
@@ -65,10 +67,13 @@ enum Verb {
     },
     /// Keep a secret on OWNER/REPO filled, then push it now
     Add {
-        /// The repository: OWNER/REPO or its GitHub URL
+        /// The repository: OWNER/REPO or its GitHub URL (GitLab: GROUP/PROJECT or its URL)
         #[arg(value_name = "OWNER/REPO")]
         repo: String,
-        /// A deployment environment's secret instead of a repository secret
+        /// A GitLab CI/CD variable instead of a GitHub secret (implied by a gitlab.com URL)
+        #[arg(long)]
+        gitlab: bool,
+        /// A deployment environment's secret (GitLab: an environment scope such as review/*)
         #[arg(long = "env", value_name = "NAME")]
         environment: Option<String>,
         /// The secret's name (default CLAUDE_CODE_OAUTH_TOKEN, or ANTHROPIC_API_KEY for an API key)
@@ -91,7 +96,7 @@ enum Verb {
     Remove {
         #[arg(value_name = "TARGET")]
         target: String,
-        /// Also delete the secret on GitHub
+        /// Also delete the secret on GitHub or GitLab
         #[arg(long)]
         delete_secret: bool,
         #[arg(long)]
@@ -114,14 +119,16 @@ enum Verb {
 }
 
 fn ci_epilog() -> String {
-    p("The push runs 'gh secret set' with the token on stdin, signed in as the GitHub CLI is: HaryX
-never asks for a GitHub token. A sync with nothing changed reads local files only, so it is safe to
+    p("The push runs 'gh secret set' (GitLab: 'glab variable update', or 'set' the first time, as a
+masked variable) with the token on stdin, signed in as that CLI is: HaryX never asks for a GitHub
+or GitLab token. A sync with nothing changed reads local files only, so it is safe to
 run often; the HaryX app runs it on its own refresh.
 
 Examples:
   {ai} ci add me/app                       follow the setup-token with most quota left
   {ai} ci add me/app --account 2           pin account 2
   {ai} ci add me/app --env prod --group ci only accounts in group 'ci'
+  {ai} ci add --gitlab acme/backend/api    a GitLab CI/CD variable
   {ai} ci sync                             push what changed
   {ai} ci remove me/app:CLAUDE_CODE_OAUTH_TOKEN --delete-secret
   {ai} ci status --json")
@@ -139,6 +146,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
         Verb::Status { json } => CiAction::Status { json },
         Verb::Add {
             repo,
+            gitlab,
             environment,
             secret,
             account,
@@ -151,6 +159,7 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             }
             CiAction::Add {
                 repo,
+                gitlab,
                 environment,
                 secret,
                 account,
@@ -225,6 +234,7 @@ mod tests {
             action,
             CiAction::Add {
                 repo: "me/app".into(),
+                gitlab: false,
                 environment: Some("prod".into()),
                 secret: None,
                 account: None,

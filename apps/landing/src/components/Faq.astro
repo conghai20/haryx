@@ -1,11 +1,16 @@
 ---
 // Short answers to what people ask before installing. Facts only; each matches the docs.
-import { CI_SECRETS_RELEASED } from "../lib/providers";
+import { CI_GITLAB_RELEASED, CI_SECRETS_RELEASED } from "../lib/providers";
 
-const CI_QA = [
-  "Can it keep Claude running in GitHub Actions?",
-  "Yes. haryx ai ci keeps the CLAUDE_CODE_OAUTH_TOKEN secret on the setup-token account with the most quota left, pushing it with the GitHub CLI you are signed in to.",
-] as const;
+const CI_QA = CI_GITLAB_RELEASED
+  ? ([
+      "Can it keep Claude running in GitHub Actions or GitLab CI?",
+      "Yes. haryx ai ci keeps the CLAUDE_CODE_OAUTH_TOKEN secret or CI/CD variable on the setup-token account with the most quota left, pushing it with the GitHub or GitLab CLI you are signed in to.",
+    ] as const)
+  : ([
+      "Can it keep Claude running in GitHub Actions?",
+      "Yes. haryx ai ci keeps the CLAUDE_CODE_OAUTH_TOKEN secret on the setup-token account with the most quota left, pushing it with the GitHub CLI you are signed in to.",
+    ] as const);
 
 const BASE_QA = [
   [

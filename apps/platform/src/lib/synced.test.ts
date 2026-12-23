@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/sync-fixture.json";
 import { Encrypter } from "age-encryption";
-import { importSyncKey, rowKey, type SyncRow } from "./rowcrypto";
+import { importSyncKey, rowKey, sealRow, type SyncRow } from "./rowcrypto";
 import { type SyncedAccount, decodeSynced, mergeSameAccount, parseAccount, parseMascotStyles, parseProfileIndex, parseUsage, usageLabel } from "./synced";
 import { aggregate, machinesByAccount } from "./usagestats";
 import { fileName, joinProfiles, openDownloaded, size } from "./profiles";
@@ -21,6 +21,42 @@ describe("importSyncKey", () => {
     const sealed = await e.encrypt("team share");
     expect(new TextDecoder().decode(await key.decrypter.decrypt(sealed))).toBe("team share");
     expect((await importSyncKey(fixture.secret.toLowerCase())).recipient).toBe(key.recipient);
+  });
+});
+
+describe("the account lists machines publish", () => {
+  const list = (machineId: string, accounts: unknown[]) => ({ provider: "roster", schema: 1, machineId, updatedAt: "2027-01-15T00:00:00Z", accounts });
+  const codex = { id: "provider-credential/aa", provider: "codex", name: "a@x.com", email: "a@x.com", alias: "Work", plan: "plus", signedIn: true };
+
+  async function row(kind: string, label: string, values: unknown, movedTo?: string): Promise<SyncRow> {
+    const key = await importSyncKey(fixture.secret);
+    const at = await rowKey(key, movedTo ?? label);
+    const doc = { kind, key: at, version: 1, changed_at: 0, values };
+    return { kind, key: at, version: 1, updatedAt: "", body: await sealRow(key, new TextEncoder().encode(JSON.stringify(doc))) };
+  }
+
+  it("opens each machine's list, and drops accounts removed from every machine", async () => {
+    const key = await importSyncKey(fixture.secret);
+    const synced = await decodeSynced(key, [
+      await row("provider-account", "roster:m1", list("m1", [codex, { ...codex, id: "provider-credential/bb" }, { id: "x" }, "junk"])),
+      await row("provider-account", "removed-accounts", { provider: "removed", removed: { "provider-credential/bb": 1 } }),
+      await row("provider-account", "antigravity:email:me@g.co", { provider: "antigravity", email: "me@g.co" }),
+    ]);
+    expect(synced.rosters).toHaveLength(1);
+    expect(synced.rosters[0]!.accounts.map((a) => [a.id, a.alias])).toEqual([["provider-credential/aa", "Work"]]);
+    expect(synced.named).toMatchObject([{ provider: "antigravity", name: "me@g.co" }]);
+    expect(synced.skipped).toBe(0);
+  });
+
+  it("refuses a list under another machine's key, and never opens a provider sign-in", async () => {
+    const key = await importSyncKey(fixture.secret);
+    const synced = await decodeSynced(key, [
+      await row("provider-account", "roster:m1", list("m1", [codex]), "roster:m2"),
+      await row("provider-credential", "codex:a", { provider: "codex", token: "secret-token" }),
+    ]);
+    expect(synced.rosters).toEqual([]);
+    expect(synced.skipped).toBe(1);
+    expect(JSON.stringify(synced)).not.toContain("secret-token");
   });
 });
 

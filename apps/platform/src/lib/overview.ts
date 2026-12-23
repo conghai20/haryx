@@ -1,10 +1,11 @@
-// The account overview the web opens on: every synced account with its newest quota reading, the
-// machine that took it, and its last seven days of weekly readings. Synced readings are history,
+// The account overview the web opens on: every account of every tool on every machine. Claude accounts
+// carry their newest quota reading, the machine that took it, and seven days of weekly readings. Synced readings are history,
 // never live: the web says when and where each one was read and claims nothing about "now".
-import type { SyncedAccount, Synced } from "./synced";
+import type { RosterAccount, SyncedAccount, Synced } from "./synced";
 import { normEmail } from "./usagestats";
 import { relativeTime } from "@win/lib/text";
-import { resolve as resolveMascots, type Style as MascotStyle } from "@win/lib/mascot";
+import { providerName, providerOrder } from "@win/lib/feed";
+import { resolve as resolveMascots, seededStyle, type Style as MascotStyle } from "@win/lib/mascot";
 
 export interface AccountReading {
   /** Unix seconds. */
@@ -20,17 +21,25 @@ export interface WeekPoint {
 }
 
 export interface AccountOverview {
-  /** `email|organizationUuid`, unique per synced account. */
+  /** Claude: `email|organizationUuid`; the other tools: the account's row. Unique. */
   id: string;
-  account: SyncedAccount;
-  /** Alias, else email. */
+  provider: string;
+  /** "Claude", "Codex", … */
+  providerName: string;
+  /** Claude's synced settings; null for the other tools. */
+  account: SyncedAccount | null;
+  /** Alias, else email or key. */
   title: string;
+  /** What the title leaves out: the email or key behind an alias, else the organization or plan. */
+  detail: string;
   /** The newest reading of this account's email on any machine, or null. */
   reading: AccountReading | null;
   /** 7-day readings taken in the seven days before `now`, oldest first. */
   week: WeekPoint[];
-  /** Machines whose usage names this account, sorted. */
+  /** Machines that have this account or synced usage for it, sorted. */
   machineIds: string[];
+  /** Those of them where its sign-in no longer works. */
+  signedOutIds: string[];
   /** The account's mascot, as the apps chose it (`app-prefs`), else one assigned the same way. */
   mascot: MascotStyle;
 }
@@ -56,6 +65,48 @@ export function fillOf(pct: number | null): Fill {
 export const clampPct = (pct: number | null) => (pct === null ? 0 : Math.min(100, Math.max(0, pct)));
 
 export const accountId = (a: SyncedAccount) => `${a.email}|${a.organizationUuid}`;
+
+/** The other tools' accounts, one per account however many machines have it. */
+function toolAccounts(synced: Synced): AccountOverview[] {
+  const byId = new Map<string, { account: RosterAccount; on: string[]; out: string[] }>();
+  // Newest list first, so its alias and plan are the ones shown.
+  for (const { machineId, accounts } of synced.rosters) {
+    for (const account of accounts) {
+      if (account.provider === "claude") continue;
+      const seen = byId.get(account.id) ?? { account, on: [], out: [] };
+      byId.set(account.id, { ...seen, on: [...seen.on, machineId], out: account.signedIn ? seen.out : [...seen.out, machineId] });
+    }
+  }
+  for (const account of synced.named) if (!byId.has(account.id)) byId.set(account.id, { account, on: [], out: [] });
+
+  return [...byId.values()]
+    .map(({ account: a, on, out }): AccountOverview => {
+      // The apps' own key (`seedOf`), so a mascot chosen there shows here.
+      const mascotKey = `${a.provider}|${a.email ?? a.id}`;
+      return {
+        id: a.id,
+        provider: a.provider,
+        providerName: providerName(a.provider),
+        account: null,
+        title: a.alias ?? a.name,
+        detail: a.alias ? a.name : (a.plan ?? ""),
+        reading: null,
+        week: [],
+        machineIds: [...new Set(on)].sort(),
+        signedOutIds: [...new Set(out)].sort(),
+        mascot: resolveMascots(synced.mascotStyles, [mascotKey])[mascotKey] ?? seededStyle(mascotKey),
+      };
+    })
+    .sort((a, b) => providerOrder(a.provider) - providerOrder(b.provider) || a.title.localeCompare(b.title));
+}
+
+/** Which machines list a Claude account: by email, and by organization when both name one. */
+function claudeMachines(synced: Synced, account: SyncedAccount): string[] {
+  const email = normEmail(account.email);
+  const same = (r: RosterAccount) =>
+    r.provider === "claude" && normEmail(r.email) === email && (!r.organizationUuid || !account.organizationUuid || r.organizationUuid === account.organizationUuid);
+  return synced.rosters.filter((r) => r.accounts.some(same)).map((r) => r.machineId);
+}
 
 export function overview(synced: Synced, now: number): Overview {
   const latest = new Map<string, AccountReading>();
@@ -87,19 +138,24 @@ export function overview(synced: Synced, now: number): Overview {
   }
 
   const mascots = resolveMascots(synced.mascotStyles, synced.accounts.map(accountId));
-  const accounts = synced.accounts.map((account): AccountOverview => {
+  const claude = synced.accounts.map((account): AccountOverview => {
     const email = normEmail(account.email) ?? "";
     return {
       id: accountId(account),
+      provider: "claude",
+      providerName: providerName("claude"),
       account,
       title: account.alias ?? account.email,
+      detail: account.alias ? account.email : account.organizationName,
       reading: latest.get(email) ?? null,
       week: (week.get(email) ?? []).sort((a, b) => a.at - b.at),
-      machineIds: [...(machines.get(email) ?? [])].sort(),
+      machineIds: [...new Set([...(machines.get(email) ?? []), ...claudeMachines(synced, account)])].sort(),
+      signedOutIds: [],
       mascot: mascots[accountId(account)]!,
     };
   });
 
+  const accounts = [...claude, ...toolAccounts(synced)];
   let lastUsed: AccountOverview | null = null;
   for (const a of accounts) {
     if (a.reading && (!lastUsed || a.reading.at > lastUsed.reading!.at)) lastUsed = a;

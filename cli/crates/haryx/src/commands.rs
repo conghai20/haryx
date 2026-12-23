@@ -86,7 +86,10 @@ pub fn dispatch(command: Command, debug: bool) -> Result<(), CommandError> {
         Command::AddToken { token, email, slot } => {
             accounts::add_token(token.as_deref(), email.as_deref(), slot, debug)
         }
-        Command::Remove { account } => accounts::remove(&account, debug),
+        Command::Remove {
+            account,
+            everywhere,
+        } => accounts::remove(&account, everywhere, debug),
         Command::Purge => accounts::purge(debug),
         Command::Export {
             path,

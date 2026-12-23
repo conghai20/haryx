@@ -22,6 +22,11 @@ pub(super) fn antigravity_store(ctx: &Context<'_>) -> AntigravityStore {
     AntigravityStore::at(ctx.root, &ctx.switcher.path_env().home)
 }
 
+/// The key of an account's row, from its Google email.
+pub(super) fn row_key(key: &SyncKey, email: &str) -> String {
+    key.row_key(&format!("{PROVIDER}:email:{}", email.to_lowercase()))
+}
+
 fn values(email: &str, alias: Option<&str>) -> Values {
     let mut v = Values::new();
     v.insert("provider".to_owned(), Value::String(PROVIDER.to_owned()));
@@ -72,7 +77,7 @@ pub(super) fn antigravity_items<'f>(
         );
         items.push(Item {
             kind: KIND_PROVIDER_ACCOUNT,
-            key: key.row_key(&format!("{PROVIDER}:email:{email}")),
+            key: row_key(key, &email),
             name,
             secret: false,
             values: values(&email, account.alias.as_deref()),

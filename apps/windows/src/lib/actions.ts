@@ -4,6 +4,7 @@
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { api } from "./api";
 import { describeError } from "./errors";
+import { askRemove } from "./remove";
 import { store } from "./store.svelte";
 import { isInGroup } from "./groups";
 import { haryxAccount } from "./haryx.svelte";
@@ -119,13 +120,9 @@ export const actions = {
     store.run("Setting priority", tier == null ? ["priority", ref(a), "--unset"] : ["priority", ref(a), String(tier)]),
 
   async remove(a: Account) {
-    const ok = await ask(`Remove ${a.email} from HaryX? Its saved login is deleted.`, {
-      title: "Remove account",
-      kind: "warning",
-      okLabel: "Remove",
-      cancelLabel: "Cancel",
-    });
-    if (ok) await store.run("Removing", ["remove", ref(a)], { stdin: "y\n", success: `Removed ${a.email}` });
+    // A team's share is not synced by its members, so it has no other machine to leave.
+    const flags = await askRemove(displayName(a), `HaryX deletes the saved login of ${a.email}. The Claude account itself is untouched.`, !a.shared);
+    if (flags) await store.run("Removing", ["remove", ref(a), ...flags], { stdin: "y\n", success: `Removed ${a.email}` });
   },
 
   /** Force Switch asks first, from the inspector and the flyout row menu alike (as on macOS). */

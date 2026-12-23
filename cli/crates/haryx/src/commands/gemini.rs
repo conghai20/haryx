@@ -66,9 +66,18 @@ pub fn run(action: &GeminiAction, json: bool) -> Result<(), CommandError> {
             let renamed = store.set_alias(account, name.as_deref()).map_err(fail)?;
             done(&store, json, "Renamed", &renamed, &[])
         }
-        GeminiAction::Remove { account } => {
+        GeminiAction::Remove {
+            account,
+            everywhere,
+        } => {
+            if *everywhere {
+                let num = store.resolve(account).map_err(fail)?.num;
+                super::sync::remove_everywhere("gemini", &num.to_string()).map_err(fail)?;
+            }
             let removed = store.remove(account).map_err(fail)?;
-            done(&store, json, "Removed", &removed, &[])
+            done(&store, json, "Removed", &removed, &[])?;
+            super::sync::print_everywhere(*everywhere && !json);
+            Ok(())
         }
         GeminiAction::Usage {
             by,

@@ -96,9 +96,9 @@ export function withAuto(feed: Feed, id: string, auto: { on: boolean; threshold:
   return { ...feed, providers: feed.providers.map((p) => (p.id === id ? { ...p, autoSwitch: { ...auto } } : p)) };
 }
 
-/** Remove's question: the account goes from this PC only, synced copies elsewhere stay. */
+/** Remove's question; `askRemove` adds where it is removed from. */
 export const REMOVE_MESSAGE =
-  "HaryX forgets this account on this PC. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.";
+  "HaryX forgets this account and its saved sign-in. The sign-in the tool uses now is left alone.";
 
 /** Zed and Kiro sign in inside their app: HaryX opens it and waits for the new sign-in (up to 10
  *  minutes). `app` is the app's name (macOS `SwapProviders.appAddTitle`). */

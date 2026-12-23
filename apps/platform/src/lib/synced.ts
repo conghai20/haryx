@@ -1,13 +1,16 @@
 // What Accounts, Usage and Profiles read from the unlocked rows, opened and checked as the CLI
-// checks them. Only the kinds those sections show are opened: `credential` rows (tokens) are never
-// decrypted here, and the `settings` row is not needed.
+// checks them. Only the kinds those sections show are opened: `credential` and `provider-credential`
+// rows (tokens) are never decrypted here, and the `settings` row is not needed. Accounts of the other
+// tools come from the token-free list each machine publishes (`provider-account`, Rust `sync::roster`).
 import type { MascotStyle, UsageSync, UsageSyncDay } from "./types";
 import { openDocument, rowKey, type SyncDocument, type SyncKey, type SyncRow } from "./rowcrypto";
 
 /** The kinds this module opens. Anything else stays sealed. */
-const OPENED_KINDS = new Set(["account", "app-prefs", "profiles", "usage"]);
+const OPENED_KINDS = new Set(["account", "app-prefs", "profiles", "provider-account", "usage"]);
 /** `sync::usage::SCHEMA`: the usage body version this web reads. */
 export const USAGE_SCHEMA = 1;
+/** `sync::roster::SCHEMA`. */
+const ROSTER_SCHEMA = 1;
 
 /** One synced Claude account (Rust `LocalAccount::values`): identity plus the user's settings. */
 export interface SyncedAccount {
@@ -29,8 +32,35 @@ export interface ProfileEntry {
   pushedAt: number;
 }
 
+/** One account in a machine's list (Rust `roster::Entry`). */
+export interface RosterAccount {
+  /** The account's row, the same on every machine. */
+  id: string;
+  provider: string;
+  /** What tells it apart without an alias: an email, or the end of a key. */
+  name: string;
+  email: string | null;
+  organizationUuid: string | null;
+  organizationName: string | null;
+  alias: string | null;
+  plan: string | null;
+  signedIn: boolean;
+}
+
+/** Every account of every tool on one machine, as of its last change. */
+export interface Roster {
+  machineId: string;
+  updatedAt: string;
+  accounts: RosterAccount[];
+}
+
 export interface Synced {
+  /** Claude accounts. */
   accounts: SyncedAccount[];
+  /** Per machine, newest first. Machines on an older HaryX publish none. */
+  rosters: Roster[];
+  /** Other tools' accounts that have a row of their own (Antigravity), for those machines. */
+  named: RosterAccount[];
   /** `app-prefs` `mascotStyles`, by `email|organizationUuid`. */
   mascotStyles: Record<string, MascotStyle>;
   /** Every machine's usage bodies that sit under their own key, by month then machine. */
@@ -49,6 +79,9 @@ const isPct = (v: unknown) => v === null || v === undefined || finite(v) !== nul
 
 /** The row key a usage body must sit under (Rust `usage::label`). */
 export const usageLabel = (machineId: string, month: string) => `usage:${machineId}:${month}`;
+
+/** The row key a machine's account list must sit under (Rust `roster::label`). */
+export const rosterLabel = (machineId: string) => `roster:${machineId}`;
 
 /** An account document's values, or null when it names no email. */
 export function parseAccount(values: Record<string, unknown>): SyncedAccount | null {
@@ -132,6 +165,32 @@ export function parseProfileIndex(values: Record<string, unknown>): ProfileEntry
   return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
+const orNull = (v: unknown) => text(v).trim() || null;
+
+function parseRosterAccount(v: unknown): RosterAccount | null {
+  if (!isObject(v)) return null;
+  const [id, provider, name] = [text(v.id), text(v.provider), text(v.name).trim()];
+  if (!id || !provider || !name) return null;
+  return {
+    id,
+    provider,
+    name,
+    email: orNull(v.email),
+    organizationUuid: orNull(v.organizationUuid),
+    organizationName: orNull(v.organizationName),
+    alias: orNull(v.alias),
+    plan: orNull(v.plan),
+    signedIn: v.signedIn !== false,
+  };
+}
+
+/** A machine's account list, or null when it is another `provider-account` row or a newer schema. */
+export function parseRoster(values: Record<string, unknown>): Roster | null {
+  const { provider, schema, machineId, updatedAt, accounts } = values;
+  if (provider !== "roster" || schema !== ROSTER_SCHEMA || typeof machineId !== "string" || !Array.isArray(accounts)) return null;
+  return { machineId, updatedAt: text(updatedAt), accounts: accounts.map(parseRosterAccount).filter((a) => a !== null) };
+}
+
 /** Account order: by priority (unset last), then email. */
 function byPriority(a: SyncedAccount, b: SyncedAccount): number {
   const pa = a.priority ?? Number.POSITIVE_INFINITY;
@@ -169,7 +228,9 @@ export function mergeSameAccount(accounts: readonly SyncedAccount[]): SyncedAcco
 export async function decodeSynced(key: SyncKey, rows: readonly SyncRow[]): Promise<Synced> {
   const wanted = rows.filter((r) => OPENED_KINDS.has(r.kind));
   const opened = await Promise.all(wanted.map(async (row) => ({ row, opened: await openDocument(key, row) })));
-  const out: Synced = { accounts: [], mascotStyles: {}, usage: [], profiles: [], skipped: 0 };
+  const out: Synced = { accounts: [], rosters: [], named: [], mascotStyles: {}, usage: [], profiles: [], skipped: 0 };
+  // Accounts removed from every machine: a machine that has not synced since still lists them.
+  const removed = new Set<string>();
   for (const { row, opened: o } of opened) {
     if (o.status !== "doc") {
       out.skipped++;
@@ -188,8 +249,22 @@ export async function decodeSynced(key: SyncKey, rows: readonly SyncRow[]): Prom
       if (!body) continue; // a usage-share row, or a newer schema
       if ((await rowKey(key, usageLabel(body.machineId, body.month))) === row.key) out.usage.push(body);
       else out.skipped++;
+    } else if (row.kind === "provider-account") {
+      const roster = parseRoster(doc.values);
+      if (roster) {
+        if ((await rowKey(key, rosterLabel(roster.machineId))) === row.key) out.rosters.push(roster);
+        else out.skipped++;
+      } else if (doc.values.provider === "removed" && isObject(doc.values.removed)) {
+        for (const id of Object.keys(doc.values.removed)) removed.add(id);
+      } else {
+        const named = parseRosterAccount({ ...doc.values, id: `${row.kind}/${row.key}`, name: doc.values.email });
+        if (named) out.named.push(named);
+      }
     }
   }
+  const kept = (a: RosterAccount) => !removed.has(a.id);
+  out.named = out.named.filter(kept);
+  out.rosters = out.rosters.map((r) => ({ ...r, accounts: r.accounts.filter(kept) })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   out.accounts = mergeSameAccount(out.accounts).sort(byPriority);
   out.usage.sort((a, b) => a.month.localeCompare(b.month) || a.machineId.localeCompare(b.machineId));
   return out;

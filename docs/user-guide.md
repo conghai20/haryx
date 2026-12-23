@@ -342,7 +342,7 @@ Pages:
 
 | Page | Shows | Needs unlock |
 |---|---|---|
-| **Accounts** | Every account and its latest 5-hour / weekly readings | Yes |
+| **Accounts** | Every account of every tool, the machines that have it, and Claude's latest 5-hour / weekly readings | Yes |
 | **Usage** | Usage reports by day, account and model | Yes |
 | **Profiles** | Synced setup profiles | Yes |
 | **Team** | Teams, members, invites and shared accounts (no tokens) | For account names |
@@ -369,12 +369,19 @@ In the app, **HaryX account** does all of this; setup profiles go up and come ba
 profiles › On the server**.
 
 **What syncs** (end-to-end encrypted, opened only by your passphrase): settings, app preferences,
-account settings, API-key and setup-token accounts, setup profiles, and a monthly usage summary per
-machine (tokens by day, account and model; 5h/7d readings; never a project path, a session id or
+account settings, API-key and setup-token accounts, the list of accounts on each machine (no tokens),
+setup profiles, and a monthly usage summary per machine (tokens by day, account and model; 5h/7d readings; never a project path, a session id or
 conversation content).
 
 **Never leaves your machine:** browser Claude logins and conversation content. Each machine signs in
 to Claude itself; accounts from your other machines show up so you can sign them in here.
+
+**Removing an account from every machine:** `haryx ai remove work --everywhere` for Claude, or
+`haryx ai --provider codex remove work --everywhere` for another tool. In the apps, choose **Remove
+from all machines**. It is removed here at once, and on each other machine when it next syncs. For
+Antigravity that includes the account's conversations and settings on those machines. A machine keeps
+the account while it has a live session, or until it runs a HaryX version with this feature. To have
+the account back, add it again on any machine.
 
 **Privacy:**
 - Showing your machines on HaryX web is a separate consent from sync.
@@ -781,8 +788,9 @@ haryx ai --provider grok auto on --threshold 90   # auto-switch at 50–100% use
   "Zed is running"; add `--reopen` to quit it and open it again on the new account. In the apps,
   Switch asks **Quit Zed to switch?** first. Grok notices the new sign-in by itself. Copilot
   sessions already running keep the old account until you restart them; HaryX warns when one runs.
-- **Removing** forgets the account on this machine only. With sync on, the copies on your other
-  machines stay until you remove them there. Copilot's GitHub tokens do not expire: to revoke one,
+- **Removing** forgets the account on this machine only. With sync on, `remove work --everywhere`
+  (**Remove from all machines** in the apps) also removes it from your other machines when they next
+  sync; see [Sync between machines](#7-sync-between-machines-optional). Copilot's GitHub tokens do not expire: to revoke one,
   sign out in Copilot or revoke it in your GitHub settings.
 - **Usage.** Grok: the credits used this month (or week, for a weekly plan). Copilot: premium
   requests used this month. Zed: none. HaryX never contacts Zed's servers, so Zed accounts show

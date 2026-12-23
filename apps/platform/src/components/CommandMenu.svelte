@@ -25,9 +25,9 @@
     {#if view?.accounts.length}
       <Command.Group heading="Accounts">
         {#each view.accounts as a (a.id)}
-          <Command.Item value={`account ${a.title} ${a.account.email}`} onSelect={() => go(() => onOpenAccount(a.id))}>
+          <Command.Item value={`account ${a.title} ${a.detail} ${a.providerName} ${a.id}`} onSelect={() => go(() => onOpenAccount(a.id))}>
             <span class="truncate">{a.title}</span>
-            {#if a.account.alias}<span class="text-ink-3 ml-auto truncate text-xs">{a.account.email}</span>{/if}
+            <span class="text-ink-3 ml-auto truncate text-xs">{a.providerName}{a.account?.alias ? ` · ${a.detail}` : ""}</span>
           </Command.Item>
         {/each}
       </Command.Group>

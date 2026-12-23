@@ -36,7 +36,7 @@ pub(super) fn gemini_store(ctx: &Context<'_>) -> GeminiStore {
 }
 
 /// What makes an account the same account on another machine.
-fn identity(account: &Account, key: &str) -> String {
+pub(super) fn identity(account: &Account, key: &str) -> String {
     match (&account.vertex, key) {
         (_, key) if !key.is_empty() => format!("{PROVIDER}:key:{key}"),
         (Some(v), _) => format!("{PROVIDER}:vertex:{}|{}", v.project, v.location),

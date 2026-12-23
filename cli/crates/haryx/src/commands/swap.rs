@@ -105,13 +105,21 @@ fn act(
             switched(swap.tool.provider(), &done, json);
             Ok(())
         }
-        SwapAction::Remove { account } => {
+        SwapAction::Remove {
+            account,
+            everywhere,
+        } => {
+            if *everywhere {
+                let num = store.find(account)?.num;
+                super::sync::remove_everywhere(swap.tool.provider().name(), &num.to_string())?;
+            }
             let a = store.remove(account)?;
             if json {
                 let id = swap.tool.provider().name();
                 print_json(&json!({"schemaVersion": 1, "removed": a.num, "provider": id}));
             } else {
                 println!("Removed {label} account {} ({}).", a.num, name(&a));
+                super::sync::print_everywhere(*everywhere);
             }
             Ok(())
         }

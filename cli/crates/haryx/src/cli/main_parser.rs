@@ -80,6 +80,11 @@ struct MainArgs {
     #[arg(long)]
     full: bool,
 
+    /// With 'remove': remove the account from your other machines too, when they next sync (needs
+    /// sync)
+    #[arg(long)]
+    everywhere: bool,
+
     /// With 'import-usage': keep this machine from fetching the imported accounts for this many
     /// seconds (0 lifts an earlier hold)
     #[arg(long, value_name = "SECONDS")]
@@ -228,7 +233,11 @@ impl MainArgs {
 
     fn check_modifiers(&self) -> Result<(), Usage> {
         let switching = self.switch || self.switch_to.is_some();
-        let rules: [(bool, &str); 17] = [
+        let rules: [(bool, &str); 18] = [
+            (
+                self.everywhere && self.remove_account.is_none(),
+                "--everywhere can only be used with 'remove'",
+            ),
             (
                 self.token_status && !self.list,
                 "--token-status can only be used with 'list'",
@@ -325,6 +334,7 @@ impl MainArgs {
         } else if self.remove_account.is_some() {
             Command::Remove {
                 account: cloned(&self.remove_account),
+                everywhere: self.everywhere,
             }
         } else if self.disable_account.is_some() {
             Command::Disable {

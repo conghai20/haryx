@@ -54,7 +54,7 @@
   /** What each page is for, under its title. */
   const LEDE: Record<SectionId, string> = {
     overview: "The account you used last and how every account filled this week. Readings are the newest your machines synced, not live.",
-    accounts: "Every synced account with its newest 5-hour and week readings and the machines that use it.",
+    accounts: "Every account of every tool on your machines, with Claude's newest 5-hour and week readings.",
     usage: "Tokens each account used, by month, added up across your machines.",
     profiles: "Setup profiles saved from the HaryX app, to apply on another machine.",
     team: "Share accounts with the people you work with.",

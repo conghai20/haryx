@@ -401,9 +401,24 @@ pub fn add_token(
         .map_err(fail)
 }
 
-pub fn remove(account: &str, debug: bool) -> Result<(), CommandError> {
+pub fn remove(account: &str, everywhere: bool, debug: bool) -> Result<(), CommandError> {
     let switcher = open(debug)?;
-    switcher.remove_account(account, false).map_err(fail)
+    if !everywhere {
+        return switcher.remove_account(account, false).map_err(fail);
+    }
+    let Some(num) = switcher
+        .confirm_removal(account, false, " from every machine")
+        .map_err(fail)?
+    else {
+        return Ok(());
+    };
+    super::sync::remove_everywhere("claude", &num).map_err(fail)?;
+    let email = switcher.forget_slot(&num).map_err(fail)?;
+    println!(
+        "Removed Account-{num} ({email}). {}",
+        super::sync::EVERYWHERE
+    );
+    Ok(())
 }
 
 pub fn purge(debug: bool) -> Result<(), CommandError> {

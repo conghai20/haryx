@@ -42,9 +42,9 @@ public enum SwapProviders {
         }
     }
 
-    /// "Remove … ?" says this: removing forgets the account on this Mac only.
+    /// "Remove … ?" says this; the dialog adds where it is removed from.
     public static let removeMessage =
-        "HaryX forgets this account on this Mac. The sign-in the tool uses now is left alone, and copies synced to your other machines stay."
+        "HaryX forgets this account and its saved sign-in. The sign-in the tool uses now is left alone."
 
     /// Zed and Kiro sign in inside their app (`appSignIn`): before an Add, HaryX says so, then opens
     /// the app and waits for the sign-in.

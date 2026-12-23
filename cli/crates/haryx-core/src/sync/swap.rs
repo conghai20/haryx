@@ -92,7 +92,7 @@ pub(super) fn swap_sides(ctx: &Context<'_>, skipped: &mut Vec<String>) -> Vec<Sw
         .collect()
 }
 
-fn credential_name(c: Credential) -> &'static str {
+pub(super) fn credential_name(c: Credential) -> &'static str {
     match c {
         Credential::Oauth => "oauth",
         Credential::ApiKey => "api_key",
@@ -228,7 +228,7 @@ pub(super) fn swap_items<'f>(
     items
 }
 
-fn row_key(key: &SyncKey, side: &SwapSide, identity: &str) -> String {
+pub(super) fn row_key(key: &SyncKey, side: &SwapSide, identity: &str) -> String {
     key.row_key(&format!("{}:{identity}", side.store.provider().name()))
 }
 

@@ -153,6 +153,8 @@ pub struct LocalAccount {
     pub settings: Map<String, Value>,
     /// When this machine last stored the account's token ([`TOKEN_SET_AT`]); 0 when unknown.
     pub token_set_at: i64,
+    /// When the account was added here (Unix seconds); 0 when unknown.
+    pub added_at: i64,
 }
 
 impl LocalAccount {
@@ -209,6 +211,9 @@ pub fn read_accounts(switcher: &Switcher) -> Result<(Vec<LocalAccount>, i64), Sy
                     organization_name: text(rec, "organizationName"),
                     settings: Switcher::carried_settings(rec.as_object()),
                     token_set_at: rec.get(TOKEN_SET_AT).and_then(Value::as_i64).unwrap_or(0),
+                    added_at: text(rec, "added")
+                        .parse::<jiff::Timestamp>()
+                        .map_or(0, |t| t.as_second()),
                 })
                 .collect()
         })

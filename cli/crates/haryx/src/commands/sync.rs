@@ -81,7 +81,26 @@ pub(super) fn session(store: &SessionStore, backend: &Backend) -> Result<Session
     store.current(backend, now())?.ok_or(SyncError::NotSignedIn)
 }
 
-fn with_session(action: &SyncAction, debug: bool) -> Result<(), SyncError> {
+/// What `remove --everywhere` adds to its answer.
+pub(super) const EVERYWHERE: &str = "Your other machines remove it when they next sync.";
+
+pub(super) fn print_everywhere(everywhere: bool) {
+    if everywhere {
+        println!("{EVERYWHERE}");
+    }
+}
+
+/// `remove --everywhere`: record the removal for the other machines. Called before the account is
+/// removed here, so a machine that is offline, signed out or locked changes nothing.
+pub(super) fn remove_everywhere(provider: &str, num: &str) -> haryx_core::Result<()> {
+    with_context(false, |ctx, _| sync::remove_everywhere(ctx, provider, num))
+        .map_err(|e| haryx_core::Error::General(e.to_string()))
+}
+
+fn with_context<T>(
+    debug: bool,
+    run: impl FnOnce(&Context<'_>, &Api) -> Result<T, SyncError>,
+) -> Result<T, SyncError> {
     let switcher = Switcher::from_process(debug).map_err(local)?;
     let root = switcher.backup_dir().to_path_buf();
     let store = SessionStore::for_store(&root);
@@ -98,27 +117,40 @@ fn with_session(action: &SyncAction, debug: bool) -> Result<(), SyncError> {
         project: backend.issuer(),
         now: now(),
     };
+    run(&ctx, &api)
+}
+
+fn with_session(action: &SyncAction, debug: bool) -> Result<(), SyncError> {
+    with_context(debug, |ctx, api| dispatch(action, ctx, api, debug))
+}
+
+fn dispatch(
+    action: &SyncAction,
+    ctx: &Context<'_>,
+    api: &Api,
+    debug: bool,
+) -> Result<(), SyncError> {
     match action {
         SyncAction::Run { json } => {
-            heartbeat(&api, &root)?;
-            run_sync(&ctx, &api, *json)
+            heartbeat(api, ctx.root)?;
+            run_sync(ctx, api, *json)
         }
         SyncAction::HasPassphrase { .. } => {
-            let has = sync::has_passphrase(&api)?;
+            let has = sync::has_passphrase(api)?;
             println!("{}", json!({"ok": true, "hasPassphrase": has}));
             Ok(())
         }
         SyncAction::Unlock {
             passphrase_stdin,
             json,
-        } => unlock(&ctx, *passphrase_stdin, *json),
+        } => unlock(ctx, *passphrase_stdin, *json),
         SyncAction::Passphrase {
             passphrase_stdin,
             json,
-        } => change_passphrase(&ctx, *passphrase_stdin, *json),
-        SyncAction::Reset { yes, json } => reset(&ctx, *yes, *json),
+        } => change_passphrase(ctx, *passphrase_stdin, *json),
+        SyncAction::Reset { yes, json } => reset(ctx, *yes, *json),
         SyncAction::Forget { email, json } => {
-            let removed = sync::forget(&ctx, email)?;
+            let removed = sync::forget(ctx, email)?;
             if *json {
                 println!("{}", json!({"ok": true, "removed": removed}));
             } else if removed == 0 {
@@ -128,11 +160,11 @@ fn with_session(action: &SyncAction, debug: bool) -> Result<(), SyncError> {
             }
             Ok(())
         }
-        SyncAction::ProfileList { json } => profile_list(&ctx, *json),
-        SyncAction::ProfilePush { name } => profile_push(&ctx, name, debug),
-        SyncAction::ProfilePull { name, force } => profile_pull(&ctx, name, *force, debug),
+        SyncAction::ProfileList { json } => profile_list(ctx, *json),
+        SyncAction::ProfilePush { name } => profile_push(ctx, name, debug),
+        SyncAction::ProfilePull { name, force } => profile_pull(ctx, name, *force, debug),
         SyncAction::ProfileRemove { name } => {
-            if profiles::remove(&ctx, name)? {
+            if profiles::remove(ctx, name)? {
                 println!("Removed profile '{name}' from the server.");
             } else {
                 println!("No profile '{name}' on the server.");
@@ -196,6 +228,9 @@ fn print_report(report: &Report) {
             Side::Remote => "the other machine's value",
         };
         println!("{}", dimmed(&format!("  {}: kept {kept}", o.label)));
+    }
+    for name in &report.removed {
+        println!("Removed {name}: it was removed from every machine.");
     }
     for s in &report.skipped {
         warning(&format!("  Not applied: {s}"));

@@ -19,13 +19,15 @@ pub mod merge;
 pub mod profiles;
 mod providers;
 pub mod remote;
+mod removals;
+mod roster;
 pub mod sources;
 pub mod state;
 mod swap;
 mod swap_rows;
 pub mod usage;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -36,6 +38,7 @@ use crate::switcher::Switcher;
 use crypto::SyncKey;
 use merge::{Doc, Values};
 use remote::{Remote, Row};
+pub use removals::remove_everywhere;
 use sources::LocalAccount;
 use state::{OverwriteRecord, RemoteAccount, RowState, State};
 
@@ -346,6 +349,9 @@ pub struct Report {
     pub other_machine_accounts: Vec<RemoteAccount>,
     /// Values this machine could not take, with why.
     pub skipped: Vec<String>,
+    /// Accounts another machine removed from every machine, taken off this one now.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub removed: Vec<String>,
     /// What the team step did (`docs/team-share-plan.md`); absent when it did not run.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team: Option<crate::team::TeamReport>,
@@ -366,16 +372,11 @@ pub fn run(ctx: &Context<'_>) -> Result<Report, SyncError> {
     let mut state = State::load(ctx.root, ctx.user, ctx.project);
     for _ in 0..ATTEMPTS {
         let rows = ctx.remote.list()?;
-        let same_key = keyring(&rows).is_some_and(|r| {
-            crypto::keyring_check(&r.body).is_some_and(|check| check == key.check())
-        });
-        if !same_key {
-            forget_local(ctx.root, ctx.vault)?;
-            return Err(SyncError::KeyChanged);
-        }
+        same_key(ctx, &key, &rows)?;
         match pass(ctx, &key, &mut state, &rows) {
             Ok(Some(mut report)) => {
                 report.pushed += usage::push(ctx, &key, &rows, &jiff::tz::TimeZone::system());
+                roster::push(ctx, &key, &rows);
                 state.last_sync_at = Some(ctx.now);
                 state.other_machine_accounts = report.other_machine_accounts.clone();
                 state.record(report.overwritten.clone());
@@ -405,6 +406,43 @@ struct RemoteDoc {
 struct Server {
     docs: BTreeMap<(String, String), RemoteDoc>,
     broken: BTreeMap<(String, String), (i64, bool)>,
+    /// Row ids of accounts removed from every machine: never written, never taken.
+    removed: BTreeSet<String>,
+}
+
+/// Open every row a pass or a removal reads.
+fn open_rows(key: &SyncKey, rows: &[Row]) -> Server {
+    let mut server = Server::default();
+    for row in rows
+        .iter()
+        .filter(|r| r.kind != KIND_KEYRING && r.kind != KIND_PROFILES && r.kind != KIND_USAGE)
+    {
+        let at = (row.kind.clone(), row.key.clone());
+        match open(key, row) {
+            Opened::Doc(doc) => {
+                let version = row.version;
+                server.docs.insert(at, RemoteDoc { doc, version });
+            }
+            Opened::Foreign => {
+                server.broken.insert(at, (row.version, false));
+            }
+            Opened::Unreadable => {
+                server.broken.insert(at, (row.version, true));
+            }
+        }
+    }
+    server
+}
+
+/// The server still holds this machine's sync key; else forget it here.
+fn same_key(ctx: &Context<'_>, key: &SyncKey, rows: &[Row]) -> Result<(), SyncError> {
+    let same = keyring(rows)
+        .is_some_and(|r| crypto::keyring_check(&r.body).is_some_and(|check| check == key.check()));
+    if same {
+        return Ok(());
+    }
+    forget_local(ctx.root, ctx.vault)?;
+    Err(SyncError::KeyChanged)
 }
 
 /// A field this machine could not take, and why.
@@ -442,26 +480,13 @@ fn pass(
     state: &mut State,
     rows: &[Row],
 ) -> Result<Option<Report>, SyncError> {
-    let mut remote = Server::default();
-    for row in rows
-        .iter()
-        .filter(|r| r.kind != KIND_KEYRING && r.kind != KIND_PROFILES && r.kind != KIND_USAGE)
-    {
-        let at = (row.kind.clone(), row.key.clone());
-        match open(key, row) {
-            Opened::Doc(doc) => {
-                let version = row.version;
-                remote.docs.insert(at, RemoteDoc { doc, version });
-            }
-            Opened::Foreign => {
-                remote.broken.insert(at, (row.version, false));
-            }
-            Opened::Unreadable => {
-                remote.broken.insert(at, (row.version, true));
-            }
-        }
-    }
+    let mut remote = open_rows(key, rows);
     let mut report = Report::default();
+
+    // Removals before anything else, so a removed account is neither uploaded nor imported again.
+    if !removals::apply(ctx, key, state, &mut remote, &mut report)? {
+        return Ok(None);
+    }
 
     // Tokens first: an imported one becomes an account whose settings then sync below.
     for item in credential_items(ctx, key, state, &remote.docs, &mut report.skipped)? {
@@ -763,6 +788,9 @@ fn sync_item(
     report: &mut Report,
 ) -> Result<bool, SyncError> {
     let id = State::row_id(item.kind, &item.key);
+    if remote.removed.contains(&id) {
+        return Ok(true);
+    }
     let at = (item.kind.to_owned(), item.key.clone());
     let broken = remote.broken.get(&at).copied();
     if let Some((_, true)) = broken {
@@ -915,5 +943,7 @@ mod tests_brain;
 mod tests_codex;
 #[cfg(test)]
 mod tests_providers;
+#[cfg(test)]
+mod tests_removals;
 #[cfg(test)]
 mod tests_swap;

@@ -19,6 +19,17 @@ cannot be released without one. Sections, in this order, only when they have ent
   The push runs `glab variable update` (or `set` the first time) with the token on stdin, as a
   masked, raw variable; HaryX keeps no GitLab credential. Projects may sit in nested groups, and
   `--env` takes an environment scope such as `review/*`. GitLab target ids start with `gitlab:`.
+- Remove an account from every machine: `haryx ai remove <account> --everywhere`, and the same flag
+  on `haryx ai --provider <id> remove`. In the macOS and Windows apps, **Remove** offers **Remove
+  from all machines** while sync is on. Your other machines take the account off themselves when they
+  next sync, and its synced copy is deleted from the server. An account with a live session is kept
+  until the session ends. Adding the account again on any machine ends the removal. Machines on an
+  older HaryX keep the account until they update. Without the flag, Remove still forgets the account
+  on one machine only.
+- HaryX web lists the accounts of every tool (Claude, Codex, Gemini, Antigravity, Grok, GitHub
+  Copilot, Zed, Kiro) and the machines that have each one. Every machine now syncs a list of its
+  accounts, end-to-end encrypted and without tokens; a machine's other tools show up after it updates
+  and syncs. Quota readings on the web are still Claude only.
 
 ### Fixed
 
@@ -26,6 +37,8 @@ cannot be released without one. Sections, in this order, only when they have ent
   `haryxw`, which has no console, so Windows opened one for each `git`, `claude` or `gh` they
   started. `haryxw` now runs `haryx` with a hidden console that those programs share. Tasks already
   installed need no change. Windows only: macOS and Linux open no window for a background program.
+- HaryX web: an account's details slide in from the side and back out, and dialogs and menus animate
+  as they open and close. Their animations never ran. With reduced motion on, they appear at once.
 
 ## [0.6.1] - 2026-12-22
 

@@ -87,8 +87,8 @@ final class GeminiStore: TokenUsageSource {
         return await mutate(["alias", String(account.num)] + (trimmed.isEmpty ? ["--unset"] : [trimmed]))
     }
 
-    func remove(_ account: Gemini.Account) async {
-        await mutate(["remove", String(account.num)])
+    func remove(_ account: Gemini.Account, everywhere: Bool = false) async {
+        await mutate(["remove", String(account.num)] + RemovalText.flags(everywhere: everywhere))
     }
 
     private static func aliasArgs(_ alias: String) -> [String] {

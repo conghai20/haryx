@@ -84,8 +84,8 @@ final class AntigravityStore {
         return await mutate(["alias", String(account.num)] + (trimmed.isEmpty ? ["--unset"] : [trimmed])) != nil
     }
 
-    func remove(_ account: Antigravity.Account) async {
-        await mutate(["remove", String(account.num)])
+    func remove(_ account: Antigravity.Account, everywhere: Bool = false) async {
+        await mutate(["remove", String(account.num)] + RemovalText.flags(everywhere: everywhere))
     }
 
     /// Runs one change, then re-reads the list.

@@ -34,6 +34,7 @@ pub enum AntigravityAction {
     },
     Remove {
         account: String,
+        everywhere: bool,
     },
     /// Quota of every signed-in account (or one).
     Usage {
@@ -113,6 +114,9 @@ enum Action {
     Remove {
         #[arg(value_name = "NUM|ALIAS")]
         account: String,
+        /// Remove it from your other machines too, when they next sync (needs sync)
+        #[arg(long)]
+        everywhere: bool,
     },
     /// Quota left per account, from `agy usage`
     Usage {
@@ -168,7 +172,13 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             }
             AntigravityAction::Alias { account, name }
         }
-        Action::Remove { account } => AntigravityAction::Remove { account },
+        Action::Remove {
+            account,
+            everywhere,
+        } => AntigravityAction::Remove {
+            account,
+            everywhere,
+        },
         Action::Usage { account } => AntigravityAction::Usage { account },
         Action::Doctor => AntigravityAction::Doctor,
         Action::Install => AntigravityAction::Install,

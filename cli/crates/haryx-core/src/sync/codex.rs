@@ -114,7 +114,7 @@ pub(super) fn codex_items<'f>(
             }
         };
         let identity = account.identity_key();
-        let row_key = key.row_key(&format!("{PROVIDER}:{identity}"));
+        let row_key = row_key(key, &identity);
         local.insert(row_key.clone(), account.num);
         let held = leases.get(&identity).cloned().or_else(|| {
             // No lease known here (a new slot, or sync just turned on): claim it, unconfirmed. It
@@ -170,6 +170,11 @@ pub(super) fn codex_items<'f>(
         ));
     }
     items
+}
+
+/// The key of a slot's row, from [`Account::identity_key`].
+pub(super) fn row_key(key: &SyncKey, identity: &str) -> String {
+    key.row_key(&format!("{PROVIDER}:{identity}"))
 }
 
 /// This machine's copy of a slot's row.

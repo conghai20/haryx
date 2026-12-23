@@ -93,7 +93,7 @@ private func feed(editing id: String, _ edit: (inout [String: Any]) -> Void) thr
 }
 
 @Test func sharesItsWordsWithTheWindowsApp() {
-    #expect(SwapProviders.removeMessage == "HaryX forgets this account on this Mac. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.")
+    #expect(SwapProviders.removeMessage == "HaryX forgets this account and its saved sign-in. The sign-in the tool uses now is left alone.")
     #expect(SwapProviders.autoSwitchCaption(name: "Grok") == "Moves Grok to the signed-in account with the most left when the one in use reaches the line.")
     #expect(SwapProviders.autoSwitchFooter == "Checks every 5 minutes, even with HaryX closed.")
     #expect(SwapProviders.appAddTitle("zed") == "Sign in in Zed, then come back")

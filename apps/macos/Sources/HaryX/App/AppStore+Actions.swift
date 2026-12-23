@@ -148,8 +148,11 @@ extension AppStore {
         await perform("Adding token", args, stdin: trimmed + "\n" + (overwrite ? "y\n" : "n\n"), extras: true)
     }
 
-    func remove(_ a: Account) async {
-        await perform("Removing", ["remove", ref(a)], stdin: "y\n", success: "Removed \(a.displayName)", extras: true)
+    /// Whether "Remove from All Machines" is offered: only while sync can tell the others.
+    var canRemoveEverywhere: Bool { accountSync.canSync }
+
+    func remove(_ a: Account, everywhere: Bool = false) async {
+        await perform("Removing", ["remove", ref(a)] + RemovalText.flags(everywhere: everywhere), stdin: "y\n", success: "Removed \(a.displayName)", extras: true)
     }
 
     func setDisabled(_ a: Account, _ disabled: Bool) async {

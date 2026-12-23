@@ -712,6 +712,22 @@ impl Switcher {
 
     /// `remove`: forget a slot after confirmation (`assume_yes` skips it).
     pub fn remove_account(&self, identifier: &str, assume_yes: bool) -> Result<()> {
+        let Some(num) = self.confirm_removal(identifier, assume_yes, "")? else {
+            return Ok(());
+        };
+        let email = self.forget_slot(&num)?;
+        println!("{} Account-{num} ({email})", accent("Removed"));
+        Ok(())
+    }
+
+    /// The slot `identifier` names, once the user agreed to remove it (`scope` ends the question,
+    /// as in " from every machine"); `None` when they did not. Changes nothing.
+    pub fn confirm_removal(
+        &self,
+        identifier: &str,
+        assume_yes: bool,
+        scope: &str,
+    ) -> Result<Option<String>> {
         self.refuse_session_shell()?;
         if !self.sequence_file.exists() {
             return Err(Error::Config("No accounts are managed yet".into()));
@@ -728,7 +744,7 @@ impl Switcher {
             if !is_alias {
                 match self.choose_among_same_email(&identifier)? {
                     Choice::Pick(num) => identifier = num,
-                    Choice::Cancelled => return Ok(()),
+                    Choice::Cancelled => return Ok(None),
                     Choice::Unique => {}
                 }
             }
@@ -738,7 +754,7 @@ impl Switcher {
             .ok_or_else(|| {
                 Error::AccountNotFound(format!("No account found with identifier: {identifier}"))
             })?;
-        let mut data = self.sequence()?;
+        let data = self.sequence()?;
         let record = account(&data, &num)
             .cloned()
             .ok_or_else(|| Error::AccountNotFound(format!("Account-{num} does not exist")))?;
@@ -756,24 +772,37 @@ impl Switcher {
         }
         if !assume_yes {
             let answer = prompt(&format!(
-                "Are you sure you want to permanently remove Account-{num} ({email})? [y/N] "
+                "Are you sure you want to permanently remove Account-{num} ({email}){scope}? [y/N] "
             ))
             .unwrap_or_default();
             if answer.to_lowercase() != "y" {
                 println!("{}", dimmed("Cancelled"));
-                return Ok(());
+                return Ok(None);
             }
         }
-        self.delete_account_files(&num, &email)?;
+        Ok(Some(num))
+    }
+
+    /// Forget slot `num`: its credentials, record and folder mappings. Prints nothing; returns its
+    /// email.
+    pub fn forget_slot(&self, num: &str) -> Result<String> {
+        self.refuse_session_shell()?;
+        let mut data = self.sequence()?;
+        let record = account(&data, num)
+            .cloned()
+            .ok_or_else(|| Error::AccountNotFound(format!("Account-{num} does not exist")))?;
+        let email = text(Some(&record), "email");
+        self.ensure_no_live_session(num, &email, "--remove-account")?;
+        self.delete_account_files(num, &email)?;
         if let Some(accounts) = data.get_mut("accounts").and_then(Value::as_object_mut) {
-            accounts.remove(&num);
+            accounts.remove(num);
         }
-        sequence_remove(&mut data, &num);
+        sequence_remove(&mut data, num);
         data.insert("lastUpdated".into(), json!(get_timestamp()));
         self.write_json(&self.sequence_file, &data)?;
         info!("Removed account {num}: {email}");
-        println!("{} Account-{num} ({email})", accent("Removed"));
-        self.prune_mappings(&email, &text(Some(&record), "organizationUuid"))
+        self.prune_mappings(&email, &text(Some(&record), "organizationUuid"))?;
+        Ok(email)
     }
 
     /// One email managed under several orgs: list them and ask which slot.

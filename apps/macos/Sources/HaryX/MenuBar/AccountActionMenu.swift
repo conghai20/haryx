@@ -52,8 +52,8 @@ enum AccountActionMenu {
         if let shared = account.shared { replaceItem.toolTip = "\(shared.badge). Only the admin can change its token." }
         menu.addItem(replaceItem)
         let removeItem = ActionItem("Remove…", symbol: "trash") {
-            guard confirmRemove(account) else { return }
-            Task { await store.remove(account) }
+            guard let everywhere = confirmRemove(account, offersEverywhere: store.canRemoveEverywhere && !account.isShared) else { return }
+            Task { await store.remove(account, everywhere: everywhere) }
         }
         removeItem.isEnabled = store.busy == nil
         menu.addItem(removeItem)
@@ -105,15 +105,21 @@ enum AccountActionMenu {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    private static func confirmRemove(_ account: Account) -> Bool {
+    /// Whether to remove it from every machine; nil when cancelled.
+    private static func confirmRemove(_ account: Account, offersEverywhere: Bool) -> Bool? {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Remove \(account.displayName)?"
-        alert.informativeText = "Deletes its stored credentials and config backup. The Claude account itself is untouched."
-        alert.addButton(withTitle: "Remove").hasDestructiveAction = true
+        alert.informativeText = RemovalText.message(RemovalText.claude, offersEverywhere: offersEverywhere)
+        alert.addButton(withTitle: offersEverywhere ? RemovalText.hereButton : "Remove").hasDestructiveAction = true
+        if offersEverywhere { alert.addButton(withTitle: RemovalText.everywhereButton).hasDestructiveAction = true }
         alert.addButton(withTitle: "Cancel")
         NSApp.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return false
+        case .alertSecondButtonReturn where offersEverywhere: return true
+        default: return nil
+        }
     }
 }
 

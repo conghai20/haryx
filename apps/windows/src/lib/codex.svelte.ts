@@ -32,6 +32,7 @@ import {
   type CodexList,
 } from "./codex";
 import { feed, onScreen } from "./feed.svelte";
+import { askRemove } from "./remove";
 import { store } from "./store.svelte";
 
 /** `auto --json`. */
@@ -218,14 +219,9 @@ class CodexStore {
   }
 
   async remove(a: CodexAccount) {
-    const ok = await ask("HaryX forgets this account and its saved sign-in. The sign-in Codex uses now is left alone.", {
-      title: `Remove ${codexName(a)}?`,
-      kind: "warning",
-      okLabel: "Remove",
-      cancelLabel: "Cancel",
-    });
-    if (!ok) return;
-    if (await this.#mutate<object>("Removing", [...CODEX, "remove", String(a.num), "--json"])) {
+    const flags = await askRemove(codexName(a), "HaryX forgets this account and its saved sign-in. The sign-in Codex uses now is left alone.");
+    if (!flags) return;
+    if (await this.#mutate<object>("Removing", [...CODEX, "remove", String(a.num), ...flags, "--json"])) {
       store.flash(`Removed ${codexName(a)}`);
     }
   }

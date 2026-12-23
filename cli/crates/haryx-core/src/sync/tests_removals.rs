@@ -1,12 +1,14 @@
 //! `remove --everywhere` and the per-machine account list, between machines through the in-memory
 //! server.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use serde_json::{Value, json};
 
 use super::antigravity::antigravity_store;
 use super::codex::{codex_store, tests_support::RUNNING};
 use super::providers::gemini_store;
-use super::tests::{Machine, World};
+use super::tests::{Contended, Machine, World};
 use super::*;
 use crate::provider::codex::store::tests::auth;
 use crate::provider::gemini::NewAccount;
@@ -294,4 +296,92 @@ fn each_machine_lists_its_accounts_without_a_token() {
         .unwrap();
     assert_eq!(again.values.get("updatedAt"), mine.get("updatedAt"));
     let _: &Value = &again.values["accounts"];
+}
+
+/// Date the Claude account `email` on `m` as added long ago.
+fn age(m: &Machine, email: &str) {
+    let mut data = m.sw.roster();
+    let accounts = data["accounts"].as_object_mut().unwrap();
+    let rec = accounts.values_mut().find(|r| r["email"] == email).unwrap();
+    rec["added"] = json!("2024-01-01T00:00:00Z");
+    rec["tokenSetAt"] = json!(1);
+    std::fs::write(m.sw.sequence_file(), json!(data).to_string()).unwrap();
+}
+
+#[test]
+fn signing_in_again_after_the_removal_keeps_the_account() {
+    let w = World::new();
+    let [a, b] = machines(&w);
+    let earlier = |m: &Machine, provider: &str| {
+        let ctx = Context {
+            now: 1_700_000_000,
+            ..m.ctx(&w.server, &w.objects)
+        };
+        remove_everywhere(&ctx, provider, if provider == "claude" { "3" } else { "1" }).unwrap();
+    };
+    for m in [&a, &b] {
+        token(m, "ci@example.com");
+        age(m, "ci@example.com");
+        codex_store(&m.ctx(&w.server, &w.objects))
+            .save(&auth("a@x.com", "a1"), None, None, 1)
+            .unwrap();
+    }
+    earlier(&a, "claude");
+    earlier(&a, "codex");
+    // B still had both, and signs in to them again before it hears of the removal.
+    token(&b, "ci@example.com");
+    codex_store(&b.ctx(&w.server, &w.objects))
+        .save(&auth("a@x.com", "a2"), None, None, NOW)
+        .unwrap();
+    let report = w.sync(&b);
+    assert!(report.removed.is_empty(), "{report:?}");
+    assert!(emails(&b).contains(&"ci@example.com".to_owned()));
+    let codex = codex_store(&b.ctx(&w.server, &w.objects));
+    assert_eq!(codex.list().unwrap().0.len(), 1);
+}
+
+#[test]
+fn an_antigravity_profile_with_no_email_yet_is_removed_once_it_is_known() {
+    let w = World::new();
+    let [a, b] = machines(&w);
+    let log = "I applyAuthResult: email=me@g.co, plan=pro\n";
+    let profile = |m: &Machine, log: &str| {
+        let s = antigravity_store(&m.ctx(&w.server, &w.objects));
+        let dir = s.profile_dir(&s.add(None, 1).unwrap());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("antigravity-oauth-token"), "x").unwrap();
+        std::fs::write(dir.join("cli.log"), log).unwrap();
+        dir
+    };
+    profile(&a, log);
+    let on_b = profile(&b, "");
+    remove(&w, &a, "antigravity", "1");
+    w.sync(&b);
+    std::fs::write(on_b.join("cli.log"), log).unwrap();
+    assert_eq!(w.sync(&b).removed, ["me@g.co"]);
+}
+
+#[test]
+fn a_slot_that_changed_hands_is_not_removed() {
+    let w = World::new();
+    let [a] = machines(&w);
+    assert!(a.sw.forget_slot("1", "someone-else@example.com").is_err());
+    assert_eq!(emails(&a).len(), 2);
+}
+
+#[test]
+fn a_sync_that_starts_over_still_reports_what_it_removed() {
+    let w = World::new();
+    let [a, b] = machines(&w);
+    w.sync(&a);
+    w.sync(&b);
+    remove(&w, &a, "claude", "1");
+    b.sw.set_alias("2", "mine").unwrap();
+    let contended = Contended {
+        inner: &w.server,
+        raced: AtomicBool::new(false),
+    };
+    let report = run(&b.ctx(&contended, &w.objects)).unwrap();
+    assert!(contended.raced.load(Ordering::SeqCst), "it lost once");
+    assert_eq!(report.removed, ["account1@example.com"]);
 }

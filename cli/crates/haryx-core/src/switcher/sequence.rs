@@ -607,6 +607,10 @@ pub const SWITCHED_AT: &str = "switchedAt";
 /// from before it existed reads as 0, older than any token set since.
 pub const TOKEN_SET_AT: &str = "tokenSetAt";
 
+/// Account record key: when the user last signed an existing account in again, or imported it (Unix
+/// seconds). `added` keeps its first date; a removal from every machine older than this is over.
+pub const SIGNED_IN_AT: &str = "signedInAt";
+
 /// Make slot `num` the active account of `data` and stamp `lastUpdated`; stamp [`SWITCHED_AT`]
 /// too when that changes the active account.
 pub(crate) fn set_active_account(data: &mut JsonObject, num: i64) {

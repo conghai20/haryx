@@ -96,6 +96,8 @@ pub(super) fn apply(
         state.removals.clear();
         return Ok(true);
     }
+    // A retried pass starts over, but what an earlier try removed stays reported.
+    report.skipped.clear();
     let mut problems = Vec::new();
     let mut failed: BTreeSet<String> = BTreeSet::new();
     let mut ended = false;
@@ -138,13 +140,16 @@ pub(super) fn apply(
         }
         report.pushed += 1;
     }
+    // Antigravity's are the only accounts named by a `provider-account` row.
+    let unnamed = roster::has_unnamed_antigravity(ctx);
     drop_rows(ctx, server, removals.at.keys())?;
     for (id, at) in &removals.at {
         // Forgotten here too, so the account is offered again when some machine adds it back.
         state.rows.remove(id);
         server.removed.insert(id.clone());
         // An account that could not be read may still be the removed one: look again next time.
-        if problems.is_empty() && !failed.contains(id) {
+        let unknown = !problems.is_empty() || (unnamed && id.starts_with(KIND_PROVIDER_ACCOUNT));
+        if !unknown && !failed.contains(id) {
             state.removals.insert(id.clone(), *at);
         }
     }

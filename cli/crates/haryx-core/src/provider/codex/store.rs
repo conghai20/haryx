@@ -48,6 +48,7 @@ pub struct Account {
     /// Bumped on every new sealed copy (sync keeps the newest).
     #[serde(default)]
     pub rev: u64,
+    /// When the user last added or signed in to it here.
     pub added_at: i64,
 }
 
@@ -357,6 +358,7 @@ impl CodexStore {
         account.email = identity.email.clone();
         account.plan = identity.plan.clone();
         account.signed_in = true;
+        account.added_at = now;
         if !unchanged {
             account.rev += 1;
         }

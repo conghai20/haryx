@@ -9,7 +9,7 @@ use log::info;
 use serde_json::{Map, Value, json};
 
 use super::merge::TokenHome;
-use super::{JsonObject, Switcher, TOKEN_SET_AT, set_active_account};
+use super::{JsonObject, SIGNED_IN_AT, Switcher, TOKEN_SET_AT, set_active_account};
 use crate::credentials::looks_like_api_key;
 use crate::error::{Error, Result};
 use crate::mappings::MappingStore;
@@ -162,8 +162,8 @@ pub fn token_format_problem(token: &str) -> Option<&'static str> {
     )
 }
 
-/// [`TOKEN_SET_AT`]'s value for a token stored now.
-fn token_set_now() -> i64 {
+/// [`TOKEN_SET_AT`]'s and [`SIGNED_IN_AT`]'s value for now.
+pub(crate) fn token_set_now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
 
@@ -464,13 +464,15 @@ impl Switcher {
         self.write_account_credentials(&num, email, &creds)?;
         self.write_account_config(&num, email, &config)?;
         self.clear_dead(&num, email, org_uuid);
-        if let Some(alias) = alias
-            && let Some(record) = seq
-                .get_mut("accounts")
-                .and_then(|a| a.get_mut(&num))
-                .and_then(Value::as_object_mut)
+        if let Some(record) = seq
+            .get_mut("accounts")
+            .and_then(|a| a.get_mut(&num))
+            .and_then(Value::as_object_mut)
         {
-            record.insert("alias".into(), json!(alias));
+            record.insert(SIGNED_IN_AT.into(), json!(token_set_now()));
+            if let Some(alias) = alias {
+                record.insert("alias".into(), json!(alias));
+            }
         }
         set_active_account(&mut seq, num.parse::<i64>().unwrap_or_default());
         self.write_json(&self.sequence_file, &seq)?;
@@ -712,22 +714,23 @@ impl Switcher {
 
     /// `remove`: forget a slot after confirmation (`assume_yes` skips it).
     pub fn remove_account(&self, identifier: &str, assume_yes: bool) -> Result<()> {
-        let Some(num) = self.confirm_removal(identifier, assume_yes, "")? else {
+        let Some((num, email)) = self.confirm_removal(identifier, assume_yes, "")? else {
             return Ok(());
         };
-        let email = self.forget_slot(&num)?;
+        let pruned = self.forget_slot(&num, &email)?;
+        note_pruned(pruned);
         println!("{} Account-{num} ({email})", accent("Removed"));
         Ok(())
     }
 
-    /// The slot `identifier` names, once the user agreed to remove it (`scope` ends the question,
+    /// The slot `identifier` names and its email, once the user agreed to remove it (`scope` ends the question,
     /// as in " from every machine"); `None` when they did not. Changes nothing.
     pub fn confirm_removal(
         &self,
         identifier: &str,
         assume_yes: bool,
         scope: &str,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<(String, String)>> {
         self.refuse_session_shell()?;
         if !self.sequence_file.exists() {
             return Err(Error::Config("No accounts are managed yet".into()));
@@ -780,20 +783,25 @@ impl Switcher {
                 return Ok(None);
             }
         }
-        Ok(Some(num))
+        Ok(Some((num, email)))
     }
 
-    /// Forget slot `num`: its credentials, record and folder mappings. Prints nothing; returns its
-    /// email.
-    pub fn forget_slot(&self, num: &str) -> Result<String> {
+    /// Forget slot `num`, which must still hold `email`: its credentials, record and folder
+    /// mappings. Prints nothing (`sync --json` runs it); returns how many mappings went.
+    pub fn forget_slot(&self, num: &str, email: &str) -> Result<usize> {
         self.refuse_session_shell()?;
+        let _lock = self.lock()?;
         let mut data = self.sequence()?;
         let record = account(&data, num)
             .cloned()
             .ok_or_else(|| Error::AccountNotFound(format!("Account-{num} does not exist")))?;
-        let email = text(Some(&record), "email");
-        self.ensure_no_live_session(num, &email, "--remove-account")?;
-        self.delete_account_files(num, &email)?;
+        if text(Some(&record), "email") != email {
+            return Err(Error::AccountNotFound(format!(
+                "Account-{num} is no longer {email}; nothing was removed"
+            )));
+        }
+        self.ensure_no_live_session(num, email, "--remove-account")?;
+        self.delete_account_files(num, email)?;
         if let Some(accounts) = data.get_mut("accounts").and_then(Value::as_object_mut) {
             accounts.remove(num);
         }
@@ -801,8 +809,8 @@ impl Switcher {
         data.insert("lastUpdated".into(), json!(get_timestamp()));
         self.write_json(&self.sequence_file, &data)?;
         info!("Removed account {num}: {email}");
-        self.prune_mappings(&email, &text(Some(&record), "organizationUuid"))?;
-        Ok(email)
+        MappingStore::new(&self.backup_dir)
+            .prune_account(email, &text(Some(&record), "organizationUuid"))
     }
 
     /// One email managed under several orgs: list them and ask which slot.
@@ -840,6 +848,18 @@ impl Switcher {
             println!("{}", dimmed("Cancelled"));
             Ok(Choice::Cancelled)
         }
+    }
+}
+
+/// Say that folder mappings went with an account.
+pub fn note_pruned(pruned: usize) {
+    if pruned > 0 {
+        println!(
+            "{}",
+            dimmed(&format!(
+                "Removed {pruned} directory mapping(s) for this account"
+            ))
+        );
     }
 }
 

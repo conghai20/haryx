@@ -36,6 +36,7 @@ pub fn run(action: &AntigravityAction, json: bool) -> Result<(), CommandError> {
             until_signed_in,
         } => {
             let account = store.resolve(account).map_err(fail)?;
+            store.mark_signed_in(account.num, now).map_err(fail)?;
             if !until_signed_in {
                 return agy::exec(&account, &[]).map_err(fail);
             }

@@ -21,7 +21,7 @@ use crate::settings::{
     LOCAL_ONLY_SETTINGS, SETTING_SPECS, set_setting, settings_path, unset_setting,
 };
 use crate::switcher::shared::SHARED_FIELD;
-use crate::switcher::{Switcher, TOKEN_SET_AT};
+use crate::switcher::{SIGNED_IN_AT, Switcher, TOKEN_SET_AT};
 
 pub const APP_PREFS_FILE: &str = "app-prefs.json";
 
@@ -153,7 +153,7 @@ pub struct LocalAccount {
     pub settings: Map<String, Value>,
     /// When this machine last stored the account's token ([`TOKEN_SET_AT`]); 0 when unknown.
     pub token_set_at: i64,
-    /// When the account was added here (Unix seconds); 0 when unknown.
+    /// When the user last added or signed in to the account here (Unix seconds); 0 when unknown.
     pub added_at: i64,
 }
 
@@ -213,7 +213,9 @@ pub fn read_accounts(switcher: &Switcher) -> Result<(Vec<LocalAccount>, i64), Sy
                     token_set_at: rec.get(TOKEN_SET_AT).and_then(Value::as_i64).unwrap_or(0),
                     added_at: text(rec, "added")
                         .parse::<jiff::Timestamp>()
-                        .map_or(0, |t| t.as_second()),
+                        .map_or(0, |t| t.as_second())
+                        .max(rec.get(TOKEN_SET_AT).and_then(Value::as_i64).unwrap_or(0))
+                        .max(rec.get(SIGNED_IN_AT).and_then(Value::as_i64).unwrap_or(0)),
                 })
                 .collect()
         })

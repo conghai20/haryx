@@ -48,6 +48,7 @@ pub struct Account {
     pub rev: u64,
     #[serde(default = "yes")]
     pub signed_in: bool,
+    /// When the user last added or signed in to it here.
     #[serde(default)]
     pub added_at: i64,
 }
@@ -205,6 +206,7 @@ impl SwapStore {
         let account = &mut reg.accounts[index];
         apply_identity(account, identity);
         account.signed_in = true;
+        account.added_at = now;
         account.rev += 1;
         if alias.is_some() {
             account.alias = alias;

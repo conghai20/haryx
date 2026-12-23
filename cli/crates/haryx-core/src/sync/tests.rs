@@ -354,9 +354,9 @@ fn changing_the_passphrase_keeps_the_key() {
 }
 
 /// A server where another machine writes first, once.
-struct Contended<'a> {
-    inner: &'a Memory,
-    raced: AtomicBool,
+pub(super) struct Contended<'a> {
+    pub(super) inner: &'a Memory,
+    pub(super) raced: AtomicBool,
 }
 
 impl Remote for Contended<'_> {

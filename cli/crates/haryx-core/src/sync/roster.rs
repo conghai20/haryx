@@ -227,11 +227,21 @@ fn tool_entry(
     }
 }
 
+/// Whether an Antigravity profile here is signed out or does not show its email yet: it may be any
+/// account, so [`entries`] leaves it out.
+pub(super) fn has_unnamed_antigravity(ctx: &Context<'_>) -> bool {
+    let agy = antigravity::antigravity_store(ctx);
+    agy.list().map_or(true, |all| {
+        all.iter()
+            .any(|a| !agy.signed_in(a) || agy.email(a).is_none())
+    })
+}
+
 /// Forget `entry` on this machine, as its own `remove` command does.
 pub(super) fn remove(ctx: &Context<'_>, entry: &Entry) -> crate::Result<()> {
     let num = entry.num.as_str();
     match entry.provider {
-        CLAUDE => ctx.switcher.forget_slot(num).map(drop),
+        CLAUDE => ctx.switcher.forget_slot(num, &entry.name).map(drop),
         "gemini" => providers::gemini_store(ctx).remove(num).map(drop),
         "codex" => codex::codex_store(ctx).remove(num).map(drop),
         "antigravity" => antigravity::antigravity_store(ctx).remove(num).map(drop),

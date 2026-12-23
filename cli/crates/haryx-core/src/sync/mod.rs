@@ -370,10 +370,11 @@ impl Report {
 pub fn run(ctx: &Context<'_>) -> Result<Report, SyncError> {
     let key = require_key(ctx)?;
     let mut state = State::load(ctx.root, ctx.user, ctx.project);
+    let mut removed = Report::default();
     for _ in 0..ATTEMPTS {
         let rows = ctx.remote.list()?;
         same_key(ctx, &key, &rows)?;
-        match pass(ctx, &key, &mut state, &rows) {
+        match pass(ctx, &key, &mut state, &rows, &mut removed) {
             Ok(Some(mut report)) => {
                 report.pushed += usage::push(ctx, &key, &rows, &jiff::tz::TimeZone::system());
                 roster::push(ctx, &key, &rows);
@@ -473,20 +474,22 @@ struct Item<'f> {
     settled: Option<Settled<'f>>,
 }
 
-/// One pass over every document. `Ok(None)`: another machine wrote first; start over.
+/// One pass over every document. `Ok(None)`: another machine wrote first; start over, with the same
+/// `removed` (what [`removals::apply`] did cannot be found again).
 fn pass(
     ctx: &Context<'_>,
     key: &SyncKey,
     state: &mut State,
     rows: &[Row],
+    removed: &mut Report,
 ) -> Result<Option<Report>, SyncError> {
     let mut remote = open_rows(key, rows);
-    let mut report = Report::default();
 
     // Removals before anything else, so a removed account is neither uploaded nor imported again.
-    if !removals::apply(ctx, key, state, &mut remote, &mut report)? {
+    if !removals::apply(ctx, key, state, &mut remote, removed)? {
         return Ok(None);
     }
+    let mut report = removed.clone();
 
     // Tokens first: an imported one becomes an account whose settings then sync below.
     for item in credential_items(ctx, key, state, &remote.docs, &mut report.skipped)? {

@@ -15,7 +15,6 @@ use crate::error::{Error, Result};
 use crate::fsutil::{self, WriteOptions};
 use crate::mappings::MappingStore;
 use crate::paths;
-use crate::printer::dimmed;
 use crate::session;
 
 impl Switcher {
@@ -223,14 +222,7 @@ impl Switcher {
     /// Drop directory mappings for an identity that no longer has a slot.
     pub fn prune_mappings(&self, email: &str, org_uuid: &str) -> Result<()> {
         let pruned = MappingStore::new(&self.backup_dir).prune_account(email, org_uuid)?;
-        if pruned > 0 {
-            println!(
-                "{}",
-                dimmed(&format!(
-                    "Removed {pruned} directory mapping(s) for this account"
-                ))
-            );
-        }
+        super::note_pruned(pruned);
         Ok(())
     }
 

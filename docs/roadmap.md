@@ -140,7 +140,7 @@ manifests the release renders to `microsoft/winget-pkgs`.
 - **iOS and Android**, native.
 - **DevSecOps / SRE / Cloud** areas. Started 2026-12-22 with **CI secrets**: keep a GitHub Actions
   secret on the setup-token account with the most quota left (CLI, macOS and Windows; see
-  [ci-secrets-plan.md](ci-secrets-plan.md)), shipped in 0.6.1. GitLab CI/CD variables built 2026-12-22 (next release). Later: a team secret.
+  [ci-secrets-plan.md](ci-secrets-plan.md)), shipped in 0.6.1. GitLab CI/CD variables shipped in 0.7.0. Later: a team secret.
 
 ## Windows support for the `haryx` CLI
 The Rust CLI targets macOS, Linux and Windows, but these parts are macOS/Linux-specific today and need a Windows design:

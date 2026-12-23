@@ -59,9 +59,11 @@ struct AccountInspector: View {
         }
         .onChange(of: focus) { old, _ in if old != nil { commitText() } }
         .confirmationDialog("Remove \(account.displayName)?", isPresented: $confirmRemove) {
-            Button("Remove", role: .destructive) { Task { await store.remove(account); DashboardRouter.shared.selectedSlot = nil } }
+            RemoveButtons(offersEverywhere: offersEverywhere) { everywhere in
+                Task { await store.remove(account, everywhere: everywhere); DashboardRouter.shared.selectedSlot = nil }
+            }
         } message: {
-            Text("Deletes its stored credentials and config backup. The Claude account itself is untouched.")
+            Text(RemovalText.message(RemovalText.claude, offersEverywhere: offersEverywhere))
         }
         .confirmationDialog("Switch to \(account.displayName) without saving the current login?", isPresented: $confirmForce) {
             Button("Switch Anyway", role: .destructive) { Task { await store.switchTo(account, force: true) } }
@@ -69,6 +71,9 @@ struct AccountInspector: View {
             Text("Activates the stored credentials without first backing up the current login (--force). Use it when the current login is broken.")
         }
     }
+
+    /// A team's share is not synced by its members, so it has no other machine to leave.
+    private var offersEverywhere: Bool { store.canRemoveEverywhere && !account.isShared }
 
     private var switchingSection: some View {
         Section {

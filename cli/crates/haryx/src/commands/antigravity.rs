@@ -36,6 +36,7 @@ pub fn run(action: &AntigravityAction, json: bool) -> Result<(), CommandError> {
             until_signed_in,
         } => {
             let account = store.resolve(account).map_err(fail)?;
+            store.mark_signed_in(account.num, now).map_err(fail)?;
             if !until_signed_in {
                 return agy::exec(&account, &[]).map_err(fail);
             }
@@ -75,9 +76,18 @@ pub fn run(action: &AntigravityAction, json: bool) -> Result<(), CommandError> {
             let renamed = store.set_alias(account, name.as_deref()).map_err(fail)?;
             done(&store, json, "Renamed", &renamed)
         }
-        AntigravityAction::Remove { account } => {
+        AntigravityAction::Remove {
+            account,
+            everywhere,
+        } => {
+            if *everywhere {
+                let num = store.resolve(account).map_err(fail)?.num;
+                super::sync::remove_everywhere("antigravity", &num.to_string()).map_err(fail)?;
+            }
             let removed = store.remove(account).map_err(fail)?;
-            done(&store, json, "Removed", &removed)
+            done(&store, json, "Removed", &removed)?;
+            super::sync::print_everywhere(*everywhere && !json);
+            Ok(())
         }
         AntigravityAction::Usage { account } => usage(&store, account.as_deref(), json),
         AntigravityAction::Doctor => doctor(&store, json),

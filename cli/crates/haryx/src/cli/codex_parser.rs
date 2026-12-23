@@ -46,6 +46,7 @@ pub enum CodexAction {
     },
     Remove {
         account: String,
+        everywhere: bool,
     },
     Usage {
         by: String,
@@ -170,6 +171,9 @@ enum Action {
     Remove {
         #[arg(value_name = "NUM|ALIAS")]
         account: String,
+        /// Remove it from your other machines too, when they next sync (needs sync)
+        #[arg(long)]
+        everywhere: bool,
     },
     /// Tokens and estimated API cost from Codex's session logs
     Usage {
@@ -250,7 +254,13 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             }
             CodexAction::Alias { account, name }
         }
-        Action::Remove { account } => CodexAction::Remove { account },
+        Action::Remove {
+            account,
+            everywhere,
+        } => CodexAction::Remove {
+            account,
+            everywhere,
+        },
         Action::Usage {
             by,
             since,

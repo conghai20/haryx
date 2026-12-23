@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One account in full, in a side sheet: identity and settings, the newest readings with where and
+  // One account in full, in a sheet that slides in from the side: identity and settings, the newest readings with where and
   // when they were taken, the week's tide, the machines that use it and this month's tokens.
   import * as Sheet from "$lib/components/ui/sheet/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -15,28 +15,37 @@
   // isLast: the account read most recently, whose staffs fill cyan while its reading is fresh.
   let { account, isLast = false, onClose }: { account: AccountOverview | null; isLast?: boolean; onClose: () => void } = $props();
 
+  // What the sheet shows: it outlives `account` while the sheet slides out, and is dropped after.
+  let shown = $state.raw<AccountOverview | null>(null);
+  $effect.pre(() => {
+    if (account) shown = account;
+  });
+
   const pct = (v: number | null) => (v === null ? "No reading" : `${Math.round(v)}%`);
   const tone = (v: number | null, stale = false) => (stale ? "text-ink-3" : fillOf(v) === "red" ? "text-red-text" : fillOf(v) === "amber" ? "text-amber-text" : "");
   const month = $derived(vault.synced ? (monthsOf(vault.synced.usage)[0] ?? null) : null);
   const tokens = $derived.by(() => {
-    if (!account || !vault.synced || !month) return null;
-    const email = normEmail(account.account.email);
+    if (!shown?.account || !vault.synced || !month) return null;
+    const email = normEmail(shown.account.email);
     return aggregate(vault.synced.usage, month).find((u) => u.account === email)?.total ?? 0;
   });
   const monthLabel = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString(undefined, { month: "long" });
 </script>
 
-<Sheet.Root open={account !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+<Sheet.Root open={account !== null} onOpenChange={(open) => { if (!open) onClose(); }} onOpenChangeComplete={(open) => { if (!open) shown = null; }}>
   <Sheet.Content side="right" class="bg-background w-full gap-0 overflow-y-auto p-0 sm:max-w-md">
-    {#if account}
-      {@const a = account}
+    {#if shown}
+      {@const a = shown}
       {@const r = a.reading}
       <Sheet.Header class="border-rule border-b px-6 pt-8 pr-14 pb-6 sm:px-8 sm:pr-14">
         <Mascot style={a.mascot} class="mb-3 size-14" />
         <Sheet.Title class="figure text-[40px] break-words">{a.title}</Sheet.Title>
-        <Sheet.Description class="text-ink-2 break-all">{a.account.alias ? a.account.email : a.account.organizationName || "No organization"}</Sheet.Description>
+        <Sheet.Description class="text-ink-2 break-all">{a.detail || (a.account ? "No organization" : a.providerName)}</Sheet.Description>
         <p class="text-ink-3 mt-2 text-sm">
-          {[a.account.organizationName, a.account.priority !== null ? `Switch order ${a.account.priority}` : "No switch order set", a.account.disabled ? "Held out of rotation" : ""].filter(Boolean).join(" · ")}
+          {(a.account
+            ? [a.providerName, a.account.organizationName, a.account.priority !== null ? `Switch order ${a.account.priority}` : "No switch order set", a.account.disabled ? "Held out of rotation" : ""]
+            : [a.providerName]
+          ).filter(Boolean).join(" · ")}
         </p>
       </Sheet.Header>
 
@@ -55,10 +64,13 @@
             </div>
             <p class="text-ink-3 text-sm">{#if stale}<span class="text-ink-2 font-medium">Stale</span> · read{:else}Read{/if} <time datetime={new Date(r.at * 1000).toISOString()}>{ago(r.at, clock.now)}</time> on {machineName(r.machineId, vault.machines)}.</p>
           </section>
-        {:else}
+        {:else if a.account}
           <p class="text-ink-2">No machine has synced a reading for this account yet.</p>
+        {:else}
+          <p class="text-ink-2">Readings and tokens sync for Claude accounts only.</p>
         {/if}
 
+        {#if a.account}
         <section class="grid gap-3" aria-labelledby="sheet-week">
           <h3 id="sheet-week" class="text-sm font-semibold">Last 7 days</h3>
           {#if a.week.length >= 2}
@@ -68,6 +80,7 @@
             <p class="text-ink-3 text-sm">Not enough weekly readings in the last 7 days to draw the week.</p>
           {/if}
         </section>
+        {/if}
 
         <section class="grid gap-3" aria-labelledby="sheet-machines">
           <h3 id="sheet-machines" class="text-sm font-semibold">Machines</h3>
@@ -76,12 +89,12 @@
               {#each a.machineIds as id (id)}
                 <li class="border-rule flex justify-between gap-4 border-t py-3 text-sm">
                   <span>{machineName(id, vault.machines)}</span>
-                  {#if r?.machineId === id}<span class="text-ink-3">newest reading</span>{/if}
+                  {#if a.signedOutIds.includes(id)}<span class="text-ink-3">signed out</span>{:else if r?.machineId === id}<span class="text-ink-3">newest reading</span>{/if}
                 </li>
               {/each}
             </ul>
           {:else}
-            <p class="text-ink-3 text-sm">No machine has synced usage for this account.</p>
+            <p class="text-ink-3 text-sm">No machine has listed this account yet. Machines list their accounts after a sync with the newest HaryX.</p>
           {/if}
         </section>
 

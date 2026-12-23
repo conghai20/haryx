@@ -31,7 +31,7 @@
     <button class="hover:text-ink-2 line-clamp-2 w-full text-left text-[clamp(2rem,3.6vw,3rem)] leading-[1.04] transition-colors" onclick={() => onOpen(last.id)} aria-describedby="last-summary">{#each breakable(email ? email.local : last.title) as part, k (k)}<wbr />{part}{/each}{#if email}<span class="sr-only">{email.domain}</span>{/if}</button>
   </h2>
   <span id="last-summary" class="sr-only">5-hour window {pct(r.fiveHourPct)}, week {pct(r.sevenDayPct)}, read {ago(r.at, clock.now)}{stale ? ", stale" : ""}. Opens the account's details.</span>
-  <p class="text-ink-2 mt-1.5 truncate">{email ? email.domain : last.account.alias ? last.account.email : last.account.organizationName}</p>
+  <p class="text-ink-2 mt-1.5 truncate">{email ? email.domain : last.detail}</p>
 
   <dl class="mt-8 grid grid-cols-2 gap-x-6 gap-y-3">
     <div class="grid content-start gap-2.5">

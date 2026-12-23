@@ -114,7 +114,7 @@ pub enum Command {
         slot: Option<i64>,
     },
     /// `remove` / `rm` / `--remove-account`.
-    Remove { account: String },
+    Remove { account: String, everywhere: bool },
     /// `disable` / `--disable-account`.
     Disable { account: String },
     /// `enable` / `--enable-account`.

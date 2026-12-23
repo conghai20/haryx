@@ -221,8 +221,8 @@ final class CodexStore: TokenUsageSource {
         return await mutate(Codex.Saved.self, ["alias", String(account.num)] + (trimmed.isEmpty ? ["--unset"] : [trimmed]))
     }
 
-    func remove(_ account: Codex.Account) async {
-        await mutate(Codex.Removed.self, ["remove", String(account.num)])
+    func remove(_ account: Codex.Account, everywhere: Bool = false) async {
+        await mutate(Codex.Removed.self, ["remove", String(account.num)] + RemovalText.flags(everywhere: everywhere))
     }
 
     private static func aliasArgs(_ alias: String) -> [String] {

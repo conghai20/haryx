@@ -1,6 +1,6 @@
 // Sample data for the dev preview (preview.html): ten accounts on three machines with a week of
 // readings, so every screen can be looked at without signing in. Never imported by the app.
-import type { Synced, SyncedAccount } from "../lib/synced";
+import type { Roster, Synced, SyncedAccount } from "../lib/synced";
 import type { Consent, HaryxMachine, UsageSync, UsageSyncDay } from "../lib/types";
 import type { TeamDetail, TeamList } from "../lib/teams";
 import type { ServerProfile } from "../lib/profiles";
@@ -30,6 +30,25 @@ function account([email, org, alias]: (typeof ACCOUNTS)[number], i: number): Syn
   return { email, organizationUuid: `org-${org.toLowerCase().replace(/\W+/g, "-")}`, organizationName: org, alias, priority: i + 1, disabled: email === "billing@northwind.io", threshold: null };
 }
 
+// [provider, name, alias, plan, signed in, machine indexes]
+const TOOLS: [string, string, string | null, string | null, boolean, number[]][] = [
+  ["codex", "alex@acme.dev", "Work", "plus", true, [0, 1]],
+  ["codex", "API key …9f2c", null, null, true, [2]],
+  ["gemini", "API key …x7Qa", "Vertex-free", null, true, [0]],
+  ["antigravity", "nguyen.thi.minh-khai.long-address@northwind-operations.example", null, null, true, [1]],
+  ["copilot", "alex-acme", null, "business", false, [0]],
+];
+
+const rosters = (now: number): Roster[] =>
+  MACHINES.map((m, mi) => ({
+    machineId: m.id,
+    updatedAt: new Date((now - m.lagH * HOUR) * 1000).toISOString(),
+    accounts: [
+      ...ACCOUNTS.map(account).filter((_, i) => ACCOUNTS[i]![6].includes(mi)).map((a) => ({ ...a, id: `account/${a.email}`, provider: "claude", name: a.email, plan: null, signedIn: true })),
+      ...TOOLS.filter((t) => t[5].includes(mi)).map(([provider, name, alias, plan, signedIn]) => ({ id: `provider-credential/${provider}-${name}`, provider, name, email: name.includes("@") ? name : null, organizationUuid: null, organizationName: null, alias, plan, signedIn })),
+    ],
+  }));
+
 export function synced(now: number): Synced {
   const usage: UsageSync[] = MACHINES.map((m, mi) => {
     const quota: UsageSync["quota"] = [];
@@ -56,6 +75,8 @@ export function synced(now: number): Synced {
   });
   return {
     accounts: ACCOUNTS.map(account),
+    rosters: rosters(now),
+    named: [],
     mascotStyles: {},
     usage,
     profiles: [

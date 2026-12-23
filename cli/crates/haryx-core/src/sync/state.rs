@@ -55,6 +55,10 @@ pub struct State {
     pub rows: BTreeMap<String, RowState>,
     pub other_machine_accounts: Vec<RemoteAccount>,
     pub overwritten: Vec<OverwriteRecord>,
+    /// Removals this machine has applied (row id → when), so an account that is here again after
+    /// one was added back on purpose.
+    #[serde(default)]
+    pub removals: BTreeMap<String, i64>,
 }
 
 impl State {

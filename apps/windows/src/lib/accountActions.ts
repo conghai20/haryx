@@ -2,7 +2,6 @@
 // provider's store (Codex, Gemini, Antigravity), which refreshes the feed for its provider after.
 // A provider the app has no store for runs `haryx ai --provider <id> switch|alias|remove N --json`.
 
-import { ask } from "@tauri-apps/plugin-dialog";
 import type { MenuItem, MenuSection } from "../components/MenuButton.svelte";
 import { isFailure, parseCli } from "./account";
 import { api } from "./api";
@@ -14,6 +13,7 @@ import { tightestWindow, type FeedAccount } from "./feed";
 import { gemini } from "./gemini.svelte";
 import { aliasArgs, geminiKind } from "./gemini";
 import { quotaMood, type Mood } from "./mascot";
+import { askRemove } from "./remove";
 import { store } from "./store.svelte";
 import { isSwapProvider, swapDetail, swapOffersSignIn } from "./swap";
 import { swap } from "./swap.svelte";
@@ -167,8 +167,8 @@ export async function remove(a: FeedAccount): Promise<void> {
   const x = a.provider === "antigravity" ? agyOf(a) : null;
   if (x) return antigravity.remove(x);
   if (isSwapProvider(a.provider)) return swap.remove(a.provider, a);
-  const ok = await ask("HaryX forgets this account.", { title: `Remove ${a.label}?`, kind: "warning", okLabel: "Remove", cancelLabel: "Cancel" });
-  if (ok && (await runGeneric("Removing", [...base(a.provider), "remove", String(a.num), "--json"], a.provider))) {
+  const flags = await askRemove(a.label, "HaryX forgets this account.", false);
+  if (flags && (await runGeneric("Removing", [...base(a.provider), "remove", String(a.num), ...flags, "--json"], a.provider))) {
     store.flash(`Removed ${a.label}`);
   }
 }

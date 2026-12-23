@@ -58,13 +58,15 @@ use crate::printer;
 use crate::session::{self, ProfileKeychain};
 use crate::usage_store::UsageStore;
 
+pub use add::note_pruned;
+pub(crate) use add::token_set_now;
 pub use add::{prompt, prompt_secret};
 pub use groups::{GroupAdded, GroupRenamed, groups_of, write_groups};
 pub use listing::{error_note, last_seen_note, sentinel_note};
 pub use login::{LoginOutcome, LoginRequest};
 pub use perform::{Provenance, SwitchOp};
 pub(crate) use sequence::set_active_account;
-pub use sequence::{LineageKey, SWITCHED_AT, TOKEN_SET_AT};
+pub use sequence::{LineageKey, SIGNED_IN_AT, SWITCHED_AT, TOKEN_SET_AT};
 pub use usage::AccountInfo;
 
 /// A parsed `sequence.json` (or any JSON object file).

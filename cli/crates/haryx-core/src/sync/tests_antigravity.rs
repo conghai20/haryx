@@ -133,7 +133,7 @@ fn two_profiles_with_one_email_do_not_loop_and_the_lowest_number_wins() {
         .into_iter()
         .filter(|r| r.kind == KIND_PROVIDER_ACCOUNT)
         .count();
-    assert_eq!(rows, 1);
+    assert_eq!(rows, 2, "the account, and this machine's list");
     w.sync(&a);
     assert_eq!(alias_of(&w, &a, first).as_deref(), Some("one"));
 }
@@ -143,11 +143,7 @@ fn a_profile_with_no_email_yields_no_row() {
     let (w, a, _) = two_machines();
     account(&w, &a, Some("work"), None);
     w.sync(&a);
-    assert!(
-        w.server
-            .list()
-            .unwrap()
-            .iter()
-            .all(|r| r.kind != KIND_PROVIDER_ACCOUNT)
-    );
+    let rows = w.server.list().unwrap();
+    let rows = rows.iter().filter(|r| r.kind == KIND_PROVIDER_ACCOUNT);
+    assert_eq!(rows.count(), 1, "only this machine's list");
 }

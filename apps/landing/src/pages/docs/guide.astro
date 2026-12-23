@@ -389,7 +389,7 @@ haryx ai help                     # every command`} />
         <tr><th>Page</th><th>Shows</th><th>Needs unlock</th></tr>
       </thead>
       <tbody>
-        <tr><td>Accounts</td><td>Every account and its latest 5-hour / weekly readings</td><td>Yes</td></tr>
+        <tr><td>Accounts</td><td>Every account of every tool, the machines that have it, and Claude's latest 5-hour / weekly readings</td><td>Yes</td></tr>
         <tr><td>Usage</td><td>Usage reports by day, account and model</td><td>Yes</td></tr>
         <tr><td>Profiles</td><td>Synced setup profiles</td><td>Yes</td></tr>
         <tr><td>Team</td><td>Teams, members, invites and shared accounts (no tokens)</td><td>For account names</td></tr>
@@ -415,12 +415,20 @@ haryx sync profile list            # the server keeps up to 3; pull NAME [--forc
   </p>
   <p>
     <strong>What syncs</strong> (end-to-end encrypted, opened only by your passphrase): settings, app preferences,
-    account settings, API-key and setup-token accounts, setup profiles, and a monthly usage summary per machine (tokens
+    account settings, API-key and setup-token accounts, the list of accounts on each machine (no tokens), setup profiles, and a monthly usage summary per machine (tokens
     by day, account and model; 5h/7d readings; never a project path, a session id or conversation content).
   </p>
   <p>
     <strong>Never leaves your machine:</strong> browser Claude logins and conversation content. Each machine signs in to
     Claude itself; accounts from your other machines show up so you can sign them in here.
+  </p>
+  <p>
+    <strong>Removing an account from every machine:</strong> <code>haryx ai remove work --everywhere</code> for Claude, or
+    <code>haryx ai --provider codex remove work --everywhere</code> for another tool. In the apps, choose
+    <strong>Remove from all machines</strong>. It is removed here at once, and on each other machine when it next syncs.
+    For Antigravity that includes the account's conversations and settings on those machines. A machine keeps the account
+    while it has a live session, or until it runs a HaryX version with this feature. To have the account back, add it
+    again on any machine.
   </p>
   <p><strong>Privacy:</strong></p>
   <ul>
@@ -685,7 +693,8 @@ haryx ai --provider copilot auto on              # auto-switch (Grok and Copilot
       <code>config.json</code> sign-in is switched for now.
     </li>
     <li>
-      <strong>Remove</strong> forgets an account on this machine only; synced copies elsewhere stay. Copilot tokens do
+      <strong>Remove</strong> forgets an account on this machine only. With sync on, <code>remove work --everywhere</code>
+      (<strong>Remove from all machines</strong> in the apps) removes it from your other machines when they next sync. Copilot tokens do
       not expire, so sign out in Copilot or GitHub to revoke one. The same Grok account used on two machines at once can
       sign one of them out.
     </li>

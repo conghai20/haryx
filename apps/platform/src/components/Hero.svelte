@@ -106,8 +106,8 @@
         <button class="hover:text-ink-2 line-clamp-1 w-full text-left text-[clamp(2rem,9vw,2.5rem)] leading-[1.02] transition-colors lg:line-clamp-2 lg:text-[clamp(3rem,6vw,5.5rem)]" onclick={() => onOpenAccount(last.id)} aria-describedby="hero-summary">{#each breakable(email ? email.local : last.title) as part, k (k)}<wbr />{part}{/each}{#if email}<span class="sr-only">{email.domain}</span>{/if}</button>
       </h1>
       <span id="hero-summary" class="sr-only">Used last. 5-hour window {pct(r.fiveHourPct)}, week {pct(r.sevenDayPct)}, read {ago(r.at, clock.now)}{stale ? ", stale" : ""}. Opens the account's details.</span>
-      {#if email || last.account.alias}
-        <p class="text-ink-2 mt-2 truncate text-base lg:mt-3 lg:text-lg">{email ? email.domain : last.account.email}</p>
+      {#if email || last.account?.alias}
+        <p class="text-ink-2 mt-2 truncate text-base lg:mt-3 lg:text-lg">{email ? email.domain : last.detail}</p>
       {/if}
 
       <dl class="mt-6 grid max-w-md grid-cols-2 gap-x-8 gap-y-6 lg:mt-[clamp(1.75rem,5vh,3.5rem)] lg:grid-cols-1 lg:gap-7">

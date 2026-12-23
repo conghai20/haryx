@@ -10,6 +10,7 @@ import { describeError, type Described } from "./errors";
 import { feed } from "./feed.svelte";
 import { providerName, type FeedAccount } from "./feed";
 import { aliasArgs } from "./gemini";
+import { askRemove } from "./remove";
 import { store } from "./store.svelte";
 import {
   REMOVE_MESSAGE,
@@ -103,9 +104,9 @@ class SwapStore {
   }
 
   async remove(provider: SwapProvider, a: FeedAccount) {
-    const ok = await ask(REMOVE_MESSAGE, { title: `Remove ${a.label}?`, kind: "warning", okLabel: "Remove", cancelLabel: "Cancel" });
-    if (!ok) return;
-    if (await this.#run(provider, "Removing", [...swapBase(provider), "remove", String(a.num), "--json"])) store.flash(`Removed ${a.label}`);
+    const flags = await askRemove(a.label, REMOVE_MESSAGE);
+    if (!flags) return;
+    if (await this.#run(provider, "Removing", [...swapBase(provider), "remove", String(a.num), ...flags, "--json"])) store.flash(`Removed ${a.label}`);
   }
 
   /** Auto-switch on or off, or its threshold; the pages show the CLI's answer at once. */

@@ -121,6 +121,16 @@ impl AntigravityStore {
         Ok(account)
     }
 
+    /// The user signs in to `num` again: a removal from every machine before `now` is over.
+    pub fn mark_signed_in(&self, num: i64, now: i64) -> Result<()> {
+        let _lock = self.lock()?;
+        let mut reg = self.read()?;
+        if let Some(account) = reg.accounts.iter_mut().find(|a| a.num == num) {
+            account.added_at = now;
+        }
+        self.write(&reg)
+    }
+
     pub fn resolve(&self, target: &str) -> Result<Account> {
         find(&self.read()?, target).cloned()
     }

@@ -34,6 +34,7 @@ pub enum GeminiAction {
     },
     Remove {
         account: String,
+        everywhere: bool,
     },
     Usage {
         by: String,
@@ -121,6 +122,9 @@ enum Action {
     Remove {
         #[arg(value_name = "NUM|ALIAS")]
         account: String,
+        /// Remove it from your other machines too, when they next sync (needs sync)
+        #[arg(long)]
+        everywhere: bool,
     },
     /// Tokens and estimated API cost from Gemini CLI's session files
     Usage {
@@ -187,7 +191,13 @@ pub(super) fn parse(rest: &[String]) -> Result<Invocation, Error> {
             }
             GeminiAction::Alias { account, name }
         }
-        Action::Remove { account } => GeminiAction::Remove { account },
+        Action::Remove {
+            account,
+            everywhere,
+        } => GeminiAction::Remove {
+            account,
+            everywhere,
+        },
         Action::Usage {
             by,
             since,

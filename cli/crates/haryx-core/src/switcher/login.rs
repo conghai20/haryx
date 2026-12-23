@@ -224,6 +224,7 @@ impl Switcher {
         {
             record.insert("uuid".into(), json!(who.account_uuid));
             record.insert("organizationName".into(), json!(who.org_name));
+            record.insert(super::SIGNED_IN_AT.into(), json!(super::token_set_now()));
         }
         data.insert("lastUpdated".into(), json!(get_timestamp()));
         self.write_json(&self.sequence_file, &data)?;

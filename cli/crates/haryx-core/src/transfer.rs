@@ -660,6 +660,10 @@ fn import_one(
     record.insert("organizationUuid".into(), json!(entry.org_uuid));
     record.insert("organizationName".into(), json!(entry.org_name));
     record.insert("added".into(), json!(entry.added));
+    record.insert(
+        crate::switcher::SIGNED_IN_AT.into(),
+        json!(crate::switcher::token_set_now()),
+    );
     if entry.is_api_key {
         record.insert("kind".into(), json!("api_key"));
     }

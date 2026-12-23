@@ -206,12 +206,12 @@ extension AppStore {
         }
     }
 
-    func remove(_ a: Feed.Account) async {
+    func remove(_ a: Feed.Account, everywhere: Bool = false) async {
         switch a.provider {
-        case "codex": if let t = codexAccount(a) { await codex.remove(t) }
-        case "gemini": if let t = geminiAccount(a) { await gemini.remove(t) }
-        case "antigravity": if let t = antigravityAccount(a) { await antigravity.remove(t) }
-        default: if let error = await feed.run(a.provider, ["remove", String(a.num)]) { flash(error, error: true) }
+        case "codex": if let t = codexAccount(a) { await codex.remove(t, everywhere: everywhere) }
+        case "gemini": if let t = geminiAccount(a) { await gemini.remove(t, everywhere: everywhere) }
+        case "antigravity": if let t = antigravityAccount(a) { await antigravity.remove(t, everywhere: everywhere) }
+        default: if let error = await feed.run(a.provider, ["remove", String(a.num)] + RemovalText.flags(everywhere: everywhere)) { flash(error, error: true) }
         }
         if DashboardRouter.shared.selectedOther == a.id { DashboardRouter.shared.showDetails(nil) }
     }
@@ -232,7 +232,7 @@ extension AppStore {
         switch provider {
         case "codex": "HaryX deletes its saved copy of this sign-in. The sign-in Codex uses now is left alone."
         case "gemini": "HaryX forgets this account and its stored key."
-        case "antigravity": "Removes the account and its Antigravity profile: its sign-in, conversations and settings on this Mac."
+        case "antigravity": "Removes the account and its Antigravity profile: its sign-in, conversations and settings."
         case let id where SwapProviders.contains(id): SwapProviders.removeMessage
         default: "HaryX forgets this account."
         }
@@ -289,10 +289,25 @@ private struct ProviderSheets: ViewModifier {
             .confirmationDialog("Remove \(router.removing?.label ?? "")?",
                                 isPresented: Binding(get: { router.removing != nil }, set: { if !$0 { router.removing = nil } }),
                                 presenting: router.removing) { a in
-                Button("Remove", role: .destructive) { Task { await store.remove(a) } }
+                RemoveButtons(offersEverywhere: store.canRemoveEverywhere) { everywhere in
+                    Task { await store.remove(a, everywhere: everywhere) }
+                }
             } message: { a in
-                Text(AppStore.removeMessage(a.provider))
+                Text(RemovalText.message(AppStore.removeMessage(a.provider), offersEverywhere: store.canRemoveEverywhere))
             }
+    }
+}
+
+/// The answers to "Remove …?": from this Mac, or from every machine that syncs.
+struct RemoveButtons: View {
+    let offersEverywhere: Bool
+    let remove: (_ everywhere: Bool) -> Void
+
+    var body: some View {
+        Button(offersEverywhere ? RemovalText.hereButton : "Remove", role: .destructive) { remove(false) }
+        if offersEverywhere {
+            Button(RemovalText.everywhereButton, role: .destructive) { remove(true) }
+        }
     }
 }
 

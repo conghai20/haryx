@@ -1,7 +1,6 @@
 // Gemini CLI accounts for the dashboard: the list, the doctor's verdict and the last error or
 // switch warnings. Its own small store, so the Claude calls never carry `--provider`.
 
-import { ask } from "@tauri-apps/plugin-dialog";
 import { api } from "./api";
 import { isFailure, parseCli } from "./account";
 import { actions } from "./actions";
@@ -19,6 +18,7 @@ import {
   type GeminiResult,
 } from "./gemini";
 import { feed } from "./feed.svelte";
+import { askRemove } from "./remove";
 import { store } from "./store.svelte";
 
 class GeminiStore {
@@ -106,14 +106,9 @@ class GeminiStore {
   }
 
   async remove(a: GeminiAccount) {
-    const ok = await ask("HaryX forgets this account and its stored key.", {
-      title: `Remove ${geminiName(a)}?`,
-      kind: "warning",
-      okLabel: "Remove",
-      cancelLabel: "Cancel",
-    });
-    if (!ok) return;
-    if (await this.#mutate("Removing", [...GEMINI, "remove", String(a.num), "--json"])) {
+    const flags = await askRemove(geminiName(a), "HaryX forgets this account and its stored key.");
+    if (!flags) return;
+    if (await this.#mutate("Removing", [...GEMINI, "remove", String(a.num), ...flags, "--json"])) {
       store.flash(`Removed ${geminiName(a)}`);
     }
   }

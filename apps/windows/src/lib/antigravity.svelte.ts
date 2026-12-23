@@ -1,7 +1,6 @@
 // Antigravity CLI accounts for the dashboard: the list, each account's quota, the doctor's verdict
 // and the last error. Its own small store, like gemini.svelte.ts.
 
-import { ask } from "@tauri-apps/plugin-dialog";
 import { api } from "./api";
 import { isFailure, parseCli } from "./account";
 import { actions } from "./actions";
@@ -21,6 +20,7 @@ import {
   type AntigravityResult,
 } from "./antigravity";
 import { feed } from "./feed.svelte";
+import { askRemove } from "./remove";
 import { store } from "./store.svelte";
 
 class AntigravityStore {
@@ -166,14 +166,9 @@ class AntigravityStore {
   }
 
   async remove(a: AntigravityAccount) {
-    const ok = await ask("Removes the account and its Antigravity profile: its sign-in, conversations and settings on this PC.", {
-      title: `Remove ${antigravityName(a)}?`,
-      kind: "warning",
-      okLabel: "Remove",
-      cancelLabel: "Cancel",
-    });
-    if (!ok) return;
-    if (await this.#mutate("Removing", [...ANTIGRAVITY, "remove", String(a.num), "--json"])) {
+    const flags = await askRemove(antigravityName(a), "Removes the account and its Antigravity profile: its sign-in, conversations and settings.");
+    if (!flags) return;
+    if (await this.#mutate("Removing", [...ANTIGRAVITY, "remove", String(a.num), ...flags, "--json"])) {
       store.flash(`Removed ${antigravityName(a)}`);
     }
   }

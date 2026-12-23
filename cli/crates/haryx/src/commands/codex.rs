@@ -67,12 +67,20 @@ pub fn run(action: &CodexAction, json: bool) -> Result<(), CommandError> {
             let a = store.set_alias(account, name.as_deref()).map_err(fail)?;
             report_account(&store, &a, json, &format!("Codex account {}", a.display()))
         }
-        CodexAction::Remove { account } => {
+        CodexAction::Remove {
+            account,
+            everywhere,
+        } => {
+            if *everywhere {
+                let num = store.resolve(account).map_err(fail)?.num;
+                super::sync::remove_everywhere("codex", &num.to_string()).map_err(fail)?;
+            }
             let a = store.remove(account).map_err(fail)?;
             if json {
                 print_json(&json!({"schemaVersion": 1, "removed": a.num, "provider": "codex"}));
             } else {
                 println!("Removed Codex account {} ({}).", a.display(), a.name());
+                super::sync::print_everywhere(*everywhere);
             }
             Ok(())
         }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ago, breakable, fillOf, isStale, needsAttention, overview, splitEmail, weekPath, WEEK_S } from "./overview";
-import type { Synced, SyncedAccount } from "./synced";
+import type { RosterAccount, Synced, SyncedAccount } from "./synced";
 import type { UsageSync } from "./types";
 
 const NOW = 1_800_000_000;
@@ -27,6 +27,8 @@ const body = (machineId: string, quota: UsageSync["quota"], days: UsageSync["day
 
 const synced = (accounts: SyncedAccount[], usage: UsageSync[]): Synced => ({
   accounts,
+  rosters: [],
+  named: [],
   mascotStyles: {},
   usage,
   profiles: [],
@@ -143,5 +145,42 @@ describe("needsAttention", () => {
   it("shows at most four", () => {
     const v = view(["a", "b", "c", "d", "e"].map((id) => row(id, 95, 95)));
     expect(needsAttention(v, NOW)).toHaveLength(4);
+  });
+});
+
+describe("accounts of every tool", () => {
+  const tool = (provider: string, id: string, extra: Partial<RosterAccount> = {}): RosterAccount => ({ id, provider, name: `${id}@x.dev`, email: `${id}@x.dev`, organizationUuid: null, organizationName: null, alias: null, plan: null, signedIn: true, ...extra });
+
+  it("lists each account once with every machine that has it, Claude first", () => {
+    const data: Synced = {
+      ...synced([account("a@x.dev")], []),
+      rosters: [
+        { machineId: "m2", updatedAt: "2027-01-02", accounts: [tool("codex", "c", { alias: "New name", plan: "plus" }), tool("claude", "a", { organizationUuid: "org" })] },
+        { machineId: "m1", updatedAt: "2027-01-01", accounts: [tool("codex", "c", { alias: "Old name", signedIn: false }), tool("gemini", "g")] },
+      ],
+      named: [tool("antigravity", "y"), tool("gemini", "g")],
+    };
+
+    const { accounts } = overview(data, NOW);
+
+    expect(accounts.map((a) => [a.providerName, a.title, a.machineIds])).toEqual([
+      ["Claude", "a@x.dev", ["m2"]],
+      ["Gemini", "g@x.dev", ["m1"]],
+      ["Antigravity", "y@x.dev", []],
+      ["Codex", "New name", ["m1", "m2"]],
+    ]);
+    expect(accounts[3]).toMatchObject({ detail: "c@x.dev", signedOutIds: ["m1"], reading: null });
+  });
+
+  it("keeps one email's organizations apart, and a Claude reading off the same email's Codex account", () => {
+    const data: Synced = {
+      ...synced([account("a@x.dev", { organizationUuid: "o1" }), account("a@x.dev", { organizationUuid: "o2" })], [body("m1", [{ at: NOW - 60, account: "a@x.dev", fiveHourPct: 40, sevenDayPct: 20 }])]),
+      rosters: [{ machineId: "m2", updatedAt: "2027-01-02", accounts: [tool("claude", "a", { organizationUuid: "o2" }), tool("codex", "a")] }],
+    };
+
+    const { accounts } = overview(data, NOW);
+
+    expect(accounts.map((a) => a.machineIds)).toEqual([[], ["m2"], ["m2"]]);
+    expect(accounts[2]!.reading).toBeNull();
   });
 });

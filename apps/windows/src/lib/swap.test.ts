@@ -111,7 +111,7 @@ describe("swap commands", () => {
   });
 
   it("says the same words as the macOS app", () => {
-    expect(REMOVE_MESSAGE).toBe("HaryX forgets this account on this PC. The sign-in the tool uses now is left alone, and copies synced to your other machines stay.");
+    expect(REMOVE_MESSAGE).toBe("HaryX forgets this account and its saved sign-in. The sign-in the tool uses now is left alone.");
     expect(autoCaption("Grok")).toBe("Moves Grok to the signed-in account with the most left when the one in use reaches the line.");
     expect(AUTO_FOOTER).toBe("Checks every 5 minutes, even with HaryX closed.");
     expect(appAdd("Zed").title).toBe("Sign in in Zed, then come back");

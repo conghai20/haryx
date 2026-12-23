@@ -34,6 +34,7 @@ pub enum SwapAction {
     },
     Remove {
         account: String,
+        everywhere: bool,
     },
     Alias {
         account: String,
@@ -111,6 +112,9 @@ enum Action {
     Remove {
         #[arg(value_name = "NUM|ALIAS")]
         account: String,
+        /// Remove it from your other machines too, when they next sync (needs sync)
+        #[arg(long)]
+        everywhere: bool,
     },
     /// Name an account, or clear its name with --unset
     Alias {
@@ -208,7 +212,13 @@ pub(super) fn parse(provider: Provider, rest: &[String]) -> Result<Invocation, E
         }
         Action::Switch { account, reopen } => SwapAction::Switch { account, reopen },
         Action::Login { account, reopen } => SwapAction::Login { account, reopen },
-        Action::Remove { account } => SwapAction::Remove { account },
+        Action::Remove {
+            account,
+            everywhere,
+        } => SwapAction::Remove {
+            account,
+            everywhere,
+        },
         Action::Alias {
             account,
             name,
@@ -324,7 +334,15 @@ mod tests {
         assert_eq!(
             parsed(g, &["rm", "2"]).unwrap().0,
             SwapAction::Remove {
-                account: "2".into()
+                account: "2".into(),
+                everywhere: false
+            }
+        );
+        assert_eq!(
+            parsed(g, &["remove", "2", "--everywhere"]).unwrap().0,
+            SwapAction::Remove {
+                account: "2".into(),
+                everywhere: true
             }
         );
         assert_eq!(

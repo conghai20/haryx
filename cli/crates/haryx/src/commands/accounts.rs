@@ -9,7 +9,7 @@ use haryx_core::models::pyfmt::format_g;
 use haryx_core::models::{normalize_account_priority_str, normalize_account_threshold_str};
 use haryx_core::printer::{accent, bolded, dimmed, muted, warning};
 use haryx_core::settings::load_settings;
-use haryx_core::switcher::Switcher;
+use haryx_core::switcher::{Switcher, note_pruned};
 use haryx_core::{AI_PROG, Error};
 use serde_json::{Map, Value, json};
 
@@ -401,9 +401,25 @@ pub fn add_token(
         .map_err(fail)
 }
 
-pub fn remove(account: &str, debug: bool) -> Result<(), CommandError> {
+pub fn remove(account: &str, everywhere: bool, debug: bool) -> Result<(), CommandError> {
     let switcher = open(debug)?;
-    switcher.remove_account(account, false).map_err(fail)
+    if !everywhere {
+        return switcher.remove_account(account, false).map_err(fail);
+    }
+    let Some((num, email)) = switcher
+        .confirm_removal(account, false, " from every machine")
+        .map_err(fail)?
+    else {
+        return Ok(());
+    };
+    super::sync::remove_everywhere("claude", &num).map_err(fail)?;
+    let pruned = switcher.forget_slot(&num, &email).map_err(fail)?;
+    note_pruned(pruned);
+    println!(
+        "Removed Account-{num} ({email}). {}",
+        super::sync::EVERYWHERE
+    );
+    Ok(())
 }
 
 pub fn purge(debug: bool) -> Result<(), CommandError> {

@@ -30,7 +30,7 @@ Built differently from the plan below:
 - The profile index is a `profiles` row; the CLI keeps 3 profiles, the bucket allows 10 files.
 - A token account removed on one machine stays removed there; the other machines keep it. That
   memory lives in `sync/state.json`, so after `logout`, a reset or a key change the removed account
-  comes back on the next sync. Accepted for now; remove it with `haryx sync forget EMAIL` instead.
+  comes back on the next sync. `remove --everywhere` removes it from every machine for good.
 - The keyring row is `{"wrapped", "check"}`: the check (an HMAC of the key) is the only thing that
   decides "the key changed". Documents carry their own kind, key and version inside the encryption,
   and profile files carry their name.
@@ -215,6 +215,11 @@ Stays local: browser-login credentials, folder mappings (they are paths), usage 
 - A row whose local slot exists applies its metadata to that slot.
 - Removing an account on one machine removes it only there. `sync forget` removes its row
   everywhere.
+- `remove --everywhere` writes the account's row ids and the time to one `provider-account` row
+  (`provider: "removed"`). Each machine removes those accounts on its next sync and deletes their
+  rows. Adding the account again later takes its ids out of that row (`sync/removals.rs`).
+- Each machine publishes its accounts, without tokens, in one `provider-account` row
+  (`provider: "roster"`), which HaryX web reads (`sync/roster.rs`).
 
 **When sync runs.**
 - `haryx sync` by hand.

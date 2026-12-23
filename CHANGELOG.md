@@ -20,6 +20,13 @@ cannot be released without one. Sections, in this order, only when they have ent
   masked, raw variable; HaryX keeps no GitLab credential. Projects may sit in nested groups, and
   `--env` takes an environment scope such as `review/*`. GitLab target ids start with `gitlab:`.
 
+### Fixed
+
+- Windows: background tasks no longer open a terminal window. The wake and second brain tasks run
+  `haryxw`, which has no console, so Windows opened one for each `git`, `claude` or `gh` they
+  started. `haryxw` now runs `haryx` with a hidden console that those programs share. Tasks already
+  installed need no change. Windows only: macOS and Linux open no window for a background program.
+
 ## [0.6.1] - 2026-12-22
 
 ### Added

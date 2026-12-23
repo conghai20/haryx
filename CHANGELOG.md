@@ -11,6 +11,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
 ### Added
 
 - CI secrets for GitLab (`haryx ai ci add --gitlab`, or a gitlab.com URL; a **GitHub / GitLab**
@@ -1758,7 +1760,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/conghai20/haryx/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/conghai20/haryx/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/conghai20/haryx/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/conghai20/haryx/compare/v0.5.2...v0.5.3

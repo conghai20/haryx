@@ -29,5 +29,5 @@ export const WORKFLOWS_RELEASED = true;
 /** CI secrets (`haryx ai ci`): shipped in 0.6.1. */
 export const CI_SECRETS_RELEASED = true;
 
-/** CI secrets for GitLab CI/CD variables (`haryx ai ci add --gitlab`): built, in the next release. */
-export const CI_GITLAB_RELEASED = false;
+/** CI secrets for GitLab CI/CD variables (`haryx ai ci add --gitlab`): shipped in 0.7.0. */
+export const CI_GITLAB_RELEASED = true;

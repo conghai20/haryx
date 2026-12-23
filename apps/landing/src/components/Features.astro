@@ -102,8 +102,15 @@ const GROUPS: { title: string; lines: Line[] }[] = [
         shape: "web",
         say: "Sync your machines, and see them all from a browser.",
         caption:
-          "Sign in with a WeCoAp ID. Accounts, usage and profiles sync end-to-end encrypted with your passphrase; HaryX web opens them only in your tab.",
+          "HaryX web lists every tool's accounts and the machines that have them. Sign in with a WeCoAp ID; accounts, usage and profiles sync end-to-end encrypted with your passphrase and open only in your tab.",
         cmd: ["haryx login", "haryx sync"],
+      },
+      {
+        shape: "relogin",
+        say: "Remove an account from every machine at once.",
+        caption:
+          "It goes here now, and from each other machine when it next syncs. Without the flag, only this machine forgets it.",
+        cmd: ["haryx ai remove work --everywhere"],
       },
       {
         shape: "team",

@@ -827,7 +827,7 @@ fn sync_item(
         None => (&item.values, theirs.map(|r| &r.doc.values)),
     };
     let local_in = view(mine_in);
-    let their_in = theirs_in.map(&view);
+    let their_in = theirs_in.map(view);
     let merged = merge::merge(
         Doc {
             values: &local_in,

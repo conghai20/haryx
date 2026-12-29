@@ -137,7 +137,7 @@ pub fn weekly_burn_per_s(readings: &[Reading], now: i64) -> Option<f64> {
         }
     }
     let span = now - first.max(since);
-    (span >= BURN_MIN_SPAN_S).then(|| used / span as f64)
+    (span >= BURN_MIN_SPAN_S).then_some(used / span as f64)
 }
 
 /// How many times each account reached its limit (a reading at 100% after one below it).

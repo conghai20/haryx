@@ -158,7 +158,7 @@ fn paid_window(snapshot: &Value, resets_at: Option<i64>) -> Result<Option<UsageW
     let counted = || {
         let entitlement = snapshot.get("entitlement").and_then(Value::as_f64)?;
         let remaining = snapshot.get("remaining").and_then(Value::as_f64)?;
-        (entitlement > 0.0).then(|| remaining / entitlement * 100.0)
+        (entitlement > 0.0).then_some(remaining / entitlement * 100.0)
     };
     match percent_remaining.or_else(counted) {
         Some(left) => Ok(Some(month_window(100.0 - left, resets_at))),

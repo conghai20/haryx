@@ -448,6 +448,9 @@ fn sync(ctx: &Ctx, scheduled: bool) -> Result<(), Failure> {
     let exe = exe()?;
     let machine = machine::default_name();
     let now = now_iso();
+    if scheduled && brain_sync::is_backing_off(&ctx.store.state(), &now) {
+        return Ok(());
+    }
     let step = |git: &git::Git| connections::step_all(ctx, git);
     let outcome = brain_sync::sync(&SyncContext {
         store: &ctx.store,

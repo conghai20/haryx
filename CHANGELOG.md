@@ -11,6 +11,26 @@ cannot be released without one. Sections, in this order, only when they have ent
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-30
+
+### Changed
+
+- Second brain: after three failed syncs in a row, the background sync waits longer between tries
+  (4 minutes, doubling up to 15) instead of trying every two minutes. **Sync now** and
+  `haryx brain sync` never wait.
+- Second brain: `*.partial` files (still being written, such as a profile export in progress) are
+  not synced. Existing vaults get the `.gitignore` line at their next sync.
+
+### Fixed
+
+- Second brain: a file over 100 MB left in a commit that was never pushed, even one deleted since,
+  made HaryX upload the whole vault's pending history up to three times every two minutes, without
+  end. It is now found before anything is uploaded, and the error names the file and the command
+  that frees the vault. The macOS and Windows apps show it and notify once.
+- Second brain: a push GitHub refuses is no longer reported as "another machine kept pushing".
+  HaryX tries again only when the repository really has new commits, and otherwise shows GitHub's
+  own reason.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added
@@ -1760,7 +1780,8 @@ cannot be released without one. Sections, in this order, only when they have ent
 First release: the `haryx` CLI (a Rust port of claude-swap, drop-in compatible with `cswap`) and
 the HaryX macOS menu bar app.
 
-[Unreleased]: https://github.com/conghai20/haryx/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/conghai20/haryx/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/conghai20/haryx/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/conghai20/haryx/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/conghai20/haryx/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/conghai20/haryx/compare/v0.5.3...v0.6.0

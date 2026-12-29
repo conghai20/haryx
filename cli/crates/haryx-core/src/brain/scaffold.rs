@@ -5,12 +5,14 @@ use std::path::{Path, PathBuf};
 
 use super::git::{Git, GitError};
 
-/// Lines `.gitignore` must hold: Obsidian's per-device layout, its trash, OS litter.
+/// Lines `.gitignore` must hold: Obsidian's per-device layout, its trash, OS litter, and files still
+/// being written (HaryX's own profile export is `<name>.partial` until it is complete).
 pub const GITIGNORE: &[&str] = &[
     ".obsidian/workspace*.json",
     ".trash/",
     ".DS_Store",
     "Thumbs.db",
+    "*.partial",
 ];
 
 /// Attachment types stored in Git LFS. SVG is text and stays in git.
@@ -156,14 +158,19 @@ fn ensure_lines(path: &Path, lines: &[String]) -> InitResult<bool> {
 /// Write `.gitignore`, `.gitattributes` and `AGENTS.md` where they are missing or incomplete.
 /// Existing lines and an existing `AGENTS.md` are kept.
 pub fn write_files(vault: &Path) -> InitResult<()> {
-    let ignore: Vec<String> = GITIGNORE.iter().map(|s| (*s).to_owned()).collect();
-    ensure_lines(&vault.join(".gitignore"), &ignore)?;
+    ensure_ignore(vault)?;
     ensure_attributes(vault)?;
     let agents = vault.join("AGENTS.md");
     if !agents.exists() {
         std::fs::write(&agents, format!("{AGENTS_MD_TITLE}{RULES}")).map_err(|e| io(&agents, e))?;
     }
     Ok(())
+}
+
+/// Add the [`GITIGNORE`] lines `.gitignore` lacks, on every sync as [`ensure_attributes`] does.
+pub fn ensure_ignore(vault: &Path) -> InitResult<bool> {
+    let lines: Vec<String> = GITIGNORE.iter().map(|s| (*s).to_owned()).collect();
+    ensure_lines(&vault.join(".gitignore"), &lines)
 }
 
 /// Add the LFS and drawing lines `.gitattributes` lacks (run on every sync, so a vault set up by an

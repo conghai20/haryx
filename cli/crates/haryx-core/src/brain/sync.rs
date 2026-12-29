@@ -11,11 +11,16 @@ use std::time::Duration;
 use super::config::{BrainState, BrainStore, ErrorKind, SkippedFile, SyncFailure};
 use super::git::{Git, GitError};
 use super::scaffold;
-use super::stage::stage;
+use super::stage::{stage, too_large_in_commits};
 use crate::locking::FileLock;
+use crate::oauth::parse_iso_epoch;
 
 /// Pushes rejected because the remote moved, before giving up until the next sync.
 const PUSH_ATTEMPTS: usize = 3;
+/// Failed syncs in a row before the background sync starts to wait longer between tries.
+const BACKOFF_AFTER: u32 = 3;
+const BACKOFF_FIRST_S: f64 = 240.0;
+const BACKOFF_MAX_S: f64 = 900.0;
 /// Bytes looked at for a NUL when deciding whether a file is binary (git's own heuristic).
 const BINARY_SNIFF: usize = 8000;
 pub const LOCK_FILE: &str = "haryx-brain.lock";
@@ -60,6 +65,24 @@ pub fn is_syncing(vault: &Path) -> bool {
     }
     let mut lock = FileLock::new(lock_path(vault), Duration::ZERO);
     !lock.acquire(Some(Duration::ZERO)).unwrap_or(true)
+}
+
+/// The background sync should sit this run out: the last syncs failed, and the wait since then
+/// (4 minutes after the third failure, doubling up to 15) is not over. Sync now never waits.
+pub fn is_backing_off(state: &BrainState, now: &str) -> bool {
+    if state.failed_syncs < BACKOFF_AFTER {
+        return false;
+    }
+    let (Some(failed), Some(now)) = (
+        state.last_failed_at.as_deref().and_then(parse_iso_epoch),
+        parse_iso_epoch(now),
+    ) else {
+        return false;
+    };
+    let doublings = (state.failed_syncs - BACKOFF_AFTER).min(8);
+    let wait = (BACKOFF_FIRST_S * f64::from(1_u32 << doublings)).min(BACKOFF_MAX_S);
+    // A clock set back must not hold syncs until it catches up.
+    (0.0..wait).contains(&(now - failed))
 }
 
 /// Sort a git failure into what the user can act on.
@@ -140,8 +163,9 @@ pub fn sync(ctx: &SyncContext<'_>) -> crate::Result<Outcome> {
     }
     let git = Git::at(&vault);
     let previous = ctx.store.state();
-    // A vault set up by an older HaryX gains new attribute lines; the commit below carries them.
+    // A vault set up by an older HaryX gains new lines; the commit below carries them.
     let _ = scaffold::ensure_attributes(&vault);
+    let _ = scaffold::ensure_ignore(&vault);
     let mut skipped = None;
     let result = scaffold::ensure_helper(&git, ctx.exe)
         .and_then(|_| run(&git, &config.branch, ctx, &previous, &mut skipped));
@@ -177,6 +201,7 @@ fn record(state: &mut BrainState, result: &Result<Outcome, GitError>, now: &str)
         Err(e) => {
             state.error = Some(classify(e));
             state.failed_syncs = state.failed_syncs.saturating_add(1);
+            state.last_failed_at = Some(now.to_owned());
         }
     }
 }
@@ -221,14 +246,18 @@ fn run(
         if !has_ref(git, "HEAD") || (remote_exists && count(git, &format!("{remote}..HEAD")) == 0) {
             return Ok(Outcome::Synced);
         }
+        if remote_exists {
+            refuse_too_large(git, &remote)?;
+        }
         let pushed = git.run(&["push", "-q", "origin", &format!("HEAD:refs/heads/{branch}")])?;
         if pushed.success() {
             return Ok(Outcome::Synced);
         }
-        let stderr = pushed.stderr.to_lowercase();
-        let moved = ["rejected", "fetch first", "non-fast-forward"]
-            .iter()
-            .any(|s| stderr.contains(s));
+        // "rejected" alone also covers GitHub refusing the content (a large file, a protected
+        // branch, a secret), which pushing again cannot fix: only new commits there can.
+        let moved = pushed.stderr.contains("rejected")
+            && git.ok(&["fetch", "-q", "origin"]).is_ok()
+            && count(git, &format!("HEAD..{remote}")) > 0;
         if !moved {
             return Err(GitError::Failed {
                 args: "push".into(),
@@ -239,6 +268,24 @@ fn run(
     Err(GitError::Failed {
         args: "push".into(),
         stderr: "another machine kept pushing; the next sync tries again".into(),
+    })
+}
+
+/// Fail before uploading when the unpushed commits hold a file GitHub will refuse. `remote` is
+/// already merged, so the reset the message gives keeps every note.
+fn refuse_too_large(git: &Git, remote: &str) -> Result<(), GitError> {
+    let files = too_large_in_commits(git, &format!("{remote}..HEAD"))?;
+    if files.is_empty() {
+        return Ok(());
+    }
+    Err(GitError::Failed {
+        args: "push".into(),
+        stderr: format!(
+            "{} exceeds GitHub's file size limit (100 MB) and is in a commit not pushed yet, so \
+             nothing can be pushed. Run 'git reset {remote}' in the vault, then sync: your files \
+             stay as they are and are committed again without it",
+            files.join(", ")
+        ),
     })
 }
 

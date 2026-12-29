@@ -98,7 +98,8 @@ interleaves lines and corrupts note properties).
 - `obsidian`: `registered` (the vault is in Obsidian's vault list) · `not-registered` (Obsidian is
   installed but has never opened this folder) · `not-installed`.
 - `error`: `null` or `{ "kind": "auth" | "lfs-quota" | "git-missing" | "lfs-missing" | "network" | "too-large" | "other", "message": "…" }`.
-  `too-large` is GitHub refusing a push over its file size limit (GH001).
+  `too-large` is GitHub refusing a push over its file size limit (GH001), or HaryX finding such a
+  file in the unpushed commits before uploading them.
 - `skippedFiles`: files the last sync that staged changes left out, so one file never stops the
   vault from syncing: `[{ "path", "bytes", "reason" }]`, `reason` one of `too-large` (over
   GitHub's 100 MB limit, not stored in LFS), `too-large-for-lfs` (over LFS's 2 GB),

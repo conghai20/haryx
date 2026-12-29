@@ -105,6 +105,8 @@ pub struct BrainState {
     pub last_sync_at: Option<String>,
     pub error: Option<SyncFailure>,
     pub failed_syncs: u32,
+    /// When the last failed sync began; the background sync waits longer after each one.
+    pub last_failed_at: Option<String>,
     /// Vault-relative notes that got conflict markers and have not been checked clean since.
     pub conflicts: Vec<String>,
     /// When the current conflict began (pushes held since then); `None` without one.

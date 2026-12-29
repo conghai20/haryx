@@ -165,7 +165,7 @@ fn pool_window(name: &str, pool: &Map<String, Value>) -> Option<UsageWindow> {
     .or_else(|| {
         let used = cents(first(&["used", "usedCredits"]))?;
         let limit = cents(first(&["limit", "total", "monthlyLimit", "credits"]))?;
-        (limit > 0.0).then(|| used / limit * 100.0)
+        (limit > 0.0).then_some(used / limit * 100.0)
     })?;
     let period = pool.get("currentPeriod").and_then(Value::as_object);
     let start = time(first(&["start", "periodStart", "billingPeriodStart"]))

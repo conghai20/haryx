@@ -914,6 +914,11 @@ haryx brain notion connect --token - --root <link>   # keep the vault and a Noti
   them. Edit the note, remove the markers, and the next sync sends everything. An attachment
   changed on both sides keeps the other machine's copy under its name and saves yours beside it as
   `<name> (conflict <machine> <date>).<ext>`.
+- **Files GitHub refuses.** A file over 100 MB (2 GB for the types kept in Git LFS) stays on this
+  machine and the rest syncs; `*.partial` files are never synced. If such a file is already in a
+  commit that was not pushed, nothing can be pushed: the error names it and gives the command to run
+  in the vault (`git reset origin/main`), which keeps your files as they are. When syncs keep
+  failing, the background sync waits up to 15 minutes between tries; sync now to try at once.
 - **AI agents.** `init` links a `second-brain` skill into every installed agent (Claude Code,
   Codex, Gemini CLI, …). It tells them to find the vault with `haryx brain status --json`, write
   new notes where the vault's own conventions say (its index note and `_templates/`, else

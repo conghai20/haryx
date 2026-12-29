@@ -610,3 +610,111 @@ fn a_large_file_of_an_lfs_type_syncs_through_lfs() {
     let tree = Git::at(&a.vault).ok(&["ls-files"]).unwrap();
     assert!(tree.contains("attachments/talk.mov"), "{tree}");
 }
+
+/// Commit `path` by hand, as an older HaryX would have, then delete it in a second commit.
+fn commit_and_delete(m: &Machine, path: &str, bytes: u64) {
+    let git = Git::at(&m.vault);
+    sparse(&m.vault.join(path), bytes);
+    git.ok(&["add", "-f", path]).unwrap();
+    git.ok(&["commit", "-q", "-m", "big"]).unwrap();
+    std::fs::remove_file(m.vault.join(path)).unwrap();
+    git.ok(&["commit", "-q", "-am", "gone"]).unwrap();
+}
+
+fn try_sync(m: &Machine, now: &str) -> crate::Result<Outcome> {
+    sync(&SyncContext {
+        store: &m.store,
+        exe: Path::new("/x"),
+        machine: m.name,
+        now,
+        connections: None,
+    })
+}
+
+#[test]
+fn a_large_file_left_in_unpushed_commits_is_named_and_the_reset_frees_the_vault() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    commit_and_delete(&a, "work été.bin", 120_000_000);
+    a.write("Note.md", "hi\n");
+
+    assert!(try_sync(&a, "2026-12-14T09:00:00Z").is_err());
+    let error = a.store.state().error.unwrap();
+    assert_eq!(error.kind, ErrorKind::TooLarge);
+    assert!(
+        error.message.contains("work été.bin (120.0 MB)"),
+        "{}",
+        error.message
+    );
+    assert_eq!(remote_file(&repo, "Note.md"), None);
+
+    Git::at(&a.vault)
+        .ok(&["reset", "-q", "origin/main"])
+        .unwrap();
+    assert_eq!(a.sync(), Outcome::Synced);
+    assert_eq!(remote_file(&repo, "Note.md").as_deref(), Some("hi"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_push_the_remote_refuses_is_tried_once_and_keeps_its_reason() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    let tries = root.path().join("tries");
+    let hook = Path::new(&repo).join("hooks/pre-receive");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(
+        &hook,
+        format!(
+            "#!/bin/sh\necho x >> '{}'\necho 'error: GH013: rule violations' >&2\nexit 1\n",
+            tries.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    a.write("Note.md", "hi\n");
+
+    assert!(try_sync(&a, "2026-12-14T09:00:00Z").is_err());
+    let message = a.store.state().error.unwrap().message;
+    assert!(message.contains("GH013"), "{message}");
+    assert_eq!(std::fs::read_to_string(tries).unwrap(), "x\n");
+}
+
+#[test]
+fn repeated_failures_space_out_the_background_sync() {
+    let failed = |n: u32| BrainState {
+        failed_syncs: n,
+        last_failed_at: Some("2026-12-14T09:00:00Z".into()),
+        ..BrainState::default()
+    };
+    assert!(!is_backing_off(&failed(2), "2026-12-14T09:00:01Z"));
+    assert!(is_backing_off(&failed(3), "2026-12-14T09:03:59Z"));
+    assert!(!is_backing_off(&failed(3), "2026-12-14T09:04:00Z"));
+    assert!(is_backing_off(&failed(4), "2026-12-14T09:07:59Z"));
+    assert!(is_backing_off(&failed(3000), "2026-12-14T09:14:59Z"));
+    assert!(!is_backing_off(&failed(3000), "2026-12-14T09:15:00Z"));
+    assert!(!is_backing_off(&failed(3000), "2026-12-14T08:00:00Z"));
+    assert!(!is_backing_off(
+        &BrainState::default(),
+        "2026-12-14T09:00:00Z"
+    ));
+}
+
+#[test]
+fn an_older_vault_learns_to_ignore_files_still_being_written() {
+    let root = tempfile::tempdir().unwrap();
+    let repo = bare(root.path());
+    let a = machine(root.path(), "mac", &repo);
+    a.write(".gitignore", "mine/\n");
+    a.write("work.partial", "half\n");
+    assert_eq!(a.sync(), Outcome::Synced);
+    assert_eq!(remote_file(&repo, "work.partial"), None);
+    let ignore = remote_file(&repo, ".gitignore").unwrap();
+    assert!(
+        ignore.starts_with("mine/") && ignore.contains("*.partial"),
+        "{ignore}"
+    );
+}

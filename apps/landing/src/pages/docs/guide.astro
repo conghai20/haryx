@@ -806,6 +806,13 @@ haryx brain notion connect --token - --root <link>   # keep the vault and a Noti
       both copies.
     </li>
     <li>
+      <strong>Files GitHub refuses.</strong> A file over 100 MB (2 GB for the types kept in Git LFS) stays on this
+      machine and the rest syncs; <code>*.partial</code> files are never synced. If such a file is already in a commit
+      that was not pushed, the error names it and gives the command to run in the vault
+      (<code>git reset origin/main</code>), which keeps your files as they are. When syncs keep failing, the background
+      sync waits up to 15 minutes between tries; sync now to try at once.
+    </li>
+    <li>
       <strong>AI agents.</strong> A <code>second-brain</code> skill tells every installed agent where the vault is and
       how to write to it (new notes under <code>inbox/</code>, never commit); cloud agents read the same rules from
       <code>AGENTS.md</code> in the vault.

@@ -93,6 +93,38 @@ fn in_lfs(git: &Git, path: &str) -> bool {
         .is_ok_and(|out| out.trim_end().ends_with(": lfs"))
 }
 
+/// The files over GitHub's limit held by the commits in `range`, as `path (150.0 MB)`. [`stage`]
+/// keeps such files out of new commits, but one committed by hand or by an older HaryX stays in
+/// history after the file is deleted, and GitHub refuses it only once everything is uploaded.
+pub fn too_large_in_commits(git: &Git, range: &str) -> Result<Vec<String>, GitError> {
+    let filter = format!("--filter=blob:limit={}", GIT_FILE_LIMIT + 1);
+    let listed = git.ok(&[
+        "rev-list",
+        "--objects",
+        &filter,
+        "--filter-print-omitted",
+        range,
+    ])?;
+    listed
+        .lines()
+        .filter_map(|line| line.strip_prefix('~'))
+        .map(|blob| {
+            let bytes = git
+                .ok(&["cat-file", "-s", blob])?
+                .trim()
+                .parse()
+                .unwrap_or(0);
+            let find = format!("--find-object={blob}");
+            let paths = git.ok(&["log", "-m", "-z", "--format=", "--name-only", &find, range])?;
+            let path = split_z(&paths)
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| blob.to_owned());
+            Ok(format!("{path} ({})", megabytes(bytes)))
+        })
+        .collect()
+}
+
 /// "150.0 MB": a size for messages.
 pub fn megabytes(bytes: u64) -> String {
     #[allow(clippy::cast_precision_loss)]

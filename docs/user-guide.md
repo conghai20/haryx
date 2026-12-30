@@ -376,6 +376,10 @@ conversation content).
 **Never leaves your machine:** browser Claude logins and conversation content. Each machine signs in
 to Claude itself; accounts from your other machines show up so you can sign them in here.
 
+**When a sign-in here has expired:** if another machine holds a setup token for that account, the next
+sync puts the token in place of the expired login and keeps the account's settings. A login that still
+works is never replaced.
+
 **Removing an account from every machine:** `haryx ai remove work --everywhere` for Claude, or
 `haryx ai --provider codex remove work --everywhere` for another tool. In the apps, choose **Remove
 from all machines**. It is removed here at once, and on each other machine when it next syncs. For

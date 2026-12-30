@@ -641,7 +641,7 @@ fn account_item<'f>(
 fn credential_items<'f>(
     ctx: &'f Context<'_>,
     key: &SyncKey,
-    state: &State,
+    state: &mut State,
     remote: &BTreeMap<(String, String), RemoteDoc>,
     skipped: &mut Vec<String>,
 ) -> Result<Vec<Item<'f>>, SyncError> {
@@ -664,12 +664,11 @@ fn credential_items<'f>(
             account.email.clone(),
             values,
             account.token_set_at,
+            false,
         ));
     }
     for ((kind, row_key), r) in remote {
-        let seen_before = state.rows.contains_key(&State::row_id(kind, row_key));
-        // Synced here before and gone now: removed on this machine on purpose. Leave it removed.
-        if kind != KIND_CREDENTIAL || local_keys.contains(row_key) || seen_before {
+        if kind != KIND_CREDENTIAL || local_keys.contains(row_key) {
             continue;
         }
         let text = |f: &str| {
@@ -681,8 +680,29 @@ fn credential_items<'f>(
                 .to_owned()
         };
         let email = text("email");
-        // The same account signed in here through the browser: its login is worth more than a
-        // token, and importing would replace it or sit beside it. Matched by email alone: a
+        let row_id = State::row_id(kind, row_key);
+        // A browser login that can only be signed in to again is worth less than a working token.
+        if !shared.contains(&email.to_lowercase())
+            && dead_login(ctx, &accounts, &email, &text("token")).is_some()
+        {
+            // A base from before that login would read as "the token was removed here".
+            state.rows.remove(&row_id);
+            items.push(credential_item(
+                ctx,
+                row_key.clone(),
+                email,
+                Values::new(),
+                0,
+                true,
+            ));
+            continue;
+        }
+        // Synced here before and gone now: removed on this machine on purpose. Leave it removed.
+        if state.rows.contains_key(&row_id) {
+            continue;
+        }
+        // The same account signed in here through the browser: a working login is worth more than
+        // a token, and importing would replace it or sit beside it. Matched by email alone: a
         // token carries no org, while the login here has one.
         let signed_in_here = accounts
             .iter()
@@ -706,9 +726,39 @@ fn credential_items<'f>(
             email,
             Values::new(),
             0,
+            false,
         ));
     }
     Ok(items)
+}
+
+/// The slot of the browser login for `email` that a synced `token` may replace: its refresh token
+/// is dead, nothing runs on it, and it is the only account here with that email. An API key never
+/// replaces a login, since it bills differently.
+fn dead_login(
+    ctx: &Context<'_>,
+    accounts: &[LocalAccount],
+    email: &str,
+    token: &str,
+) -> Option<String> {
+    if token.is_empty() || crate::credentials::looks_like_api_key(Some(token)) {
+        return None;
+    }
+    let mut same = accounts
+        .iter()
+        .filter(|a| a.email.eq_ignore_ascii_case(email));
+    let (Some(account), None) = (same.next(), same.next()) else {
+        return None;
+    };
+    let replaceable = sources::token_of(ctx.switcher, account).is_none()
+        && ctx
+            .switcher
+            .login_gone(&account.num, &account.email, &account.organization_uuid)
+        && ctx
+            .switcher
+            .ensure_no_live_session(&account.num, &account.email, "sync")
+            .is_ok();
+    replaceable.then(|| account.num.clone())
 }
 
 fn credential_values(token: &str, email: &str, org: &str) -> Values {
@@ -728,6 +778,7 @@ fn credential_item<'f>(
     email: String,
     values: Values,
     changed_at: i64,
+    replaces_login: bool,
 ) -> Item<'f> {
     Item {
         kind: KIND_CREDENTIAL,
@@ -741,10 +792,29 @@ fn credential_item<'f>(
             if text("token").is_empty() {
                 return Ok(vec![("token".into(), "a synced token had no value".into())]);
             }
+            let live_before = ctx.switcher.current_account_number().ok().flatten();
+            let (accounts, _) = sources::read_accounts(ctx.switcher)?;
+            let replaced = dead_login(ctx, &accounts, text("email"), text("token"));
+            if replaces_login && replaced.is_none() {
+                return Ok(vec![(
+                    "token".into(),
+                    "this machine signed in to that account again".into(),
+                )]);
+            }
             ctx.switcher
                 .store_token_account(text("token"), Some(text("email")), None, true)
-                .map(|_| Skipped::new())
-                .map_err(|e| SyncError::Local(e.to_string()))
+                .map_err(|e| SyncError::Local(e.to_string()))?;
+            // Claude Code still holds the dead login: make the token live, or the next switch
+            // would save that login back into the slot.
+            if let Some(num) = replaced.filter(|num| live_before.as_ref() == Some(num))
+                && let Err(e) = ctx.switcher.perform_switch(&num, false, true, None)
+            {
+                return Ok(vec![(
+                    "token".into(),
+                    format!("saved, but Claude Code could not be switched to it: {e}"),
+                )]);
+            }
+            Ok(Skipped::new())
         }),
         resolve: None,
         settled: None,

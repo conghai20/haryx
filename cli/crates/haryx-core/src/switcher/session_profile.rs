@@ -17,6 +17,14 @@ impl Switcher {
         session::session_dir_for(&self.backup_dir, account_num, email)
     }
 
+    /// Whether the slot's session profile keeps conversations of its own, not links to the shared ones.
+    pub(super) fn session_holds_history(&self, account_num: &str, email: &str) -> bool {
+        let session_dir = self.session_dir(account_num, email);
+        crate::session_manager::HISTORY_ITEMS.iter().any(|item| {
+            std::fs::symlink_metadata(session_dir.join(item)).is_ok_and(|m| !m.is_symlink())
+        })
+    }
+
     /// PIDs of Claude instances running against a slot's session profile. Scan-shaped: an unreadable
     /// record contributes no PID; destructive guards use [`Self::ensure_no_live_session`].
     pub fn live_session_pids(&self, account_num: &str, email: &str) -> Vec<i32> {

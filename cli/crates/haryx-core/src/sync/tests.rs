@@ -502,7 +502,7 @@ fn a_value_one_machine_cannot_take_is_not_removed_everywhere() {
 }
 
 #[test]
-fn a_synced_token_never_replaces_a_browser_login() {
+fn a_synced_token_never_replaces_a_working_browser_login() {
     let w = World::new();
     let only_2 = json!({
         "activeAccountNumber": 2, "sequence": [2],
@@ -533,6 +533,188 @@ fn a_synced_token_never_replaces_a_browser_login() {
         b.sw.read_account_credentials("1", "account1@example.com", false),
         before
     );
+}
+
+const TOKEN: &str = "sk-ant-oat01-for-account-1";
+
+/// Machine `a` holds account 1 as `token`; machine `b` as a browser login with an org.
+fn token_here_login_there(w: &World, token: &str) -> (Machine, Machine) {
+    let a = Machine::new(json!({
+        "activeAccountNumber": 2, "sequence": [2],
+        "accounts": {"2": {"email": "account2@example.com", "uuid": "uuid-2"}},
+    }));
+    let b = Machine::new(json!({
+        "activeAccountNumber": 2, "sequence": [1, 2],
+        "accounts": {
+            "1": {"email": "account1@example.com", "uuid": "uuid-1",
+                  "organizationUuid": "org-1", "organizationName": "Acme", "alias": "work"},
+            "2": {"email": "account2@example.com", "uuid": "uuid-2"},
+        },
+    }));
+    a.sw.store_token_account(token, Some("account1@example.com"), None, true)
+        .unwrap();
+    let login = crate::switcher::test_support::creds("browser-at", 1);
+    b.sw.write_account_credentials("1", "account1@example.com", &login)
+        .unwrap();
+    w.unlock(&a);
+    w.unlock(&b);
+    (a, b)
+}
+
+/// What a refresh refused with `invalid_grant` leaves behind for account 1.
+fn kill_login(m: &Machine) {
+    kill_login_in(m, "org-1");
+}
+
+fn kill_login_in(m: &Machine, org: &str) {
+    let creds =
+        m.sw.read_account_credentials("1", "account1@example.com", false);
+    let record = crate::usage_store::FetchRecord::failure("invalid_grant", None)
+        .with_struck_fp(crate::oauth::credential_fingerprint(&creds));
+    let identity = ("account1@example.com".to_owned(), org.to_owned());
+    m.sw.usage_store
+        .record(
+            &[("1".to_owned(), record)].into(),
+            &[("1".to_owned(), identity)].into(),
+            None,
+            None,
+        )
+        .unwrap();
+    assert!(m.sw.slot_token_dead("1", "account1@example.com"));
+}
+
+fn token_on(m: &Machine) -> Option<String> {
+    let (accounts, _) = sources::read_accounts(&m.sw).unwrap();
+    let account = accounts
+        .iter()
+        .find(|a| a.email == "account1@example.com")?;
+    sources::token_of(&m.sw, account)
+}
+
+#[test]
+fn a_synced_setup_token_replaces_a_dead_browser_login_in_place() {
+    let w = World::new();
+    let (a, b) = token_here_login_there(&w, TOKEN);
+    w.sync(&a);
+    kill_login(&b);
+    let report = w.sync(&b);
+    assert!(report.skipped.is_empty(), "{report:?}");
+    assert_eq!(token_on(&b).as_deref(), Some(TOKEN));
+    assert_eq!(b.account("1")["alias"], "work", "settings kept");
+    assert_eq!(b.sw.roster()["accounts"].as_object().unwrap().len(), 2);
+    assert!(!b.sw.slot_token_dead("1", "account1@example.com"));
+    w.sync(&b);
+    w.sync(&a);
+    assert_eq!(token_on(&a).as_deref(), Some(TOKEN), "still there on a");
+}
+
+#[test]
+fn a_dead_login_that_replaced_a_synced_token_takes_the_token_back() {
+    let w = World::new();
+    let (a, b) = token_here_login_there(&w, TOKEN);
+    w.sync(&a);
+    let login =
+        b.sw.read_account_credentials("1", "account1@example.com", false);
+    kill_login(&b);
+    w.sync(&b);
+    // Signed in again through the browser: that login wins while it works.
+    b.sw.write_account_credentials("1", "account1@example.com", &login)
+        .unwrap();
+    let mut roster = Value::Object(b.sw.roster());
+    roster["accounts"]["1"]["organizationUuid"] = json!("org-1");
+    b.sw.write_json(b.sw.sequence_file(), roster.as_object().unwrap())
+        .unwrap();
+    w.sync(&b);
+    assert_eq!(token_on(&b), None);
+    kill_login(&b);
+    w.sync(&b);
+    assert_eq!(token_on(&b).as_deref(), Some(TOKEN));
+}
+
+#[test]
+fn a_dead_live_login_is_replaced_in_claude_code_too() {
+    let w = World::new();
+    let (a, b) = token_here_login_there(&w, TOKEN);
+    w.sync(&a);
+    b.sw.set_live("account1@example.com", "org-1");
+    let login =
+        b.sw.read_account_credentials("1", "account1@example.com", false);
+    b.sw.write_credentials(&login).unwrap();
+    kill_login(&b);
+    let report = w.sync(&b);
+    assert!(report.skipped.is_empty(), "{report:?}");
+    let live = b.sw.store.read_active_credentials().value.unwrap();
+    assert!(live.contains(TOKEN), "the token is live");
+    assert_eq!(b.sw.current_account_number().unwrap(), Some("1".into()));
+}
+
+/// Signed in again inside Claude Code: only the backup is still the dead login.
+#[test]
+fn a_fresh_live_login_over_a_dead_backup_is_kept() {
+    let w = World::new();
+    let (a, b) = token_here_login_there(&w, TOKEN);
+    w.sync(&a);
+    kill_login(&b);
+    b.sw.set_live("account1@example.com", "org-1");
+    let fresh = crate::switcher::test_support::creds("fresh-at", 9_999_999_999_000);
+    b.sw.write_credentials(&fresh).unwrap();
+    let report = w.sync(&b);
+    assert!(
+        report.skipped.iter().any(|s| s.contains("own sign-in")),
+        "{report:?}"
+    );
+    let live = b.sw.store.read_active_credentials().value.unwrap();
+    assert!(live.contains("fresh-at"));
+    assert_eq!(token_on(&b), None);
+}
+
+/// Without an org the token is stored in the same slot, which the live identity still matches: the
+/// switch must not save the dead login over it.
+#[test]
+fn a_dead_live_login_without_an_org_does_not_come_back() {
+    let w = World::new();
+    let (a, b) = token_here_login_there(&w, TOKEN);
+    w.sync(&a);
+    let mut roster = b.sw.roster();
+    roster["accounts"]["1"]["organizationUuid"] = json!("");
+    b.sw.write_json(b.sw.sequence_file(), &roster).unwrap();
+    b.sw.set_live("account1@example.com", "");
+    let login =
+        b.sw.read_account_credentials("1", "account1@example.com", false);
+    b.sw.write_credentials(&login).unwrap();
+    kill_login_in(&b, "");
+    w.sync(&b);
+    assert_eq!(token_on(&b).as_deref(), Some(TOKEN));
+    let live = b.sw.store.read_active_credentials().value.unwrap();
+    assert!(live.contains(TOKEN), "the token is live");
+}
+
+#[test]
+fn a_dead_login_whose_session_profile_holds_conversations_is_left_alone() {
+    let w = World::new();
+    let (a, b) = token_here_login_there(&w, TOKEN);
+    w.sync(&a);
+    kill_login(&b);
+    let profile = b.sw.session_dir("1", "account1@example.com");
+    let projects = profile.join("projects");
+    std::fs::create_dir_all(&projects).unwrap();
+    w.sync(&b);
+    assert_eq!(token_on(&b), None);
+    assert!(projects.exists());
+}
+
+#[test]
+fn an_api_key_never_replaces_a_dead_browser_login() {
+    let w = World::new();
+    let (a, b) = token_here_login_there(&w, "sk-ant-api03-for-account-1");
+    w.sync(&a);
+    kill_login(&b);
+    let report = w.sync(&b);
+    assert!(
+        report.skipped.iter().any(|s| s.contains("own sign-in")),
+        "{report:?}"
+    );
+    assert_eq!(token_on(&b), None);
 }
 
 /// A setup token carries no org, so the same account signed in through the browser elsewhere

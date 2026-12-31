@@ -654,6 +654,30 @@ impl Switcher {
         self.entry_token_dead(&entry, num, email, &stored)
     }
 
+    /// Whether slot `num`'s browser login is certainly gone, so it can be replaced unasked. Stricter
+    /// than [`Self::slot_token_dead`]: the strike must bind to the credential Claude Code holds when
+    /// the slot is live (the user may have signed in there since, with the backup still dead), and
+    /// no session profile may hold a newer one, or conversations that would be deleted with it.
+    pub fn login_gone(&self, num: &str, email: &str, org: &str) -> bool {
+        if !self.slot_token_dead(num, email)
+            || self.session_profile_ahead(num, email, org).is_some()
+            || self.session_holds_history(num, email)
+        {
+            return false;
+        }
+        if self.current_account_number().ok().flatten().as_deref() != Some(num) {
+            return true;
+        }
+        let ident: Identities = [(num.to_owned(), (email.to_owned(), org.to_owned()))].into();
+        let struck = self
+            .usage_store
+            .entries(&ident, &[])
+            .remove(num)
+            .and_then(|entry| entry.struck_fingerprint);
+        let live = self.store.read_active_credentials().value;
+        struck.is_some() && live.and_then(|l| oauth::credential_fingerprint(&l)) == struck
+    }
+
     /// Dead when the strike binds to the stored credential, or to the backup when the stored one moved.
     fn entry_token_dead(&self, entry: &UsageEntry, num: &str, email: &str, stored: &str) -> bool {
         if !entry.token_dead() {

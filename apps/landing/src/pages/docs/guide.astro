@@ -423,6 +423,11 @@ haryx sync profile list            # the server keeps up to 3; pull NAME [--forc
     Claude itself; accounts from your other machines show up so you can sign them in here.
   </p>
   <p>
+    <strong>When a sign-in here has expired:</strong> if another machine holds a setup token for that account, the next
+    sync puts the token in place of the expired login and keeps the account's settings. A login that still works is
+    never replaced.
+  </p>
+  <p>
     <strong>Removing an account from every machine:</strong> <code>haryx ai remove work --everywhere</code> for Claude, or
     <code>haryx ai --provider codex remove work --everywhere</code> for another tool. In the apps, choose
     <strong>Remove from all machines</strong>. It is removed here at once, and on each other machine when it next syncs.
